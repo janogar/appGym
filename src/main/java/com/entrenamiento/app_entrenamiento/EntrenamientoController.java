@@ -249,7 +249,7 @@ public class EntrenamientoController {
 
     // Consulta desde la vista si una serie ya se completó hoy
     public boolean serieCompletadaHoy(
-            int ejercicioId,
+            int ejercicioEntrenamientoId,
             int dia,
             int bloque,
             int serie) {
@@ -259,14 +259,14 @@ public class EntrenamientoController {
         if (usuario.getRol() == Rol.JUGADOR) {
             return entrenamientoService.serieCompletadaHoy(
                     usuario,
-                    ejercicioId,
+                    ejercicioEntrenamientoId,
                     dia,
                     bloque,
                     serie);
         }
 
         return entrenamientoService.serieCompletadaHoy(
-                ejercicioId,
+                ejercicioEntrenamientoId,
                 dia,
                 bloque,
                 serie);
@@ -577,11 +577,11 @@ public class EntrenamientoController {
 
     // Guarda una serie realizada
     @PostMapping(
-            "/dia/{dia}/ejercicio/{ejercicioId}"
+            "/dia/{dia}/ejercicio/{ejercicioEntrenamientoId}"
             + "/bloque/{bloque}/serie/{serie}/resultado")
     public String guardarResultadoSerie(
             @PathVariable int dia,
-            @PathVariable int ejercicioId,
+            @PathVariable int ejercicioEntrenamientoId,
             @PathVariable int bloque,
             @PathVariable int serie,
             @RequestParam double peso,
@@ -593,7 +593,7 @@ public class EntrenamientoController {
 
         entrenamientoService.guardarResultadoSerie(
                 usuarioAutenticado(),
-                ejercicioId,
+                ejercicioEntrenamientoId,
                 dia,
                 bloque,
                 serie,

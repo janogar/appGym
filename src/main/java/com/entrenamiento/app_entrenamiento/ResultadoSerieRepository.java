@@ -35,12 +35,24 @@ public interface ResultadoSerieRepository
             int numeroSerie,
             LocalDate fecha);
 
-        boolean existsByJugadorIdAndEjercicioIdAndDiaAndNumeroBloqueAndNumeroSerieAndFecha(
-                        int jugadorId,
-                        int ejercicioId,
-                        int dia,
-                        int numeroBloque,
-                        int numeroSerie,
-                        LocalDate fecha);
+    boolean existsByJugadorIdAndEjercicioIdAndDiaAndNumeroBloqueAndNumeroSerieAndFecha(
+            int jugadorId,
+            int ejercicioId,
+            int dia,
+            int numeroBloque,
+            int numeroSerie,
+            LocalDate fecha);
 
+    boolean existsByEjercicioEntrenamientoIdAndNumeroBloqueAndNumeroSerieAndFecha(
+            int ejercicioEntrenamientoId,
+            int numeroBloque,
+            int numeroSerie,
+            LocalDate fecha);
+
+    boolean existsByJugadorIdAndEjercicioEntrenamientoIdAndNumeroBloqueAndNumeroSerieAndFecha(
+            int jugadorId,
+            int ejercicioEntrenamientoId,
+            int numeroBloque,
+            int numeroSerie,
+            LocalDate fecha);
 }

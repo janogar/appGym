@@ -553,8 +553,8 @@
 
 
                  <div class="serie"
-                     th:attr="data-serie-clave=|${ejercicioPlan.ejercicio.id}-${entrenamiento.dia}-${bloque.numeroBloque}-${iteracionSerie.count}|"
-                     th:classappend="${@entrenamientoController.serieCompletadaHoy(ejercicioPlan.ejercicio.id, entrenamiento.dia, bloque.numeroBloque, iteracionSerie.count)} ? ' serie-hecha' : ''"
+                     th:attr="data-serie-clave=|${ejercicioPlan.id}-${bloque.numeroBloque}-${iteracionSerie.count}|"
+                     th:classappend="${@entrenamientoController.serieCompletadaHoy(ejercicioPlan.id, entrenamiento.dia, bloque.numeroBloque, iteracionSerie.count)} ? ' serie-hecha' : ''"
                      th:each="
                     reps1,
                     iteracionSerie
@@ -598,15 +598,15 @@
                     <!-- REGISTRAR COMBINADA -->
 
                     <div class="estado-serie hecha"
-                         th:if="${@entrenamientoController.serieCompletadaHoy(ejercicioPlan.ejercicio.id, entrenamiento.dia, bloque.numeroBloque, iteracionSerie.count)}">
+                         th:if="${@entrenamientoController.serieCompletadaHoy(ejercicioPlan.id, entrenamiento.dia, bloque.numeroBloque, iteracionSerie.count)}">
                         ✓ HECHA
                     </div>
 
                       <form class="formulario-serie"
-                          th:attr="data-serie-clave=|${ejercicioPlan.ejercicio.id}-${entrenamiento.dia}-${bloque.numeroBloque}-${iteracionSerie.count}|"
-                          th:unless="${@entrenamientoController.serieCompletadaHoy(ejercicioPlan.ejercicio.id, entrenamiento.dia, bloque.numeroBloque, iteracionSerie.count)}" th:action="@{/dia/{dia}/ejercicio/{ejercicioId}/bloque/{bloque}/serie/{serie}/resultado(
+                          th:attr="data-serie-clave=|${ejercicioPlan.id}-${bloque.numeroBloque}-${iteracionSerie.count}|"
+                          th:unless="${@entrenamientoController.serieCompletadaHoy(ejercicioPlan.id, entrenamiento.dia, bloque.numeroBloque, iteracionSerie.count)}" th:action="@{/dia/{dia}/ejercicio/{ejercicioEntrenamientoId}/bloque/{bloque}/serie/{serie}/resultado(
                             dia=${entrenamiento.dia},
-                            ejercicioId=${ejercicioPlan.ejercicio.id},
+                            ejercicioEntrenamientoId=${ejercicioPlan.id},
                             bloque=${bloque.numeroBloque},
                             serie=${iteracionSerie.count}
                         )}" method="post">
@@ -691,8 +691,8 @@
 
 
                  <div class="serie"
-                     th:attr="data-serie-clave=|${ejercicioPlan.ejercicio.id}-${entrenamiento.dia}-${bloque.numeroBloque}-${iteracionSerie.count}|"
-                     th:classappend="${@entrenamientoController.serieCompletadaHoy(ejercicioPlan.ejercicio.id, entrenamiento.dia, bloque.numeroBloque, iteracionSerie.count)} ? ' serie-hecha' : ''"
+                     th:attr="data-serie-clave=|${ejercicioPlan.id}-${bloque.numeroBloque}-${iteracionSerie.count}|"
+                     th:classappend="${@entrenamientoController.serieCompletadaHoy(ejercicioPlan.id, entrenamiento.dia, bloque.numeroBloque, iteracionSerie.count)} ? ' serie-hecha' : ''"
                      th:each="
                     reps,
                     iteracionSerie
@@ -729,15 +729,15 @@
                     <!-- REGISTRAR NORMAL -->
 
                     <div class="estado-serie hecha"
-                         th:if="${@entrenamientoController.serieCompletadaHoy(ejercicioPlan.ejercicio.id, entrenamiento.dia, bloque.numeroBloque, iteracionSerie.count)}">
+                         th:if="${@entrenamientoController.serieCompletadaHoy(ejercicioPlan.id, entrenamiento.dia, bloque.numeroBloque, iteracionSerie.count)}">
                         ✓ HECHA
                     </div>
 
                       <form class="formulario-serie"
-                          th:attr="data-serie-clave=|${ejercicioPlan.ejercicio.id}-${entrenamiento.dia}-${bloque.numeroBloque}-${iteracionSerie.count}|"
-                          th:unless="${@entrenamientoController.serieCompletadaHoy(ejercicioPlan.ejercicio.id, entrenamiento.dia, bloque.numeroBloque, iteracionSerie.count)}" th:action="@{/dia/{dia}/ejercicio/{ejercicioId}/bloque/{bloque}/serie/{serie}/resultado(
+                          th:attr="data-serie-clave=|${ejercicioPlan.id}-${bloque.numeroBloque}-${iteracionSerie.count}|"
+                          th:unless="${@entrenamientoController.serieCompletadaHoy(ejercicioPlan.id, entrenamiento.dia, bloque.numeroBloque, iteracionSerie.count)}" th:action="@{/dia/{dia}/ejercicio/{ejercicioEntrenamientoId}/bloque/{bloque}/serie/{serie}/resultado(
                             dia=${entrenamiento.dia},
-                            ejercicioId=${ejercicioPlan.ejercicio.id},
+                            ejercicioEntrenamientoId=${ejercicioPlan.id},
                             bloque=${bloque.numeroBloque},
                             serie=${iteracionSerie.count}
                         )}" method="post">

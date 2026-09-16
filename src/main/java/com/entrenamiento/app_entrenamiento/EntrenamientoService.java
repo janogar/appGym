@@ -496,9 +496,21 @@ public class EntrenamientoService {
             entrenamiento);
         }
 
+    // Obtiene un EjercicioEntrenamiento por ID
+    public EjercicioEntrenamiento obtenerEjercicioEntrenamiento(int id) {
+        for (Entrenamiento entrenamiento : entrenamientoRepository.findAll()) {
+            for (EjercicioEntrenamiento ee : entrenamiento.getEjercicios()) {
+                if (ee.getId() == id) {
+                    return ee;
+                }
+            }
+        }
+        return null;
+    }
+
     // Guarda una serie realizada
     public void guardarResultadoSerie(
-            int ejercicioId,
+            int ejercicioEntrenamientoId,
             int dia,
             int numeroBloque,
             int numeroSerie,
@@ -506,9 +518,12 @@ public class EntrenamientoService {
             int repeticiones,
             int repeticionesParte2) {
 
-        Ejercicio ejercicio = ejercicioRepository
-                .findById(ejercicioId)
-                .orElse(null);
+        EjercicioEntrenamiento ejercicioEntrenamiento =
+                obtenerEjercicioEntrenamiento(ejercicioEntrenamientoId);
+
+        Ejercicio ejercicio = ejercicioEntrenamiento != null
+                ? ejercicioEntrenamiento.getEjercicio()
+                : ejercicioRepository.findById(ejercicioEntrenamientoId).orElse(null);
 
         if (ejercicio == null
                 || peso < 0
@@ -519,20 +534,32 @@ public class EntrenamientoService {
 
         java.time.LocalDate hoy = java.time.LocalDate.now();
 
-        if (resultadoSerieRepository
-                .existsByEjercicioIdAndDiaAndNumeroBloqueAndNumeroSerieAndFecha(
-                        ejercicioId,
-                        dia,
-                        numeroBloque,
-                        numeroSerie,
-                        hoy)) {
-            return;
+        if (ejercicioEntrenamiento != null) {
+            if (resultadoSerieRepository
+                    .existsByEjercicioEntrenamientoIdAndNumeroBloqueAndNumeroSerieAndFecha(
+                            ejercicioEntrenamientoId,
+                            numeroBloque,
+                            numeroSerie,
+                            hoy)) {
+                return;
+            }
+        } else {
+            if (resultadoSerieRepository
+                    .existsByEjercicioIdAndDiaAndNumeroBloqueAndNumeroSerieAndFecha(
+                            ejercicio.getId(),
+                            dia,
+                            numeroBloque,
+                            numeroSerie,
+                            hoy)) {
+                return;
+            }
         }
 
-        double rm = obtenerRM(ejercicioId);
+        double rm = obtenerRM(ejercicio.getId());
 
         ResultadoSerie resultado = new ResultadoSerie(
                 ejercicio,
+                ejercicioEntrenamiento,
                 dia,
                 hoy,
                 numeroBloque,
@@ -548,7 +575,7 @@ public class EntrenamientoService {
     // Guarda el resultado del jugador
     public void guardarResultadoSerie(
             Usuario jugador,
-            int ejercicioId,
+            int ejercicioEntrenamientoId,
             int dia,
             int numeroBloque,
             int numeroSerie,
@@ -556,9 +583,12 @@ public class EntrenamientoService {
             int repeticiones,
             int repeticionesParte2) {
 
-        Ejercicio ejercicio = ejercicioRepository
-                .findById(ejercicioId)
-                .orElse(null);
+        EjercicioEntrenamiento ejercicioEntrenamiento =
+                obtenerEjercicioEntrenamiento(ejercicioEntrenamientoId);
+
+        Ejercicio ejercicio = ejercicioEntrenamiento != null
+                ? ejercicioEntrenamiento.getEjercicio()
+                : ejercicioRepository.findById(ejercicioEntrenamientoId).orElse(null);
 
         if (ejercicio == null
                 || peso < 0
@@ -569,19 +599,32 @@ public class EntrenamientoService {
 
         java.time.LocalDate hoy = java.time.LocalDate.now();
 
-        if (resultadoSerieRepository
-                .existsByJugadorIdAndEjercicioIdAndDiaAndNumeroBloqueAndNumeroSerieAndFecha(
-                        jugador.getId(),
-                        ejercicioId,
-                        dia,
-                        numeroBloque,
-                        numeroSerie,
-                        hoy)) {
-            return;
+        if (ejercicioEntrenamiento != null) {
+            if (resultadoSerieRepository
+                    .existsByJugadorIdAndEjercicioEntrenamientoIdAndNumeroBloqueAndNumeroSerieAndFecha(
+                            jugador.getId(),
+                            ejercicioEntrenamientoId,
+                            numeroBloque,
+                            numeroSerie,
+                            hoy)) {
+                return;
+            }
+        } else {
+            if (resultadoSerieRepository
+                    .existsByJugadorIdAndEjercicioIdAndDiaAndNumeroBloqueAndNumeroSerieAndFecha(
+                            jugador.getId(),
+                            ejercicio.getId(),
+                            dia,
+                            numeroBloque,
+                            numeroSerie,
+                            hoy)) {
+                return;
+            }
         }
 
         ResultadoSerie resultado = new ResultadoSerie(
                 ejercicio,
+                ejercicioEntrenamiento,
                 dia,
                 hoy,
                 numeroBloque,
@@ -589,7 +632,7 @@ public class EntrenamientoService {
                 peso,
                 repeticiones,
                 repeticionesParte2,
-                obtenerRM(jugador, ejercicioId));
+                obtenerRM(jugador, ejercicio.getId()));
 
         resultado.setJugador(jugador);
         resultadoSerieRepository.save(resultado);
@@ -597,37 +640,35 @@ public class EntrenamientoService {
 
     // Indica si la serie ya fue registrada durante la sesión de hoy
     public boolean serieCompletadaHoy(
-            int ejercicioId,
+            int ejercicioEntrenamientoId,
             int dia,
             int numeroBloque,
             int numeroSerie) {
 
         return resultadoSerieRepository
-                .existsByEjercicioIdAndDiaAndNumeroBloqueAndNumeroSerieAndFecha(
-                        ejercicioId,
-                        dia,
+                .existsByEjercicioEntrenamientoIdAndNumeroBloqueAndNumeroSerieAndFecha(
+                        ejercicioEntrenamientoId,
                         numeroBloque,
                         numeroSerie,
                         java.time.LocalDate.now());
     }
 
-                    // Comprueba una serie del jugador
-                    public boolean serieCompletadaHoy(
-                        Usuario jugador,
-                        int ejercicioId,
-                        int dia,
-                        int numeroBloque,
-                        int numeroSerie) {
+    // Comprueba una serie del jugador
+    public boolean serieCompletadaHoy(
+            Usuario jugador,
+            int ejercicioEntrenamientoId,
+            int dia,
+            int numeroBloque,
+            int numeroSerie) {
 
-                    return resultadoSerieRepository
-                        .existsByJugadorIdAndEjercicioIdAndDiaAndNumeroBloqueAndNumeroSerieAndFecha(
-                            jugador.getId(),
-                            ejercicioId,
-                            dia,
-                            numeroBloque,
-                            numeroSerie,
-                            java.time.LocalDate.now());
-                    }
+        return resultadoSerieRepository
+                .existsByJugadorIdAndEjercicioEntrenamientoIdAndNumeroBloqueAndNumeroSerieAndFecha(
+                        jugador.getId(),
+                        ejercicioEntrenamientoId,
+                        numeroBloque,
+                        numeroSerie,
+                        java.time.LocalDate.now());
+    }
 
     // Cantidad de series registradas en la sesión actual
     public long obtenerSeriesCompletadasHoy(Entrenamiento entrenamiento) {
@@ -642,9 +683,8 @@ public class EntrenamientoService {
                         indice++) {
 
                     boolean registrada = resultadoSerieRepository
-                            .existsByEjercicioIdAndDiaAndNumeroBloqueAndNumeroSerieAndFecha(
-                                    ejercicio.getEjercicio().getId(),
-                                    entrenamiento.getDia(),
+                            .existsByEjercicioEntrenamientoIdAndNumeroBloqueAndNumeroSerieAndFecha(
+                                    ejercicio.getId(),
                                     bloque.getNumeroBloque(),
                                     indice + 1,
                                     hoy);
@@ -677,10 +717,9 @@ public class EntrenamientoService {
                         indice++) {
 
                     boolean registrada = resultadoSerieRepository
-                            .existsByJugadorIdAndEjercicioIdAndDiaAndNumeroBloqueAndNumeroSerieAndFecha(
+                            .existsByJugadorIdAndEjercicioEntrenamientoIdAndNumeroBloqueAndNumeroSerieAndFecha(
                                     jugador.getId(),
-                                    ejercicio.getEjercicio().getId(),
-                                    entrenamiento.getDia(),
+                                    ejercicio.getId(),
                                     bloque.getNumeroBloque(),
                                     indice + 1,
                                     hoy);

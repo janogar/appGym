@@ -21,6 +21,9 @@ public class ResultadoSerie {
     private Ejercicio ejercicio;
 
     @ManyToOne
+    private EjercicioEntrenamiento ejercicioEntrenamiento;
+
+    @ManyToOne
     private Usuario jugador;
 
     private int dia;
@@ -59,12 +62,45 @@ public class ResultadoSerie {
         this.rm = rm;
     }
 
+    // Constructor con EjercicioEntrenamiento
+    public ResultadoSerie(
+            Ejercicio ejercicio,
+            EjercicioEntrenamiento ejercicioEntrenamiento,
+            int dia,
+            LocalDate fecha,
+            int numeroBloque,
+            int numeroSerie,
+            double peso,
+            int repeticiones,
+            int repeticionesParte2,
+            double rm) {
+
+        this.ejercicio = ejercicio;
+        this.ejercicioEntrenamiento = ejercicioEntrenamiento;
+        this.dia = dia;
+        this.fecha = fecha;
+        this.numeroBloque = numeroBloque;
+        this.numeroSerie = numeroSerie;
+        this.peso = peso;
+        this.repeticiones = repeticiones;
+        this.repeticionesParte2 = repeticionesParte2;
+        this.rm = rm;
+    }
+
     public int getId() {
         return id;
     }
 
     public Ejercicio getEjercicio() {
         return ejercicio;
+    }
+
+    public EjercicioEntrenamiento getEjercicioEntrenamiento() {
+        return ejercicioEntrenamiento;
+    }
+
+    public void setEjercicioEntrenamiento(EjercicioEntrenamiento ejercicioEntrenamiento) {
+        this.ejercicioEntrenamiento = ejercicioEntrenamiento;
     }
 
     public Usuario getJugador() {
