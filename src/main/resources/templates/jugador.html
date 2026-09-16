@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Perfil del jugador</title>
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px 14px 48px;
+            background: #f3f4f6;
+            color: #1f2937;
+            font-family: Arial, sans-serif;
+        }
+
+        .perfil,
+        .acciones {
+            padding: 18px 14px;
+            border: 1px solid #d1d5db;
+            border-radius: 12px;
+            background: white;
+        }
+
+        .perfil p {
+            margin: 10px 0;
+        }
+
+        .acciones {
+            display: grid;
+            gap: 10px;
+            margin-top: 16px;
+        }
+
+        .boton {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 50px;
+            padding: 12px 16px;
+            border-radius: 8px;
+            background: #1d4ed8;
+            color: white;
+            font-weight: bold;
+            text-decoration: none;
+        }
+
+        .secundario {
+            background: #e5e7eb;
+            color: #1f2937;
+        }
+
+        button.boton {
+            border: 0;
+            font-size: 16px;
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+    <h1>PERFIL DEL JUGADOR</h1>
+
+    <section class="perfil">
+        <p><strong>Nombre:</strong> <span th:text="${jugador.nombre}"></span></p>
+        <p><strong>Email:</strong> <span th:text="${jugador.email}"></span></p>
+        <p>
+            <strong>Estado:</strong>
+            <span th:text="${jugador.activo ? 'Activo' : 'Inactivo'}"></span>
+        </p>
+        <p>
+            <strong>Entrenador:</strong>
+            <span th:text="${jugador.entrenador.nombre}"></span>
+        </p>
+    </section>
+
+    <section class="acciones">
+        <a class="boton" href="/">ENTRENAMIENTOS</a>
+        <a class="boton" href="/ejercicios">RM</a>
+        <a class="boton" href="/historial">HISTORIAL</a>
+        <button class="boton secundario" type="button" disabled>
+            ESTADÍSTICAS
+        </button>
+    </section>
+
+    <a class="boton secundario" href="/jugadores">
+        VOLVER A JUGADORES
+    </a>
+
+</body>
+
+</html>

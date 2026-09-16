@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Editar día</title>
+
+</head>
+
+<body>
+
+    <h1>EDITAR ENTRENAMIENTO</h1>
+
+    <h2>
+        Día
+        <span th:text="${entrenamiento.dia}"></span>
+    </h2>
+
+    <form
+        th:action="@{/dia/{dia}/editar(
+            dia=${entrenamiento.dia}
+        )}"
+        method="post">
+
+         <input type="hidden"
+             th:name="${_csrf.parameterName}"
+             th:value="${_csrf.token}">
+
+        <label>
+            Nombre del entrenamiento:
+        </label>
+
+        <br>
+
+        <input
+            type="text"
+            name="nombre"
+            th:value="${entrenamiento.nombre}"
+            required>
+
+        <br>
+        <br>
+
+        <button type="submit">
+            GUARDAR
+        </button>
+
+    </form>
+
+    <br>
+
+    <a th:href="@{/dia/{dia}(
+        dia=${entrenamiento.dia}
+    )}">
+        ← Volver
+    </a>
+
+</body>
+
+</html>

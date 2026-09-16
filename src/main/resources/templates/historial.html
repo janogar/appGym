@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Historial</title>
+</head>
+
+<body>
+
+    <h1>HISTORIAL</h1>
+
+    <div th:if="${resultados.isEmpty()}">
+        <p>Todavía no hay series realizadas.</p>
+    </div>
+
+    <div th:each="resultado : ${resultados}">
+
+        <h2 th:text="${resultado.ejercicio.nombre}"></h2>
+
+        <p>
+            Fecha:
+            <span th:text="${resultado.fecha}"></span>
+        </p>
+
+        <p>
+            Día:
+            <span th:text="${resultado.dia}"></span>
+        </p>
+
+        <p>
+            Bloque:
+            <span th:text="${resultado.numeroBloque}"></span>
+        </p>
+
+        <p>
+            Serie:
+            <span th:text="${resultado.numeroSerie}"></span>
+        </p>
+
+        <p>
+            Peso:
+            <strong th:text="${resultado.peso}"></strong> kg
+        </p>
+
+        <p>
+            Repeticiones:
+            <span th:text="${resultado.repeticiones}"></span>
+
+            <span th:if="${resultado.repeticionesParte2 > 0}">
+                +
+                <span th:text="${resultado.repeticionesParte2}"></span>
+            </span>
+        </p>
+
+        <hr>
+
+    </div>
+
+    <a href="/">← Volver</a>
+
+</body>
+
+</html>

@@ -1,0 +1,109 @@
+package com.entrenamiento.app_entrenamiento;
+
+import java.time.LocalDate;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.ManyToOne;
+
+// Resultado de una serie
+@Entity
+public class ResultadoSerie {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private int id;
+
+    // Ejercicio realizado
+    @ManyToOne
+    private Ejercicio ejercicio;
+
+    @ManyToOne
+    private Usuario jugador;
+
+    private int dia;
+    private LocalDate fecha;
+    private int numeroBloque;
+    private int numeroSerie;
+    private double peso;
+    private int repeticiones;
+    private int repeticionesParte2;
+    private double rm;
+
+    // Constructor JPA
+    public ResultadoSerie() {
+    }
+
+    // Constructor
+    public ResultadoSerie(
+            Ejercicio ejercicio,
+            int dia,
+            LocalDate fecha,
+            int numeroBloque,
+            int numeroSerie,
+            double peso,
+            int repeticiones,
+            int repeticionesParte2,
+            double rm) {
+
+        this.ejercicio = ejercicio;
+        this.dia = dia;
+        this.fecha = fecha;
+        this.numeroBloque = numeroBloque;
+        this.numeroSerie = numeroSerie;
+        this.peso = peso;
+        this.repeticiones = repeticiones;
+        this.repeticionesParte2 = repeticionesParte2;
+        this.rm = rm;
+    }
+
+    public int getId() {
+        return id;
+    }
+
+    public Ejercicio getEjercicio() {
+        return ejercicio;
+    }
+
+    public Usuario getJugador() {
+        return jugador;
+    }
+
+    public void setJugador(Usuario jugador) {
+        this.jugador = jugador;
+    }
+
+    public int getDia() {
+        return dia;
+    }
+
+    public LocalDate getFecha() {
+        return fecha;
+    }
+
+    public int getNumeroBloque() {
+        return numeroBloque;
+    }
+
+    public int getNumeroSerie() {
+        return numeroSerie;
+    }
+
+    public double getPeso() {
+        return peso;
+    }
+
+    public int getRepeticiones() {
+        return repeticiones;
+    }
+
+    public int getRepeticionesParte2() {
+        return repeticionesParte2;
+    }
+
+    public double getRm() {
+        return rm;
+    }
+}

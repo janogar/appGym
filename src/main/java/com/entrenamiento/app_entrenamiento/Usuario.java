@@ -1,0 +1,84 @@
+package com.entrenamiento.app_entrenamiento;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.ManyToOne;
+
+@Entity
+public class Usuario {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private int id;
+
+    private String nombre;
+
+    private String email;
+
+    private String passwordHash;
+
+    @Enumerated(EnumType.STRING)
+    private Rol rol;
+
+    private boolean activo;
+
+    @ManyToOne
+    private Usuario entrenador;
+
+    public Usuario() {
+    }
+
+    public Usuario(
+            String nombre,
+            String email,
+            String passwordHash,
+            Rol rol,
+            boolean activo) {
+
+        this.nombre = nombre;
+        this.email = email;
+        this.passwordHash = passwordHash;
+        this.rol = rol;
+        this.activo = activo;
+    }
+
+    public int getId() {
+        return id;
+    }
+
+    public String getNombre() {
+        return nombre;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public String getPasswordHash() {
+        return passwordHash;
+    }
+
+    public void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
+    public Rol getRol() {
+        return rol;
+    }
+
+    public boolean isActivo() {
+        return activo;
+    }
+
+    public Usuario getEntrenador() {
+        return entrenador;
+    }
+
+    public void setEntrenador(Usuario entrenador) {
+        this.entrenador = entrenador;
+    }
+}

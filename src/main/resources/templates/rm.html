@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guardar RM</title>
+</head>
+<body>
+
+<h1>RM</h1>
+
+<h2 th:text="${ejercicio.nombre}"></h2>
+
+<form th:action="@{/ejercicios/{id}/rm(id=${ejercicio.id})}" method="post">
+
+    <input type="hidden"
+           th:name="${_csrf.parameterName}"
+           th:value="${_csrf.token}">
+
+    <label>Nuevo RM (kg)</label>
+    <input type="number"
+           name="peso"
+           step="0.5"
+           min="0"
+           required>
+
+    <button type="submit">
+        GUARDAR RM
+    </button>
+
+</form>
+
+<br>
+
+<a href="/ejercicios">← Volver a ejercicios</a>
+
+</body>
+</html>
