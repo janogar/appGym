@@ -124,7 +124,7 @@
     <a class="enlace-historial"
        th:if="${rol.name() == 'ENTRENADOR'}"
        href="/jugadores">
-        👥 MIS JUGADORES
+        👥 CAMBIAR JUGADOR
     </a>
 
     <form th:action="@{/logout}" method="post">
@@ -138,7 +138,11 @@
 
     </div>
 
-    <h2>Mis entrenamientos</h2>
+    <h2 th:if="${rol.name() == 'ENTRENADOR' and jugadorSeleccionado != null}">
+        Entrenamiento de <span th:text="${jugadorSeleccionado.nombre}"></span>
+    </h2>
+
+    <h2 th:if="${rol.name() == 'JUGADOR'}">Mis entrenamientos</h2>
 
     <div class="dias">
 

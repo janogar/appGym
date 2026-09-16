@@ -86,6 +86,9 @@
 
     <section class="acciones">
         <a class="boton" href="/">ENTRENAMIENTOS</a>
+        <a class="boton" th:href="@{/jugadores/{id}/entrenamientos(id=${jugador.id})}">
+            EDITAR ENTRENAMIENTOS
+        </a>
         <a class="boton" href="/ejercicios">RM</a>
         <a class="boton" href="/historial">HISTORIAL</a>
         <button class="boton secundario" type="button" disabled>

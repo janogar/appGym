@@ -16,130 +16,225 @@ import org.springframework.boot.test.context.SpringBootTest;
 @SpringBootTest
 class AppEntrenamientoApplicationTests {
 
-    @Autowired
-    private EntrenamientoService entrenamientoService;
+        @Autowired
+        private EntrenamientoService entrenamientoService;
 
-    @Autowired
-    private EntrenamientoRepository entrenamientoRepository;
+        @Autowired
+        private EntrenamientoRepository entrenamientoRepository;
 
-    @Autowired
-    private EjercicioRepository ejercicioRepository;
+        @Autowired
+        private EjercicioRepository ejercicioRepository;
 
-    @Autowired
-    private ResultadoSerieRepository resultadoSerieRepository;
+        @Autowired
+        private ResultadoSerieRepository resultadoSerieRepository;
 
-    @Autowired
-    private ResultadoSerieService resultadoSerieService;
+        @Autowired
+        private ResultadoSerieService resultadoSerieService;
 
-    @Autowired
-    private UsuarioRepository usuarioRepository;
+        @Autowired
+        private UsuarioRepository usuarioRepository;
 
-    @Test
-    void contextLoads() {
-    }
+        @Test
+        void contextLoads() {
+        }
 
-    @Test
-    void testEjercicioDuplicadoEnMismoEntrenamientoNoMezclaResultados() {
-        Usuario jugador = usuarioRepository.findByEmail("jugador@local").orElseThrow();
+        @Test
+        void testEjercicioDuplicadoEnMismoEntrenamientoNoMezclaResultados() {
 
-        // 1. Obtener o crear ejercicio de prueba (ej. Sentadilla)
-        Ejercicio sentadilla = ejercicioRepository.findAll().stream()
-                .filter(e -> e.getNombre().equalsIgnoreCase("Sentadilla"))
-                .findFirst()
-                .orElseGet(() -> ejercicioRepository.save(new Ejercicio("Sentadilla", "P")));
+                Usuario jugador = obtenerJugadorDePrueba();
 
-        // 2. Crear un entrenamiento temporal de prueba
-        Entrenamiento entrenamiento = new Entrenamiento(99, "Día de Test Duplicados");
-        entrenamiento.setJugador(jugador);
+                Ejercicio sentadilla = crearEjercicioPrueba();
 
-        EjercicioEntrenamiento ee1 = new EjercicioEntrenamiento(sentadilla);
-        BloqueCarga b1_ee1 = new BloqueCarga(1, 0.8);
-        b1_ee1.agregarRepeticiones(5);
-        ee1.agregarBloque(b1_ee1);
+                Entrenamiento entrenamiento = new Entrenamiento(99, "Día de Test Duplicados");
 
-        EjercicioEntrenamiento ee2 = new EjercicioEntrenamiento(sentadilla);
-        BloqueCarga b1_ee2 = new BloqueCarga(1, 0.85);
-        b1_ee2.agregarRepeticiones(3);
-        ee2.agregarBloque(b1_ee2);
+                entrenamiento.setJugador(jugador);
 
-        entrenamiento.agregarEjercicio(ee1);
-        entrenamiento.agregarEjercicio(ee2);
+                EjercicioEntrenamiento ee1 = new EjercicioEntrenamiento(sentadilla);
 
-        entrenamiento = entrenamientoRepository.save(entrenamiento);
+                BloqueCarga b1_ee1 = new BloqueCarga(1, 0.8);
 
-        int idEE1 = entrenamiento.getEjercicios().get(0).getId();
-        int idEE2 = entrenamiento.getEjercicios().get(1).getId();
+                b1_ee1.agregarRepeticiones(5);
+                ee1.agregarBloque(b1_ee1);
 
-        assertTrue(idEE1 > 0);
-        assertTrue(idEE2 > 0);
-        assertTrue(idEE1 != idEE2, "Las dos apariciones deben tener diferente id de EjercicioEntrenamiento");
+                EjercicioEntrenamiento ee2 = new EjercicioEntrenamiento(sentadilla);
 
-        // Al inicio, ninguna serie está completada hoy
-        assertFalse(entrenamientoService.serieCompletadaHoy(jugador, idEE1, 99, 1, 1));
-        assertFalse(entrenamientoService.serieCompletadaHoy(jugador, idEE2, 99, 1, 1));
+                BloqueCarga b1_ee2 = new BloqueCarga(1, 0.85);
 
-        // Completar la primera Sentadilla (bloque 1, serie 1)
-        entrenamientoService.guardarResultadoSerie(jugador, idEE1, 99, 1, 1, 100.0, 5, 0);
+                b1_ee2.agregarRepeticiones(3);
+                ee2.agregarBloque(b1_ee2);
 
-        // La primera debe aparecer completada, pero la segunda NO
-        assertTrue(entrenamientoService.serieCompletadaHoy(jugador, idEE1, 99, 1, 1),
-                "La primera aparición debe estar marcada como hecha");
-        assertFalse(entrenamientoService.serieCompletadaHoy(jugador, idEE2, 99, 1, 1),
-                "La segunda aparición NO debe estar marcada como hecha");
+                entrenamiento.agregarEjercicio(ee1);
+                entrenamiento.agregarEjercicio(ee2);
 
-        // Completar la segunda Sentadilla (bloque 1, serie 1)
-        entrenamientoService.guardarResultadoSerie(jugador, idEE2, 99, 1, 1, 110.0, 3, 0);
+                entrenamiento = entrenamientoRepository.save(entrenamiento);
 
-        // Ahora ambas deben aparecer completadas
-        assertTrue(entrenamientoService.serieCompletadaHoy(jugador, idEE1, 99, 1, 1),
-                "La primera aparición sigue hecha");
-        assertTrue(entrenamientoService.serieCompletadaHoy(jugador, idEE2, 99, 1, 1),
-                "La segunda aparición ahora también está hecha");
+                int idEE1 = entrenamiento.getEjercicios()
+                                .get(0)
+                                .getId();
 
-        // Verificar series completadas del entrenamiento
-        long completadas = entrenamientoService.obtenerSeriesCompletadasHoy(jugador, entrenamiento);
-        assertEquals(2, completadas, "Deben haberse completado 2 series en total");
+                int idEE2 = entrenamiento.getEjercicios()
+                                .get(1)
+                                .getId();
 
-        // Limpiar datos de prueba creados
-        entrenamientoRepository.delete(entrenamiento);
-    }
+                assertTrue(idEE1 > 0);
+                assertTrue(idEE2 > 0);
 
-    @Test
-    void testResultadosHistoricosConEjercicioEntrenamientoNullFuncionanSinError() {
-        Usuario jugador = usuarioRepository.findByEmail("jugador@local").orElseThrow();
-        Ejercicio ejercicio = ejercicioRepository.findAll().get(0);
+                assertTrue(
+                                idEE1 != idEE2,
+                                "Las dos apariciones deben tener diferente id de EjercicioEntrenamiento");
 
-        // Crear un resultado histórico simulado con ejercicioEntrenamiento = null
-        ResultadoSerie historico = new ResultadoSerie(
-                ejercicio,
-                1,
-                LocalDate.now().minusDays(30),
-                1,
-                1,
-                80.0,
-                10,
-                0,
-                100.0);
-        historico.setJugador(jugador);
-        assertNull(historico.getEjercicioEntrenamiento());
+                assertFalse(
+                                entrenamientoService.serieCompletadaHoy(
+                                                jugador,
+                                                idEE1,
+                                                99,
+                                                1,
+                                                1));
 
-        historico = resultadoSerieRepository.save(historico);
-        assertNotNull(historico.getId());
+                assertFalse(
+                                entrenamientoService.serieCompletadaHoy(
+                                                jugador,
+                                                idEE2,
+                                                99,
+                                                1,
+                                                1));
 
-        // Verificar que ResultadoSerieService puede consultar y calcular estadísticas sin fallar
-        List<ResultadoSerie> resultados = resultadoSerieService.obtenerPorEjercicio(jugador, ejercicio.getId());
-        assertFalse(resultados.isEmpty());
+                entrenamientoService.guardarResultadoSerie(
+                                jugador,
+                                idEE1,
+                                99,
+                                1,
+                                1,
+                                100.0,
+                                5,
+                                0);
 
-        double volumen = resultadoSerieService.calcularVolumen(resultados);
-        assertTrue(volumen > 0);
+                assertTrue(
+                                entrenamientoService.serieCompletadaHoy(
+                                                jugador,
+                                                idEE1,
+                                                99,
+                                                1,
+                                                1));
 
-        double pesoMaximo = resultadoSerieService.calcularPesoMaximo(resultados);
-        assertTrue(pesoMaximo >= 80.0);
+                assertFalse(
+                                entrenamientoService.serieCompletadaHoy(
+                                                jugador,
+                                                idEE2,
+                                                99,
+                                                1,
+                                                1));
 
-        int cantidadSeries = resultadoSerieService.obtenerCantidadSeries(jugador, ejercicio.getId());
-        assertTrue(cantidadSeries > 0);
+                entrenamientoService.guardarResultadoSerie(
+                                jugador,
+                                idEE2,
+                                99,
+                                1,
+                                1,
+                                110.0,
+                                3,
+                                0);
 
-        // Limpiar registro de prueba
-        resultadoSerieRepository.delete(historico);
-    }
+                assertTrue(
+                                entrenamientoService.serieCompletadaHoy(
+                                                jugador,
+                                                idEE1,
+                                                99,
+                                                1,
+                                                1));
+
+                assertTrue(
+                                entrenamientoService.serieCompletadaHoy(
+                                                jugador,
+                                                idEE2,
+                                                99,
+                                                1,
+                                                1));
+
+                long completadas = entrenamientoService.obtenerSeriesCompletadasHoy(
+                                jugador,
+                                entrenamiento);
+
+                assertEquals(
+                                2,
+                                completadas,
+                                "Deben haberse completado 2 series en total");
+
+                entrenamientoRepository.delete(entrenamiento);
+                ejercicioRepository.delete(sentadilla);
+        }
+
+        @Test
+        void testResultadosHistoricosConEjercicioEntrenamientoNullFuncionanSinError() {
+
+                Usuario jugador = obtenerJugadorDePrueba();
+
+                Ejercicio ejercicio = crearEjercicioPrueba();
+
+                ResultadoSerie historico = new ResultadoSerie(
+                                ejercicio,
+                                1,
+                                LocalDate.now().minusDays(30),
+                                1,
+                                1,
+                                80.0,
+                                10,
+                                0,
+                                100.0);
+
+                historico.setJugador(jugador);
+
+                assertNull(
+                                historico.getEjercicioEntrenamiento());
+
+                historico = resultadoSerieRepository.save(historico);
+
+                assertNotNull(historico.getId());
+
+                List<ResultadoSerie> resultados = resultadoSerieService.obtenerPorEjercicio(
+                                jugador,
+                                ejercicio.getId());
+
+                assertFalse(resultados.isEmpty());
+
+                double volumen = resultadoSerieService.calcularVolumen(
+                                resultados);
+
+                assertTrue(volumen > 0);
+
+                double pesoMaximo = resultadoSerieService.calcularPesoMaximo(
+                                resultados);
+
+                assertTrue(pesoMaximo >= 80.0);
+
+                int cantidadSeries = resultadoSerieService.obtenerCantidadSeries(
+                                jugador,
+                                ejercicio.getId());
+
+                assertTrue(cantidadSeries > 0);
+
+                resultadoSerieRepository.delete(historico);
+                ejercicioRepository.delete(ejercicio);
+        }
+
+        // Ejercicio aislado para tests
+        private Ejercicio crearEjercicioPrueba() {
+
+                Ejercicio ejercicio = new Ejercicio(
+                                "Ejercicio Test",
+                                "P");
+
+                return ejercicioRepository.save(ejercicio);
+        }
+        private Usuario obtenerJugadorDePrueba() {
+                return usuarioRepository.findByEmail("test-jugador@local")
+                                .orElseGet(() -> usuarioRepository.save(
+                                                new Usuario(
+                                                                "Jugador Test",
+                                                                "test-jugador@local",
+                                                                "test",
+                                                                Rol.JUGADOR,
+                                                                true)));
+        }
+
 }

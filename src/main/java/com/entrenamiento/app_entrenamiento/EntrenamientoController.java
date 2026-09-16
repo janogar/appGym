@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import jakarta.servlet.http.HttpSession;
 
 @Controller
 public class EntrenamientoController {
@@ -44,19 +45,36 @@ public class EntrenamientoController {
 
     // Muestra el inicio
     @GetMapping("/")
-    public String inicio(Model model) {
+    public String inicio(Model model, HttpSession session) {
 
         Usuario usuario = usuarioAutenticado();
 
-        List<Entrenamiento> entrenamientos = usuario.getRol()
-                == Rol.JUGADOR
-                ? entrenamientoService.obtenerEntrenamientos(usuario)
-                : entrenamientoService.obtenerEntrenamientos();
+        if (usuario.getRol() == Rol.ENTRENADOR) {
+            Integer jugadorId = (Integer) session.getAttribute("jugadorSeleccionadoId");
+
+            if (jugadorId == null) {
+                return "redirect:/jugadores";
+            }
+
+            Usuario jugador = obtenerJugadorDelEntrenador(jugadorId, usuario);
+            if (jugador == null) {
+                session.removeAttribute("jugadorSeleccionadoId");
+                return "redirect:/jugadores";
+            }
+
+            entrenamientoService.crearEntrenamientosParaJugador(jugador);
+            model.addAttribute("jugadorSeleccionado", jugador);
+            model.addAttribute("nombre", usuario.getNombre());
+            model.addAttribute("rol", usuario.getRol());
+            model.addAttribute("entrenamientos",
+                    entrenamientoService.obtenerEntrenamientos(jugador));
+            return "index";
+        }
 
         model.addAttribute("nombre", usuario.getNombre());
         model.addAttribute("rol", usuario.getRol());
-        model.addAttribute("entrenamientos", entrenamientos);
-
+        model.addAttribute("entrenamientos",
+                entrenamientoService.obtenerEntrenamientos(usuario));
         return "index";
     }
 
@@ -73,10 +91,18 @@ public class EntrenamientoController {
 
         Usuario usuario = usuarioAutenticado();
 
-        List<Entrenamiento> entrenamientos = usuario.getRol()
-                == Rol.JUGADOR
-                ? entrenamientoService.obtenerEntrenamientos(usuario)
-                : entrenamientoService.obtenerEntrenamientos();
+        List<Entrenamiento> entrenamientos;
+
+        if (usuario.getRol() == Rol.JUGADOR) {
+            entrenamientos = entrenamientoService.obtenerEntrenamientos(usuario);
+        } else {
+            Usuario jugador = jugadorSeleccionado(usuario, null);
+            if (jugador == null) {
+                return "redirect:/jugadores";
+            }
+            entrenamientos = entrenamientoService.obtenerEntrenamientos(jugador);
+            model.addAttribute("jugadorSeleccionado", jugador);
+        }
 
         Entrenamiento entrenamientoSeleccionado = null;
 
@@ -94,14 +120,16 @@ public class EntrenamientoController {
         }
 
         model.addAttribute("nombre", usuario.getNombre());
+        model.addAttribute("rol", usuario.getRol());
         model.addAttribute(
                 "entrenamiento",
                 entrenamientoSeleccionado);
-        model.addAttribute(
-                "jugador",
-                usuario.getRol() == Rol.JUGADOR
-                        ? entrenamientoService.crearJugador(usuario)
-                        : entrenamientoService.crearJugador());
+        if (usuario.getRol() == Rol.JUGADOR) {
+            model.addAttribute("jugador", entrenamientoService.crearJugador(usuario));
+        } else {
+            Usuario jugadorSeleccionado = jugadorSeleccionado(usuario, null);
+            model.addAttribute("jugador", entrenamientoService.crearJugador(jugadorSeleccionado));
+        }
         model.addAttribute(
                 "seriesCompletadas",
                 usuario.getRol() == Rol.JUGADOR
@@ -129,10 +157,16 @@ public class EntrenamientoController {
 
         Usuario usuario = usuarioAutenticado();
 
-        for (Entrenamiento entrenamiento : usuario.getRol()
-                == Rol.JUGADOR
-                ? entrenamientoService.obtenerEntrenamientos(usuario)
-                : entrenamientoService.obtenerEntrenamientos()) {
+        List<Entrenamiento> entrenamientosResumen;
+        if (usuario.getRol() == Rol.JUGADOR) {
+            entrenamientosResumen = entrenamientoService.obtenerEntrenamientos(usuario);
+        } else {
+            Usuario jugador = jugadorSeleccionado(usuario, null);
+            if (jugador == null) return "redirect:/jugadores";
+            entrenamientosResumen = entrenamientoService.obtenerEntrenamientos(jugador);
+        }
+
+        for (Entrenamiento entrenamiento : entrenamientosResumen) {
 
             if (entrenamiento.getDia() == dia) {
                 entrenamientoSeleccionado = entrenamiento;
@@ -146,27 +180,29 @@ public class EntrenamientoController {
 
         java.time.LocalDate fecha = java.time.LocalDate.now();
 
-        long seriesCompletadas = usuario.getRol()
-                == Rol.JUGADOR
-                ? entrenamientoService.obtenerSeriesCompletadasHoy(
-                        usuario,
-                        entrenamientoSeleccionado)
-                : entrenamientoService.obtenerSeriesCompletadasHoy(
-                        entrenamientoSeleccionado);
+        long seriesCompletadas;
+        if (usuario.getRol() == Rol.JUGADOR) {
+            seriesCompletadas = entrenamientoService.obtenerSeriesCompletadasHoy(
+                    usuario, entrenamientoSeleccionado);
+        } else {
+            Usuario jugador = jugadorSeleccionado(usuario, null);
+            seriesCompletadas = entrenamientoService.obtenerSeriesCompletadasHoy(
+                    jugador, entrenamientoSeleccionado);
+        }
 
         int seriesTotales =
                 entrenamientoService.obtenerTotalSeries(
                         entrenamientoSeleccionado);
 
-        List<ResultadoSerie> resultados = usuario.getRol()
-                == Rol.JUGADOR
-                ? resultadoSerieService.obtenerPorDiaYFecha(
-                        usuario,
-                        dia,
-                        fecha)
-                : resultadoSerieService.obtenerPorDiaYFecha(
-                        dia,
-                        fecha);
+        List<ResultadoSerie> resultados;
+        if (usuario.getRol() == Rol.JUGADOR) {
+            resultados = resultadoSerieService.obtenerPorDiaYFecha(
+                    usuario, dia, fecha);
+        } else {
+            Usuario jugador = jugadorSeleccionado(usuario, null);
+            resultados = resultadoSerieService.obtenerPorDiaYFecha(
+                    jugador, dia, fecha);
+        }
 
         double porcentajeCompletado = seriesTotales == 0
                 ? 0
@@ -224,9 +260,14 @@ public class EntrenamientoController {
             @PathVariable int dia,
             Model model) {
 
-        List<Ejercicio> ejercicios =
-                entrenamientoService.obtenerEjercicios();
+        Usuario usuario = usuarioAutenticado();
 
+        if (usuario.getRol() == Rol.ENTRENADOR
+                && jugadorSeleccionado(usuario, null) == null) {
+            return "redirect:/jugadores";
+        }
+
+        List<Ejercicio> ejercicios = entrenamientoService.obtenerEjercicios();
         model.addAttribute("ejercicios", ejercicios);
         model.addAttribute("dia", dia);
 
@@ -240,9 +281,19 @@ public class EntrenamientoController {
             @PathVariable int dia,
             @RequestParam int ejercicioId) {
 
-        entrenamientoService.agregarEjercicioAlDia(
-                dia,
-                ejercicioId);
+        Usuario usuario = usuarioAutenticado();
+
+        if (usuario.getRol() == Rol.ENTRENADOR) {
+            Usuario jugador = jugadorSeleccionado(usuario, null);
+            if (jugador == null) {
+                return "redirect:/jugadores";
+            }
+            entrenamientoService.agregarEjercicioAlDia(
+                    jugador, dia, ejercicioId);
+        } else {
+            entrenamientoService.agregarEjercicioAlDia(
+                    dia, ejercicioId);
+        }
 
         return "redirect:/dia/" + dia;
     }
@@ -265,7 +316,13 @@ public class EntrenamientoController {
                     serie);
         }
 
+        Usuario jugador = jugadorSeleccionado(usuario, null);
+        if (jugador == null) {
+            return false;
+        }
+
         return entrenamientoService.serieCompletadaHoy(
+                jugador,
                 ejercicioEntrenamientoId,
                 dia,
                 bloque,
@@ -279,9 +336,18 @@ public class EntrenamientoController {
             @PathVariable int dia,
             @PathVariable int indice) {
 
-        entrenamientoService.eliminarEjercicioDelDia(
-                dia,
-                indice);
+        Usuario usuario = usuarioAutenticado();
+
+        if (usuario.getRol() == Rol.ENTRENADOR) {
+            Usuario jugador = jugadorSeleccionado(usuario, null);
+            if (jugador == null) {
+                return "redirect:/jugadores";
+            }
+            entrenamientoService.eliminarEjercicioDelDia(
+                    jugador, dia, indice);
+        } else {
+            entrenamientoService.eliminarEjercicioDelDia(dia, indice);
+        }
 
         return "redirect:/dia/" + dia;
     }
@@ -292,9 +358,14 @@ public class EntrenamientoController {
                         @PathVariable int dia,
                         @PathVariable int indice) {
 
-                entrenamientoService.moverEjercicioArriba(
-                                dia,
-                                indice);
+                Usuario usuario = usuarioAutenticado();
+                if (usuario.getRol() == Rol.ENTRENADOR) {
+                        Usuario jugador = jugadorSeleccionado(usuario, null);
+                        if (jugador == null) return "redirect:/jugadores";
+                        entrenamientoService.moverEjercicioArriba(jugador, dia, indice);
+                } else {
+                        entrenamientoService.moverEjercicioArriba(dia, indice);
+                }
 
                 return "redirect:/dia/" + dia;
         }
@@ -305,9 +376,14 @@ public class EntrenamientoController {
                         @PathVariable int dia,
                         @PathVariable int indice) {
 
-                entrenamientoService.moverEjercicioAbajo(
-                                dia,
-                                indice);
+                Usuario usuario = usuarioAutenticado();
+                if (usuario.getRol() == Rol.ENTRENADOR) {
+                        Usuario jugador = jugadorSeleccionado(usuario, null);
+                        if (jugador == null) return "redirect:/jugadores";
+                        entrenamientoService.moverEjercicioAbajo(jugador, dia, indice);
+                } else {
+                        entrenamientoService.moverEjercicioAbajo(dia, indice);
+                }
 
                 return "redirect:/dia/" + dia;
         }
@@ -318,40 +394,36 @@ public class EntrenamientoController {
     // ==========================================
 
     // Abre configuración
-    @GetMapping("/dia/{dia}/ejercicio/{indice}/configurar")
+    @GetMapping("/dia/{dia}/ejercicio/{ejercicioEntrenamientoId}/configurar")
     public String configurarEjercicio(
             @PathVariable int dia,
-            @PathVariable int indice,
+            @PathVariable int ejercicioEntrenamientoId,
             Model model) {
 
-        Entrenamiento entrenamiento = null;
+        Usuario usuario = usuarioAutenticado();
+        Entrenamiento entrenamiento;
 
-        for (Entrenamiento e :
-                entrenamientoService.obtenerEntrenamientos()) {
-
-            if (e.getDia() == dia) {
-
-                entrenamiento = e;
-                break;
-            }
+        if (usuario.getRol() == Rol.ENTRENADOR) {
+            Usuario jugador = jugadorSeleccionado(usuario, null);
+            if (jugador == null) return "redirect:/jugadores";
+            entrenamiento = entrenamientoService.obtenerEntrenamiento(jugador, dia);
+        } else {
+            entrenamiento = entrenamientoService.obtenerEntrenamiento(usuario, dia);
         }
 
-        if (entrenamiento == null
-                || indice < 0
-                || indice >= entrenamiento
-                        .getEjercicios()
-                        .size()) {
-
+        if (entrenamiento == null) {
             return "redirect:/dia/" + dia;
         }
 
         EjercicioEntrenamiento ejercicio =
-                entrenamiento
-                        .getEjercicios()
-                        .get(indice);
+                entrenamiento.obtenerEjercicio(ejercicioEntrenamientoId);
+
+        if (ejercicio == null) {
+            return "redirect:/dia/" + dia;
+        }
 
         model.addAttribute("dia", dia);
-        model.addAttribute("indice", indice);
+        model.addAttribute("ejercicioEntrenamientoId", ejercicioEntrenamientoId);
         model.addAttribute("ejercicio", ejercicio);
 
         return "configurar-ejercicio";
@@ -359,10 +431,10 @@ public class EntrenamientoController {
 
 
     // Guarda configuración
-    @PostMapping("/dia/{dia}/ejercicio/{indice}/configurar")
+    @PostMapping("/dia/{dia}/ejercicio/{ejercicioEntrenamientoId}/configurar")
     public String guardarConfiguracion(
             @PathVariable int dia,
-            @PathVariable int indice,
+            @PathVariable int ejercicioEntrenamientoId,
             @RequestParam Map<String, String> parametros,
             @RequestParam(
                     required = false,
@@ -439,14 +511,19 @@ public class EntrenamientoController {
         }
 
 
-        entrenamientoService.configurarEjercicio(
-                dia,
-                indice,
-                observacion,
-                porcentajes,
-                repeticiones,
-                repeticionesParte2,
-                combinadas);
+        Usuario usuario = usuarioAutenticado();
+
+        if (usuario.getRol() == Rol.ENTRENADOR) {
+            Usuario jugador = jugadorSeleccionado(usuario, null);
+            if (jugador == null) return "redirect:/jugadores";
+            entrenamientoService.configurarEjercicio(
+                    jugador, dia, ejercicioEntrenamientoId, observacion, porcentajes,
+                    repeticiones, repeticionesParte2, combinadas);
+        } else {
+            entrenamientoService.configurarEjercicio(
+                    dia, ejercicioEntrenamientoId, observacion, porcentajes,
+                    repeticiones, repeticionesParte2, combinadas);
+        }
 
         return "redirect:/dia/" + dia;
     }
@@ -477,6 +554,7 @@ public class EntrenamientoController {
 
         model.addAttribute("ejercicio", ejercicio);
         model.addAttribute("rm", rm);
+        model.addAttribute("rol", usuario.getRol());
 
         return "rm";
     }
@@ -540,8 +618,18 @@ public class EntrenamientoController {
             @PathVariable int dia,
             Model model) {
 
-        for (Entrenamiento entrenamiento :
-                entrenamientoService.obtenerEntrenamientos()) {
+        Usuario usuario = usuarioAutenticado();
+        List<Entrenamiento> entrenamientos;
+
+        if (usuario.getRol() == Rol.ENTRENADOR) {
+            Usuario jugador = jugadorSeleccionado(usuario, null);
+            if (jugador == null) return "redirect:/jugadores";
+            entrenamientos = entrenamientoService.obtenerEntrenamientos(jugador);
+        } else {
+            entrenamientos = entrenamientoService.obtenerEntrenamientos(usuario);
+        }
+
+        for (Entrenamiento entrenamiento : entrenamientos) {
 
             if (entrenamiento.getDia() == dia) {
 
@@ -563,9 +651,15 @@ public class EntrenamientoController {
             @PathVariable int dia,
             @RequestParam String nombre) {
 
-        entrenamientoService.cambiarNombreDia(
-                dia,
-                nombre);
+        Usuario usuario = usuarioAutenticado();
+
+        if (usuario.getRol() == Rol.ENTRENADOR) {
+            Usuario jugador = jugadorSeleccionado(usuario, null);
+            if (jugador == null) return "redirect:/jugadores";
+            entrenamientoService.cambiarNombreDia(jugador, dia, nombre);
+        } else {
+            entrenamientoService.cambiarNombreDia(dia, nombre);
+        }
 
         return "redirect:/dia/" + dia;
     }
@@ -689,6 +783,33 @@ public class EntrenamientoController {
     // ==========================================
     // CONVERSIONES
     // ==========================================
+
+    private Usuario obtenerJugadorDelEntrenador(int jugadorId, Usuario entrenador) {
+        return usuarioRepository
+                .findByIdAndRolAndEntrenadorId(
+                        jugadorId, Rol.JUGADOR, entrenador.getId())
+                .orElse(null);
+    }
+
+    private Usuario jugadorSeleccionado(Usuario entrenador, Integer ignorado) {
+        jakarta.servlet.http.HttpSession session =
+                ((org.springframework.web.context.request.ServletRequestAttributes)
+                        org.springframework.web.context.request.RequestContextHolder
+                                .currentRequestAttributes())
+                        .getRequest()
+                        .getSession(false);
+
+        if (session == null) {
+            return null;
+        }
+
+        Object valor = session.getAttribute("jugadorSeleccionadoId");
+        if (!(valor instanceof Integer jugadorId)) {
+            return null;
+        }
+
+        return obtenerJugadorDelEntrenador(jugadorId, entrenador);
+    }
 
     private Usuario usuarioAutenticado() {
 

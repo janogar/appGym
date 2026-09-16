@@ -38,12 +38,8 @@ public class DatosUsuariosIniciales implements CommandLineRunner {
         Usuario entrenador = obtenerOcrearEntrenador();
         Usuario jugador = obtenerOcrearJugador(entrenador);
 
-        actualizarPasswordInicial(
-            entrenador,
-            "entrenador123");
-        actualizarPasswordInicial(
-            jugador,
-            "jugador123");
+        actualizarPasswordInicial(entrenador, "entrenador123");
+        actualizarPasswordInicial(jugador, "jugador123");
 
         asociarEntrenamientos(jugador);
         asociarRMs(jugador);
@@ -52,32 +48,45 @@ public class DatosUsuariosIniciales implements CommandLineRunner {
 
     private Usuario obtenerOcrearEntrenador() {
 
-        return usuarioRepository
+        Usuario entrenador = usuarioRepository
                 .findByEmail("entrenador@local")
-                .orElseGet(() -> usuarioRepository.save(
-                        new Usuario(
-                                "Entrenador Principal",
-                                "entrenador@local",
-                                "NO_LOGIN_CONFIGURADO",
-                                Rol.ENTRENADOR,
-                                true)));
+                .orElse(null);
+
+        if (entrenador == null) {
+            entrenador = new Usuario(
+                    "Entrenador Principal",
+                    "entrenador@local",
+                    "NO_LOGIN_CONFIGURADO",
+                    Rol.ENTRENADOR,
+                    true);
+
+            entrenador = usuarioRepository.save(entrenador);
+        }
+
+        return entrenador;
     }
 
     private Usuario obtenerOcrearJugador(Usuario entrenador) {
 
         Usuario jugador = usuarioRepository
                 .findByEmail("jugador@local")
-                .orElseGet(() -> usuarioRepository.save(
-                        new Usuario(
-                                "Jugador Principal",
-                                "jugador@local",
-                                "NO_LOGIN_CONFIGURADO",
-                                Rol.JUGADOR,
-                                true)));
+                .orElse(null);
+
+        if (jugador == null) {
+            jugador = new Usuario(
+                    "Jugador Principal",
+                    "jugador@local",
+                    "NO_LOGIN_CONFIGURADO",
+                    Rol.JUGADOR,
+                    true);
+
+            jugador.setEntrenador(entrenador);
+
+            return usuarioRepository.save(jugador);
+        }
 
         if (jugador.getEntrenador() == null) {
             jugador.setEntrenador(entrenador);
-            jugador = usuarioRepository.save(jugador);
         }
 
         return jugador;
@@ -92,23 +101,24 @@ public class DatosUsuariosIniciales implements CommandLineRunner {
 
             usuario.setPasswordHash(
                     passwordEncoder.encode(password));
-
-            usuarioRepository.save(usuario);
         }
     }
 
     private void asociarEntrenamientos(Usuario jugador) {
 
-        List<Entrenamiento> entrenamientos =
-                entrenamientoRepository.findAll();
+        List<Entrenamiento> entrenamientos = entrenamientoRepository.findAll();
 
         for (Entrenamiento entrenamiento : entrenamientos) {
+
+            if (entrenamiento == null) {
+                continue;
+            }
+
             if (entrenamiento.getJugador() == null) {
                 entrenamiento.setJugador(jugador);
+                entrenamientoRepository.save(entrenamiento);
             }
         }
-
-        entrenamientoRepository.saveAll(entrenamientos);
     }
 
     private void asociarRMs(Usuario jugador) {
@@ -116,12 +126,16 @@ public class DatosUsuariosIniciales implements CommandLineRunner {
         List<RegistroRM> registros = registroRMRepository.findAll();
 
         for (RegistroRM registro : registros) {
+
+            if (registro == null) {
+                continue;
+            }
+
             if (registro.getJugador() == null) {
                 registro.setJugador(jugador);
+                registroRMRepository.save(registro);
             }
         }
-
-        registroRMRepository.saveAll(registros);
     }
 
     private void asociarResultados(Usuario jugador) {
@@ -129,11 +143,15 @@ public class DatosUsuariosIniciales implements CommandLineRunner {
         List<ResultadoSerie> resultados = resultadoSerieRepository.findAll();
 
         for (ResultadoSerie resultado : resultados) {
+
+            if (resultado == null) {
+                continue;
+            }
+
             if (resultado.getJugador() == null) {
                 resultado.setJugador(jugador);
+                resultadoSerieRepository.save(resultado);
             }
         }
-
-        resultadoSerieRepository.saveAll(resultados);
     }
 }

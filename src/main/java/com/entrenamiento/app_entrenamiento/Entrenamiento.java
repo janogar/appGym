@@ -76,14 +76,19 @@ public class Entrenamiento {
         ejercicios.add(ejercicio);
     }
 
-    // Elimina un ejercicio del entrenamiento
-    public void eliminarEjercicio(int indice) {
-
-        if (indice < 0 || indice >= ejercicios.size()) {
-            return;
+    public EjercicioEntrenamiento obtenerEjercicio(int ejercicioEntrenamientoId) {
+        for (EjercicioEntrenamiento ejercicio : ejercicios) {
+            if (ejercicio.getId() == ejercicioEntrenamientoId) {
+                return ejercicio;
+            }
         }
+        return null;
+    }
 
-        ejercicios.remove(indice);
+    public boolean eliminarEjercicio(int ejercicioEntrenamientoId) {
+        EjercicioEntrenamiento ejercicio = obtenerEjercicio(
+                ejercicioEntrenamientoId);
+        return ejercicio != null && ejercicios.remove(ejercicio);
     }
 
     // Cambia el nombre

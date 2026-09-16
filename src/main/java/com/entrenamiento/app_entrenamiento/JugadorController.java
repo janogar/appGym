@@ -8,6 +8,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import jakarta.servlet.http.HttpSession;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -19,13 +20,16 @@ public class JugadorController {
 
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
+    private final EntrenamientoService entrenamientoService;
 
     public JugadorController(
             UsuarioRepository usuarioRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            EntrenamientoService entrenamientoService) {
 
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
+        this.entrenamientoService = entrenamientoService;
     }
 
     @GetMapping("/jugadores")
@@ -95,6 +99,7 @@ public class JugadorController {
 
         jugador.setEntrenador(entrenadorAutenticado());
         usuarioRepository.save(jugador);
+        entrenamientoService.crearEntrenamientosParaJugador(jugador);
 
         return "redirect:/jugadores";
     }
@@ -116,6 +121,25 @@ public class JugadorController {
 
         model.addAttribute("jugador", jugador);
         return "jugador";
+    }
+
+    @GetMapping("/jugadores/{id}/entrenamientos")
+    public String seleccionarJugador(
+            @PathVariable int id,
+            HttpSession session) {
+
+        Usuario entrenador = entrenadorAutenticado();
+
+        Usuario jugador = usuarioRepository
+                .findByIdAndRolAndEntrenadorId(
+                        id, Rol.JUGADOR, entrenador.getId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.FORBIDDEN));
+
+        entrenamientoService.crearEntrenamientosParaJugador(jugador);
+        session.setAttribute("jugadorSeleccionadoId", jugador.getId());
+
+        return "redirect:/";
     }
 
     private Usuario entrenadorAutenticado() {
