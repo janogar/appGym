@@ -170,11 +170,13 @@
         </a>
 
         <a class="boton boton-secundario"
+           th:if="${rol.name() == 'ENTRENADOR'}"
            th:href="@{/dia/{dia}/editar(dia=${entrenamiento.dia})}">
             Editar día
         </a>
 
         <a class="boton boton-secundario"
+           th:if="${rol.name() == 'ENTRENADOR'}"
            th:href="@{/dia/{dia}/ejercicios(dia=${entrenamiento.dia})}">
             Agregar ejercicios
         </a>

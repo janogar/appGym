@@ -546,15 +546,23 @@ public class EntrenamientoController {
             return "redirect:/ejercicios";
         }
 
-        Usuario usuario = usuarioAutenticado();
+        Usuario entrenador = usuarioAutenticado();
 
-        double rm = usuario.getRol() == Rol.JUGADOR
-                ? entrenamientoService.obtenerRM(usuario, id)
-                : entrenamientoService.obtenerRM(id);
+        if (entrenador.getRol() != Rol.ENTRENADOR) {
+            return "redirect:/";
+        }
+
+        Usuario jugador = jugadorSeleccionado(entrenador, null);
+        if (jugador == null) {
+            return "redirect:/jugadores";
+        }
+
+        double rm = entrenamientoService.obtenerRM(jugador, id);
 
         model.addAttribute("ejercicio", ejercicio);
         model.addAttribute("rm", rm);
-        model.addAttribute("rol", usuario.getRol());
+        model.addAttribute("jugador", jugador);
+        model.addAttribute("rol", entrenador.getRol());
 
         return "rm";
     }
@@ -566,8 +574,18 @@ public class EntrenamientoController {
             @PathVariable int id,
             @RequestParam double peso) {
 
+        Usuario entrenador = usuarioAutenticado();
+        if (entrenador.getRol() != Rol.ENTRENADOR) {
+            return "redirect:/";
+        }
+
+        Usuario jugador = jugadorSeleccionado(entrenador, null);
+        if (jugador == null) {
+            return "redirect:/jugadores";
+        }
+
         entrenamientoService.guardarRM(
-                usuarioAutenticado(),
+                jugador,
                 id,
                 peso);
 

@@ -41,11 +41,11 @@ public class SecurityConfig {
                                 "/dia/*/ejercicio/*/subir",
                                 "/dia/*/ejercicio/*/bajar",
                                 "/dia/*/editar",
+                                "/ejercicios/**",
                                 "/ejercicios/nuevo")
                         .hasRole("ENTRENADOR")
                         .requestMatchers(
                                 HttpMethod.POST,
-                                "/ejercicios/*/rm",
                                 "/dia/*/ejercicio/*/bloque/*/serie/*/resultado")
                         .hasRole("JUGADOR")
                         .anyRequest()

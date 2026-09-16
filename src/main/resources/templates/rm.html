@@ -7,17 +7,19 @@
 </head>
 <body>
 
-<h1>RM</h1>
+<h1>CONFIGURAR RM</h1>
+
+<p>Jugador: <strong th:text="${jugador.nombre}"></strong></p>
 
 <h2 th:text="${ejercicio.nombre}"></h2>
 
-<form th:if="${rol.name() == 'JUGADOR'}" th:action="@{/ejercicios/{id}/rm(id=${ejercicio.id})}" method="post">
+<form th:if="${rol.name() == 'ENTRENADOR'}" th:action="@{/ejercicios/{id}/rm(id=${ejercicio.id})}" method="post">
 
     <input type="hidden"
            th:name="${_csrf.parameterName}"
            th:value="${_csrf.token}">
 
-    <label>Nuevo RM (kg)</label>
+    <label>Nuevo RM del jugador (kg)</label>
     <input type="number"
            name="peso"
            step="0.5"
