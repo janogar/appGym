@@ -28,6 +28,8 @@ public class BloqueCarga {
     // Indica si usa reps combinadas
     private boolean repeticionesCombinadas;
 
+    private boolean usaSegundos;
+
     // Repeticiones de cada serie
     @ElementCollection
     @CollectionTable(name = "bloque_repeticiones")
@@ -40,12 +42,19 @@ public class BloqueCarga {
     @Column(name = "repeticion")
     private List<Integer> repeticionesParte2;
 
+    @ElementCollection
+    @CollectionTable(name = "bloque_segundos")
+    @Column(name = "segundos")
+    private List<Integer> segundos;
+
     // Constructor requerido por JPA
     public BloqueCarga() {
 
         this.repeticiones = new ArrayList<>();
 
         this.repeticionesParte2 = new ArrayList<>();
+
+        this.segundos = new ArrayList<>();
     }
 
     // Constructor para crear un bloque
@@ -61,7 +70,11 @@ public class BloqueCarga {
 
         this.repeticionesParte2 = new ArrayList<>();
 
+        this.segundos = new ArrayList<>();
+
         this.repeticionesCombinadas = false;
+
+        this.usaSegundos = false;
     }
 
     public int getId() {
@@ -88,6 +101,25 @@ public class BloqueCarga {
 
     public List<Integer> getRepeticionesParte2() {
         return repeticionesParte2;
+    }
+
+    public boolean isUsaSegundos() {
+        return usaSegundos;
+    }
+
+    public void setUsaSegundos(boolean usaSegundos) {
+        this.usaSegundos = usaSegundos;
+    }
+
+    public List<Integer> getSegundos() {
+        return segundos;
+    }
+
+    public void agregarSegundos(int valor) {
+        if (segundos.size() >= 5) {
+            return;
+        }
+        segundos.add(valor);
     }
 
     public boolean isRepeticionesCombinadas() {
@@ -131,6 +163,8 @@ public class BloqueCarga {
         repeticiones.clear();
 
         repeticionesParte2.clear();
+
+        segundos.clear();
     }
 
     // Calcula peso según RM

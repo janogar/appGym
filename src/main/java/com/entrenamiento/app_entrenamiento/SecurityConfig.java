@@ -30,9 +30,10 @@ public class SecurityConfig {
                                 "/js/**",
                                 "/images/**")
                         .permitAll()
-                        .requestMatchers(
-                                "/jugadores/**")
+                        .requestMatchers("/jugadores/**")
                         .hasRole("ENTRENADOR")
+                        .requestMatchers("/perfil", "/perfil/**")
+                        .hasRole("JUGADOR")
                         .requestMatchers(
                                 "/dia/*/ejercicios",
                                 "/dia/*/ejercicios/agregar",
@@ -41,13 +42,14 @@ public class SecurityConfig {
                                 "/dia/*/ejercicio/*/subir",
                                 "/dia/*/ejercicio/*/bajar",
                                 "/dia/*/editar",
-                                "/ejercicios/**",
                                 "/ejercicios/nuevo")
                         .hasRole("ENTRENADOR")
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/dia/*/ejercicio/*/bloque/*/serie/*/resultado")
                         .hasRole("JUGADOR")
+                        .requestMatchers(HttpMethod.POST, "/ejercicios/*/rm")
+                        .hasRole("ENTRENADOR")
                         .anyRequest()
                         .authenticated())
                 .formLogin(login -> login

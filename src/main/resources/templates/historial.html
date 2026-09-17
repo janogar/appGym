@@ -44,7 +44,11 @@
             <strong th:text="${resultado.peso}"></strong> kg
         </p>
 
-        <p>
+        <p th:if="${resultado.segundos > 0}">
+            Tiempo: <span th:text="${resultado.segundos}"></span> segundos
+        </p>
+
+        <p th:if="${resultado.segundos == 0}">
             Repeticiones:
             <span th:text="${resultado.repeticiones}"></span>
 
@@ -52,6 +56,10 @@
                 +
                 <span th:text="${resultado.repeticionesParte2}"></span>
             </span>
+        </p>
+
+        <p th:if="${resultado.alturaSaltoCm != null}">
+            Salto: <strong th:text="${resultado.alturaSaltoCm}"></strong> cm
         </p>
 
         <hr>

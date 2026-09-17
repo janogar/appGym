@@ -24,8 +24,10 @@
             <span th:text="${ejercicio.tipo}"></span>
         </p>
 
-        <a th:href="@{/ejercicios/{id}/rm(id=${ejercicio.id})}">
-            💪 CONFIGURAR RM DEL JUGADOR
+        <a th:href="@{/ejercicios/{id}/rm(
+        id=${ejercicio.id}
+    )}">
+            💪 CONFIGURAR RM
         </a>
 
         <br>

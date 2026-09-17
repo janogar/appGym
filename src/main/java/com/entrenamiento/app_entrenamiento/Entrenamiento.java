@@ -10,6 +10,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.FetchType;
 
 @Entity
@@ -27,6 +28,7 @@ public class Entrenamiento {
     private Usuario jugador;
 
     @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    @OrderColumn(name = "orden")
     private List<EjercicioEntrenamiento> ejercicios;
 
     public Entrenamiento() {

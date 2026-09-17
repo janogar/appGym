@@ -33,6 +33,8 @@ public class ResultadoSerie {
     private double peso;
     private int repeticiones;
     private int repeticionesParte2;
+    private int segundos;
+    private Double alturaSaltoCm;
     private double rm;
 
     // Constructor JPA
@@ -59,6 +61,8 @@ public class ResultadoSerie {
         this.peso = peso;
         this.repeticiones = repeticiones;
         this.repeticionesParte2 = repeticionesParte2;
+        this.segundos = 0;
+        this.alturaSaltoCm = null;
         this.rm = rm;
     }
 
@@ -84,6 +88,8 @@ public class ResultadoSerie {
         this.peso = peso;
         this.repeticiones = repeticiones;
         this.repeticionesParte2 = repeticionesParte2;
+        this.segundos = 0;
+        this.alturaSaltoCm = null;
         this.rm = rm;
     }
 
@@ -137,6 +143,22 @@ public class ResultadoSerie {
 
     public int getRepeticionesParte2() {
         return repeticionesParte2;
+    }
+
+    public int getSegundos() {
+        return segundos;
+    }
+
+    public void setSegundos(int segundos) {
+        this.segundos = segundos;
+    }
+
+    public Double getAlturaSaltoCm() {
+        return alturaSaltoCm;
+    }
+
+    public void setAlturaSaltoCm(Double alturaSaltoCm) {
+        this.alturaSaltoCm = alturaSaltoCm;
     }
 
     public double getRm() {

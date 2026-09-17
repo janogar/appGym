@@ -220,4 +220,14 @@ public double obtenerVolumenTotal(
 
     return volumen;
 }
+    public java.util.List<RegistroRM> obtenerUltimosRMs(Usuario jugador) {
+        java.util.LinkedHashMap<Integer, RegistroRM> ultimos = new java.util.LinkedHashMap<>();
+        for (RegistroRM registro : registroRMRepository.findByJugadorIdOrderByFechaDescIdDesc(jugador.getId())) {
+            if (!ultimos.containsKey(registro.getEjercicio().getId())) {
+                ultimos.put(registro.getEjercicio().getId(), registro);
+            }
+        }
+        return new java.util.ArrayList<>(ultimos.values());
+    }
+
 }

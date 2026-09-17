@@ -121,6 +121,10 @@
         📊 VER HISTORIAL
     </a>
 
+    <a class="enlace-historial" th:if="${rol.name() == 'JUGADOR'}" href="/perfil">
+        👤 MI PERFIL Y RM
+    </a>
+
     <a class="enlace-historial"
        th:if="${rol.name() == 'ENTRENADOR'}"
        href="/jugadores">
@@ -170,13 +174,11 @@
         </a>
 
         <a class="boton boton-secundario"
-           th:if="${rol.name() == 'ENTRENADOR'}"
            th:href="@{/dia/{dia}/editar(dia=${entrenamiento.dia})}">
             Editar día
         </a>
 
         <a class="boton boton-secundario"
-           th:if="${rol.name() == 'ENTRENADOR'}"
            th:href="@{/dia/{dia}/ejercicios(dia=${entrenamiento.dia})}">
             Agregar ejercicios
         </a>
