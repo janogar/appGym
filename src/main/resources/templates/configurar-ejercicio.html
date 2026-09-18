@@ -10,6 +10,8 @@
 </style>
 </head>
 <body>
+
+<div th:replace="~{fragments/menu :: menu}"></div>
 <h1>CONFIGURAR EJERCICIO</h1>
 <h2 th:text="${ejercicio.ejercicio.nombre}"></h2>
 <p>Tipo: <strong th:text="${ejercicio.ejercicio.tipo}"></strong></p>

@@ -80,6 +80,8 @@
 
 <body>
 
+<div th:replace="~{fragments/menu :: menu}"></div>
+
     <h1>AGREGAR JUGADOR</h1>
 
     <p class="error" th:if="${error}" th:text="${error}"></p>

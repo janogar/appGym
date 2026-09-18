@@ -8,7 +8,6 @@
     <title>Perfil del jugador</title>
 
     <style>
-
         * {
             box-sizing: border-box;
         }
@@ -62,12 +61,13 @@
             border: 0;
             font-size: 16px;
         }
-
     </style>
 
 </head>
 
 <body>
+
+    <div th:replace="~{fragments/menu :: menu}"></div>
 
     <h1>PERFIL DEL JUGADOR</h1>
 
@@ -85,15 +85,16 @@
     </section>
 
     <section class="acciones">
-        <a class="boton" href="/">ENTRENAMIENTOS</a>
         <a class="boton" th:href="@{/jugadores/{id}/entrenamientos(id=${jugador.id})}">
-            EDITAR ENTRENAMIENTOS
+            ENTRENAMIENTOS
         </a>
         <a class="boton" href="/ejercicios">RM</a>
         <a class="boton" href="/historial">HISTORIAL</a>
-        <button class="boton secundario" type="button" disabled>
+        <a class="boton" th:href="@{/jugadores/{id}/estadisticas(id=${jugador.id})}">
+
             ESTADÍSTICAS
-        </button>
+
+        </a>
     </section>
 
     <a class="boton secundario" href="/jugadores">

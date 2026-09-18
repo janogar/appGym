@@ -10,9 +10,22 @@
 
     <title>Editar día</title>
 
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:0 14px 48px;background:#f3f4f6;color:#1f2937;font-family:Arial,sans-serif}
+.contenido{max-width:650px;margin:0 auto}
+form{display:grid;gap:10px;padding:20px;background:white;border:1px solid #d1d5db;border-radius:14px}
+input{width:100%;min-height:46px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px}
+button,.volver{display:flex;align-items:center;justify-content:center;min-height:46px;padding:10px 14px;border:0;border-radius:8px;background:#1d4ed8;color:white;font-weight:bold;text-decoration:none;cursor:pointer}
+.volver{margin-top:12px;background:#e5e7eb;color:#1f2937}
+</style>
 </head>
 
 <body>
+
+<div th:replace="~{fragments/menu :: menu}"></div>
+
+<div class="contenido">
 
     <h1>EDITAR ENTRENAMIENTO</h1>
 
@@ -59,6 +72,8 @@
     )}">
         ← Volver
     </a>
+
+</div>
 
 </body>
 

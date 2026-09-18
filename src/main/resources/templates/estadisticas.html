@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Estadísticas</title>
+
+    <!-- Librería para el gráfico -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+
+        body {
+            max-width: 650px;
+            margin: 0 auto;
+            padding: 24px 14px 50px;
+
+            background: #f3f4f6;
+            color: #1f2937;
+
+            font-family: Arial, sans-serif;
+        }
+
+
+        h1 {
+            margin-bottom: 5px;
+            font-size: 30px;
+        }
+
+
+        .subtitulo {
+            margin-top: 0;
+            margin-bottom: 22px;
+
+            color: #6b7280;
+        }
+
+
+        /* =========================
+           ESTADISTICAS
+           ========================= */
+
+        .estadisticas {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+
+        .estadistica {
+            min-height: 120px;
+            padding: 16px;
+
+            background: white;
+            border: 1px solid #d1d5db;
+            border-radius: 14px;
+
+            box-shadow:
+                0 2px 6px rgba(15, 23, 42, 0.05);
+        }
+
+
+        .nombre-estadistica {
+            display: block;
+            margin-bottom: 12px;
+
+            color: #64748b;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+
+        .valor {
+            display: block;
+
+            color: #1d4ed8;
+            font-size: 28px;
+            font-weight: bold;
+        }
+
+
+        .unidad {
+            color: #64748b;
+            font-size: 13px;
+        }
+
+
+        /* =========================
+           TARJETAS
+           ========================= */
+
+        .tarjeta {
+            margin-top: 18px;
+            padding: 18px;
+
+            background: white;
+            border: 1px solid #d1d5db;
+            border-radius: 14px;
+
+            box-shadow:
+                0 2px 6px rgba(15, 23, 42, 0.05);
+        }
+
+
+        /* =========================
+           SIN DATOS
+           ========================= */
+
+        .sin-datos {
+            padding: 20px;
+
+            text-align: center;
+            color: #64748b;
+        }
+
+
+        /* =========================
+           GRAFICO
+           ========================= */
+
+        .grafico {
+            margin-top: 18px;
+            padding: 18px;
+
+            background: white;
+            border: 1px solid #d1d5db;
+            border-radius: 14px;
+
+            box-shadow:
+                0 2px 6px rgba(15, 23, 42, 0.05);
+        }
+
+
+        .grafico h2 {
+            margin-top: 0;
+            margin-bottom: 5px;
+        }
+
+
+        .grafico p {
+            margin-top: 0;
+            margin-bottom: 18px;
+
+            color: #64748b;
+            font-size: 14px;
+        }
+
+
+        .contenedor-grafico {
+            position: relative;
+
+            width: 100%;
+            height: 300px;
+        }
+
+
+        /* =========================
+           INFORMACION
+           ========================= */
+
+        .informacion {
+            margin-top: 18px;
+        }
+
+
+        .informacion h2 {
+            margin-top: 0;
+        }
+
+
+        .informacion p {
+            line-height: 1.5;
+            color: #475569;
+        }
+
+
+        /* =========================
+           BOTON VOLVER
+           ========================= */
+
+        .volver {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            min-height: 50px;
+            margin-top: 20px;
+
+            background: #e5e7eb;
+            color: #1f2937;
+
+            border-radius: 9px;
+
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+
+        .volver:hover {
+            background: #d1d5db;
+        }
+
+
+        /* =========================
+           MOVIL
+           ========================= */
+
+        @media (max-width: 500px) {
+
+            .estadisticas {
+                grid-template-columns: 1fr;
+            }
+
+
+            .contenedor-grafico {
+                height: 260px;
+            }
+
+        }
+    </style>
+
+</head>
+
+
+<body>
+
+    <div th:replace="~{fragments/menu :: menu}"></div>
+
+    <!-- =========================
+         TITULO
+         ========================= -->
+
+    <h1>📊 ESTADÍSTICAS</h1>
+
+
+    <p class="subtitulo">
+
+        Jugador:
+        <strong th:text="${jugador.nombre}"></strong>
+
+    </p>
+
+
+    <!-- =========================
+         SIN DATOS
+         ========================= -->
+
+    <div class="tarjeta" th:if="${cantidadSeries == 0}">
+
+        <div class="sin-datos">
+
+            <h2>
+                Sin datos todavía
+            </h2>
+
+            <p>
+                Este jugador todavía no tiene
+                series registradas.
+            </p>
+
+        </div>
+
+    </div>
+
+
+    <!-- =========================
+         ESTADISTICAS
+         ========================= -->
+
+    <div class="estadisticas" th:if="${cantidadSeries > 0}">
+
+
+        <!-- SERIES -->
+
+        <div class="estadistica">
+
+            <span class="nombre-estadistica">
+                SERIES REALIZADAS
+            </span>
+
+            <span class="valor" th:text="${cantidadSeries}">
+            </span>
+
+        </div>
+
+
+        <!-- EJERCICIOS -->
+
+        <div class="estadistica">
+
+            <span class="nombre-estadistica">
+                EJERCICIOS
+            </span>
+
+            <span class="valor" th:text="${cantidadEjercicios}">
+            </span>
+
+        </div>
+
+
+        <!-- VOLUMEN -->
+
+        <div class="estadistica">
+
+            <span class="nombre-estadistica">
+                VOLUMEN TOTAL
+            </span>
+
+            <span class="valor" th:text="${#numbers.formatDecimal(volumenTotal, 0, 1)}">
+            </span>
+
+            <span class="unidad">
+                kg
+            </span>
+
+        </div>
+
+
+        <!-- PESO MAXIMO -->
+
+        <div class="estadistica">
+
+            <span class="nombre-estadistica">
+                PESO MÁXIMO REALIZADO
+            </span>
+
+            <span class="valor" th:text="${#numbers.formatDecimal(pesoMaximo, 0, 1)}">
+            </span>
+
+            <span class="unidad">
+                kg
+            </span>
+
+        </div>
+
+    </div>
+
+
+    <!-- =========================
+         DATOS PARA EL GRAFICO
+         ========================= -->
+
+    <div id="datosGrafico" th:if="${cantidadSeries > 0}">
+
+        <div th:each="resultado : ${resultados}" class="dato-grafico" th:attr="
+                data-fecha=${resultado.fecha},
+                data-peso=${resultado.peso},
+                data-repeticiones=${resultado.repeticiones}">
+        </div>
+
+    </div>
+
+
+    <!-- =========================
+         GRAFICO
+         ========================= -->
+
+    <div class="grafico" th:if="${cantidadSeries > 0}">
+
+        <h2>
+            📈 Evolución del volumen
+        </h2>
+
+        <p>
+            Volumen realizado en cada serie registrada.
+        </p>
+
+
+        <div class="contenedor-grafico">
+
+            <canvas id="graficoVolumen"></canvas>
+
+        </div>
+
+    </div>
+
+
+    <!-- =========================
+         INFORMACION
+         ========================= -->
+
+    <div class="tarjeta informacion">
+
+        <h2>
+            ¿Qué significan?
+        </h2>
+
+
+        <p>
+
+            <strong>Series realizadas:</strong>
+            cantidad total de series registradas.
+
+        </p>
+
+
+        <p>
+
+            <strong>Ejercicios:</strong>
+            cantidad de ejercicios diferentes realizados.
+
+        </p>
+
+
+        <p>
+
+            <strong>Volumen total:</strong>
+            suma del peso utilizado multiplicado
+            por las repeticiones.
+
+        </p>
+
+
+        <p>
+
+            <strong>Peso máximo:</strong>
+            mayor peso registrado en una serie.
+
+        </p>
+
+    </div>
+
+
+    <!-- =========================
+         VOLVER
+         ========================= -->
+
+    <a class="volver" th:href="@{/jugadores/{id}(id=${jugador.id})}">
+
+        ← VOLVER AL PERFIL
+
+    </a>
+
+
+    <!-- =========================
+         JAVASCRIPT DEL GRAFICO
+         ========================= -->
+
+    <script>
+
+        const fechas = [];
+        const volumenes = [];
+
+
+        /*
+         * Buscamos todos los elementos
+         * que contienen los datos de cada serie.
+         */
+
+        const datos =
+            document.querySelectorAll(
+                ".dato-grafico"
+            );
+
+
+        /*
+         * Convertimos los datos de Thymeleaf
+         * en datos que pueda utilizar Chart.js.
+         */
+
+        datos.forEach(dato => {
+
+            const fecha =
+                dato.getAttribute(
+                    "data-fecha"
+                );
+
+
+            const peso =
+                parseFloat(
+                    dato.getAttribute(
+                        "data-peso"
+                    )
+                ) || 0;
+
+
+            const repeticiones =
+                parseFloat(
+                    dato.getAttribute(
+                        "data-repeticiones"
+                    )
+                ) || 0;
+
+
+            /*
+             * Volumen = peso × repeticiones
+             */
+
+            const volumen =
+                peso * repeticiones;
+
+
+            fechas.push(fecha);
+
+            volumenes.push(volumen);
+
+        });
+
+
+        /*
+         * Buscamos el canvas.
+         */
+
+        const canvas =
+            document.getElementById(
+                "graficoVolumen"
+            );
+
+
+        /*
+         * Creamos el gráfico solamente
+         * si existen datos.
+         */
+
+        if (
+            canvas &&
+            volumenes.length > 0
+        ) {
+
+            new Chart(canvas, {
+
+                type: "line",
+
+
+                data: {
+
+                    labels: fechas,
+
+
+                    datasets: [
+
+                        {
+
+                            label: "Volumen",
+
+                            data: volumenes,
+
+                            tension: 0.3,
+
+                            fill: false,
+
+                            pointRadius: 4,
+
+                            pointHoverRadius: 6
+
+                        }
+
+                    ]
+
+                },
+
+
+                options: {
+
+                    responsive: true,
+
+                    maintainAspectRatio: false,
+
+
+                    plugins: {
+
+                        legend: {
+
+                            display: false
+
+                        },
+
+
+                        tooltip: {
+
+                            callbacks: {
+
+                                label: function (context) {
+
+                                    return (
+                                        " " +
+                                        context.parsed.y +
+                                        " kg"
+                                    );
+
+                                }
+
+                            }
+
+                        }
+
+                    },
+
+
+                    scales: {
+
+                        y: {
+
+                            beginAtZero: true,
+
+                            title: {
+
+                                display: true,
+
+                                text: "Volumen (kg)"
+
+                            }
+
+                        },
+
+
+                        x: {
+
+                            title: {
+
+                                display: true,
+
+                                text: "Fecha"
+
+                            }
+
+                        }
+
+                    }
+
+                }
+
+            });
+
+        }
+
+    </script>
+
+
+</body>
+
+</html>

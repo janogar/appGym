@@ -1,38 +1,288 @@
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
+
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Guardar RM</title>
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0">
+
+    <title>Configurar RM</title>
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 24px 14px 50px;
+
+            background: #f3f4f6;
+            color: #1f2937;
+
+            font-family: Arial, sans-serif;
+        }
+
+        h1 {
+            margin-bottom: 6px;
+            font-size: 30px;
+        }
+
+        .subtitulo {
+            margin-top: 0;
+            color: #6b7280;
+        }
+
+        .tarjeta {
+            margin-top: 20px;
+            padding: 20px;
+
+            background: white;
+            border: 1px solid #d1d5db;
+            border-radius: 14px;
+
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+        }
+
+        .ejercicio {
+            margin-bottom: 20px;
+            padding-bottom: 16px;
+
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .ejercicio h2 {
+            margin: 0 0 6px;
+            font-size: 24px;
+        }
+
+        .tipo {
+            margin: 0;
+            color: #6b7280;
+        }
+
+        .rm-actual {
+            margin-bottom: 20px;
+            padding: 14px;
+
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-radius: 10px;
+
+            text-align: center;
+        }
+
+        .rm-actual span {
+            display: block;
+            margin-top: 5px;
+
+            color: #1d4ed8;
+            font-size: 28px;
+            font-weight: bold;
+        }
+
+        .campo {
+            display: grid;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .campo label {
+            font-weight: bold;
+        }
+
+        .campo input {
+            width: 100%;
+            min-height: 52px;
+
+            padding: 12px;
+
+            border: 1px solid #cbd5e1;
+            border-radius: 9px;
+
+            font-size: 18px;
+        }
+
+        .campo input:focus {
+            outline: none;
+            border-color: #1d4ed8;
+            box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+        }
+
+        button {
+            width: 100%;
+            min-height: 52px;
+
+            border: 0;
+            border-radius: 9px;
+
+            background: #1d4ed8;
+            color: white;
+
+            font-size: 16px;
+            font-weight: bold;
+
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #1e40af;
+        }
+
+        .acciones {
+            display: grid;
+            gap: 10px;
+            margin-top: 16px;
+        }
+
+        .boton {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            min-height: 48px;
+
+            border-radius: 9px;
+
+            background: #e5e7eb;
+            color: #1f2937;
+
+            font-weight: bold;
+            text-decoration: none;
+        }
+
+        .nota {
+            margin-top: 16px;
+            padding: 12px;
+
+            background: #f8fafc;
+            border-radius: 8px;
+
+            color: #64748b;
+            font-size: 14px;
+        }
+
+    </style>
+
 </head>
+
 <body>
 
-<h1>RM</h1>
+    <div th:replace="~{fragments/menu :: menu}"></div>
 
-<h2 th:text="${ejercicio.nombre}"></h2>
+    <h1>💪 CONFIGURAR RM</h1>
 
-<form th:if="${rol.name() == 'JUGADOR'}" th:action="@{/ejercicios/{id}/rm(id=${ejercicio.id})}" method="post">
+    <p class="subtitulo">
+        Registrá el peso máximo actual del ejercicio.
+    </p>
 
-    <input type="hidden"
-           th:name="${_csrf.parameterName}"
-           th:value="${_csrf.token}">
 
-    <label>Nuevo RM (kg)</label>
-    <input type="number"
-           name="peso"
-           step="0.5"
-           min="0"
-           required>
+    <section class="tarjeta">
 
-    <button type="submit">
-        GUARDAR RM
-    </button>
+        <div class="ejercicio">
 
-</form>
+            <h2
+                th:text="${ejercicio.nombre}">
+            </h2>
 
-<br>
+            <p class="tipo">
 
-<a href="/ejercicios">← Volver a ejercicios</a>
+                Tipo:
+                <strong
+                    th:text="${ejercicio.tipo}">
+                </strong>
+
+            </p>
+
+        </div>
+
+
+        <div
+            class="rm-actual"
+            th:if="${rm > 0}">
+
+            RM ACTUAL
+
+            <span>
+                <span th:text="${rm}"></span> kg
+            </span>
+
+        </div>
+
+
+        <div
+            class="rm-actual"
+            th:if="${rm == 0}">
+
+            TODAVÍA NO HAY UN RM REGISTRADO
+
+        </div>
+
+
+        <form
+            th:if="${rol.name() == 'ENTRENADOR'}"
+            th:action="@{/ejercicios/{id}/rm(id=${ejercicio.id})}"
+            method="post">
+
+            <input
+                type="hidden"
+                th:name="${_csrf.parameterName}"
+                th:value="${_csrf.token}">
+
+
+            <div class="campo">
+
+                <label for="peso">
+                    Nuevo RM (kg)
+                </label>
+
+                <input
+                    id="peso"
+                    type="number"
+                    name="peso"
+                    step="0.5"
+                    min="0"
+                    placeholder="Ej: 100"
+                    required>
+
+            </div>
+
+
+            <button type="submit">
+                GUARDAR NUEVO RM
+            </button>
+
+        </form>
+
+
+        <div
+            class="nota"
+            th:if="${rol.name() == 'JUGADOR'}">
+
+            Para registrar o actualizar tu RM, utilizá la sección <strong>Perfil</strong>.
+
+        </div>
+
+
+        <div class="acciones">
+
+            <a
+                class="boton"
+                href="/ejercicios">
+
+                ← VOLVER A EJERCICIOS
+
+            </a>
+
+        </div>
+
+    </section>
 
 </body>
+
 </html>

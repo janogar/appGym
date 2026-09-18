@@ -2,71 +2,372 @@
 <html lang="es">
 
 <head>
+
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0">
+
     <title>Historial</title>
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            max-width: 650px;
+            margin: 0 auto;
+            padding: 24px 14px 50px;
+
+            background: #f3f4f6;
+            color: #1f2937;
+
+            font-family: Arial, sans-serif;
+        }
+
+        h1 {
+            margin-bottom: 6px;
+            font-size: 30px;
+        }
+
+        .subtitulo {
+            margin-top: 0;
+            margin-bottom: 22px;
+
+            color: #6b7280;
+        }
+
+        .vacio {
+            padding: 22px;
+
+            background: white;
+            border: 1px solid #d1d5db;
+            border-radius: 14px;
+
+            text-align: center;
+            color: #6b7280;
+        }
+
+        .lista {
+            display: grid;
+            gap: 12px;
+        }
+
+        .resultado {
+            padding: 16px;
+
+            background: white;
+            border: 1px solid #d1d5db;
+            border-radius: 14px;
+
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+        }
+
+        .cabecera-resultado {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+
+            margin-bottom: 14px;
+            padding-bottom: 12px;
+
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .ejercicio {
+            margin: 0;
+            font-size: 19px;
+        }
+
+        .fecha {
+            white-space: nowrap;
+
+            padding: 5px 8px;
+
+            background: #eff6ff;
+            border-radius: 7px;
+
+            color: #1d4ed8;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        .datos {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .dato {
+            padding: 10px;
+
+            background: #f8fafc;
+            border-radius: 8px;
+        }
+
+        .dato-label {
+            display: block;
+            margin-bottom: 4px;
+
+            color: #64748b;
+            font-size: 12px;
+        }
+
+        .dato-valor {
+            font-size: 16px;
+            font-weight: bold;
+        }
+
+        .peso {
+            color: #1d4ed8;
+        }
+
+        .salto {
+            margin-top: 8px;
+            padding: 10px;
+
+            background: #f0fdf4;
+            border-radius: 8px;
+
+            color: #166534;
+            font-weight: bold;
+        }
+
+        .volver {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            min-height: 50px;
+            margin-top: 22px;
+
+            border-radius: 9px;
+
+            background: #e5e7eb;
+            color: #1f2937;
+
+            font-weight: bold;
+            text-decoration: none;
+        }
+
+        @media (max-width: 500px) {
+
+            .cabecera-resultado {
+                display: block;
+            }
+
+            .fecha {
+                display: inline-block;
+                margin-top: 8px;
+            }
+
+            .datos {
+                grid-template-columns: 1fr;
+            }
+
+        }
+
+    </style>
+
 </head>
 
 <body>
 
-    <h1>HISTORIAL</h1>
+    <div th:replace="~{fragments/menu :: menu}"></div>
 
-    <div th:if="${resultados.isEmpty()}">
-        <p>Todavía no hay series realizadas.</p>
-    </div>
+    <h1>📊 HISTORIAL</h1>
 
-    <div th:each="resultado : ${resultados}">
+    <p class="subtitulo">
+        Registro de las series realizadas.
+    </p>
 
-        <h2 th:text="${resultado.ejercicio.nombre}"></h2>
 
-        <p>
-            Fecha:
-            <span th:text="${resultado.fecha}"></span>
-        </p>
+    <div
+        class="vacio"
+        th:if="${resultados.isEmpty()}">
 
-        <p>
-            Día:
-            <span th:text="${resultado.dia}"></span>
-        </p>
+        <strong>Todavía no hay series realizadas.</strong>
 
         <p>
-            Bloque:
-            <span th:text="${resultado.numeroBloque}"></span>
+            Cuando completes un entrenamiento,
+            tus resultados aparecerán acá.
         </p>
-
-        <p>
-            Serie:
-            <span th:text="${resultado.numeroSerie}"></span>
-        </p>
-
-        <p>
-            Peso:
-            <strong th:text="${resultado.peso}"></strong> kg
-        </p>
-
-        <p th:if="${resultado.segundos > 0}">
-            Tiempo: <span th:text="${resultado.segundos}"></span> segundos
-        </p>
-
-        <p th:if="${resultado.segundos == 0}">
-            Repeticiones:
-            <span th:text="${resultado.repeticiones}"></span>
-
-            <span th:if="${resultado.repeticionesParte2 > 0}">
-                +
-                <span th:text="${resultado.repeticionesParte2}"></span>
-            </span>
-        </p>
-
-        <p th:if="${resultado.alturaSaltoCm != null}">
-            Salto: <strong th:text="${resultado.alturaSaltoCm}"></strong> cm
-        </p>
-
-        <hr>
 
     </div>
 
-    <a href="/">← Volver</a>
+
+    <section
+        class="lista"
+        th:if="${!resultados.isEmpty()}">
+
+
+        <article
+            class="resultado"
+            th:each="resultado : ${resultados}">
+
+
+            <div class="cabecera-resultado">
+
+                <h2
+                    class="ejercicio"
+                    th:text="${resultado.ejercicio.nombre}">
+                </h2>
+
+                <span
+                    class="fecha"
+                    th:text="${resultado.fecha}">
+                </span>
+
+            </div>
+
+
+            <div class="datos">
+
+
+                <div class="dato">
+
+                    <span class="dato-label">
+                        DÍA
+                    </span>
+
+                    <span
+                        class="dato-valor"
+                        th:text="${resultado.dia}">
+                    </span>
+
+                </div>
+
+
+                <div class="dato">
+
+                    <span class="dato-label">
+                        BLOQUE
+                    </span>
+
+                    <span
+                        class="dato-valor"
+                        th:text="${resultado.numeroBloque}">
+                    </span>
+
+                </div>
+
+
+                <div class="dato">
+
+                    <span class="dato-label">
+                        SERIE
+                    </span>
+
+                    <span
+                        class="dato-valor"
+                        th:text="${resultado.numeroSerie}">
+                    </span>
+
+                </div>
+
+
+                <div class="dato">
+
+                    <span class="dato-label">
+                        PESO
+                    </span>
+
+                    <span class="dato-valor peso">
+
+                        <span
+                            th:text="${resultado.peso}">
+                        </span>
+
+                        kg
+
+                    </span>
+
+                </div>
+
+
+                <div
+                    class="dato"
+                    th:if="${resultado.segundos > 0}">
+
+                    <span class="dato-label">
+                        TIEMPO
+                    </span>
+
+                    <span class="dato-valor">
+
+                        <span
+                            th:text="${resultado.segundos}">
+                        </span>
+
+                        segundos
+
+                    </span>
+
+                </div>
+
+
+                <div
+                    class="dato"
+                    th:if="${resultado.segundos == 0}">
+
+                    <span class="dato-label">
+                        REPETICIONES
+                    </span>
+
+                    <span class="dato-valor">
+
+                        <span
+                            th:text="${resultado.repeticiones}">
+                        </span>
+
+                        <span
+                            th:if="${resultado.repeticionesParte2 > 0}">
+
+                            +
+                            <span
+                                th:text="${resultado.repeticionesParte2}">
+                            </span>
+
+                        </span>
+
+                    </span>
+
+                </div>
+
+
+            </div>
+
+
+            <div
+                class="salto"
+                th:if="${resultado.alturaSaltoCm != null}">
+
+                🦘 Salto:
+                <span
+                    th:text="${resultado.alturaSaltoCm}">
+                </span>
+                cm
+
+            </div>
+
+
+        </article>
+
+
+    </section>
+
+
+    <a
+        class="volver"
+        href="/">
+
+        ← VOLVER
+
+    </a>
 
 </body>
 

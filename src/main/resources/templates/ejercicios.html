@@ -5,55 +5,380 @@
 
     <meta charset="UTF-8">
 
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
 
-    <title>Ejercicios</title>
+    <title>RM - Ejercicios</title>
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            max-width: 650px;
+            margin: 0 auto;
+            padding: 24px 14px 50px;
+            background: #f3f4f6;
+            color: #1f2937;
+            font-family: Arial, sans-serif;
+        }
+
+        h1 {
+            margin-bottom: 6px;
+            font-size: 30px;
+        }
+
+        .subtitulo {
+            margin-top: 0;
+            margin-bottom: 20px;
+            color: #6b7280;
+        }
+
+        /* BUSCADOR */
+
+        .buscador {
+            position: sticky;
+            top: 10px;
+            z-index: 10;
+
+            margin-bottom: 20px;
+            padding: 14px;
+
+            background: white;
+            border: 1px solid #d1d5db;
+            border-radius: 14px;
+
+            box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+        }
+
+        .buscador label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+
+        .buscador input {
+            width: 100%;
+            min-height: 50px;
+            padding: 12px 14px;
+
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+
+            font-size: 16px;
+            outline: none;
+        }
+
+        .buscador input:focus {
+            border-color: #1d4ed8;
+            box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+        }
+
+        .contador {
+            margin-top: 8px;
+            font-size: 13px;
+            color: #6b7280;
+        }
+
+        /* EJERCICIOS */
+
+        .lista-ejercicios {
+            display: grid;
+            gap: 12px;
+        }
+
+        .ejercicio {
+            padding: 16px;
+
+            background: white;
+            border: 1px solid #d1d5db;
+            border-radius: 14px;
+
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+        }
+
+        .ejercicio.oculto {
+            display: none;
+        }
+
+        .nombre-ejercicio {
+            margin: 0 0 6px;
+            font-size: 19px;
+        }
+
+        .tipo {
+            margin: 0 0 14px;
+            color: #6b7280;
+            font-size: 14px;
+        }
+
+        .acciones {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .boton {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            min-height: 46px;
+            padding: 10px;
+
+            border-radius: 8px;
+
+            color: white;
+            font-weight: bold;
+            text-decoration: none;
+            text-align: center;
+        }
+
+        .boton-rm {
+            background: #1d4ed8;
+        }
+
+        .boton-historial {
+            background: #475569;
+        }
+
+        .sin-resultados {
+            display: none;
+
+            padding: 20px;
+
+            background: white;
+            border: 1px solid #d1d5db;
+            border-radius: 12px;
+
+            text-align: center;
+            color: #6b7280;
+        }
+
+        /* ACCIONES INFERIORES */
+
+        .acciones-finales {
+            display: grid;
+            gap: 10px;
+            margin-top: 24px;
+        }
+
+        .boton-secundario {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            min-height: 48px;
+            padding: 12px;
+
+            border-radius: 8px;
+
+            background: #e5e7eb;
+            color: #1f2937;
+
+            font-weight: bold;
+            text-decoration: none;
+            text-align: center;
+        }
+
+        @media (max-width: 500px) {
+
+            .acciones {
+                grid-template-columns: 1fr;
+            }
+
+        }
+
+    </style>
 
 </head>
 
 <body>
 
-    <h1>LISTA DE EJERCICIOS</h1>
+    <div th:replace="~{fragments/menu :: menu}"></div>
 
-    <div th:each="ejercicio : ${ejercicios}">
+    <h1>💪 RM</h1>
 
-        <h2 th:text="${ejercicio.nombre}"></h2>
+    <p class="subtitulo">
+        Buscá un ejercicio para consultar o configurar tu RM.
+    </p>
 
-        <p>
-            Tipo:
-            <span th:text="${ejercicio.tipo}"></span>
-        </p>
 
-        <a th:href="@{/ejercicios/{id}/rm(
-        id=${ejercicio.id}
-    )}">
-            💪 CONFIGURAR RM
-        </a>
+    <!-- BUSCADOR -->
 
-        <br>
+    <section class="buscador">
 
-        <a th:href="@{/ejercicios/{id}/historial(id=${ejercicio.id})}">
-            📊 HISTORIAL
-        </a>
+        <label for="busqueda">
+            Buscar ejercicio
+        </label>
 
-        <hr>
+        <input
+            id="busqueda"
+            type="search"
+            placeholder="Ej: sentadilla, press, salto..."
+            autocomplete="off">
+
+        <div class="contador">
+            <span id="cantidadVisible"></span>
+            ejercicios encontrados
+        </div>
+
+    </section>
+
+
+    <!-- LISTA -->
+
+    <section class="lista-ejercicios">
+
+        <div
+            th:each="ejercicio : ${ejercicios}"
+            class="ejercicio"
+            th:attr="data-nombre=${ejercicio.nombre}">
+
+            <h2
+                class="nombre-ejercicio"
+                th:text="${ejercicio.nombre}">
+            </h2>
+
+            <p class="tipo">
+                Tipo:
+                <strong th:text="${ejercicio.tipo}"></strong>
+            </p>
+
+
+            <div class="acciones">
+
+                <a
+                    class="boton boton-rm"
+                    th:href="@{/ejercicios/{id}/rm(id=${ejercicio.id})}">
+
+                    <span th:if="${rol.name() == 'ENTRENADOR'}">
+                        💪 CONFIGURAR RM
+                    </span>
+
+                    <span th:if="${rol.name() == 'JUGADOR'}">
+                        💪 VER RM
+                    </span>
+
+                </a>
+
+
+                <a
+                    class="boton boton-historial"
+                    th:href="@{/ejercicios/{id}/historial(id=${ejercicio.id})}">
+
+                    📊 HISTORIAL
+
+                </a>
+
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <div
+        id="sinResultados"
+        class="sin-resultados">
+
+        No se encontraron ejercicios con ese nombre.
 
     </div>
 
-    <br>
 
-    <a href="/ejercicios/nuevo">
+    <!-- ACCIONES FINALES -->
 
-        ➕ AÑADIR NUEVO EJERCICIO
+    <div class="acciones-finales">
 
-    </a>
+        <a
+            th:if="${rol.name() == 'ENTRENADOR'}"
+            class="boton-secundario"
+            href="/ejercicios/nuevo">
 
-    <br>
-    <br>
+            ➕ AÑADIR NUEVO EJERCICIO
 
-    <a href="/">
-        ← Volver
-    </a>
+        </a>
+
+        <a
+            class="boton-secundario"
+            href="/">
+
+            ← VOLVER
+
+        </a>
+
+    </div>
+
+
+    <!-- BUSCADOR -->
+
+    <script>
+
+        const buscador =
+            document.getElementById("busqueda");
+
+        const ejercicios =
+            document.querySelectorAll(".ejercicio");
+
+        const contador =
+            document.getElementById("cantidadVisible");
+
+        const sinResultados =
+            document.getElementById("sinResultados");
+
+
+        function filtrarEjercicios() {
+
+            const texto =
+                buscador.value
+                    .trim()
+                    .toLowerCase();
+
+            let visibles = 0;
+
+
+            ejercicios.forEach(ejercicio => {
+
+                const nombre =
+                    ejercicio.dataset.nombre
+                        .toLowerCase();
+
+                const coincide =
+                    nombre.includes(texto);
+
+                ejercicio.classList.toggle(
+                    "oculto",
+                    !coincide
+                );
+
+                if (coincide) {
+                    visibles++;
+                }
+
+            });
+
+
+            contador.textContent = visibles;
+
+            sinResultados.style.display =
+                visibles === 0
+                    ? "block"
+                    : "none";
+        }
+
+
+        buscador.addEventListener(
+            "input",
+            filtrarEjercicios
+        );
+
+
+        filtrarEjercicios();
+
+    </script>
 
 </body>
 

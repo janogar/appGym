@@ -1,121 +1,103 @@
 <!DOCTYPE html>
-<html lang="es">
-
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
 <head>
-
     <meta charset="UTF-8">
-
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0">
-
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Nuevo ejercicio</title>
-
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 0 14px 48px;
+            background: #f3f4f6;
+            color: #1f2937;
+            font-family: Arial, sans-serif;
+        }
+        .contenido {
+            max-width: 650px;
+            margin: 0 auto;
+        }
+        form {
+            display: grid;
+            gap: 10px;
+            padding: 20px;
+            background: white;
+            border: 1px solid #d1d5db;
+            border-radius: 14px;
+            box-shadow: 0 2px 8px rgba(15,23,42,.06);
+        }
+        label { font-weight: 700; margin-top: 5px; }
+        input {
+            width: 100%;
+            min-height: 46px;
+            padding: 10px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+        button, .volver {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 46px;
+            padding: 10px 14px;
+            border: 0;
+            border-radius: 8px;
+            background: #1d4ed8;
+            color: white;
+            font-weight: 700;
+            text-decoration: none;
+            cursor: pointer;
+        }
+        .volver {
+            margin-top: 12px;
+            background: #e5e7eb;
+            color: #1f2937;
+        }
+    </style>
 </head>
-
 <body>
+    <div th:replace="~{fragments/menu :: menu}"></div>
+    <div class="contenido">
+        <h1>NUEVO EJERCICIO</h1>
 
-<h1>NUEVO EJERCICIO</h1>
+        <form action="/ejercicios/nuevo" method="post">
 
+            <input type="hidden"
+                   th:name="${_csrf.parameterName}"
+                   th:value="${_csrf.token}">
 
-<form
-    action="/ejercicios/nuevo"
-    method="post"
->
+            <label for="nombre">Nombre del ejercicio</label>
+            <input id="nombre"
+                   type="text"
+                   name="nombre"
+                   required>
 
-    <input type="hidden"
-           th:name="${_csrf.parameterName}"
-           th:value="${_csrf.token}">
+            <label for="tipo">Tipo</label>
+            <input id="tipo"
+                   type="text"
+                   name="tipo"
+                   placeholder="WU, P, PLIO..."
+                   required>
 
+            <label for="foto">Foto</label>
+            <input id="foto"
+                   type="text"
+                   name="foto"
+                   placeholder="URL de la foto">
 
-    <label>
-        Nombre del ejercicio:
-    </label>
+            <label for="video">Video</label>
+            <input id="video"
+                   type="text"
+                   name="video"
+                   placeholder="URL del video">
 
-    <br>
+            <button type="submit">GUARDAR EJERCICIO</button>
+        </form>
 
-    <input
-        type="text"
-        name="nombre"
-        required
-    >
-
-
-    <br>
-    <br>
-
-
-    <label>
-        Tipo:
-    </label>
-
-    <br>
-
-    <input
-        type="text"
-        name="tipo"
-        placeholder="Fuerza, Potencia, Pliometría..."
-        required
-    >
-
-
-    <br>
-    <br>
-
-
-    <label>
-        Foto:
-    </label>
-
-    <br>
-
-    <input
-        type="text"
-        name="foto"
-        placeholder="URL de la foto"
-    >
-
-
-    <br>
-    <br>
-
-
-    <label>
-        Video:
-    </label>
-
-    <br>
-
-    <input
-        type="text"
-        name="video"
-        placeholder="URL del video"
-    >
-
-
-    <br>
-    <br>
-
-
-    <button type="submit">
-
-        GUARDAR EJERCICIO
-
-    </button>
-
-
-</form>
-
-
-<br>
-
-
-<a href="/ejercicios">
-
-    ← Volver a ejercicios
-
-</a>
-
-
+        <a class="volver" href="/ejercicios">
+            ← Volver a ejercicios
+        </a>
+    </div>
 </body>
-
 </html>
