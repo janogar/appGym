@@ -122,7 +122,8 @@ public class JugadorController {
         @GetMapping("/jugadores/{id}")
         public String jugador(
                         @PathVariable int id,
-                        Model model) {
+                        Model model,
+                        HttpSession session) {
 
                 Usuario entrenador = entrenadorAutenticado();
 
@@ -134,7 +135,10 @@ public class JugadorController {
                                 .orElseThrow(() -> new ResponseStatusException(
                                                 HttpStatus.FORBIDDEN));
 
+                session.setAttribute("jugadorSeleccionadoId", jugador.getId());
+
                 model.addAttribute("jugador", jugador);
+
                 return "jugador";
         }
 

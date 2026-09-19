@@ -707,15 +707,42 @@ public class EntrenamientoController {
 
     // Muestra historial general
     @GetMapping("/historial")
-    public String historial(Model model) {
+    public String historial(
+            Model model,
+            HttpSession session) {
 
         Usuario usuario = usuarioAutenticado();
 
-        model.addAttribute(
-                "resultados",
-                usuario.getRol() == Rol.JUGADOR
-                        ? resultadoSerieService.obtenerTodas(usuario)
-                        : resultadoSerieService.obtenerTodas());
+        if (usuario.getRol() == Rol.JUGADOR) {
+
+            model.addAttribute(
+                    "resultados",
+                    resultadoSerieService.obtenerTodas(usuario));
+
+        } else {
+
+            Integer jugadorId = (Integer) session.getAttribute("jugadorSeleccionadoId");
+
+            if (jugadorId == null) {
+                return "redirect:/jugadores";
+            }
+
+            Usuario jugador = usuarioRepository
+                    .findByIdAndRolAndEntrenadorId(
+                            jugadorId,
+                            Rol.JUGADOR,
+                            usuario.getId())
+                    .orElse(null);
+
+            if (jugador == null) {
+                session.removeAttribute("jugadorSeleccionadoId");
+                return "redirect:/jugadores";
+            }
+
+            model.addAttribute(
+                    "resultados",
+                    resultadoSerieService.obtenerTodas(jugador));
+        }
 
         return "historial";
     }
