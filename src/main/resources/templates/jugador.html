@@ -88,7 +88,9 @@
         <a class="boton" th:href="@{/jugadores/{id}/entrenamientos(id=${jugador.id})}">
             ENTRENAMIENTOS
         </a>
-        <a class="boton" href="/ejercicios">RM</a>
+        <a class="boton" th:href="@{/jugadores/{id}/rm(id=${jugador.id})}">
+            RM Y PROGRESO
+        </a>
         <a class="boton" href="/historial">HISTORIAL</a>
         <a class="boton" th:href="@{/jugadores/{id}/estadisticas(id=${jugador.id})}">
 

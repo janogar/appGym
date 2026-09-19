@@ -9,6 +9,7 @@ import com.entrenamiento.app_entrenamiento.util.*;
 
 import java.util.List;
 import java.util.Collections;
+import java.util.Comparator;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -59,9 +60,12 @@ public class EntrenamientoService {
             return 0;
         }
 
-        return registros
-                .get(registros.size() - 1)
-                .getPeso();
+        return registros.stream()
+                .max(Comparator
+                        .comparing(RegistroRM::getFecha)
+                        .thenComparing(RegistroRM::getId))
+                .map(RegistroRM::getPeso)
+                .orElse(0.0);
     }
 
     // Obtiene el último RM del jugador
@@ -78,9 +82,12 @@ public class EntrenamientoService {
             return 0;
         }
 
-        return registros
-                .get(registros.size() - 1)
-                .getPeso();
+        return registros.stream()
+                .max(Comparator
+                        .comparing(RegistroRM::getFecha)
+                        .thenComparing(RegistroRM::getId))
+                .map(RegistroRM::getPeso)
+                .orElse(0.0);
     }
 
     // Guarda un nuevo RM
@@ -481,28 +488,33 @@ public class EntrenamientoService {
                     hayDatos = hayDatos || segundos[i][j] > 0;
                 } else {
                     hayDatos = hayDatos || repeticiones[i][j] > 0;
-                    if (modoCombinado) hayDatos = hayDatos || repeticionesParte2[i][j] > 0;
+                    if (modoCombinado)
+                        hayDatos = hayDatos || repeticionesParte2[i][j] > 0;
                 }
             }
-            if (!hayDatos) continue;
+            if (!hayDatos)
+                continue;
 
             BloqueCarga bloque = new BloqueCarga(i + 1, porcentaje);
             bloque.setUsaSegundos(modoSegundos);
 
             if (modoSegundos) {
                 for (int j = 0; j < 5; j++) {
-                    if (segundos[i][j] > 0) bloque.agregarSegundos(segundos[i][j]);
+                    if (segundos[i][j] > 0)
+                        bloque.agregarSegundos(segundos[i][j]);
                 }
             } else if (modoCombinado) {
                 bloque.setRepeticionesCombinadas(true);
                 for (int j = 0; j < 5; j++) {
                     int parte1 = repeticiones[i][j];
                     int parte2 = repeticionesParte2[i][j];
-                    if (parte1 > 0 && parte2 > 0) bloque.agregarRepeticionCombinada(parte1, parte2);
+                    if (parte1 > 0 && parte2 > 0)
+                        bloque.agregarRepeticionCombinada(parte1, parte2);
                 }
             } else {
                 for (int j = 0; j < 5; j++) {
-                    if (repeticiones[i][j] > 0) bloque.agregarRepeticiones(repeticiones[i][j]);
+                    if (repeticiones[i][j] > 0)
+                        bloque.agregarRepeticiones(repeticiones[i][j]);
                 }
             }
 
@@ -587,7 +599,8 @@ public class EntrenamientoService {
             int desplazamiento) {
 
         Entrenamiento entrenamiento = obtenerEntrenamiento(jugador, dia);
-        if (entrenamiento == null) return;
+        if (entrenamiento == null)
+            return;
 
         int indice = -1;
         for (int i = 0; i < entrenamiento.getEjercicios().size(); i++) {
@@ -597,7 +610,8 @@ public class EntrenamientoService {
             }
         }
 
-        if (indice < 0) return;
+        if (indice < 0)
+            return;
         moverEjercicio(entrenamiento, indice, indice + desplazamiento);
     }
 
@@ -655,8 +669,7 @@ public class EntrenamientoService {
             int repeticiones,
             int repeticionesParte2) {
 
-        EjercicioEntrenamiento ejercicioEntrenamiento =
-                obtenerEjercicioEntrenamiento(ejercicioEntrenamientoId);
+        EjercicioEntrenamiento ejercicioEntrenamiento = obtenerEjercicioEntrenamiento(ejercicioEntrenamientoId);
 
         if (ejercicioEntrenamiento == null) {
             return;
@@ -726,9 +739,8 @@ public class EntrenamientoService {
             int segundos,
             Double alturaSaltoCm) {
 
-        EjercicioEntrenamiento ejercicioEntrenamiento =
-                obtenerEjercicioEntrenamiento(
-                        jugador, dia, ejercicioEntrenamientoId);
+        EjercicioEntrenamiento ejercicioEntrenamiento = obtenerEjercicioEntrenamiento(
+                jugador, dia, ejercicioEntrenamientoId);
 
         Ejercicio ejercicio = ejercicioEntrenamiento == null
                 ? null
@@ -778,10 +790,12 @@ public class EntrenamientoService {
             double peso,
             int repeticiones) {
 
-        if (repeticiones <= 0 || peso <= 0 || ejercicio.getNombre() == null) return;
+        if (repeticiones <= 0 || peso <= 0 || ejercicio.getNombre() == null)
+            return;
 
         String nombre = ejercicio.getNombre().toLowerCase();
-        if (!nombre.contains("sentadilla")) return;
+        if (!nombre.contains("sentadilla"))
+            return;
 
         double rmActual = obtenerRM(jugador, ejercicio.getId());
         if (peso > rmActual) {
@@ -829,7 +843,8 @@ public class EntrenamientoService {
 
         for (EjercicioEntrenamiento ejercicio : entrenamiento.getEjercicios()) {
             for (BloqueCarga bloque : ejercicio.getBloques()) {
-                for (int indice = 0; indice < (bloque.isUsaSegundos() ? bloque.getSegundos().size() : bloque.getRepeticiones().size()); indice++) {
+                for (int indice = 0; indice < (bloque.isUsaSegundos() ? bloque.getSegundos().size()
+                        : bloque.getRepeticiones().size()); indice++) {
 
                     boolean registrada = resultadoSerieRepository
                             .existsByEjercicioEntrenamientoIdAndNumeroBloqueAndNumeroSerieAndFecha(
@@ -860,7 +875,8 @@ public class EntrenamientoService {
 
             for (BloqueCarga bloque : ejercicio.getBloques()) {
 
-                for (int indice = 0; indice < (bloque.isUsaSegundos() ? bloque.getSegundos().size() : bloque.getRepeticiones().size()); indice++) {
+                for (int indice = 0; indice < (bloque.isUsaSegundos() ? bloque.getSegundos().size()
+                        : bloque.getRepeticiones().size()); indice++) {
 
                     boolean registrada = resultadoSerieRepository
                             .existsByJugadorIdAndEjercicioEntrenamientoIdAndNumeroBloqueAndNumeroSerieAndFecha(

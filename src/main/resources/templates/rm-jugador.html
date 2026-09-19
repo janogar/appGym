@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RM y progreso</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px 14px 48px;
+            background: #f3f4f6;
+            color: #1f2937;
+            font-family: Arial, sans-serif;
+        }
+        h1 { margin-bottom: 4px; }
+        .subtitulo { color: #6b7280; margin-top: 0; }
+        .tarjeta {
+            background: white;
+            border: 1px solid #d1d5db;
+            border-radius: 14px;
+            padding: 18px;
+            margin-bottom: 16px;
+        }
+        .cabecera-rm {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 14px;
+        }
+        .cabecera-rm h2 { margin: 0; }
+        .actual {
+            padding: 10px 14px;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-radius: 10px;
+            text-align: center;
+        }
+        .actual small { display: block; color: #64748b; }
+        .actual strong { font-size: 24px; color: #1d4ed8; }
+        .progreso {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .dato {
+            padding: 12px;
+            background: #f8fafc;
+            border-radius: 9px;
+            text-align: center;
+        }
+        .dato small { display: block; color: #64748b; }
+        .dato strong { font-size: 19px; }
+        .historial {
+            margin-top: 16px;
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 9px 7px;
+            border-bottom: 1px solid #e5e7eb;
+            text-align: left;
+        }
+        th { color: #64748b; font-size: 13px; }
+        .grafica {
+            margin-top: 18px;
+            height: 260px;
+        }
+        .sin-rm {
+            padding: 16px;
+            background: #f8fafc;
+            border-radius: 10px;
+            color: #64748b;
+        }
+        .boton {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 48px;
+            margin-top: 12px;
+            border-radius: 9px;
+            background: #e5e7eb;
+            color: #1f2937;
+            font-weight: bold;
+            text-decoration: none;
+        }
+        @media (max-width: 600px) {
+            .progreso { grid-template-columns: 1fr 1fr; }
+        }
+    </style>
+</head>
+
+<body>
+
+<div th:replace="~{fragments/menu :: menu}"></div>
+
+<h1>RM Y PROGRESO</h1>
+<p class="subtitulo">
+    Jugador: <strong th:text="${jugador.nombre}"></strong>
+</p>
+
+<div th:if="${#lists.isEmpty(ejerciciosRM)}" class="tarjeta">
+    <div class="sin-rm">
+        Este jugador todavía no tiene registros de RM.
+    </div>
+</div>
+
+<section class="tarjeta" th:each="ejercicio : ${ejerciciosRM}">
+    <div class="cabecera-rm">
+        <h2 th:text="${ejercicio.nombre}"></h2>
+        <div class="actual">
+            <small>RM ACTUAL</small>
+            <strong th:text="${registrosPorEjercicio[ejercicio.id].get(registrosPorEjercicio[ejercicio.id].size() - 1).peso + ' kg'}"></strong>
+        </div>
+    </div>
+
+    <div class="progreso">
+        <div class="dato">
+            <small>RM inicial</small>
+            <strong th:text="${registrosPorEjercicio[ejercicio.id][0].peso + ' kg'}"></strong>
+        </div>
+        <div class="dato">
+            <small>Progreso</small>
+            <strong th:text="${#numbers.formatDecimal(registrosPorEjercicio[ejercicio.id].get(registrosPorEjercicio[ejercicio.id].size() - 1).peso - registrosPorEjercicio[ejercicio.id][0].peso, 0, 2) + ' kg'}"></strong>
+        </div>
+        <div class="dato">
+            <small>Variación</small>
+            <strong th:text="${registrosPorEjercicio[ejercicio.id][0].peso == 0 ? '0 %' : #numbers.formatDecimal((registrosPorEjercicio[ejercicio.id].get(registrosPorEjercicio[ejercicio.id].size() - 1).peso - registrosPorEjercicio[ejercicio.id][0].peso) * 100 / registrosPorEjercicio[ejercicio.id][0].peso, 0, 1) + ' %'}"></strong>
+        </div>
+        <div class="dato">
+            <small>Registros</small>
+            <strong th:text="${registrosPorEjercicio[ejercicio.id].size()}"></strong>
+        </div>
+    </div>
+
+    <div class="historial">
+        <table>
+            <thead>
+            <tr>
+                <th>Fecha</th>
+                <th>RM</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="registro : ${registrosPorEjercicio[ejercicio.id]}">
+                <td th:text="${registro.fecha}"></td>
+                <td th:text="${registro.peso + ' kg'}"></td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="grafica">
+        <canvas th:id="|grafica-${ejercicio.id}|"></canvas>
+    </div>
+
+    <div th:each="registro : ${registrosPorEjercicio[ejercicio.id]}"
+         class="dato-grafico"
+         th:attr="data-grafica=|${ejercicio.id}|,data-fecha=|${registro.fecha}|,data-peso=|${registro.peso}|"></div>
+</section>
+
+<a class="boton" th:href="@{/jugadores/{id}(id=${jugador.id})}">
+    ← VOLVER AL JUGADOR
+</a>
+
+<script>
+    document.querySelectorAll('canvas[id^="grafica-"]').forEach(canvas => {
+        const ejercicioId = canvas.id.replace('grafica-', '');
+        const datos = Array.from(document.querySelectorAll('.dato-grafico'))
+            .filter(elemento => elemento.dataset.grafica === ejercicioId);
+
+        new Chart(canvas, {
+            type: 'line',
+            data: {
+                labels: datos.map(elemento => elemento.dataset.fecha),
+                datasets: [{
+                    label: 'RM (kg)',
+                    data: datos.map(elemento => Number(elemento.dataset.peso)),
+                    tension: 0.25,
+                    fill: false
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: false
+                    }
+                }
+            }
+        });
+    });
+</script>
+
+</body>
+</html>

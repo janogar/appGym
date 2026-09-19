@@ -8,6 +8,7 @@ import com.entrenamiento.app_entrenamiento.init.*;
 import com.entrenamiento.app_entrenamiento.util.*;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -16,9 +17,15 @@ public interface RegistroRMRepository
 
     List<RegistroRM> findByEjercicioId(int ejercicioId);
 
-        List<RegistroRM> findByJugadorId(int jugadorId);
+    List<RegistroRM> findByJugadorId(int jugadorId);
 
     List<RegistroRM> findByJugadorIdOrderByFechaDescIdDesc(int jugadorId);
+
+    Optional<RegistroRM> findFirstByJugadorIdAndEjercicioIdOrderByFechaDescIdDesc(
+            int jugadorId,
+            int ejercicioId);
+
+    List<RegistroRM> findByJugadorIdOrderByFechaAscIdAsc(int jugadorId);
 
     List<RegistroRM> findByJugadorIdAndEjercicioId(
             int jugadorId,

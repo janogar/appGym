@@ -8,6 +8,8 @@ import com.entrenamiento.app_entrenamiento.init.*;
 import com.entrenamiento.app_entrenamiento.util.*;
 
 import java.util.List;
+import java.util.Map;
+import java.util.LinkedHashMap;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -29,17 +31,20 @@ public class JugadorController {
         private final PasswordEncoder passwordEncoder;
         private final EntrenamientoService entrenamientoService;
         private final ResultadoSerieService resultadoSerieService;
+        private final RegistroRMRepository registroRMRepository;
 
         public JugadorController(
                         UsuarioRepository usuarioRepository,
                         PasswordEncoder passwordEncoder,
                         EntrenamientoService entrenamientoService,
-                        ResultadoSerieService resultadoSerieService) {
+                        ResultadoSerieService resultadoSerieService,
+                        RegistroRMRepository registroRMRepository) {
 
                 this.usuarioRepository = usuarioRepository;
                 this.passwordEncoder = passwordEncoder;
                 this.entrenamientoService = entrenamientoService;
                 this.resultadoSerieService = resultadoSerieService;
+                this.registroRMRepository = registroRMRepository;
         }
 
         @GetMapping("/jugadores")
@@ -176,6 +181,42 @@ public class JugadorController {
                                                 resultados));
 
                 return "estadisticas";
+        }
+
+        @GetMapping("/jugadores/{id}/rm")
+        public String rmJugador(
+                        @PathVariable int id,
+                        Model model) {
+
+                Usuario entrenador = entrenadorAutenticado();
+
+                Usuario jugador = usuarioRepository
+                                .findByIdAndRolAndEntrenadorId(
+                                                id,
+                                                Rol.JUGADOR,
+                                                entrenador.getId())
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.FORBIDDEN));
+
+                List<RegistroRM> registros = registroRMRepository
+                                .findByJugadorIdOrderByFechaAscIdAsc(jugador.getId());
+
+                Map<Integer, Ejercicio> ejerciciosRM = new LinkedHashMap<>();
+                Map<Integer, List<RegistroRM>> registrosPorEjercicio = new LinkedHashMap<>();
+
+                for (RegistroRM registro : registros) {
+                        int ejercicioId = registro.getEjercicio().getId();
+                        ejerciciosRM.putIfAbsent(ejercicioId, registro.getEjercicio());
+                        registrosPorEjercicio
+                                        .computeIfAbsent(ejercicioId, k -> new java.util.ArrayList<>())
+                                        .add(registro);
+                }
+
+                model.addAttribute("jugador", jugador);
+                model.addAttribute("ejerciciosRM", ejerciciosRM.values());
+                model.addAttribute("registrosPorEjercicio", registrosPorEjercicio);
+
+                return "rm-jugador";
         }
 
         @GetMapping("/jugadores/{id}/entrenamientos")
