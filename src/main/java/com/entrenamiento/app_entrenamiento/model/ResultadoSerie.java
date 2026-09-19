@@ -33,6 +33,10 @@ public class ResultadoSerie {
     @ManyToOne
     private Usuario jugador;
 
+    // Semana a la que pertenece este resultado
+    @ManyToOne
+    private SemanaEntrenamiento semana;
+
     private int dia;
     private LocalDate fecha;
     private int numeroBloque;
@@ -112,7 +116,9 @@ public class ResultadoSerie {
         return ejercicioEntrenamiento;
     }
 
-    public void setEjercicioEntrenamiento(EjercicioEntrenamiento ejercicioEntrenamiento) {
+    public void setEjercicioEntrenamiento(
+            EjercicioEntrenamiento ejercicioEntrenamiento) {
+
         this.ejercicioEntrenamiento = ejercicioEntrenamiento;
     }
 
@@ -123,6 +129,24 @@ public class ResultadoSerie {
     public void setJugador(Usuario jugador) {
         this.jugador = jugador;
     }
+
+    // =========================================================
+    // SEMANA
+    // =========================================================
+
+    public SemanaEntrenamiento getSemana() {
+        return semana;
+    }
+
+    public void setSemana(
+            SemanaEntrenamiento semana) {
+
+        this.semana = semana;
+    }
+
+    // =========================================================
+    // DATOS DE LA SERIE
+    // =========================================================
 
     public int getDia() {
         return dia;
@@ -164,7 +188,9 @@ public class ResultadoSerie {
         return alturaSaltoCm;
     }
 
-    public void setAlturaSaltoCm(Double alturaSaltoCm) {
+    public void setAlturaSaltoCm(
+            Double alturaSaltoCm) {
+
         this.alturaSaltoCm = alturaSaltoCm;
     }
 

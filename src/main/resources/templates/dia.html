@@ -24,8 +24,8 @@
         }
 
         /* =========================
-   CABECERA
-   ========================= */
+           CABECERA
+           ========================= */
 
         .cabecera {
             margin-bottom: 14px;
@@ -41,8 +41,8 @@
 
 
         /* =========================
-   TARJETAS
-   ========================= */
+           TARJETAS
+           ========================= */
 
         .resumen,
         .ejercicio {
@@ -55,8 +55,8 @@
 
 
         /* =========================
-   PROGRESO
-   ========================= */
+           PROGRESO
+           ========================= */
 
         .barra {
             height: 8px;
@@ -72,8 +72,8 @@
 
 
         /* =========================
-   OBSERVACIÓN PF
-   ========================= */
+           OBSERVACIÓN PF
+           ========================= */
 
         .observacion-pf {
             padding: 10px;
@@ -84,8 +84,8 @@
 
 
         /* =========================
-   ACCIONES ENTRENADOR
-   ========================= */
+           ACCIONES ENTRENADOR
+           ========================= */
 
         .acciones-ejercicio {
             display: grid;
@@ -114,8 +114,8 @@
 
 
         /* =========================
-   BLOQUES
-   ========================= */
+           BLOQUES
+           ========================= */
 
         .bloque {
             border-top: 1px solid #ddd;
@@ -130,8 +130,8 @@
 
 
         /* =========================
-   OPCIÓN DE EDICIÓN
-   ========================= */
+           OPCIÓN DE EDICIÓN
+           ========================= */
 
         .opciones-edicion {
             margin: 8px 0 9px;
@@ -158,8 +158,8 @@
 
 
         /* =========================
-   SERIE COMPACTA
-   ========================= */
+           SERIE COMPACTA
+           ========================= */
 
         .serie {
             padding: 8px 0;
@@ -180,8 +180,8 @@
 
 
         /* =========================
-   FILA PRINCIPAL DE SERIE
-   ========================= */
+           FILA PRINCIPAL DE SERIE
+           ========================= */
 
         .fila-serie {
             display: flex;
@@ -211,8 +211,8 @@
 
 
         /* =========================
-   BOTÓN HACER
-   ========================= */
+           BOTÓN HACER
+           ========================= */
 
         .formulario-serie {
             display: flex;
@@ -240,8 +240,8 @@
 
 
         /* =========================
-   SERIE HECHA
-   ========================= */
+           SERIE HECHA
+           ========================= */
 
         .estado-serie {
             color: #15803d;
@@ -252,8 +252,8 @@
 
 
         /* =========================
-   CAMPOS DE EDICIÓN
-   ========================= */
+           CAMPOS DE EDICIÓN
+           ========================= */
 
         .edicion-serie {
             display: none;
@@ -291,8 +291,8 @@
 
 
         /* =========================
-   PLIO
-   ========================= */
+           PLIO
+           ========================= */
 
         .plio-dato {
             border: 1px solid #cbd5e1;
@@ -319,36 +319,8 @@
 
 
         /* =========================
-   TEMPORIZADOR
-   ========================= */
-
-        .temporizador {
-            position: sticky;
-            top: 8px;
-            z-index: 5;
-            background: #111827;
-            color: #fff;
-            border-radius: 12px;
-            padding: 12px;
-            margin-bottom: 14px;
-            text-align: center;
-        }
-
-        .temporizador.oculto {
-            display: none;
-        }
-
-        .temporizador button {
-            margin: 4px;
-            padding: 8px 12px;
-            border-radius: 7px;
-            border: 0;
-        }
-
-
-        /* =========================
-   ENLACES
-   ========================= */
+           ENLACES
+           ========================= */
 
         .enlace-final {
             display: block;
@@ -361,8 +333,8 @@
 
 
         /* =========================
-   UTILIDADES
-   ========================= */
+           UTILIDADES
+           ========================= */
 
         .ayuda {
             font-size: 13px;
@@ -375,8 +347,8 @@
 
 
         /* =========================
-   MOBILE
-   ========================= */
+           MOBILE
+           ========================= */
 
         @media (max-width: 480px) {
 
@@ -414,15 +386,15 @@
 
 
     <!-- =========================
-     MENÚ
-     ========================= -->
+         MENÚ
+         ========================= -->
 
     <div th:replace="~{fragments/menu :: menu}"></div>
 
 
     <!-- =========================
-     CABECERA
-     ========================= -->
+         CABECERA
+         ========================= -->
 
     <div class="cabecera">
 
@@ -442,37 +414,8 @@
 
 
     <!-- =========================
-     TEMPORIZADOR
-     ========================= -->
-
-    <div class="temporizador oculto" id="temporizadorDescanso">
-
-        <strong id="tituloDescanso">
-            Descanso
-        </strong>
-
-        <div>
-            <span id="tiempoDescanso">90</span> s
-        </div>
-
-        <button id="pausarDescanso" type="button">
-            Pausar
-        </button>
-
-        <button id="reanudarDescanso" type="button">
-            Reanudar
-        </button>
-
-        <button id="saltarDescanso" type="button">
-            Saltar
-        </button>
-
-    </div>
-
-
-    <!-- =========================
-     RESUMEN
-     ========================= -->
+         RESUMEN
+         ========================= -->
 
     <div class="resumen">
 
@@ -509,8 +452,8 @@
 
 
     <!-- =========================
-     SIN EJERCICIOS
-     ========================= -->
+         SIN EJERCICIOS
+         ========================= -->
 
     <div th:if="${entrenamiento.ejercicios.isEmpty()}" class="resumen">
 
@@ -522,8 +465,8 @@
 
 
     <!-- =========================
-     EJERCICIOS
-     ========================= -->
+         EJERCICIOS
+         ========================= -->
 
     <div class="ejercicio" th:each="ejercicioPlan : ${entrenamiento.ejercicios}">
 
@@ -581,8 +524,8 @@
 
 
         <!-- =========================
-         ACCIONES ENTRENADOR
-         ========================= -->
+             ACCIONES ENTRENADOR
+             ========================= -->
 
         <div class="acciones-ejercicio" th:if="${rol.name() == 'ENTRENADOR'}">
 
@@ -638,8 +581,8 @@
 
 
         <!-- =========================
-         BLOQUES
-         ========================= -->
+             BLOQUES
+             ========================= -->
 
         <div class="bloque" th:each="bloque : ${ejercicioPlan.bloques}">
 
@@ -674,8 +617,8 @@
 
 
             <!-- =========================
-             CHECKBOX EDICIÓN
-             ========================= -->
+                 CHECKBOX EDICIÓN
+                 ========================= -->
 
             <div class="opciones-edicion" th:if="${rol.name() == 'JUGADOR'}">
 
@@ -691,8 +634,8 @@
 
 
             <!-- ==================================================
-             BLOQUE POR TIEMPO
-             ================================================== -->
+                 BLOQUE POR TIEMPO
+                 ================================================== -->
 
             <div th:if="${bloque.usaSegundos}" th:each="seg, it : ${bloque.segundos}" class="serie"
                 th:attr="data-serie-clave=|${ejercicioPlan.id}-${bloque.numeroBloque}-${it.count}|"
@@ -798,8 +741,8 @@
 
 
             <!-- ==================================================
-             REPETICIONES COMBINADAS
-             ================================================== -->
+                 REPETICIONES COMBINADAS
+                 ================================================== -->
 
             <div th:if="${!bloque.usaSegundos and bloque.repeticionesCombinadas}"
                 th:each="rep, it : ${bloque.repeticiones}" class="serie"
@@ -898,7 +841,6 @@
 
                 <div class="edicion-serie">
 
-
                     <div class="campo-edicion">
 
                         <label>
@@ -939,8 +881,8 @@
 
 
             <!-- ==================================================
-             REPETICIONES NORMALES
-             ================================================== -->
+                 REPETICIONES NORMALES
+                 ================================================== -->
 
             <div th:if="${!bloque.usaSegundos and !bloque.repeticionesCombinadas}"
                 th:each="rep, it : ${bloque.repeticiones}" class="serie"
@@ -1033,37 +975,40 @@
 
                 <div class="edicion-serie">
 
-
                     <div class="campo-edicion">
 
-                        <label>
-                            Peso realizado (kg)
-                        </label>
+                        <div class="campo-edicion">
 
-                        <input class="campo-editar-peso" type="number" min="0" step="0.5"
-                            th:value="${ejercicioPlan.ejercicio.tipo == 'P' ? bloque.calcularPeso(jugador.obtenerRM(ejercicioPlan.ejercicio)) : 0}">
+                            <label>
+                                Peso realizado (kg)
+                            </label>
 
-                    </div>
+                            <input class="campo-editar-peso" type="number" min="0" step="0.5"
+                                th:value="${ejercicioPlan.ejercicio.tipo == 'P' ? bloque.calcularPeso(jugador.obtenerRM(ejercicioPlan.ejercicio)) : 0}">
 
-
-                    <div class="campo-edicion">
-
-                        <label>
-                            Repeticiones realizadas
-                        </label>
-
-                        <input class="campo-editar-repeticiones" type="number" min="0" th:value="${rep}">
-
-                    </div>
+                        </div>
 
 
-                    <div th:if="${ejercicioPlan.ejercicio.tipo == 'PLIO'}" class="plio-dato">
+                        <div class="campo-edicion">
 
-                        <label>
-                            Altura de salto (cm, opcional)
-                        </label>
+                            <label>
+                                Repeticiones realizadas
+                            </label>
 
-                        <input class="campo-editar-altura" type="number" min="0" step="0.5" placeholder="Ej. 42.5">
+                            <input class="campo-editar-repeticiones" type="number" min="0" th:value="${rep}">
+
+                        </div>
+
+
+                        <div th:if="${ejercicioPlan.ejercicio.tipo == 'PLIO'}" class="plio-dato">
+
+                            <label>
+                                Altura de salto (cm, opcional)
+                            </label>
+
+                            <input class="campo-editar-altura" type="number" min="0" step="0.5" placeholder="Ej. 42.5">
+
+                        </div>
 
                     </div>
 
@@ -1077,8 +1022,8 @@
 
 
     <!-- =========================
-     BOTONES FINALES
-     ========================= -->
+         BOTONES FINALES
+         ========================= -->
 
     <div th:if="${rol.name() == 'ENTRENADOR'}">
 
@@ -1106,149 +1051,6 @@
 
 
     <script>
-
-        /* ==================================================
-           TEMPORIZADOR
-           ================================================== */
-
-        const duracionDescanso = 90;
-
-        const temporizador =
-            document.getElementById('temporizadorDescanso');
-
-        const tituloDescanso =
-            document.getElementById('tituloDescanso');
-
-        const tiempoDescanso =
-            document.getElementById('tiempoDescanso');
-
-        const pausar =
-            document.getElementById('pausarDescanso');
-
-        const reanudar =
-            document.getElementById('reanudarDescanso');
-
-        const saltar =
-            document.getElementById('saltarDescanso');
-
-
-        let restante = duracionDescanso;
-
-        let intervalo = null;
-
-
-        function actualizar() {
-
-            tiempoDescanso.textContent = restante;
-
-        }
-
-
-        function terminar() {
-
-            clearInterval(intervalo);
-
-            intervalo = null;
-
-            restante = 0;
-
-            actualizar();
-
-            tituloDescanso.textContent =
-                'Descanso terminado';
-
-            pausar.disabled = true;
-
-            reanudar.disabled = true;
-
-            saltar.disabled = true;
-
-        }
-
-
-        function iniciar() {
-
-            if (
-                intervalo !== null ||
-                restante <= 0
-            ) {
-                return;
-            }
-
-            intervalo = setInterval(() => {
-
-                restante--;
-
-                actualizar();
-
-                if (restante <= 0) {
-
-                    terminar();
-
-                }
-
-            }, 1000);
-
-        }
-
-
-        function mostrar() {
-
-            restante = duracionDescanso;
-
-            actualizar();
-
-            tituloDescanso.textContent =
-                'Descanso';
-
-            temporizador.classList.remove('oculto');
-
-            pausar.disabled = false;
-
-            reanudar.disabled = true;
-
-            saltar.disabled = false;
-
-            iniciar();
-
-        }
-
-
-        pausar.addEventListener(
-            'click',
-            () => {
-
-                clearInterval(intervalo);
-
-                intervalo = null;
-
-                pausar.disabled = true;
-
-                reanudar.disabled = false;
-
-            }
-        );
-
-
-        reanudar.addEventListener(
-            'click',
-            () => {
-
-                pausar.disabled = false;
-
-                reanudar.disabled = true;
-
-                iniciar();
-
-            }
-        );
-
-
-        saltar.addEventListener(
-            'click',
-            terminar
-        );
-
 
         /* ==================================================
            MODO MODIFICAR
@@ -1297,6 +1099,7 @@
                                     serie.querySelector(
                                         '.formulario-serie'
                                     );
+
 
                                 if (!form) {
                                     return;
@@ -1403,8 +1206,13 @@
                                     rep2Editar.oninput =
                                         () => {
 
-                                            rep2Form.value =
-                                                rep2Editar.value;
+                                            rep2Editar.oninput =
+                                                () => {
+
+                                                    rep2Form.value =
+                                                        rep2Editar.value;
+
+                                                };
 
                                         };
 
@@ -1442,68 +1250,6 @@
                     });
 
             });
-
-
-        /* ==================================================
-           GUARDAR SERIE PARA EL DESCANSO
-           ================================================== */
-
-        document
-            .querySelectorAll('.formulario-serie')
-            .forEach(form => {
-
-                form.addEventListener(
-                    'submit',
-                    () => {
-
-                        sessionStorage.setItem(
-                            'serieParaDescanso',
-                            form.dataset.serieClave
-                        );
-
-                    }
-                );
-
-            });
-
-
-        /* ==================================================
-           RECUPERAR DESCANSO
-           ================================================== */
-
-        const clave =
-            sessionStorage.getItem(
-                'serieParaDescanso'
-            );
-
-
-        if (clave) {
-
-            const serie =
-                document.querySelector(
-                    '.serie[data-serie-clave="' +
-                    clave +
-                    '"]'
-                );
-
-
-            sessionStorage.removeItem(
-                'serieParaDescanso'
-            );
-
-
-            if (
-                serie &&
-                serie.classList.contains(
-                    'serie-hecha'
-                )
-            ) {
-
-                mostrar();
-
-            }
-
-        }
 
     </script>
 

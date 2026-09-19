@@ -27,17 +27,20 @@ public class EntrenamientoController {
     private final EntrenamientoService entrenamientoService;
     private final ResultadoSerieService resultadoSerieService;
     private final UsuarioRepository usuarioRepository;
+    private final SemanaEntrenamientoService semanaEntrenamientoService;
 
     // Constructor e inyección
     @Autowired
     public EntrenamientoController(
             EntrenamientoService entrenamientoService,
             ResultadoSerieService resultadoSerieService,
-            UsuarioRepository usuarioRepository) {
+            UsuarioRepository usuarioRepository,
+            SemanaEntrenamientoService semanaEntrenamientoService) {
 
         this.entrenamientoService = entrenamientoService;
         this.resultadoSerieService = resultadoSerieService;
         this.usuarioRepository = usuarioRepository;
+        this.semanaEntrenamientoService = semanaEntrenamientoService;
     }
 
     // ==========================================
@@ -99,6 +102,45 @@ public class EntrenamientoController {
                 entrenamientoService.obtenerEntrenamientos(usuario));
 
         return "index";
+    }
+
+    // ==========================================
+    // SEMANAS
+    // ==========================================
+
+    // Inicia una nueva semana para el jugador seleccionado
+    @PostMapping("/semana/nueva")
+    public String nuevaSemana(
+            HttpSession session) {
+
+        Usuario entrenador = usuarioAutenticado();
+
+        if (entrenador.getRol() != Rol.ENTRENADOR) {
+            return "redirect:/";
+        }
+
+        Integer jugadorId = (Integer) session.getAttribute(
+                "jugadorSeleccionadoId");
+
+        if (jugadorId == null) {
+            return "redirect:/jugadores";
+        }
+
+        Usuario jugador = obtenerJugadorDelEntrenador(
+                jugadorId,
+                entrenador);
+
+        if (jugador == null) {
+            session.removeAttribute(
+                    "jugadorSeleccionadoId");
+
+            return "redirect:/jugadores";
+        }
+
+        semanaEntrenamientoService
+                .iniciarNuevaSemana(jugador);
+
+        return "redirect:/";
     }
 
     // ==========================================

@@ -423,6 +423,18 @@
                 </span>
             </h2>
 
+            <form th:action="@{/semana/nueva}" method="post" style="margin-top: 15px;">
+
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+
+                <button type="submit" class="boton boton-principal" style="width: 100%;">
+
+                    🔄 NUEVA SEMANA
+
+                </button>
+
+            </form>
+
         </div>
 
 

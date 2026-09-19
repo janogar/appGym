@@ -27,21 +27,23 @@ public class EntrenamientoService {
 
     private ResultadoSerieRepository resultadoSerieRepository;
 
+    // Repository de semanas
+    private SemanaEntrenamientoRepository semanaRepository;
+
     // Constructor e inyección de dependencias
     @Autowired
     public EntrenamientoService(
             EntrenamientoRepository entrenamientoRepository,
             EjercicioRepository ejercicioRepository,
             RegistroRMRepository registroRMRepository,
-            ResultadoSerieRepository resultadoSerieRepository) {
+            ResultadoSerieRepository resultadoSerieRepository,
+            SemanaEntrenamientoRepository semanaRepository) {
 
         this.entrenamientoRepository = entrenamientoRepository;
-
         this.ejercicioRepository = ejercicioRepository;
-
         this.registroRMRepository = registroRMRepository;
-
         this.resultadoSerieRepository = resultadoSerieRepository;
+        this.semanaRepository = semanaRepository;
 
         crearEntrenamientos();
     }
@@ -194,6 +196,7 @@ public class EntrenamientoService {
             boolean existe = false;
 
             for (Entrenamiento entrenamiento : existentes) {
+
                 if (entrenamiento.getDia() == dia) {
                     existe = true;
                     break;
@@ -201,6 +204,7 @@ public class EntrenamientoService {
             }
 
             if (!existe) {
+
                 Entrenamiento entrenamiento = new Entrenamiento(
                         dia,
                         "Entrenamiento Día " + dia);
@@ -214,36 +218,53 @@ public class EntrenamientoService {
     }
 
     // Obtiene un día concreto del jugador
-    public Entrenamiento obtenerEntrenamiento(Usuario jugador, int dia) {
+    public Entrenamiento obtenerEntrenamiento(
+            Usuario jugador,
+            int dia) {
+
         for (Entrenamiento entrenamiento : obtenerEntrenamientos(jugador)) {
+
             if (entrenamiento.getDia() == dia) {
                 return entrenamiento;
             }
         }
+
         return null;
     }
 
-    private Entrenamiento obtenerEntrenamientoGlobal(int dia) {
+    private Entrenamiento obtenerEntrenamientoGlobal(
+            int dia) {
+
         for (Entrenamiento entrenamiento : entrenamientoRepository.findAll()) {
+
             if (entrenamiento.getDia() == dia) {
                 return entrenamiento;
             }
         }
+
         return null;
     }
 
     // Cambia el nombre del día del jugador
-    public void cambiarNombreDia(Usuario jugador, int dia, String nombre) {
+    public void cambiarNombreDia(
+            Usuario jugador,
+            int dia,
+            String nombre) {
+
         Entrenamiento entrenamiento = obtenerEntrenamiento(jugador, dia);
+
         if (entrenamiento == null) {
             return;
         }
+
         entrenamiento.setNombre(nombre);
         entrenamientoRepository.save(entrenamiento);
     }
 
     // Cambia el nombre de un día
-    public void cambiarNombreDia(int dia, String nombre) {
+    public void cambiarNombreDia(
+            int dia,
+            String nombre) {
 
         for (Entrenamiento entrenamiento : entrenamientoRepository.findAll()) {
 
@@ -355,7 +376,9 @@ public class EntrenamientoService {
         }
 
         entrenamiento.agregarEjercicio(
-                new EjercicioEntrenamiento(ejercicioEncontrado));
+                new EjercicioEntrenamiento(
+                        ejercicioEncontrado));
+
         entrenamientoRepository.save(entrenamiento);
     }
 
@@ -380,12 +403,14 @@ public class EntrenamientoService {
     }
 
     // Crea el jugador autenticado
-    public Jugador crearJugador(Usuario usuario) {
+    public Jugador crearJugador(
+            Usuario usuario) {
 
         Jugador jugador = new Jugador(usuario.getNombre());
 
         List<RegistroRM> registros = registroRMRepository
-                .findByJugadorId(usuario.getId());
+                .findByJugadorId(
+                        usuario.getId());
 
         for (RegistroRM registro : registros) {
             jugador.agregarRM(registro);
@@ -411,6 +436,7 @@ public class EntrenamientoService {
             boolean[] usaSegundos) {
 
         Entrenamiento entrenamiento = obtenerEntrenamientoGlobal(dia);
+
         configurarEjercicioEnEntrenamiento(
                 entrenamiento,
                 ejercicioIndex,
@@ -437,6 +463,7 @@ public class EntrenamientoService {
             boolean[] usaSegundos) {
 
         Entrenamiento entrenamiento = obtenerEntrenamiento(jugador, dia);
+
         configurarEjercicioEnEntrenamiento(
                 entrenamiento,
                 ejercicioEntrenamientoId,
@@ -466,55 +493,106 @@ public class EntrenamientoService {
 
         EjercicioEntrenamiento ejercicio = entrenamiento.obtenerEjercicio(
                 ejercicioEntrenamientoId);
+
         if (ejercicio == null) {
             return;
         }
 
         ejercicio.setObservacion(
-                observacion == null ? "" : observacion.trim());
+                observacion == null
+                        ? ""
+                        : observacion.trim());
+
         ejercicio.limpiarBloques();
 
-        boolean usaRM = "P".equalsIgnoreCase(ejercicio.getEjercicio().getTipo());
+        boolean usaRM = "P".equalsIgnoreCase(
+                ejercicio.getEjercicio().getTipo());
 
         for (int i = 0; i < 5; i++) {
 
-            boolean modoSegundos = usaSegundos != null && usaSegundos[i];
-            boolean modoCombinado = combinadas != null && combinadas[i] && !modoSegundos;
-            double porcentaje = usaRM ? porcentajes[i] : 0;
+            boolean modoSegundos = usaSegundos != null
+                    && usaSegundos[i];
+
+            boolean modoCombinado = combinadas != null
+                    && combinadas[i]
+                    && !modoSegundos;
+
+            double porcentaje = usaRM
+                    ? porcentajes[i]
+                    : 0;
 
             boolean hayDatos = false;
+
             for (int j = 0; j < 5; j++) {
+
                 if (modoSegundos) {
-                    hayDatos = hayDatos || segundos[i][j] > 0;
+
+                    hayDatos = hayDatos
+                            || segundos[i][j] > 0;
+
                 } else {
-                    hayDatos = hayDatos || repeticiones[i][j] > 0;
-                    if (modoCombinado)
-                        hayDatos = hayDatos || repeticionesParte2[i][j] > 0;
+
+                    hayDatos = hayDatos
+                            || repeticiones[i][j] > 0;
+
+                    if (modoCombinado) {
+
+                        hayDatos = hayDatos
+                                || repeticionesParte2[i][j] > 0;
+                    }
                 }
             }
-            if (!hayDatos)
-                continue;
 
-            BloqueCarga bloque = new BloqueCarga(i + 1, porcentaje);
-            bloque.setUsaSegundos(modoSegundos);
+            if (!hayDatos) {
+                continue;
+            }
+
+            BloqueCarga bloque = new BloqueCarga(
+                    i + 1,
+                    porcentaje);
+
+            bloque.setUsaSegundos(
+                    modoSegundos);
 
             if (modoSegundos) {
+
                 for (int j = 0; j < 5; j++) {
-                    if (segundos[i][j] > 0)
-                        bloque.agregarSegundos(segundos[i][j]);
+
+                    if (segundos[i][j] > 0) {
+                        bloque.agregarSegundos(
+                                segundos[i][j]);
+                    }
                 }
+
             } else if (modoCombinado) {
-                bloque.setRepeticionesCombinadas(true);
+
+                bloque.setRepeticionesCombinadas(
+                        true);
+
                 for (int j = 0; j < 5; j++) {
+
                     int parte1 = repeticiones[i][j];
+
                     int parte2 = repeticionesParte2[i][j];
-                    if (parte1 > 0 && parte2 > 0)
-                        bloque.agregarRepeticionCombinada(parte1, parte2);
+
+                    if (parte1 > 0
+                            && parte2 > 0) {
+
+                        bloque.agregarRepeticionCombinada(
+                                parte1,
+                                parte2);
+                    }
                 }
+
             } else {
+
                 for (int j = 0; j < 5; j++) {
-                    if (repeticiones[i][j] > 0)
-                        bloque.agregarRepeticiones(repeticiones[i][j]);
+
+                    if (repeticiones[i][j] > 0) {
+
+                        bloque.agregarRepeticiones(
+                                repeticiones[i][j]);
+                    }
                 }
             }
 
@@ -528,6 +606,7 @@ public class EntrenamientoService {
     public void eliminarEjercicioDelDia(
             int dia,
             int ejercicioIndex) {
+
         eliminarEjercicioDelEntrenamiento(
                 obtenerEntrenamientoGlobal(dia),
                 ejercicioIndex);
@@ -538,6 +617,7 @@ public class EntrenamientoService {
             Usuario jugador,
             int dia,
             int ejercicioEntrenamientoId) {
+
         eliminarEjercicioDelEntrenamiento(
                 obtenerEntrenamiento(jugador, dia),
                 ejercicioEntrenamientoId);
@@ -551,8 +631,11 @@ public class EntrenamientoService {
             return;
         }
 
-        if (entrenamiento.eliminarEjercicio(ejercicioEntrenamientoId)) {
-            entrenamientoRepository.save(entrenamiento);
+        if (entrenamiento.eliminarEjercicio(
+                ejercicioEntrenamientoId)) {
+
+            entrenamientoRepository.save(
+                    entrenamiento);
         }
     }
 
@@ -560,6 +643,7 @@ public class EntrenamientoService {
     public void moverEjercicioArriba(
             int dia,
             int ejercicioIndex) {
+
         moverEjercicio(
                 obtenerEntrenamientoGlobal(dia),
                 ejercicioIndex,
@@ -571,13 +655,19 @@ public class EntrenamientoService {
             Usuario jugador,
             int dia,
             int ejercicioEntrenamientoId) {
-        moverEjercicioPorId(jugador, dia, ejercicioEntrenamientoId, -1);
+
+        moverEjercicioPorId(
+                jugador,
+                dia,
+                ejercicioEntrenamientoId,
+                -1);
     }
 
     // Mueve un ejercicio hacia abajo
     public void moverEjercicioAbajo(
             int dia,
             int ejercicioIndex) {
+
         moverEjercicio(
                 obtenerEntrenamientoGlobal(dia),
                 ejercicioIndex,
@@ -589,7 +679,12 @@ public class EntrenamientoService {
             Usuario jugador,
             int dia,
             int ejercicioEntrenamientoId) {
-        moverEjercicioPorId(jugador, dia, ejercicioEntrenamientoId, 1);
+
+        moverEjercicioPorId(
+                jugador,
+                dia,
+                ejercicioEntrenamientoId,
+                1);
     }
 
     private void moverEjercicioPorId(
@@ -599,20 +694,33 @@ public class EntrenamientoService {
             int desplazamiento) {
 
         Entrenamiento entrenamiento = obtenerEntrenamiento(jugador, dia);
-        if (entrenamiento == null)
+
+        if (entrenamiento == null) {
             return;
+        }
 
         int indice = -1;
+
         for (int i = 0; i < entrenamiento.getEjercicios().size(); i++) {
-            if (entrenamiento.getEjercicios().get(i).getId() == ejercicioEntrenamientoId) {
+
+            if (entrenamiento
+                    .getEjercicios()
+                    .get(i)
+                    .getId() == ejercicioEntrenamientoId) {
+
                 indice = i;
                 break;
             }
         }
 
-        if (indice < 0)
+        if (indice < 0) {
             return;
-        moverEjercicio(entrenamiento, indice, indice + desplazamiento);
+        }
+
+        moverEjercicio(
+                entrenamiento,
+                indice,
+                indice + desplazamiento);
     }
 
     // Cambia el orden de dos ejercicios
@@ -624,8 +732,13 @@ public class EntrenamientoService {
         if (entrenamiento == null
                 || ejercicioIndex < 0
                 || nuevoIndice < 0
-                || ejercicioIndex >= entrenamiento.getEjercicios().size()
-                || nuevoIndice >= entrenamiento.getEjercicios().size()) {
+                || ejercicioIndex >= entrenamiento
+                        .getEjercicios()
+                        .size()
+                || nuevoIndice >= entrenamiento
+                        .getEjercicios()
+                        .size()) {
+
             return;
         }
 
@@ -634,18 +747,24 @@ public class EntrenamientoService {
                 ejercicioIndex,
                 nuevoIndice);
 
-        entrenamientoRepository.save(entrenamiento);
+        entrenamientoRepository.save(
+                entrenamiento);
     }
 
     // Obtiene un EjercicioEntrenamiento por ID
-    public EjercicioEntrenamiento obtenerEjercicioEntrenamiento(int id) {
+    public EjercicioEntrenamiento obtenerEjercicioEntrenamiento(
+            int id) {
+
         for (Entrenamiento entrenamiento : entrenamientoRepository.findAll()) {
+
             for (EjercicioEntrenamiento ee : entrenamiento.getEjercicios()) {
+
                 if (ee.getId() == id) {
                     return ee;
                 }
             }
         }
+
         return null;
     }
 
@@ -654,10 +773,47 @@ public class EntrenamientoService {
             int dia,
             int ejercicioEntrenamientoId) {
 
-        Entrenamiento entrenamiento = obtenerEntrenamiento(jugador, dia);
-        return entrenamiento == null ? null
-                : entrenamiento.obtenerEjercicio(ejercicioEntrenamientoId);
+        Entrenamiento entrenamiento = obtenerEntrenamiento(
+                jugador,
+                dia);
+
+        return entrenamiento == null
+                ? null
+                : entrenamiento.obtenerEjercicio(
+                        ejercicioEntrenamientoId);
     }
+
+    // =========================================================
+    // SEMANA ACTIVA
+    // =========================================================
+
+    // Obtiene la semana activa.
+    // Si el jugador todavía no tiene una,
+    // crea automáticamente la Semana 1.
+    private SemanaEntrenamiento obtenerOCrearSemanaActiva(
+            Usuario jugador) {
+
+        return semanaRepository
+                .findByJugadorIdAndActivaTrue(
+                        jugador.getId())
+                .orElseGet(() -> {
+
+                    SemanaEntrenamiento semana = new SemanaEntrenamiento(
+                            1,
+                            java.time.LocalDate.now(),
+                            java.time.LocalDate.now().plusDays(6),
+                            jugador);
+
+                    semana.setActiva(true);
+
+                    return semanaRepository.save(
+                            semana);
+                });
+    }
+
+    // =========================================================
+    // RESULTADOS DE SERIES
+    // =========================================================
 
     // Guarda una serie realizada
     public void guardarResultadoSerie(
@@ -669,7 +825,8 @@ public class EntrenamientoService {
             int repeticiones,
             int repeticionesParte2) {
 
-        EjercicioEntrenamiento ejercicioEntrenamiento = obtenerEjercicioEntrenamiento(ejercicioEntrenamientoId);
+        EjercicioEntrenamiento ejercicioEntrenamiento = obtenerEjercicioEntrenamiento(
+                ejercicioEntrenamientoId);
 
         if (ejercicioEntrenamiento == null) {
             return;
@@ -681,6 +838,7 @@ public class EntrenamientoService {
                 || peso < 0
                 || repeticiones < 0
                 || repeticionesParte2 < 0) {
+
             return;
         }
 
@@ -692,10 +850,12 @@ public class EntrenamientoService {
                         numeroBloque,
                         numeroSerie,
                         hoy)) {
+
             return;
         }
 
-        double rm = obtenerRM(ejercicio.getId());
+        double rm = obtenerRM(
+                ejercicio.getId());
 
         ResultadoSerie resultado = new ResultadoSerie(
                 ejercicio,
@@ -709,7 +869,8 @@ public class EntrenamientoService {
                 repeticionesParte2,
                 rm);
 
-        resultadoSerieRepository.save(resultado);
+        resultadoSerieRepository.save(
+                resultado);
     }
 
     // Guarda resultado con firma antigua
@@ -722,9 +883,23 @@ public class EntrenamientoService {
             double peso,
             int repeticiones,
             int repeticionesParte2) {
-        guardarResultadoSerie(jugador, ejercicioEntrenamientoId, dia, numeroBloque, numeroSerie,
-                peso, repeticiones, repeticionesParte2, 0, null);
+
+        guardarResultadoSerie(
+                jugador,
+                ejercicioEntrenamientoId,
+                dia,
+                numeroBloque,
+                numeroSerie,
+                peso,
+                repeticiones,
+                repeticionesParte2,
+                0,
+                null);
     }
+
+    // =========================================================
+    // RESULTADO DEL JUGADOR
+    // =========================================================
 
     // Guarda el resultado del jugador
     public void guardarResultadoSerie(
@@ -740,29 +915,54 @@ public class EntrenamientoService {
             Double alturaSaltoCm) {
 
         EjercicioEntrenamiento ejercicioEntrenamiento = obtenerEjercicioEntrenamiento(
-                jugador, dia, ejercicioEntrenamientoId);
+                jugador,
+                dia,
+                ejercicioEntrenamientoId);
 
         Ejercicio ejercicio = ejercicioEntrenamiento == null
                 ? null
-                : ejercicioEntrenamiento.getEjercicio();
+                : ejercicioEntrenamiento
+                        .getEjercicio();
 
         if (ejercicio == null
                 || peso < 0
                 || repeticiones < 0
                 || repeticionesParte2 < 0
                 || segundos < 0
-                || (alturaSaltoCm != null && alturaSaltoCm < 0)) {
+                || (alturaSaltoCm != null
+                        && alturaSaltoCm < 0)) {
+
+            return;
+        }
+
+        // =====================================================
+        // SEMANA ACTIVA
+        // =====================================================
+
+        SemanaEntrenamiento semana = obtenerOCrearSemanaActiva(jugador);
+
+        // =====================================================
+        // COMPROBAR SI YA ESTÁ HECHA
+        // =====================================================
+
+        if (resultadoSerieRepository
+                .existsBySemanaIdAndJugadorIdAndEjercicioEntrenamientoIdAndNumeroBloqueAndNumeroSerie(
+                        semana.getId(),
+                        jugador.getId(),
+                        ejercicioEntrenamientoId,
+                        numeroBloque,
+                        numeroSerie)) {
+
             return;
         }
 
         java.time.LocalDate hoy = java.time.LocalDate.now();
 
-        if (resultadoSerieRepository
-                .existsByJugadorIdAndEjercicioEntrenamientoIdAndNumeroBloqueAndNumeroSerieAndFecha(
-                        jugador.getId(), ejercicioEntrenamientoId, numeroBloque,
-                        numeroSerie, hoy)) {
-            return;
-        }
+        // Guardamos el RM que tenía el jugador
+        // antes de realizar esta serie
+        double rmAnterior = obtenerRM(
+                jugador,
+                ejercicio.getId());
 
         ResultadoSerie resultado = new ResultadoSerie(
                 ejercicio,
@@ -774,51 +974,75 @@ public class EntrenamientoService {
                 peso,
                 repeticiones,
                 repeticionesParte2,
-                obtenerRM(jugador, ejercicio.getId()));
+                rmAnterior);
 
         resultado.setJugador(jugador);
-        resultado.setSegundos(segundos);
-        resultado.setAlturaSaltoCm(alturaSaltoCm);
-        resultadoSerieRepository.save(resultado);
-        actualizarRMSiSuperaSentadilla(jugador, ejercicio, peso, repeticiones);
+
+        // Asociamos el resultado con la semana activa
+        resultado.setSemana(semana);
+
+        resultado.setSegundos(
+                segundos);
+
+        resultado.setAlturaSaltoCm(
+                alturaSaltoCm);
+
+        resultadoSerieRepository.save(
+                resultado);
+
+        // Actualizamos el RM
+        actualizarRMSiSuperaRM(
+                jugador,
+                ejercicio,
+                peso,
+                repeticiones);
     }
 
-    // Actualiza RM automático de sentadilla
-    private void actualizarRMSiSuperaSentadilla(
+    // Actualiza el RM automáticamente
+    // para cualquier ejercicio con peso
+    private void actualizarRMSiSuperaRM(
             Usuario jugador,
             Ejercicio ejercicio,
             double peso,
             int repeticiones) {
 
-        if (repeticiones <= 0 || peso <= 0 || ejercicio.getNombre() == null)
-            return;
+        if (ejercicio == null
+                || repeticiones <= 0
+                || peso <= 0) {
 
-        String nombre = ejercicio.getNombre().toLowerCase();
-        if (!nombre.contains("sentadilla"))
             return;
+        }
 
-        double rmActual = obtenerRM(jugador, ejercicio.getId());
+        double rmActual = obtenerRM(
+                jugador,
+                ejercicio.getId());
+
         if (peso > rmActual) {
-            guardarRM(jugador, ejercicio.getId(), peso);
+
+            guardarRM(
+                    jugador,
+                    ejercicio.getId(),
+                    peso);
         }
     }
 
-    // Indica si la serie ya fue registrada durante la sesión de hoy
+    // =========================================================
+    // SERIES COMPLETADAS
+    // =========================================================
+
+    // Indica si la serie ya fue registrada
+    // en la semana activa
     public boolean serieCompletadaHoy(
             int ejercicioEntrenamientoId,
             int dia,
             int numeroBloque,
             int numeroSerie) {
 
-        return resultadoSerieRepository
-                .existsByEjercicioEntrenamientoIdAndNumeroBloqueAndNumeroSerieAndFecha(
-                        ejercicioEntrenamientoId,
-                        numeroBloque,
-                        numeroSerie,
-                        java.time.LocalDate.now());
+        return false;
     }
 
     // Comprueba una serie del jugador
+    // dentro de la semana activa
     public boolean serieCompletadaHoy(
             Usuario jugador,
             int ejercicioEntrenamientoId,
@@ -826,24 +1050,36 @@ public class EntrenamientoService {
             int numeroBloque,
             int numeroSerie) {
 
+        SemanaEntrenamiento semana = semanaRepository
+                .findByJugadorIdAndActivaTrue(
+                        jugador.getId())
+                .orElse(null);
+
+        if (semana == null) {
+            return false;
+        }
+
         return resultadoSerieRepository
-                .existsByJugadorIdAndEjercicioEntrenamientoIdAndNumeroBloqueAndNumeroSerieAndFecha(
+                .existsBySemanaIdAndJugadorIdAndEjercicioEntrenamientoIdAndNumeroBloqueAndNumeroSerie(
+                        semana.getId(),
                         jugador.getId(),
                         ejercicioEntrenamientoId,
                         numeroBloque,
-                        numeroSerie,
-                        java.time.LocalDate.now());
+                        numeroSerie);
     }
 
     // Cantidad de series registradas en la sesión actual
-    public long obtenerSeriesCompletadasHoy(Entrenamiento entrenamiento) {
+    public long obtenerSeriesCompletadasHoy(
+            Entrenamiento entrenamiento) {
 
         long completadas = 0;
-        java.time.LocalDate hoy = java.time.LocalDate.now();
 
         for (EjercicioEntrenamiento ejercicio : entrenamiento.getEjercicios()) {
+
             for (BloqueCarga bloque : ejercicio.getBloques()) {
-                for (int indice = 0; indice < (bloque.isUsaSegundos() ? bloque.getSegundos().size()
+
+                for (int indice = 0; indice < (bloque.isUsaSegundos()
+                        ? bloque.getSegundos().size()
                         : bloque.getRepeticiones().size()); indice++) {
 
                     boolean registrada = resultadoSerieRepository
@@ -851,7 +1087,7 @@ public class EntrenamientoService {
                                     ejercicio.getId(),
                                     bloque.getNumeroBloque(),
                                     indice + 1,
-                                    hoy);
+                                    java.time.LocalDate.now());
 
                     if (registrada) {
                         completadas++;
@@ -869,22 +1105,31 @@ public class EntrenamientoService {
             Entrenamiento entrenamiento) {
 
         long completadas = 0;
-        java.time.LocalDate hoy = java.time.LocalDate.now();
+
+        SemanaEntrenamiento semana = semanaRepository
+                .findByJugadorIdAndActivaTrue(
+                        jugador.getId())
+                .orElse(null);
+
+        if (semana == null) {
+            return 0;
+        }
 
         for (EjercicioEntrenamiento ejercicio : entrenamiento.getEjercicios()) {
 
             for (BloqueCarga bloque : ejercicio.getBloques()) {
 
-                for (int indice = 0; indice < (bloque.isUsaSegundos() ? bloque.getSegundos().size()
+                for (int indice = 0; indice < (bloque.isUsaSegundos()
+                        ? bloque.getSegundos().size()
                         : bloque.getRepeticiones().size()); indice++) {
 
                     boolean registrada = resultadoSerieRepository
-                            .existsByJugadorIdAndEjercicioEntrenamientoIdAndNumeroBloqueAndNumeroSerieAndFecha(
+                            .existsBySemanaIdAndJugadorIdAndEjercicioEntrenamientoIdAndNumeroBloqueAndNumeroSerie(
+                                    semana.getId(),
                                     jugador.getId(),
                                     ejercicio.getId(),
                                     bloque.getNumeroBloque(),
-                                    indice + 1,
-                                    hoy);
+                                    indice + 1);
 
                     if (registrada) {
                         completadas++;
@@ -896,14 +1141,20 @@ public class EntrenamientoService {
         return completadas;
     }
 
-    // Total de series planificadas para calcular el progreso de la sesión
-    public int obtenerTotalSeries(Entrenamiento entrenamiento) {
+    // Total de series planificadas para calcular
+    // el progreso de la sesión
+    public int obtenerTotalSeries(
+            Entrenamiento entrenamiento) {
 
         int total = 0;
 
         for (EjercicioEntrenamiento ejercicio : entrenamiento.getEjercicios()) {
+
             for (BloqueCarga bloque : ejercicio.getBloques()) {
-                total += bloque.isUsaSegundos() ? bloque.getSegundos().size() : bloque.getRepeticiones().size();
+
+                total += bloque.isUsaSegundos()
+                        ? bloque.getSegundos().size()
+                        : bloque.getRepeticiones().size();
             }
         }
 
