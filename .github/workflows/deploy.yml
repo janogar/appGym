@@ -1,0 +1,16 @@
+name: Deploy appGym
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+
+    steps:
+      - name: Actualizar aplicación
+        run: |
+          cd /DATA/AppData/app-entrenamiento
+          ./actualizar.sh
