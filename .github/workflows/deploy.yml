@@ -14,3 +14,4 @@ jobs:
         run: |
           cd /DATA/AppData/app-entrenamiento
           ./actualizar.sh
+
