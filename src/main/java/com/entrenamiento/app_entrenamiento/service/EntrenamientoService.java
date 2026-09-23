@@ -251,13 +251,25 @@ public class EntrenamientoService {
             int dia,
             String nombre) {
 
-        Entrenamiento entrenamiento = obtenerEntrenamiento(jugador, dia);
+        if (jugador == null || nombre == null) {
+            return;
+        }
+
+        Entrenamiento entrenamiento = entrenamientoRepository
+                .findByJugadorIdAndDia(jugador.getId(), dia)
+                .orElse(null);
 
         if (entrenamiento == null) {
             return;
         }
 
-        entrenamiento.setNombre(nombre);
+        String nombreLimpio = nombre.trim();
+
+        if (nombreLimpio.isBlank()) {
+            return;
+        }
+
+        entrenamiento.setNombre(nombreLimpio);
         entrenamientoRepository.save(entrenamiento);
     }
 
@@ -364,12 +376,15 @@ public class EntrenamientoService {
             return;
         }
 
-        Entrenamiento entrenamiento = obtenerEntrenamiento(jugador, dia);
-
-        if (entrenamiento == null) {
-            crearEntrenamientosParaJugador(jugador);
-            entrenamiento = obtenerEntrenamiento(jugador, dia);
+        if (jugador == null) {
+            return;
         }
+
+        crearEntrenamientosParaJugador(jugador);
+
+        Entrenamiento entrenamiento = entrenamientoRepository
+                .findByJugadorIdAndDia(jugador.getId(), dia)
+                .orElse(null);
 
         if (entrenamiento == null) {
             return;
