@@ -36,3 +36,7 @@ build/
 *.db
 *.db-shm
 *.db-wal
+*.db *
+
+# Archivos duplicados viejos (fuera de src)
+_viejos/
