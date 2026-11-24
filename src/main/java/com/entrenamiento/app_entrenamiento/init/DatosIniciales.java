@@ -12,6 +12,8 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 import org.springframework.core.annotation.Order;
@@ -20,6 +22,8 @@ import org.springframework.core.annotation.Order;
 @Component
 @Order(1)
 public class DatosIniciales implements CommandLineRunner {
+
+    private static final Logger log = LoggerFactory.getLogger(DatosIniciales.class);
 
     private final EjercicioRepository ejercicioRepository;
 
@@ -44,8 +48,7 @@ public class DatosIniciales implements CommandLineRunner {
                             "ejercicios.csv");
 
             if (archivo == null) {
-                System.out.println(
-                        "No se encontró ejercicios.csv");
+                log.warn("No se encontró ejercicios.csv");
                 return;
             }
 
@@ -93,16 +96,11 @@ public class DatosIniciales implements CommandLineRunner {
 
             lector.close();
 
-            System.out.println(
-                    "Ejercicios importados: "
-                            + ejercicioRepository.count());
+            log.info("Ejercicios importados: {}", ejercicioRepository.count());
 
         } catch (Exception e) {
 
-            System.out.println(
-                    "Error al importar ejercicios");
-
-            e.printStackTrace();
+            log.error("Error al importar ejercicios", e);
         }
     }
 }
