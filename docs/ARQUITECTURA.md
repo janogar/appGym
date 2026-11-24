@@ -1,6 +1,6 @@
 # Arquitectura de la aplicación
 
-Este documento registra decisiones ya tomadas. No se modifican ni se amplían sin una decisión explícita. Las dudas sin resolver están en [Preguntas abiertas](#preguntas-abiertas).
+Este documento registra decisiones ya tomadas. No se modifican ni se amplían sin una decisión explícita. La sección 8 completa los puntos que las secciones 1 a 7 dejaban sin definir.
 
 ## 1. Objetivo
 
@@ -31,7 +31,7 @@ App de entrenamiento de levantamiento olímpico. El entrenador arma planes con %
 
 | Rol | Permisos |
 |---|---|
-| **ADMIN** | Alta y baja de entrenadores. Bloquear usuarios. Resetear contraseñas. Gestionar el catálogo de ejercicios. Lectura de todo. |
+| **ADMIN** | Alta y baja de entrenadores. Bloquear usuarios. Desactivar y reactivar jugadores. Resetear contraseñas. Gestionar el catálogo de ejercicios. Lectura de todo. |
 | **ENTRENADOR** | Generar códigos de invitación. Gestionar solo a sus jugadores. Crear ejercicios. Crear plantillas y asignarlas. Editar planes asignados. Ver RM, resultados, progreso y comentarios de sus jugadores. Desactivar y reactivar a sus jugadores. |
 | **JUGADOR** | Registrarse con código de invitación. Ver solo su plan. Mover días sueltos de su plan. Cargar sus RM. Registrar resultados. Ver su progreso. Dejar comentarios. |
 
@@ -104,61 +104,63 @@ Pagos, libras, notificaciones, videos y fotos.
 7. Cliente de consola.
 8. Web con framework (futuro).
 
-## Preguntas abiertas
+## 8. Decisiones complementarias
 
-Contradicciones o huecos detectados al redactar este documento. No tienen respuesta todavía.
+Resuelven los huecos detectados al redactar las secciones 1 a 7. La numeración es estable para poder referenciarlas.
 
 ### Transición y entorno
 
-1. **Thymeleaf vs. API stateless durante la transición.** La seguridad JWT stateless llega en el paso 4, pero Thymeleaf (que hoy depende de sesión/formulario) se elimina recién en el paso 6. ¿Conviven dos cadenas de seguridad (sesión para las vistas, JWT para `/api`) durante los pasos 4 y 5?
-2. **Datos existentes.** Hoy la app usa SQLite (`entrenamiento.db` y backups). ¿Se migran esos datos a PostgreSQL o se arranca con la base vacía?
-3. **Base para tests.** ¿Los tests usan PostgreSQL real (por ejemplo, Testcontainers) u otra base?
-4. **Cliente de consola.** ¿Es un repositorio aparte o un módulo Maven dentro de este proyecto?
-5. **Zona horaria** para las fechas del plan y para la tarea diaria de borrado.
+1. **Seguridad durante la transición.** Durante los pasos 3 a 5 conviven dos `SecurityFilterChain`: `/api/**` con JWT stateless y el resto con la sesión de Thymeleaf. En el paso 6 se elimina la segunda.
+2. **Datos existentes.** No se migran datos de SQLite: la base PostgreSQL arranca vacía con Flyway.
+3. **Tests.** Tests de integración con Testcontainers (PostgreSQL); tests unitarios con Mockito, sin base.
+4. **Cliente de consola.** Es un módulo Maven en el mismo repo (proyecto multi-módulo: `api` y `consola`).
+5. **Fechas y zona horaria.** Instantes en UTC; fechas del plan como `LocalDate`; la tarea diaria usa una zona configurable (`app.zona-horaria`).
 
 ### Usuarios y seguridad
 
-6. **Primer admin.** ¿Cómo se crea el primer usuario ADMIN?
-7. **Identificador de login.** ¿Usuario, email u otro? ¿Qué datos pide el registro del jugador?
-8. **Duración del refresh token** y si la rotación detecta reutilización (revocar toda la familia). ¿Hay endpoint de logout?
-9. **Bloqueo vs. desactivación.** ¿En qué se diferencian? ¿Quién desbloquea y cómo? ¿Hay bloqueo automático tras N logins fallidos o solo manual?
-10. **Quién da de baja a un jugador.** ¿Solo el entrenador, o también el propio jugador o el admin? ¿El admin puede reactivar?
-11. **Baja de entrenador.** ¿Es la misma desactivación con borrado al año? ¿Qué pasa con sus jugadores (la FK es obligatoria), sus plantillas, sus códigos de invitación y los ejercicios con `creadoPor` apuntando a él?
-12. **Cambio de entrenador.** ¿Un jugador puede pasar de un entrenador a otro? ¿Quién lo hace y qué pasa con su historial?
-13. **Propiedad para el ADMIN.** Se asume que "lectura de todo" lo exime de la verificación de propiedad en lecturas. ¿Y en escrituras sobre datos de jugadores?
-14. **Jugador desactivado.** ¿Su entrenador sigue viendo sus datos durante el año de gracia?
-15. **`debeCambiarPassword`.** ¿Qué puede hacer el usuario antes de cambiarla? ¿Solo el endpoint de cambio de contraseña?
-16. **Códigos de invitación.** ¿Son de un solo uso? ¿Cuánto duran? ¿El entrenador puede revocarlos?
-17. **Borrado al año.** ¿Qué pasa con los registros de auditoría que referencian a la cuenta borrada? ¿Se borran también refresh tokens y códigos de invitación? ¿Cuánto se conserva la auditoría y quién puede leerla?
+6. **Primer ADMIN.** Al arrancar, si no existe ninguno, se crea desde variables de entorno (`ADMIN_EMAIL`, `ADMIN_PASSWORD`) con `debeCambiarPassword=true`. Nunca credenciales en el código.
+7. **Login y registro.** Login con email (único) y contraseña. Registro: nombre, apellido, email, contraseña (mínimo 10 caracteres) y código de invitación.
+8. **Refresh token.** Dura 7 días, con rotación. Si se reutiliza uno ya usado, se revocan todos los del usuario. El logout revoca el refresh token.
+9. **Bloqueo vs. desactivación.** Bloqueado es distinto de desactivado (baja). Hay dos tipos de bloqueo:
+   - **Manual** (sanción del admin): solo lo levanta el ADMIN.
+   - **Automático**: 15 minutos tras 5 logins fallidos seguidos; se levanta solo al vencer.
+10. **Desactivar jugadores.** Desactiva a un jugador su entrenador o el admin; reactivan ambos.
+11. **Baja de entrenador.** Un entrenador con jugadores activos no se puede desactivar: antes el admin reasigna sus jugadores (con historial). Sus códigos pendientes se revocan; sus ejercicios quedan en el catálogo; sus plantillas quedan inactivas y el admin puede pasarlas a otro entrenador.
+12. **Cambio de entrenador.** Un jugador puede cambiar de entrenador solo por reasignación del admin. Se conserva el historial y el entrenador anterior deja de verlo.
+13. **Propiedad y ADMIN.** El ADMIN lee todo sin verificación de propiedad, pero solo escribe en sus funciones (no edita planes, RM ni resultados).
+14. **Jugador desactivado.** El entrenador ve en modo lectura los datos de un jugador desactivado hasta su borrado.
+15. **`debeCambiarPassword`.** Con `debeCambiarPassword=true` el usuario solo puede cambiar la contraseña y hacer logout; el resto da `403`.
+16. **Códigos de invitación.** De un solo uso, vencen a los 7 días, el entrenador puede revocarlos.
+17. **Borrado de cuentas y auditoría.** Al borrar una cuenta se borran sus tokens y códigos. La auditoría se conserva anonimizada (sin nombre ni email). La auditoría se guarda 2 años y solo la lee el ADMIN.
 
 ### Ejercicios
 
-18. **Nombre único global.** Si el catálogo es general, un entrenador puede "ocupar" un nombre para todos. ¿Todos los entrenadores ven y pueden usar los ejercicios creados por otros?
-19. **Unificar ejercicios.** ¿Qué pasa con los RM, resultados y series que apuntan al ejercicio absorbido? ¿Cómo se resuelven dos historiales de RM?
-20. **Borrar ejercicios no usados.** ¿Quién puede hacerlo (el entrenador creador, el admin)?
-21. **Ejercicio desactivado.** ¿Se oculta solo para nuevas plantillas o también afecta a planes ya asignados?
+18. **Nombre y visibilidad.** Nombre único global; todos los entrenadores ven el catálogo activo completo.
+19. **Unificar.** Solo ADMIN: RM, resultados y series del duplicado pasan al ejercicio que queda; el duplicado se desactiva.
+20. **Borrar.** Un ejercicio sin uso lo puede borrar su creador o el ADMIN.
+21. **Ejercicio desactivado.** No se puede agregar a planes nuevos; los planes y resultados existentes lo siguen mostrando.
 
 ### Planes
 
-22. **Mapeo de días a fechas.** ¿Cada `Día` tiene un día de la semana fijo o un índice dentro de la semana? ¿Cómo se calcula la fecha a partir de la fecha de inicio?
-23. **Mover días.** ¿Hay restricciones (fuera del rango del plan, días pasados, dos días en la misma fecha, días con resultados ya cargados)? ¿Se guarda la fecha original para que el entrenador vea el cambio?
-24. **Edición del entrenador vs. movimientos del jugador.** Si el entrenador edita un día que el jugador movió, ¿qué prevalece? ¿Se pueden editar series que ya tienen `ResultadoSerie`?
-25. **Planes simultáneos.** ¿Un jugador puede tener más de un `PlanAsignado` activo o superpuesto? ¿Una plantilla se asigna a varios jugadores en una sola operación?
-26. **Gestión de plantillas.** ¿Son privadas de cada entrenador? ¿Se pueden editar, borrar o compartir? ¿El admin las ve?
+22. **Fechas de los días.** Cada `Día` tiene un número dentro de la semana (1 a 7). `fecha = fechaInicio + (semana - 1) * 7 + (día - 1)`.
+23. **Mover días.** El jugador solo mueve días sin resultados y nunca a una fecha pasada. Se guardan `fechaOriginal` y `fechaActual`.
+24. **Jugador vs. entrenador.** El jugador solo cambia fechas; el entrenador edita contenido. Si el entrenador también cambia una fecha, vale la del entrenador.
+25. **Planes simultáneos.** Un solo plan activo por jugador. Una plantilla se puede asignar a varios jugadores de una vez (una copia para cada uno).
+26. **Plantillas.** Son privadas de su entrenador, que las edita y borra. Borrar una plantilla no afecta planes asignados. El ADMIN las ve en lectura.
 
 ### Kilos, RM y resultados
 
-27. **% de qué RM.** ¿Una serie en `PORCENTAJE_RM` siempre usa el RM del mismo ejercicio, o puede referenciar el RM de otro (por ejemplo, % del arranque para un arranque de potencia)?
-28. **RM vigente.** ¿Es el de fecha más reciente o el último cargado? ¿Se permite cargar un RM con fecha pasada?
-29. **Días pasados sin resultados.** ¿Muestran kilos con el RM actual o con el RM vigente en esa fecha?
-30. **Redondeo a 0,5 kg.** ¿Al más cercano (y cómo se desempata), hacia abajo o hacia arriba?
-31. **`SIN_CARGA` con tiempo vs. `ResultadoSerie`.** La serie puede planificarse por tiempo, pero `ResultadoSerie` solo guarda peso y repeticiones. ¿Cómo se registra el resultado de una serie por tiempo?
-32. **Edición de resultados.** ¿El jugador puede editar o borrar un `ResultadoSerie`? ¿Puede cargar resultados de días futuros?
+27. **Ejercicio base del %.** Cada serie en % indica el ejercicio base del que toma el RM; por defecto, el mismo ejercicio.
+28. **RM vigente.** Es el de fecha más reciente (desempate por id). Se puede cargar con fecha pasada, no futura.
+29. **RM según la fecha.** Días pasados sin resultados usan el RM vigente en la fecha de ese día; días futuros, el RM actual.
+30. **Redondeo.** Al múltiplo de 0,5 kg más cercano; los .25 y .75 suben (comportamiento actual de `Math.round`).
+31. **Series por tiempo.** `ResultadoSerie` suma `duracionSegundos` (opcional) para series por tiempo.
+32. **Edición de resultados.** El jugador puede editar o borrar sus resultados hasta 7 días después; no puede cargar resultados de días futuros. El entrenador no edita resultados.
 
 ### Progreso y comentarios
 
-33. **Serie "hecha".** ¿Cuenta cualquier `ResultadoSerie` o solo si se completan las repeticiones planificadas?
-34. **Semana del volumen.** ¿Semana calendario o semana del plan? ¿Las series `SIN_CARGA` cuentan?
-35. **Peso máximo por ejercicio.** ¿Se toma de los resultados, del historial de RM o de ambos?
-36. **Comentarios.** ¿Uno por día o varios? ¿El jugador puede editarlos o borrarlos?
-37. **Auditoría de cambios de RM.** El RM ya tiene historial; ¿la auditoría registra además altas, ediciones y borrados de `RegistroRM`?
+33. **Serie hecha.** Una serie está hecha si tiene un `ResultadoSerie` registrado.
+34. **Volumen.** Por semana ISO (lunes a domingo). Las series `SIN_CARGA` no suman volumen, pero sí cumplimiento.
+35. **Peso máximo.** Sale de `ResultadoSerie`, no de `RegistroRM`.
+36. **Comentarios.** Un comentario por día de plan; el jugador lo puede editar y se guarda la fecha de edición.
+37. **Auditoría de RM.** Registra altas, ediciones y borrados.
