@@ -23,7 +23,7 @@ public class CalculadoraEntrenamiento {
 
     public static String formatearPorcentaje(double porcentaje) {
 
-    double valor = porcentaje * 100;
+    double valor = Math.round(porcentaje * 10000) / 100.0;
 
     if (valor == Math.floor(valor)) {
         return String.valueOf((int) valor);

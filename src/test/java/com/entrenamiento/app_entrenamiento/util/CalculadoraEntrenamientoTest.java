@@ -3,7 +3,6 @@ package com.entrenamiento.app_entrenamiento.util;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -138,32 +137,40 @@ class CalculadoraEntrenamientoTest {
         assertThat(texto).isEqualTo(esperado);
     }
 
-    // Prueba que un porcentaje con decimales conserve el decimal.
-    // Si fallara: 72,5% se mostraría como 72% o 73%.
-    @Test
-    void deberiaFormatearConDecimalesCuandoElPorcentajeEs0725() {
-        // Arrange
-        double porcentaje = 0.725;
+    // Prueba que un porcentaje con decimales conserve sus decimales (hasta 2).
+    // Si fallara: 72,5% se mostraría como 72% o 73%, y 72,25% perdería un decimal.
+    @ParameterizedTest
+    @CsvSource({
+            "0.725, 72.5",
+            "0.7225, 72.25"
+    })
+    void deberiaFormatearConDecimalesCuandoElPorcentajeLosTiene(double porcentaje, String esperado) {
+        // Arrange: datos por parámetro
 
         // Act
         String texto = CalculadoraEntrenamiento.formatearPorcentaje(porcentaje);
 
         // Assert
-        assertThat(texto).isEqualTo("72.5");
+        assertThat(texto).isEqualTo(esperado);
     }
 
-    // Prueba el caso 7%: 0.07 * 100 en coma flotante no da exactamente 7.
+    // Prueba porcentajes enteros que en coma flotante dan "ruido" al multiplicar por 100
+    // (0.07 * 100 = 7.000000000000001).
     // Si fallara: se mostraría "7.000000000000001%" en pantalla.
-    @Disabled("BUG conocido: formatearPorcentaje")
-    @Test
-    void deberiaFormatearComo7CuandoElPorcentajeEs007() {
-        // Arrange
-        double porcentaje = 0.07;
+    @ParameterizedTest
+    @CsvSource({
+            "0.07, 7",
+            "0.29, 29",
+            "0.57, 57"
+    })
+    void deberiaFormatearSinRuidoCuandoElPorcentajeEsEnteroConErrorDeCotaFlotante(
+            double porcentaje, String esperado) {
+        // Arrange: datos por parámetro
 
         // Act
         String texto = CalculadoraEntrenamiento.formatearPorcentaje(porcentaje);
 
         // Assert
-        assertThat(texto).isEqualTo("7");
+        assertThat(texto).isEqualTo(esperado);
     }
 }
