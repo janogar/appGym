@@ -8,13 +8,14 @@ App de entrenamiento de levantamiento olímpico. El entrenador arma planes con %
 
 ## 2. Arquitectura
 
-- **Backend:** Spring Boot, API REST pura (JSON).
+- **Backend:** Spring Boot, API REST pura (JSON) bajo `/api/**`.
   - Capas `controller -> service -> repository`.
   - Los controllers no tienen lógica de negocio.
-  - DTOs de entrada y salida; nunca se exponen entidades.
+  - DTOs de entrada y salida (records); nunca se exponen entidades. Ninguna entidad sale de la capa de services.
+  - Documentación de la API con springdoc-openapi (Swagger UI).
 - **Cliente de consola:** proyecto/módulo aparte, con menús numerados, que consume la API por HTTP.
 - **Web futura** (framework a definir): consume la misma API.
-- **Thymeleaf se elimina**, pero recién después de migrar su lógica a services y tener la API equivalente.
+- **Thymeleaf se abandona** desde el paso 3: no se mantiene ni se adapta ninguna pantalla. Sus controllers quedan solo como referencia y se eliminan (con plantillas, `WebModelAdvice`, la dependencia y el `formLogin`) cuando la API cubre su funcionalidad.
 - **Base de datos:** PostgreSQL + Flyway para migraciones (no `ddl-auto=update`).
 
 ## 3. Seguridad
@@ -100,10 +101,10 @@ Pagos, libras, notificaciones, videos y fotos.
 
 1. Este documento.
 2. PostgreSQL + Flyway.
-3. Migrar la lógica de los controllers a services, con tests.
+3. API REST (`/api/**`) sobre el modelo actual: migrar la lógica de los controllers a services, con tests, y eliminar Thymeleaf cuando la API cubra su funcionalidad. Plan en `docs/PLAN-PASO-3.md`.
 4. Seguridad: JWT, refresh, roles, invitaciones, contraseñas temporales, auditoría.
-5. Endpoints REST por recurso.
-6. Eliminar Thymeleaf.
+5. Endpoints REST por recurso para el resto del modelo de la v1.
+6. ~~Eliminar Thymeleaf.~~ Absorbido por el paso 3. El número se conserva para no romper referencias.
 7. Cliente de consola.
 8. Web con framework (futuro).
 
@@ -113,7 +114,7 @@ Resuelven los huecos detectados al redactar las secciones 1 a 7. La numeración 
 
 ### Transición y entorno
 
-1. **Seguridad durante la transición.** En el paso 3 sigue solo la cadena de sesión de Thymeleaf. Durante los pasos 4 y 5 conviven dos `SecurityFilterChain`: `/api/**` con JWT stateless y el resto con la sesión de Thymeleaf. En el paso 6 se elimina la segunda.
+1. **Seguridad durante la transición.** Hay una sola `SecurityFilterChain`. En el paso 3, `/api/**` usa HTTP Basic con roles (temporal) y la misma cadena conserva el `formLogin` solo mientras existan los controllers web de referencia. Al eliminar Thymeleaf, la cadena queda sin estado y solo con `/api/**`. En el paso 4, HTTP Basic se reemplaza por JWT.
 2. **Datos existentes.** No se migran datos de SQLite: la base PostgreSQL arranca vacía con Flyway.
 3. **Tests.** Tests de integración con Testcontainers (PostgreSQL); tests unitarios con Mockito, sin base.
 4. **Cliente de consola.** Es un módulo Maven en el mismo repo (proyecto multi-módulo: `api` y `consola`).
