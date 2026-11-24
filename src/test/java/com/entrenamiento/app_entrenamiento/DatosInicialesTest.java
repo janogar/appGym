@@ -1,5 +1,7 @@
 package com.entrenamiento.app_entrenamiento;
 
+import org.springframework.context.annotation.Import;
+import com.entrenamiento.app_entrenamiento.support.PostgresTestcontainersConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
@@ -11,6 +13,7 @@ import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
 
 /** H-04: los usuarios iniciales deben quedar con contraseña persistida. */
 @SpringBootTest
+@Import(PostgresTestcontainersConfig.class)
 class DatosInicialesTest {
 
     @Autowired UsuarioRepository usuarios;

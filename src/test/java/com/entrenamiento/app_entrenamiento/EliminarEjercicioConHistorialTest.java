@@ -1,5 +1,7 @@
 package com.entrenamiento.app_entrenamiento;
 
+import org.springframework.context.annotation.Import;
+import com.entrenamiento.app_entrenamiento.support.PostgresTestcontainersConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
@@ -18,6 +20,7 @@ import com.entrenamiento.app_entrenamiento.service.ResultadoSerieService;
 
 /** H-05: ¿se puede seguir leyendo el historial tras quitar un ejercicio del plan? */
 @SpringBootTest
+@Import(PostgresTestcontainersConfig.class)
 class EliminarEjercicioConHistorialTest {
 
     @Autowired EntrenamientoService entrenamientoService;

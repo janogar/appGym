@@ -1,5 +1,7 @@
 package com.entrenamiento.app_entrenamiento.controller;
 
+import org.springframework.context.annotation.Import;
+import com.entrenamiento.app_entrenamiento.support.PostgresTestcontainersConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -35,6 +37,7 @@ import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
  * (que debe ser suyo); el alumno sigue viendo lo suyo.
  */
 @SpringBootTest
+@Import(PostgresTestcontainersConfig.class)
 @AutoConfigureMockMvc
 class HistorialEjercicioSeguridadTest {
 
