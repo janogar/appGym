@@ -40,3 +40,6 @@ build/
 
 # Archivos duplicados viejos (fuera de src)
 _viejos/
+
+# macOS
+.DS_Store
