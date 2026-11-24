@@ -452,7 +452,7 @@ public class EntrenamientoController {
         return "redirect:/dia/" + dia;
     }
 
-    // Serie completada
+    // Serie completada (usada desde dia.html: @entrenamientoController)
     public boolean serieCompletadaHoy(
             int ejercicioEntrenamientoId,
             int dia,
@@ -763,11 +763,12 @@ public class EntrenamientoController {
         return "redirect:/dia/" + dia;
     }
 
-    // RM
+    // RM del alumno consultado (ver alumnoConsultado)
     @GetMapping("/ejercicios/{id}/rm")
     public String verRM(
             @PathVariable int id,
-            Model model) {
+            Model model,
+            HttpSession session) {
 
         Ejercicio ejercicio = entrenamientoService
                 .obtenerEjercicio(id);
@@ -778,19 +779,10 @@ public class EntrenamientoController {
 
         Usuario usuario = usuarioAutenticado();
 
-        double rm;
+        Usuario sujeto = alumnoConsultado(usuario, session);
 
-        if (usuario.getRol() == Rol.JUGADOR) {
-
-            rm = entrenamientoService
-                    .obtenerRM(
-                            usuario,
-                            id);
-
-        } else {
-
-            rm = entrenamientoService
-                    .obtenerRM(id);
+        if (sujeto == null) {
+            return "redirect:/jugadores";
         }
 
         model.addAttribute(
@@ -799,7 +791,7 @@ public class EntrenamientoController {
 
         model.addAttribute(
                 "rm",
-                rm);
+                entrenamientoService.obtenerRM(sujeto, id));
 
         model.addAttribute(
                 "rol",
@@ -1007,13 +999,22 @@ public class EntrenamientoController {
         return "historial";
     }
 
-    // Historial de ejercicio
+    // Historial de ejercicio.
+    // Siempre se limita a un alumno: el propio usuario si es JUGADOR,
+    // o el alumno seleccionado (y propio) si es ENTRENADOR.
     @GetMapping("/ejercicios/{id}/historial")
     public String historialEjercicio(
             @PathVariable int id,
-            Model model) {
+            Model model,
+            HttpSession session) {
 
         Usuario usuario = usuarioAutenticado();
+
+        Usuario sujeto = alumnoConsultado(usuario, session);
+
+        if (sujeto == null) {
+            return "redirect:/jugadores";
+        }
 
         Ejercicio ejercicio = entrenamientoService
                 .obtenerEjercicio(id);
@@ -1022,74 +1023,27 @@ public class EntrenamientoController {
             return "redirect:/ejercicios";
         }
 
+        model.addAttribute("ejercicio", ejercicio);
+
         model.addAttribute(
-                "ejercicio",
-                ejercicio);
+                "resultados",
+                resultadoSerieService.obtenerPorEjercicio(sujeto, id));
 
-        if (usuario.getRol() == Rol.JUGADOR) {
+        model.addAttribute(
+                "registrosRM",
+                resultadoSerieService.obtenerRM(sujeto, id));
 
-            model.addAttribute(
-                    "resultados",
-                    resultadoSerieService
-                            .obtenerPorEjercicio(
-                                    usuario,
-                                    id));
+        model.addAttribute(
+                "pesoMaximo",
+                resultadoSerieService.obtenerPesoMaximo(sujeto, id));
 
-            model.addAttribute(
-                    "registrosRM",
-                    resultadoSerieService
-                            .obtenerRM(
-                                    usuario,
-                                    id));
+        model.addAttribute(
+                "cantidadSeries",
+                resultadoSerieService.obtenerCantidadSeries(sujeto, id));
 
-            model.addAttribute(
-                    "pesoMaximo",
-                    resultadoSerieService
-                            .obtenerPesoMaximo(
-                                    usuario,
-                                    id));
-
-            model.addAttribute(
-                    "cantidadSeries",
-                    resultadoSerieService
-                            .obtenerCantidadSeries(
-                                    usuario,
-                                    id));
-
-            model.addAttribute(
-                    "volumenTotal",
-                    resultadoSerieService
-                            .obtenerVolumenTotal(
-                                    usuario,
-                                    id));
-
-        } else {
-
-            model.addAttribute(
-                    "resultados",
-                    resultadoSerieService
-                            .obtenerPorEjercicio(id));
-
-            model.addAttribute(
-                    "registrosRM",
-                    resultadoSerieService
-                            .obtenerRM(id));
-
-            model.addAttribute(
-                    "pesoMaximo",
-                    resultadoSerieService
-                            .obtenerPesoMaximo(id));
-
-            model.addAttribute(
-                    "cantidadSeries",
-                    resultadoSerieService
-                            .obtenerCantidadSeries(id));
-
-            model.addAttribute(
-                    "volumenTotal",
-                    resultadoSerieService
-                            .obtenerVolumenTotal(id));
-        }
+        model.addAttribute(
+                "volumenTotal",
+                resultadoSerieService.obtenerVolumenTotal(sujeto, id));
 
         return "historial-ejercicio";
     }
@@ -1144,6 +1098,17 @@ public class EntrenamientoController {
         }
 
         return "redirect:/perfil";
+    }
+
+    // Alumno cuyos datos se consultan: el propio usuario (JUGADOR) o el
+    // alumno seleccionado que pertenece al ENTRENADOR. null si no hay ninguno.
+    private Usuario alumnoConsultado(
+            Usuario usuario,
+            HttpSession session) {
+
+        return usuario.getRol() == Rol.JUGADOR
+                ? usuario
+                : jugadorSeleccionado(usuario, session);
     }
 
     // Jugador del entrenador

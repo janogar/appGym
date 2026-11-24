@@ -13,9 +13,11 @@ import java.util.List;
 import java.util.Set;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 // Service del historial
 @Service
+@Transactional(readOnly = true)
 public class ResultadoSerieService {
 
     private final ResultadoSerieRepository repository;
@@ -30,10 +32,6 @@ public class ResultadoSerieService {
         this.registroRMRepository = registroRMRepository;
     }
 
-    // Obtiene todas las series
-    public List<ResultadoSerie> obtenerTodas() {
-        return repository.findAllByOrderByFechaDesc();
-    }
 
     // Obtiene resultados del jugador
     public List<ResultadoSerie> obtenerTodas(Usuario jugador) {
@@ -41,10 +39,6 @@ public class ResultadoSerieService {
                 jugador.getId());
     }
 
-    // Obtiene las series de un ejercicio
-    public List<ResultadoSerie> obtenerPorEjercicio(int ejercicioId) {
-        return repository.findByEjercicioIdOrderByFechaDesc(ejercicioId);
-    }
 
     // Obtiene resultados del jugador por ejercicio
     public List<ResultadoSerie> obtenerPorEjercicio(
@@ -56,13 +50,6 @@ public class ResultadoSerieService {
                 ejercicioId);
     }
 
-    // Obtiene resultados de un día
-    public List<ResultadoSerie> obtenerPorDiaYFecha(
-            int dia,
-            LocalDate fecha) {
-
-        return repository.findByDiaAndFecha(dia, fecha);
-    }
 
     // Obtiene resultados del jugador por día
     public List<ResultadoSerie> obtenerPorDiaYFecha(
@@ -122,10 +109,6 @@ public class ResultadoSerieService {
         return ejercicios.size();
     }
 
-    // Obtiene los RM de un ejercicio
-    public List<RegistroRM> obtenerRM(int ejercicioId) {
-        return registroRMRepository.findByEjercicioId(ejercicioId);
-    }
 
     // Obtiene RM del jugador
     public List<RegistroRM> obtenerRM(
@@ -137,22 +120,6 @@ public class ResultadoSerieService {
                 ejercicioId);
     }
 
-    // Peso máximo realizado
-public double obtenerPesoMaximo(int ejercicioId) {
-
-    List<ResultadoSerie> resultados =
-            obtenerPorEjercicio(ejercicioId);
-
-    double maximo = 0;
-
-    for (ResultadoSerie resultado : resultados) {
-        if (resultado.getPeso() > maximo) {
-            maximo = resultado.getPeso();
-        }
-    }
-
-    return maximo;
-}
 
 // Peso máximo del jugador
 public double obtenerPesoMaximo(
@@ -173,11 +140,6 @@ public double obtenerPesoMaximo(
     return maximo;
 }
 
-// Cantidad de series
-public int obtenerCantidadSeries(int ejercicioId) {
-
-    return obtenerPorEjercicio(ejercicioId).size();
-}
 
 // Cantidad de series del jugador
 public int obtenerCantidadSeries(
@@ -187,25 +149,6 @@ public int obtenerCantidadSeries(
     return obtenerPorEjercicio(jugador, ejercicioId).size();
 }
 
-// Volumen total
-public double obtenerVolumenTotal(int ejercicioId) {
-
-    List<ResultadoSerie> resultados =
-            obtenerPorEjercicio(ejercicioId);
-
-    double volumen = 0;
-
-    for (ResultadoSerie resultado : resultados) {
-
-        int repeticiones =
-                resultado.getRepeticiones()
-                + resultado.getRepeticionesParte2();
-
-        volumen += resultado.getPeso() * repeticiones;
-    }
-
-    return volumen;
-}
 
 // Volumen total del jugador
 public double obtenerVolumenTotal(
