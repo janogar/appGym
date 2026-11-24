@@ -94,6 +94,7 @@ public class DatosUsuariosIniciales implements CommandLineRunner {
 
         if (jugador.getEntrenador() == null) {
             jugador.setEntrenador(entrenador);
+            jugador = usuarioRepository.save(jugador);
         }
 
         return jugador;
@@ -108,6 +109,7 @@ public class DatosUsuariosIniciales implements CommandLineRunner {
 
             usuario.setPasswordHash(
                     passwordEncoder.encode(password));
+            usuarioRepository.save(usuario);
         }
     }
 
