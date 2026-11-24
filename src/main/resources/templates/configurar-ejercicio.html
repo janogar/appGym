@@ -1,0 +1,1607 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Configurar ejercicio</title>
+
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+
+        body {
+            max-width: 760px;
+            margin: 0 auto;
+            padding: 12px;
+
+            background: #f3f4f6;
+            color: #1f2937;
+
+            font-family: Arial, sans-serif;
+        }
+
+
+        /* =========================================
+           TITULO
+           ========================================= */
+
+        h1 {
+            margin: 8px 0 4px;
+
+            font-size: 27px;
+            font-weight: 800;
+        }
+
+
+        .ejercicio-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+
+            margin-bottom: 14px;
+        }
+
+
+        .ejercicio-info h2 {
+            margin: 0;
+
+            font-size: 22px;
+        }
+
+
+        .tipo-ejercicio {
+            padding: 6px 10px;
+
+            border-radius: 9px;
+
+            background: #dbeafe;
+            color: #2563eb;
+
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+
+        /* =========================================
+           VOLVER
+           ========================================= */
+
+        .volver-superior {
+            float: right;
+
+            display: flex;
+            align-items: center;
+            gap: 7px;
+
+            min-height: 42px;
+
+            padding: 8px 15px;
+
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+
+            background: white;
+            color: #334155;
+
+            text-decoration: none;
+
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+
+        .volver-superior:hover {
+            background: #f8fafc;
+        }
+
+
+        /* =========================================
+           OBSERVACION
+           ========================================= */
+
+        .observacion {
+            clear: both;
+
+            margin: 18px 0 12px;
+        }
+
+
+        .observacion label {
+            display: block;
+
+            margin-bottom: 6px;
+
+            font-size: 15px;
+            font-weight: bold;
+        }
+
+
+        .observacion textarea {
+            width: 100%;
+
+            min-height: 72px;
+
+            padding: 11px 13px;
+
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+
+            background: white;
+
+            font-family: Arial, sans-serif;
+            font-size: 15px;
+
+            resize: vertical;
+        }
+
+
+        .observacion textarea::placeholder {
+            color: #94a3b8;
+        }
+
+
+        /* =========================================
+           SELECTOR DE BLOQUES
+           ========================================= */
+
+        .cantidad-bloques {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+
+            margin: 12px 0;
+
+            padding: 10px 12px;
+
+            border: 1px solid #d7dee8;
+            border-radius: 10px;
+
+            background: white;
+        }
+
+
+        .cantidad-bloques label {
+            font-size: 14px;
+            font-weight: bold;
+            color: #334155;
+        }
+
+
+        .cantidad-bloques select {
+            min-width: 75px;
+            min-height: 38px;
+
+            padding: 6px 10px;
+
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+
+            background: white;
+
+            font-size: 15px;
+            font-weight: bold;
+        }
+
+
+        /* =========================================
+           BLOQUES
+           ========================================= */
+
+        .bloque {
+            margin: 9px 0;
+
+            border: 1px solid #d7dee8;
+            border-radius: 13px;
+
+            background: white;
+
+            overflow: hidden;
+
+            box-shadow:
+                0 2px 5px rgba(15, 23, 42, 0.04);
+        }
+
+
+        /* =========================================
+           CABECERA BLOQUE
+           ========================================= */
+
+        .bloque-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+
+            min-height: 56px;
+
+            padding: 9px 14px;
+
+            background: #eef5ff;
+
+            cursor: pointer;
+        }
+
+
+        .bloque-header:hover {
+            background: #e7f0fc;
+        }
+
+
+        .bloque-header-izquierda {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+
+        .numero-bloque {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            width: 35px;
+            height: 35px;
+
+            border-radius: 50%;
+
+            background: #2563eb;
+            color: white;
+
+            font-size: 17px;
+            font-weight: bold;
+        }
+
+
+        .bloque:not(.activo) .numero-bloque {
+            background: #94a3b8;
+        }
+
+
+        .nombre-bloque {
+            font-size: 16px;
+            font-weight: 800;
+
+            color: #1e293b;
+        }
+
+
+        .bloque-header-derecha {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+
+        .agregar-texto {
+            color: #64748b;
+
+            font-size: 14px;
+        }
+
+
+        .flecha {
+            font-size: 20px;
+
+            transition: transform 0.2s ease;
+        }
+
+
+        .bloque.activo .flecha {
+            transform: rotate(180deg);
+        }
+
+
+        /* =========================================
+           CONTENIDO BLOQUE
+           ========================================= */
+
+        .bloque-contenido {
+            display: none;
+
+            border-top: 1px solid #e2e8f0;
+        }
+
+
+        .bloque.activo .bloque-contenido {
+            display: block;
+        }
+
+
+        /* =========================================
+           CONFIGURACIÓN SUPERIOR
+           ========================================= */
+
+        .config-grid {
+            display: grid;
+
+            grid-template-columns:
+                repeat(3, 1fr);
+
+            gap: 9px;
+
+            padding: 11px 12px 8px;
+        }
+
+
+        .config-item {
+            padding: 9px;
+
+            border-radius: 10px;
+
+            background: #f8fafc;
+        }
+
+
+        .config-item label {
+            display: block;
+
+            margin-bottom: 5px;
+
+            color: #334155;
+
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+
+        .config-item input,
+        .config-item select {
+            width: 100%;
+
+            min-height: 39px;
+
+            padding: 7px 9px;
+
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+
+            background: white;
+
+            font-size: 15px;
+        }
+
+
+        /* =========================================
+           REPETICIONES COMBINADAS
+           ========================================= */
+
+        .combinadas-control {
+            display: flex !important;
+            align-items: center;
+
+            gap: 9px;
+
+            margin: 2px 12px 8px;
+            padding: 9px 11px;
+
+            border: 1px solid #dbe3ec;
+            border-radius: 9px;
+
+            background: #f8fafc;
+
+            cursor: pointer;
+        }
+
+
+        .combinadas-control input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+
+            margin: 0;
+
+            flex-shrink: 0;
+
+            accent-color: #2563eb;
+
+            cursor: pointer;
+        }
+
+
+        .combinadas-texto {
+            display: flex;
+            flex-direction: column;
+
+            gap: 2px;
+        }
+
+
+        .combinadas-titulo {
+            font-size: 15px;
+            font-weight: bold;
+        }
+
+
+        .combinadas-ayuda {
+            color: #64748b;
+
+            font-size: 12px;
+        }
+
+
+        /* =========================================
+           CONTENEDOR DE SERIES
+           ========================================= */
+
+        .series {
+            padding: 0 12px 10px;
+        }
+
+
+        /* =========================================
+           UNA SERIE
+           ========================================= */
+
+        .serie {
+            display: grid;
+
+            grid-template-columns:
+                82px minmax(0, 1fr);
+
+            align-items: center;
+
+            gap: 10px;
+
+            min-height: 58px;
+
+            padding: 8px 10px;
+
+            margin: 5px 0;
+
+            border-radius: 10px;
+
+            background: #f8fafc;
+        }
+
+
+        /* =========================================
+           NUMERO DE SERIE
+           ========================================= */
+
+        .serie-numero {
+            display: flex;
+            align-items: center;
+
+            gap: 7px;
+
+            white-space: nowrap;
+
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+
+        .circulo-serie {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            width: 30px;
+            height: 30px;
+
+            flex-shrink: 0;
+
+            border-radius: 50%;
+
+            background: #dbeafe;
+            color: #2563eb;
+
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+
+        /* =========================================
+           CONTENIDO DE LA SERIE
+
+           IMPORTANTE:
+           Este wrapper hace que los inputs
+           ocupen todo el ancho disponible.
+           ========================================= */
+
+        .serie-contenido {
+            width: 100%;
+            min-width: 0;
+        }
+
+
+        /* =========================================
+           REPETICIONES NORMALES
+           ========================================= */
+
+        .normal,
+        .tiempo {
+            display: block;
+
+            width: 100%;
+
+            min-height: 43px;
+
+            padding: 8px 11px;
+
+            border: 1px solid #cbd5e1;
+            border-radius: 9px;
+
+            background: white;
+
+            font-size: 17px;
+        }
+
+
+        /* =========================================
+           COMBINADAS
+           ========================================= */
+
+        .combinada {
+            display: grid;
+
+            grid-template-columns:
+                minmax(0, 1fr) minmax(0, 1fr);
+
+            gap: 12px;
+
+            width: 100%;
+        }
+
+
+        .parte {
+            width: 100%;
+            min-width: 0;
+        }
+
+
+        .parte-label {
+            display: block;
+
+            margin-bottom: 4px;
+
+            color: #475569;
+
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+
+        .combinada input {
+            display: block;
+
+            width: 100%;
+
+            min-width: 0;
+
+            min-height: 47px;
+
+            padding: 8px 12px;
+
+            border: 1px solid #cbd5e1;
+            border-radius: 9px;
+
+            background: white;
+
+            font-size: 18px;
+        }
+
+
+        .combinada input:focus,
+        .normal:focus,
+        .tiempo:focus,
+        .config-item input:focus,
+        .config-item select:focus {
+            outline: none;
+
+            border-color: #2563eb;
+
+            box-shadow:
+                0 0 0 2px rgba(37, 99, 235, 0.12);
+        }
+
+
+        /* =========================================
+           OCULTO
+           ========================================= */
+
+        .oculto {
+            display: none !important;
+        }
+
+
+        /* =========================================
+           BOTON GUARDAR
+           ========================================= */
+
+        .guardar {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            width: 100%;
+
+            min-height: 49px;
+
+            margin-top: 15px;
+
+            padding: 10px 14px;
+
+            border: 0;
+            border-radius: 10px;
+
+            background: #1677ed;
+            color: white;
+
+            font-size: 15px;
+            font-weight: bold;
+
+            cursor: pointer;
+
+            box-shadow:
+                0 2px 4px rgba(37, 99, 235, 0.2);
+        }
+
+
+        .guardar:hover {
+            background: #1268d4;
+        }
+
+
+        .guardar-icono {
+            margin-right: 8px;
+
+            font-size: 20px;
+        }
+
+
+        /* =========================================
+           MOBILE
+           ========================================= */
+
+        @media (max-width: 600px) {
+
+            body {
+                padding: 8px;
+            }
+
+
+            h1 {
+                font-size: 23px;
+            }
+
+
+            .volver-superior {
+                padding: 7px 11px;
+            }
+
+
+            .ejercicio-info {
+                flex-wrap: wrap;
+            }
+
+
+            .config-grid {
+                grid-template-columns:
+                    1fr 1fr;
+            }
+
+
+            .config-item:first-child {
+                grid-column: span 2;
+            }
+
+
+            .serie {
+                grid-template-columns:
+                    60px minmax(0, 1fr);
+            }
+
+
+            .serie-numero {
+                font-size: 13px;
+            }
+
+
+            .agregar-texto {
+                display: none;
+            }
+
+
+            .combinada {
+                gap: 8px;
+            }
+
+
+            .combinada input {
+                min-height: 45px;
+
+                font-size: 17px;
+            }
+
+        }
+    </style>
+
+</head>
+
+
+<body>
+
+
+    <!-- =========================================
+         MENU
+         ========================================= -->
+
+    <div th:replace="~{fragments/menu :: menu}"></div>
+
+
+    <!-- =========================================
+         VOLVER
+         ========================================= -->
+
+    <a class="volver-superior" href="/">
+
+        ←
+        <span>Volver</span>
+
+    </a>
+
+
+    <!-- =========================================
+         TITULO
+         ========================================= -->
+
+    <h1>
+        CONFIGURAR EJERCICIO
+    </h1>
+
+
+    <div class="ejercicio-info">
+
+        <h2 th:text="${ejercicio.ejercicio.nombre}">
+        </h2>
+
+
+        <span class="tipo-ejercicio">
+
+            <span th:if="${ejercicio.ejercicio.tipo == 'P'}">
+
+                Fuerza (P)
+
+            </span>
+
+
+            <span th:if="${ejercicio.ejercicio.tipo != 'P'}" th:text="${ejercicio.ejercicio.tipo}">
+
+            </span>
+
+        </span>
+
+    </div>
+
+
+    <!-- =========================================
+         FORMULARIO
+         ========================================= -->
+
+    <form th:action="@{/dia/{dia}/ejercicio/{id}/configurar(dia=${dia},id=${ejercicioEntrenamientoId})}" method="post">
+
+
+        <!-- CSRF -->
+
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+
+
+        <!-- =====================================
+             OBSERVACIÓN
+             ===================================== -->
+
+        <div class="observacion">
+
+            <label>
+                Observación del PF
+            </label>
+
+
+            <textarea name="observacion" rows="2" placeholder="Añade una nota para este ejercicio..."
+                th:text="${ejercicio.observacion}">
+            </textarea>
+
+        </div>
+
+        <!-- =====================================
+             CANTIDAD DE BLOQUES
+             ===================================== -->
+
+        <div class="cantidad-bloques">
+
+            <label for="cantidad">
+                Cantidad de bloques
+            </label>
+
+            <select id="cantidad" onchange="mostrarBloques()">
+
+                <option th:each="n : ${#numbers.sequence(1,5)}" th:value="${n}" th:text="${n}"
+                    th:selected="${ejercicio.bloques.size() == n}">
+                </option>
+
+            </select>
+
+        </div>
+
+        <!-- =====================================
+             NOTA
+             ===================================== -->
+
+        <div class="nota" th:if="${ejercicio.ejercicio.tipo != 'P'}">
+
+            Este ejercicio no usa % de RM.
+
+        </div>
+
+        <!-- =====================================
+             BLOQUES
+             ===================================== -->
+
+        <div class="bloque" th:each="n : ${#numbers.sequence(1,5)}" th:id="|bloque${n}|"
+            th:classappend="${n == 1 ? ' activo' : ''}" th:style="${n > ejercicio.bloques.size() and n > 1
+                ? 'display:none'
+                : ''}">
+
+
+            <!-- =================================
+                 CABECERA DEL BLOQUE
+                 ================================= -->
+
+            <div class="bloque-header" th:onclick="|toggleBloque(${n})|">
+
+
+                <div class="bloque-header-izquierda">
+
+                    <span class="numero-bloque" th:text="${n}">
+                    </span>
+
+
+                    <span class="nombre-bloque">
+
+                        BLOQUE
+                        <span th:text="${n}"></span>
+
+                    </span>
+
+                </div>
+
+
+                <div class="bloque-header-derecha">
+
+
+                    <span class="flecha">
+                        ⌃
+                    </span>
+
+                </div>
+
+            </div>
+
+
+            <!-- =================================
+                 CONTENIDO DEL BLOQUE
+                 ================================= -->
+
+            <div class="bloque-contenido">
+
+
+                <!-- =================================
+                     CONFIGURACIÓN
+                     ================================= -->
+
+                <div class="config-grid">
+
+
+                    <!-- % RM -->
+
+                    <div class="config-item" th:if="${ejercicio.ejercicio.tipo == 'P'}">
+
+                        <label>
+                            % RM
+                        </label>
+
+
+                        <input type="number" th:name="|porcentaje${n}|" min="0" max="200" step="1" th:value="${ejercicio.bloques.size() >= n
+                                ? ejercicio.bloques[n-1].porcentajeRM * 100
+                                : ''}">
+
+                    </div>
+
+
+                    <!-- MODO -->
+
+                    <div class="config-item">
+
+                        <label>
+                            Modo
+                        </label>
+
+
+                        <select th:name="|modo${n}|" th:id="|modo${n}|" onchange="cambiarModo(this)">
+
+
+                            <option value="REPETICIONES" th:selected="${ejercicio.bloques.size() >= n
+                                    ? !ejercicio.bloques[n-1].usaSegundos
+                                    : true}">
+
+                                Repeticiones
+
+                            </option>
+
+
+                            <option value="SEGUNDOS" th:selected="${ejercicio.bloques.size() >= n
+                                    and ejercicio.bloques[n-1].usaSegundos}">
+
+                                Segundos
+
+                            </option>
+
+
+                        </select>
+
+                    </div>
+
+
+                    <!-- CANTIDAD DE SERIES -->
+
+                    <div class="config-item">
+
+                        <label>
+                            Series
+                        </label>
+
+
+                        <select th:name="|cantidadSeries${n}|" th:id="|cantidadSeries${n}|"
+                            onchange="cambiarCantidadSeries(this)">
+
+
+                            <option th:each="s : ${#numbers.sequence(1,5)}" th:value="${s}" th:text="${s}" th:selected="${ejercicio.bloques.size() >= n
+                                    ? (
+                                        ejercicio.bloques[n-1].usaSegundos
+                                        ? ejercicio.bloques[n-1].segundos.size() == s
+                                        : ejercicio.bloques[n-1].repeticiones.size() == s
+                                      )
+                                    : s == 1}">
+
+                            </option>
+
+
+                        </select>
+
+                    </div>
+
+
+                </div>
+
+
+                <!-- =================================
+                     REPETICIONES COMBINADAS
+                     ================================= -->
+
+                <label class="combinadas-control" th:if="${ejercicio.ejercicio.tipo == 'P'}">
+
+
+                    <input type="checkbox" th:name="|combinada${n}|" value="true" th:id="|combinada${n}|" th:checked="${ejercicio.bloques.size() >= n
+                            and ejercicio.bloques[n-1].repeticionesCombinadas}" onchange="cambiarCombinada(this)">
+
+
+                    <span class="combinadas-texto">
+
+                        <span class="combinadas-titulo">
+
+                            Repeticiones combinadas
+
+                        </span>
+
+
+                        <span class="combinadas-ayuda">
+
+                            Añade dos partes por serie (ej. 6 + 4)
+
+                        </span>
+
+                    </span>
+
+
+                </label>
+
+
+                <!-- =================================
+                     SERIES
+                     ================================= -->
+
+                <div class="series">
+
+
+                    <div th:each="s : ${#numbers.sequence(1,5)}" class="serie" th:attr="data-serie=${s}">
+
+
+                        <!-- NUMERO -->
+
+                        <div class="serie-numero">
+
+
+                            <span class="circulo-serie" th:text="${s}">
+
+                            </span>
+
+
+                            <span>
+
+                                Serie
+                                <span th:text="${s}"></span>
+
+                            </span>
+
+
+                        </div>
+
+
+                        <!-- =================================
+                             CONTENIDO DE LA SERIE
+                             ================================= -->
+
+                        <div class="serie-contenido">
+
+
+                            <!-- =============================
+                                 NORMAL
+                                 ============================= -->
+
+                            <input class="normal" type="number" th:name="|b${n}s${s}|" min="0" step="1"
+                                placeholder="Repeticiones" th:value="${ejercicio.bloques.size() >= n
+                                    and ejercicio.bloques[n-1].repeticiones.size() >= s
+                                    ? ejercicio.bloques[n-1].repeticiones[s-1]
+                                    : ''}">
+
+
+                            <!-- =============================
+                                 SEGUNDOS
+                                 ============================= -->
+
+                            <input class="tiempo oculto" type="number" th:name="|b${n}s${s}segundos|" min="0" step="1"
+                                placeholder="Segundos" th:value="${ejercicio.bloques.size() >= n
+                                    and ejercicio.bloques[n-1].segundos.size() >= s
+                                    ? ejercicio.bloques[n-1].segundos[s-1]
+                                    : ''}">
+
+
+                            <!-- =============================
+                                 COMBINADAS
+                                 ============================= -->
+
+                            <div class="combinada oculto" th:if="${ejercicio.ejercicio.tipo == 'P'}">
+
+
+                                <!-- PARTE 1 -->
+
+                                <div class="parte">
+
+                                    <span class="parte-label">
+                                        Parte 1
+                                    </span>
+
+
+                                    <input type="number" th:name="|b${n}s${s}parte1|" min="0" step="1"
+                                        placeholder="Reps" th:value="${ejercicio.bloques.size() >= n
+                                            and ejercicio.bloques[n-1].repeticiones.size() >= s
+                                            ? ejercicio.bloques[n-1].repeticiones[s-1]
+                                            : ''}">
+
+                                </div>
+
+
+                                <!-- PARTE 2 -->
+
+                                <div class="parte">
+
+                                    <span class="parte-label">
+                                        Parte 2
+                                    </span>
+
+
+                                    <input type="number" th:name="|b${n}s${s}parte2|" min="0" step="1"
+                                        placeholder="Reps" th:value="${ejercicio.bloques.size() >= n
+                                            and ejercicio.bloques[n-1].repeticionesParte2.size() >= s
+                                            ? ejercicio.bloques[n-1].repeticionesParte2[s-1]
+                                            : ''}">
+
+                                </div>
+
+
+                            </div>
+
+
+                        </div>
+
+
+                    </div>
+
+
+                </div>
+
+
+            </div>
+
+
+        </div>
+
+
+        <!-- =====================================
+             GUARDAR
+             ===================================== -->
+
+        <button type="submit" class="guardar">
+
+            <span class="guardar-icono">
+                💾
+            </span>
+
+            GUARDAR CONFIGURACIÓN
+
+        </button>
+
+
+    </form>
+
+
+    <!-- =========================================
+         JAVASCRIPT
+         ========================================= -->
+
+    <script>
+
+
+        /* =========================================
+           ABRIR / CERRAR BLOQUE
+           ========================================= */
+
+        function toggleBloque(numero) {
+
+            const bloque =
+                document.getElementById(
+                    "bloque" + numero
+                );
+
+
+            if (!bloque) {
+                return;
+            }
+
+
+            bloque.classList.toggle(
+                "activo"
+            );
+
+        }
+
+
+        /* =========================================
+           MOSTRAR BLOQUES
+           ========================================= */
+
+        function mostrarBloques() {
+
+            const selector =
+                document.getElementById("cantidad");
+
+            if (!selector) {
+                return;
+            }
+
+            const cantidad =
+                Number(selector.value);
+
+            for (let i = 1; i <= 5; i++) {
+
+                const bloque =
+                    document.getElementById("bloque" + i);
+
+                if (!bloque) {
+                    continue;
+                }
+
+                if (i <= cantidad) {
+
+                    bloque.style.display = "block";
+
+                } else {
+
+                    bloque.style.display = "none";
+
+                    bloque.classList.remove("activo");
+
+                }
+            }
+
+        }
+
+
+        /* =========================================
+           CANTIDAD DE SERIES
+           ========================================= */
+
+        function cambiarCantidadSeries(select) {
+
+            const bloque =
+                select.closest(
+                    ".bloque"
+                );
+
+
+            actualizarSeries(
+                bloque
+            );
+
+        }
+
+
+        /* =========================================
+           ACTUALIZAR SERIES
+           ========================================= */
+
+        function actualizarSeries(bloque) {
+
+            if (!bloque) {
+                return;
+            }
+
+
+            const selectorSeries =
+                bloque.querySelector(
+                    'select[id^="cantidadSeries"]'
+                );
+
+
+            if (!selectorSeries) {
+                return;
+            }
+
+
+            const cantidad =
+                Number(
+                    selectorSeries.value
+                );
+
+
+            const modo =
+                bloque.querySelector(
+                    'select[id^="modo"]'
+                );
+
+
+            const usaSegundos =
+                modo &&
+                modo.value === "SEGUNDOS";
+
+
+            const checkbox =
+                bloque.querySelector(
+                    'input[type="checkbox"][id^="combinada"]'
+                );
+
+
+            const combinada =
+                checkbox &&
+                checkbox.checked &&
+                !usaSegundos;
+
+
+            bloque
+                .querySelectorAll(".serie")
+                .forEach(serie => {
+
+
+                    const numero =
+                        Number(
+                            serie.dataset.serie
+                        );
+
+
+                    const visible =
+                        numero <= cantidad;
+
+
+                    /*
+                     * Mostrar / ocultar serie
+                     */
+
+                    serie.style.display =
+                        visible
+                            ? "grid"
+                            : "none";
+
+
+                    const normal =
+                        serie.querySelector(
+                            ".normal"
+                        );
+
+
+                    const tiempo =
+                        serie.querySelector(
+                            ".tiempo"
+                        );
+
+
+                    const combinadaDiv =
+                        serie.querySelector(
+                            ".combinada"
+                        );
+
+
+                    /*
+                     * =========================
+                     * REPETICIONES NORMALES
+                     * =========================
+                     */
+
+                    if (normal) {
+
+                        const activo =
+                            visible &&
+                            !usaSegundos &&
+                            !combinada;
+
+
+                        normal.disabled =
+                            !activo;
+
+
+                        normal.classList.toggle(
+                            "oculto",
+                            !activo
+                        );
+
+                    }
+
+
+                    /*
+                     * =========================
+                     * SEGUNDOS
+                     * =========================
+                     */
+
+                    if (tiempo) {
+
+                        const activo =
+                            visible &&
+                            usaSegundos;
+
+
+                        tiempo.disabled =
+                            !activo;
+
+
+                        tiempo.classList.toggle(
+                            "oculto",
+                            !activo
+                        );
+
+                    }
+
+
+                    /*
+                     * =========================
+                     * COMBINADAS
+                     * =========================
+                     */
+
+                    if (combinadaDiv) {
+
+                        const activo =
+                            visible &&
+                            combinada;
+
+
+                        combinadaDiv.classList.toggle(
+                            "oculto",
+                            !activo
+                        );
+
+
+                        combinadaDiv
+                            .querySelectorAll("input")
+                            .forEach(input => {
+
+                                input.disabled =
+                                    !activo;
+
+                            });
+
+                    }
+
+                });
+
+        }
+
+
+        /* =========================================
+           CAMBIAR MODO
+           ========================================= */
+
+        function cambiarModo(select) {
+
+            const bloque =
+                select.closest(
+                    ".bloque"
+                );
+
+
+            if (!bloque) {
+                return;
+            }
+
+
+            const usaSegundos =
+                select.value === "SEGUNDOS";
+
+
+            const checkbox =
+                bloque.querySelector(
+                    'input[type="checkbox"][id^="combinada"]'
+                );
+
+
+            if (checkbox) {
+
+                checkbox.disabled =
+                    usaSegundos;
+
+
+                if (usaSegundos) {
+
+                    checkbox.checked =
+                        false;
+
+                }
+
+            }
+
+
+            actualizarSeries(
+                bloque
+            );
+
+        }
+
+
+        /* =========================================
+           CAMBIAR COMBINADAS
+           ========================================= */
+
+        function cambiarCombinada(
+            checkbox
+        ) {
+
+            const bloque =
+                checkbox.closest(
+                    ".bloque"
+                );
+
+
+            if (!bloque) {
+                return;
+            }
+
+
+            actualizarSeries(
+                bloque
+            );
+
+        }
+
+
+        /* =========================================
+           INICIALIZAR
+           ========================================= */
+
+        document.addEventListener(
+            "DOMContentLoaded",
+            () => {
+
+
+                const cantidad =
+                    document.getElementById(
+                        "cantidad"
+                    );
+
+
+                /*
+                 * Mostrar los bloques existentes
+                 */
+
+                if (cantidad) {
+
+                    let cantidadInicial =
+                        Number(
+                            cantidad.value
+                        );
+
+
+                    if (
+                        !cantidadInicial ||
+                        cantidadInicial < 1
+                    ) {
+
+                        cantidadInicial = 1;
+
+                        cantidad.value = 1;
+
+                    }
+
+
+                    mostrarBloques();
+
+                }
+
+
+                /*
+                 * Inicializar modo
+                 */
+
+                document
+                    .querySelectorAll(
+                        'select[id^="modo"]'
+                    )
+                    .forEach(select => {
+
+                        cambiarModo(
+                            select
+                        );
+
+                    });
+
+
+                /*
+                 * Inicializar cantidad
+                 * de series
+                 */
+
+                document
+                    .querySelectorAll(
+                        'select[id^="cantidadSeries"]'
+                    )
+                    .forEach(select => {
+
+                        actualizarSeries(
+                            select.closest(
+                                ".bloque"
+                            )
+                        );
+
+                    });
+
+
+                /*
+                 * Inicializar combinadas
+                 */
+
+                document
+                    .querySelectorAll(
+                        'input[id^="combinada"]'
+                    )
+                    .forEach(checkbox => {
+
+                        cambiarCombinada(
+                            checkbox
+                        );
+
+                    });
+
+            }
+        );
+
+
+    </script>
+
+
+</body>
+
+</html>
