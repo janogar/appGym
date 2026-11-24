@@ -26,14 +26,17 @@ App de entrenamiento de levantamiento olímpico. El entrenador arma planes con %
 - Además del rol, cada consulta verifica la propiedad:
   - un entrenador no accede a jugadores de otro entrenador;
   - un jugador no accede a datos ajenos aunque cambie el id en la URL.
+- Excepción: el ADMIN lee sin verificación de propiedad, pero no escribe fuera de sus funciones (punto 13 de la sección 8).
 
 ## 4. Roles y permisos
 
 | Rol | Permisos |
 |---|---|
-| **ADMIN** | Alta y baja de entrenadores. Bloquear usuarios. Desactivar y reactivar jugadores. Resetear contraseñas. Gestionar el catálogo de ejercicios. Lectura de todo. |
-| **ENTRENADOR** | Generar códigos de invitación. Gestionar solo a sus jugadores. Crear ejercicios. Crear plantillas y asignarlas. Editar planes asignados. Ver RM, resultados, progreso y comentarios de sus jugadores. Desactivar y reactivar a sus jugadores. |
-| **JUGADOR** | Registrarse con código de invitación. Ver solo su plan. Mover días sueltos de su plan. Cargar sus RM. Registrar resultados. Ver su progreso. Dejar comentarios. |
+| **ADMIN** | Alta y baja de entrenadores. Bloquear usuarios y levantar bloqueos manuales (9). Desactivar y reactivar jugadores (10). Reasignar jugadores a otro entrenador (11, 12). Pasar a otro entrenador las plantillas de un entrenador dado de baja (11, 26). Resetear contraseñas. Gestionar el catálogo de ejercicios, incluido unificar (19) y borrar ejercicios sin uso (20). Lectura de todo. |
+| **ENTRENADOR** | Generar y revocar códigos de invitación (16). Gestionar solo a sus jugadores. Crear ejercicios y borrar los que creó si no se usan (20). Crear plantillas, editarlas, borrarlas (26) y asignarlas. Editar planes asignados, incluidas las fechas de los días (24). Ver RM, resultados, progreso y comentarios de sus jugadores. Desactivar y reactivar a sus jugadores. |
+| **JUGADOR** | Registrarse con código de invitación. Ver solo su plan. Mover días sueltos de su plan. Cargar sus RM. Registrar resultados y editarlos o borrarlos hasta 7 días después (32). Ver su progreso. Dejar comentarios y editarlos (36). |
+
+Los números entre paréntesis remiten a los puntos de la sección 8.
 
 ## 5. Reglas de negocio
 
@@ -56,13 +59,13 @@ App de entrenamiento de levantamiento olímpico. El entrenador arma planes con %
 - Catálogo general. El admin y los entrenadores pueden crear ejercicios; cada ejercicio guarda `creadoPor`.
 - Nombre único sin distinguir mayúsculas.
 - El entrenador edita solo los ejercicios que creó; el admin edita, unifica y desactiva cualquiera.
-- Un ejercicio usado en planes o resultados no se borra: se desactiva.
+- Un ejercicio cuenta como usado si aparece en planes, plantillas, resultados o `RegistroRM`. Un ejercicio usado no se borra: se desactiva.
 
 ### Planes
 
 - Estructura: `Plantilla > Semana > Día > EjercicioDelDía > Serie`.
 - Tipo de carga por serie: `PORCENTAJE_RM`, `KILOS_FIJOS` o `SIN_CARGA` (solo repeticiones o tiempo).
-- Al asignar una plantilla se crea una **copia independiente** (`PlanAsignado`). Editar la plantilla no cambia los planes ya asignados.
+- Al asignar una plantilla se crea una **copia independiente** (`PlanAsignado`). Editar la plantilla no cambia los planes ya asignados. Excepción: unificar ejercicios (punto 19 de la sección 8).
 - El plan asignado tiene fecha de inicio; las fechas de cada día se calculan desde ahí.
 - El jugador puede mover días sueltos y el cambio queda visible para el entrenador.
 
@@ -70,13 +73,13 @@ App de entrenamiento de levantamiento olímpico. El entrenador arma planes con %
 
 - El jugador carga sus RM, con historial (`RegistroRM`: jugador, ejercicio, kg, fecha).
 - Los kilos se calculan en el momento con el RM vigente y se redondean a 0,5 kg.
-- Si el RM cambia, los kilos futuros se recalculan; los resultados ya registrados no cambian.
+- Si el RM cambia, los kilos futuros se recalculan; los resultados ya registrados no cambian. Excepción: unificar ejercicios (punto 19 de la sección 8).
 - Si falta el RM para una serie en %, se muestra el % con el aviso "cargá tu RM para ver los kilos".
 - Solo kilogramos.
 
 ### Resultados, progreso y comentarios
 
-- `ResultadoSerie`: peso y repeticiones reales.
+- `ResultadoSerie`: peso, repeticiones y `duracionSegundos` (opcional) reales.
 - Progreso:
   - historial de RM;
   - volumen (peso × repeticiones por semana);
@@ -87,7 +90,7 @@ App de entrenamiento de levantamiento olímpico. El entrenador arma planes con %
 ### Auditoría
 
 - Registro de acciones sensibles: quién, qué, sobre quién y cuándo.
-- Incluye: logins fallidos, resets de contraseña, bloqueos, desactivaciones, reactivaciones, borrados y cambios de RM.
+- Incluye: logins fallidos, resets de contraseña, bloqueos, desactivaciones, reactivaciones, borrados, cambios de RM y unificaciones de ejercicios.
 
 ## 6. Fuera de la v1
 
@@ -110,7 +113,7 @@ Resuelven los huecos detectados al redactar las secciones 1 a 7. La numeración 
 
 ### Transición y entorno
 
-1. **Seguridad durante la transición.** Durante los pasos 3 a 5 conviven dos `SecurityFilterChain`: `/api/**` con JWT stateless y el resto con la sesión de Thymeleaf. En el paso 6 se elimina la segunda.
+1. **Seguridad durante la transición.** En el paso 3 sigue solo la cadena de sesión de Thymeleaf. Durante los pasos 4 y 5 conviven dos `SecurityFilterChain`: `/api/**` con JWT stateless y el resto con la sesión de Thymeleaf. En el paso 6 se elimina la segunda.
 2. **Datos existentes.** No se migran datos de SQLite: la base PostgreSQL arranca vacía con Flyway.
 3. **Tests.** Tests de integración con Testcontainers (PostgreSQL); tests unitarios con Mockito, sin base.
 4. **Cliente de consola.** Es un módulo Maven en el mismo repo (proyecto multi-módulo: `api` y `consola`).
@@ -125,9 +128,9 @@ Resuelven los huecos detectados al redactar las secciones 1 a 7. La numeración 
    - **Manual** (sanción del admin): solo lo levanta el ADMIN.
    - **Automático**: 15 minutos tras 5 logins fallidos seguidos; se levanta solo al vencer.
 10. **Desactivar jugadores.** Desactiva a un jugador su entrenador o el admin; reactivan ambos.
-11. **Baja de entrenador.** Un entrenador con jugadores activos no se puede desactivar: antes el admin reasigna sus jugadores (con historial). Sus códigos pendientes se revocan; sus ejercicios quedan en el catálogo; sus plantillas quedan inactivas y el admin puede pasarlas a otro entrenador.
+11. **Baja de entrenador.** Un entrenador con jugadores activos no se puede desactivar: antes el admin reasigna sus jugadores (con historial). Sus códigos pendientes se revocan; sus ejercicios quedan en el catálogo; sus plantillas quedan inactivas y el admin puede pasarlas a otro entrenador. Es la única excepción a que el ADMIN ve las plantillas solo en lectura (punto 26).
 12. **Cambio de entrenador.** Un jugador puede cambiar de entrenador solo por reasignación del admin. Se conserva el historial y el entrenador anterior deja de verlo.
-13. **Propiedad y ADMIN.** El ADMIN lee todo sin verificación de propiedad, pero solo escribe en sus funciones (no edita planes, RM ni resultados).
+13. **Propiedad y ADMIN.** El ADMIN lee todo sin verificación de propiedad, pero solo escribe en sus funciones (no edita planes, RM ni resultados, salvo la referencia al ejercicio al unificar (punto 19)).
 14. **Jugador desactivado.** El entrenador ve en modo lectura los datos de un jugador desactivado hasta su borrado.
 15. **`debeCambiarPassword`.** Con `debeCambiarPassword=true` el usuario solo puede cambiar la contraseña y hacer logout; el resto da `403`.
 16. **Códigos de invitación.** De un solo uso, vencen a los 7 días, el entrenador puede revocarlos.
@@ -136,7 +139,7 @@ Resuelven los huecos detectados al redactar las secciones 1 a 7. La numeración 
 ### Ejercicios
 
 18. **Nombre y visibilidad.** Nombre único global; todos los entrenadores ven el catálogo activo completo.
-19. **Unificar.** Solo ADMIN: RM, resultados y series del duplicado pasan al ejercicio que queda; el duplicado se desactiva.
+19. **Unificar.** Solo ADMIN: RM, resultados y series del duplicado pasan al ejercicio que queda; el duplicado se desactiva. Es una excepción explícita a "los resultados ya registrados no cambian" y a "copias independientes" (sección 5): solo cambia la referencia al ejercicio en RM, resultados y series (de plantillas y planes asignados); peso, repeticiones y fechas no se tocan. La operación queda en la auditoría.
 20. **Borrar.** Un ejercicio sin uso lo puede borrar su creador o el ADMIN.
 21. **Ejercicio desactivado.** No se puede agregar a planes nuevos; los planes y resultados existentes lo siguen mostrando.
 
@@ -146,7 +149,7 @@ Resuelven los huecos detectados al redactar las secciones 1 a 7. La numeración 
 23. **Mover días.** El jugador solo mueve días sin resultados y nunca a una fecha pasada. Se guardan `fechaOriginal` y `fechaActual`.
 24. **Jugador vs. entrenador.** El jugador solo cambia fechas; el entrenador edita contenido. Si el entrenador también cambia una fecha, vale la del entrenador.
 25. **Planes simultáneos.** Un solo plan activo por jugador. Una plantilla se puede asignar a varios jugadores de una vez (una copia para cada uno).
-26. **Plantillas.** Son privadas de su entrenador, que las edita y borra. Borrar una plantilla no afecta planes asignados. El ADMIN las ve en lectura.
+26. **Plantillas.** Son privadas de su entrenador, que las edita y borra. Borrar una plantilla no afecta planes asignados. El ADMIN las ve en lectura, con una excepción: puede pasar a otro entrenador las plantillas de un entrenador dado de baja (punto 11).
 
 ### Kilos, RM y resultados
 
