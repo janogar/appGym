@@ -1,15 +1,48 @@
 # App de Entrenamiento
 
-Proyecto Spring Boot + Java + SQLite + Thymeleaf.
+Proyecto Spring Boot + Java + PostgreSQL (Flyway) + Thymeleaf.
 
 ## Requisitos
 
-- Java 17
+- Java 21
+- Docker (con Docker Compose) para la base de datos local y para los tests
 - Internet la primera vez que Maven Wrapper necesite descargar Maven
+
+## Base de datos local
+
+La aplicación usa PostgreSQL. Para levantarla:
+
+```bash
+docker compose up -d
+```
+
+Esto crea el contenedor `entrenamiento-postgres` (PostgreSQL 18) con un volumen persistente (`postgres_18_data`), así los datos sobreviven a reinicios. Para detenerla: `docker compose down` (conserva los datos) o `docker compose down -v` (borra también el volumen).
+
+El esquema lo crea Flyway al arrancar la aplicación (`src/main/resources/db/migration`). Hibernate solo lo valida (`ddl-auto=validate`).
+
+### Variables de entorno
+
+| Variable | Usada por | Valor por defecto (solo desarrollo local) |
+|---|---|---|
+| `DB_URL` | aplicación | `jdbc:postgresql://localhost:5433/entrenamiento` |
+| `DB_USER` | aplicación y compose | `entrenamiento` |
+| `DB_PASSWORD` | aplicación y compose | `entrenamiento` |
+| `DB_NAME` | compose | `entrenamiento` |
+| `DB_PORT` | compose (puerto del host) | `5433` |
+
+Los valores por defecto sirven solo para desarrollo local. En cualquier otro entorno hay que definirlas.
+
+El compose publica PostgreSQL en el puerto **5433** del host (y no en el 5432) para no chocar con un PostgreSQL instalado en la máquina. Con los valores por defecto no hace falta definir ninguna variable. Para usar otro puerto:
+
+```bash
+DB_PORT=5434 docker compose up -d
+DB_URL=jdbc:postgresql://localhost:5434/entrenamiento ./mvnw spring-boot:run
+```
 
 ## Arranque
 
 ```bash
+docker compose up -d
 ./mvnw spring-boot:run
 ```
 
@@ -26,12 +59,4 @@ Después abre `http://localhost:8080`.
 ./mvnw test
 ```
 
-Los tests usan `entrenamiento-test.db` mediante `src/test/resources/application.properties` y no modifican la base de datos real `entrenamiento.db`.
-
-## Base de datos
-
-La aplicación usa `entrenamiento.db` en la raíz del proyecto.
-
-
-## Corrección de asociaciones
-Al iniciar, la aplicación elimina automáticamente asociaciones antiguas de ejercicios que ya no existen.
+Los tests de integración usan Testcontainers: levantan su propio PostgreSQL temporal, por lo que necesitan Docker en ejecución pero no usan ni modifican la base local.
