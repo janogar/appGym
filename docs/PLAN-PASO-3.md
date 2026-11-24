@@ -116,9 +116,9 @@ Leyenda de riesgo: B = bajo, M = medio, A = alto.
 
 ### Base
 
-- [ ] **T0. Línea base e infraestructura de tests** (B)
-  - Levantar Docker y confirmar `./mvnw test` en verde. Si `EliminarEjercicioConHistorialTest` falla en Postgres, T10 pasa a ir justo después de T2.
-  - `support/DatosDePrueba` (crea entrenador, jugador, ejercicio y día con ejercicio) y `support/ApiTest` (base con MockMvc, Testcontainers, `@Transactional` y helpers de `httpBasic`).
+- [x] **T0. Línea base e infraestructura de tests** (B)
+  - Levantar Docker y confirmar `./mvnw test` en verde. Si `EliminarEjercicioConHistorialTest` falla en Postgres, T10 pasa a ir justo después de T2. (Resultado: 31 tests en verde, incluido ese; T10 queda en su lugar.)
+  - `support/DatosDePrueba` (crea entrenador, jugador, ejercicio y día con ejercicio) y `support/ApiTest` (base con MockMvc, Testcontainers y `@Transactional`). El helper con `httpBasic` se agrega en T2, cuando Basic exista y se pueda probar.
   - Archivos: `src/test/.../support/*`.
 
 - [ ] **T1. Dependencias y Swagger** (B)
