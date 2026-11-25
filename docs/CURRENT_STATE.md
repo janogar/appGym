@@ -2,14 +2,14 @@
 
 En qué punto está el proyecto. Se actualiza al cerrar cada tarea, en el mismo commit.
 
-**Última actualización:** 2026-11-25, después de T0 (`879d2c9`).
+**Última actualización:** 2026-11-25, después de T1.
 
 ## Resumen
 
 - **Paso actual:** 3, API REST sobre el modelo actual.
-- **Tarea actual:** T1 (ver `NEXT_ACTION.md`).
+- **Tarea actual:** T2 (ver `NEXT_ACTION.md`).
 - **Rama de trabajo:** `desarrollo`. No se mergea a `main` hasta cerrar el paso 4 (decisión 42).
-- **Tests:** 31 en verde con `./mvnw test` (Testcontainers, necesita Docker).
+- **Tests:** 35 en verde con `./mvnw test` (Testcontainers, necesita Docker).
 - **La app hoy:** funciona como web Thymeleaf sobre PostgreSQL. Todavía no hay ningún endpoint `/api/**`.
 
 ## Hoja de ruta
@@ -37,9 +37,10 @@ Riesgo: B = bajo, M = medio, A = alto. Endpoints de cada tarea en `PROJECT_MAP.m
   - Docker levantado y `./mvnw test` en verde: 31 tests, incluido `EliminarEjercicioConHistorialTest`, así que T10 queda en su lugar.
   - `support/DatosDePrueba` y `support/ApiTest`. El helper con `httpBasic` se agrega en T2.
 
-- [ ] **T1. Dependencias y Swagger** (B). Detalle en `NEXT_ACTION.md`.
+- [x] **T1. Dependencias y Swagger** (B)
+  - springdoc 3.2.1 y Bean Validation en `pom.xml`, `OpenApiConfig` con esquema `basic`, `/v3/api-docs/**` y `/swagger-ui/**` públicas. `OpenApiTest` verifica el 200 sin credenciales.
 
-- [ ] **T2. Seguridad, errores, ArchUnit y `GET /api/yo`** (M)
+- [ ] **T2. Seguridad, errores, ArchUnit y `GET /api/yo`** (M). Detalle en `NEXT_ACTION.md`.
   - `SecurityConfig`: `httpBasic`, CSRF ignorado en `/api/**`, rutas públicas, `/api/**` autenticado, 401 y 403 en JSON. `formLogin` sigue por ahora (decisión 38).
   - `UsuarioAutenticado` y un principal con `id` (ajuste de `UsuarioDetailsService`).
   - Excepciones de dominio y `ApiExceptionHandler` con `ProblemDetail` (decisión 40).

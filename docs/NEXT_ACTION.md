@@ -2,28 +2,34 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T1. Dependencias y Swagger (paso 3, riesgo bajo)
+## T2. Seguridad, errores, ArchUnit y `GET /api/yo` (paso 3, riesgo medio)
 
 ### Qué hacer
 
-1. Agregar a `pom.xml`:
-   - `springdoc-openapi-starter-webmvc-ui`, línea 3.x (la compatible con Spring Boot 4; el proyecto usa 4.1.1). Confirmar la versión exacta al agregarla.
-   - `spring-boot-starter-validation`.
-2. Crear `config/OpenApiConfig.java` con un esquema de seguridad `basic` (decisión 38).
-3. Dejar públicas `/v3/api-docs/**` y `/swagger-ui/**` en `SecurityConfig`, solo lo necesario para el test (el resto de la seguridad de la API es T2).
-4. En `application.properties`, dejar Swagger encendido por defecto y documentar las propiedades para apagarlo en producción (`springdoc.api-docs.enabled=false`, `springdoc.swagger-ui.enabled=false`).
+1. `SecurityConfig`: agregar `httpBasic`, ignorar CSRF en `/api/**`, dejar `/api/**` autenticado y devolver 401 y 403 en JSON. `formLogin` sigue por ahora (decisión 38).
+2. `UsuarioAutenticado` y un principal con `id` (ajuste de `UsuarioDetailsService`).
+3. Excepciones de dominio y `ApiExceptionHandler` con `ProblemDetail` (decisión 40).
+4. `GET /api/yo`, `UsuarioResponse` y `UsuarioMapper` (decisión 39).
+5. ArchUnit (`archunit-junit5`): `api` no depende de `repository` ni de clases `@Entity`.
+6. Agregar a `support/ApiTest` el helper con HTTP Basic real.
 
 ### Archivos
 
-`pom.xml`, `config/OpenApiConfig.java`, `config/SecurityConfig.java`, `application.properties`, un test nuevo en `src/test/...`.
+`config/SecurityConfig.java`, `security/*`, `api/ApiExceptionHandler.java`, `api/YoController.java`, `service/excepcion/*`, `dto/UsuarioResponse.java`, `service/mapper/UsuarioMapper.java`, `service/UsuarioDetailsService.java`, `pom.xml`, `support/ApiTest.java`, `src/test/.../ArquitecturaTest.java` y los tests de API.
 
 ### Terminado cuando
 
-- Un test verifica que `GET /v3/api-docs` responde 200 sin credenciales.
-- `./mvnw test` en verde (los 31 tests actuales más el nuevo).
+- Tests de API: sin credenciales 401, contraseña incorrecta 401, usuario inactivo 401, `GET /api/yo` 200.
+- ArchUnit en verde.
+- Los tests web existentes siguen pasando (`./mvnw test` en verde).
 
 Los documentos de `docs/` y el commit los resuelve `/cierre` (un solo commit, decisión 43).
 
 ### Fuera de alcance
 
-HTTP Basic, errores JSON, `GET /api/yo` y ArchUnit van en T2.
+`AccesoJugadorService` (T3), el registro y los usuarios (T4), cualquier otro endpoint de `/api/**`, y quitar `formLogin` (T13).
+
+### Verificación pendiente
+
+- `./mvnw test` pasó con 35 tests al cerrar T1, no con los 32 que se esperaban (31 + 1). El 31 de `CURRENT_STATE.md` venía de T0; al empezar T2, correr el conjunto y fijar el número real.
+- `docker` no está en el PATH del shell de Claude Code: usar `PATH="$PATH:/Applications/Docker.app/Contents/Resources/bin"`.

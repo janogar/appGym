@@ -8,7 +8,7 @@ Dónde está cada cosa y cómo se conecta. Describe el código; las reglas que l
 - PostgreSQL 18 (Docker Compose, puerto 5433 del host) + Flyway. Hibernate solo valida (`ddl-auto=validate`).
 - Tests: JUnit 5, Mockito, Testcontainers (PostgreSQL), JaCoCo.
 - Hoy todavía: Thymeleaf + `formLogin` (se eliminan en T13, decisión 38).
-- A agregar en el paso 3: springdoc-openapi (Swagger UI), Bean Validation, ArchUnit.
+- Ya agregados en el paso 3: springdoc-openapi 3.2.1 (Swagger UI) y Bean Validation. Falta ArchUnit (T2).
 
 ## Estructura del repo
 
@@ -33,7 +33,7 @@ Base: `com.entrenamiento.app_entrenamiento`.
 
 | Paquete | Contenido | Estado |
 |---|---|---|
-| `config` | `SecurityConfig`, `WebModelAdvice` (se borra en T13), `OpenApiConfig` (T1) | Existe |
+| `config` | `SecurityConfig`, `WebModelAdvice` (se borra en T13), `OpenApiConfig` | Existe |
 | `controller` | Controllers web Thymeleaf: `EntrenamientoController`, `JugadorController`, `RegistroController` | Solo referencia hasta T13 |
 | `model` | Entidades JPA (ver abajo) | Existe |
 | `repository` | Repositorios Spring Data | Existe |
@@ -100,6 +100,7 @@ Rutas públicas además de `/api/registro`: `/v3/api-docs/**` y `/swagger-ui/**`
 | `support/PostgresTestcontainersConfig` | PostgreSQL temporal para los tests de integración |
 | `support/ApiTest` | Base para tests de API: MockMvc, Testcontainers, `@Transactional` |
 | `support/DatosDePrueba` | Crea entrenador, jugador, ejercicio y día con ejercicio |
+| `config/OpenApiTest` | `GET /v3/api-docs` público y con el esquema `basic` |
 | `util/CalculadoraEntrenamientoTest` | Unitarios de kilos y redondeo |
 | `controller/HistorialEjercicioSeguridadTest` | Seguridad web; se borra en T13 (cubierto en T11) |
 | `EliminarEjercicioConHistorialTest`, `DatosInicialesTest` | Integración |
