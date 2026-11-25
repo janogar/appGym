@@ -7,7 +7,8 @@ import com.entrenamiento.app_entrenamiento.config.*;
 import com.entrenamiento.app_entrenamiento.init.*;
 import com.entrenamiento.app_entrenamiento.util.*;
 
-import org.springframework.security.core.userdetails.User;
+import com.entrenamiento.app_entrenamiento.security.UsuarioPrincipal;
+
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -33,10 +34,11 @@ public class UsuarioDetailsService implements UserDetailsService {
                 .orElseThrow(() -> new UsernameNotFoundException(
                         "Usuario no encontrado"));
 
-        return User.withUsername(usuario.getEmail())
-                .password(usuario.getPasswordHash())
-                .roles(usuario.getRol().name())
-                .disabled(!usuario.isActivo())
-                .build();
+        return new UsuarioPrincipal(
+                usuario.getId(),
+                usuario.getEmail(),
+                usuario.getPasswordHash(),
+                usuario.getRol(),
+                usuario.isActivo());
     }
 }

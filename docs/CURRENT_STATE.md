@@ -2,15 +2,15 @@
 
 En qué punto está el proyecto. Se actualiza al cerrar cada tarea, en el mismo commit.
 
-**Última actualización:** 2026-11-25, después de T1.
+**Última actualización:** 2026-11-25, después de T2.
 
 ## Resumen
 
 - **Paso actual:** 3, API REST sobre el modelo actual.
-- **Tarea actual:** T2 (ver `NEXT_ACTION.md`).
+- **Tarea actual:** T3 (ver `NEXT_ACTION.md`).
 - **Rama de trabajo:** `desarrollo`. No se mergea a `main` hasta cerrar el paso 4 (decisión 42).
-- **Tests:** 35 en verde con `./mvnw test` (Testcontainers, necesita Docker).
-- **La app hoy:** funciona como web Thymeleaf sobre PostgreSQL. Todavía no hay ningún endpoint `/api/**`.
+- **Tests:** 41 en verde con `./mvnw test` (Testcontainers, necesita Docker).
+- **La app hoy:** funciona como web Thymeleaf sobre PostgreSQL. La API tiene `GET /api/yo` con HTTP Basic; el resto sigue en los controllers web.
 
 ## Hoja de ruta
 
@@ -40,14 +40,10 @@ Riesgo: B = bajo, M = medio, A = alto. Endpoints de cada tarea en `PROJECT_MAP.m
 - [x] **T1. Dependencias y Swagger** (B)
   - springdoc 3.2.1 y Bean Validation en `pom.xml`, `OpenApiConfig` con esquema `basic`, `/v3/api-docs/**` y `/swagger-ui/**` públicas. `OpenApiTest` verifica el 200 sin credenciales.
 
-- [ ] **T2. Seguridad, errores, ArchUnit y `GET /api/yo`** (M). Detalle en `NEXT_ACTION.md`.
-  - `SecurityConfig`: `httpBasic`, CSRF ignorado en `/api/**`, rutas públicas, `/api/**` autenticado, 401 y 403 en JSON. `formLogin` sigue por ahora (decisión 38).
-  - `UsuarioAutenticado` y un principal con `id` (ajuste de `UsuarioDetailsService`).
-  - Excepciones de dominio y `ApiExceptionHandler` con `ProblemDetail` (decisión 40).
-  - `GET /api/yo`, `UsuarioResponse` y `UsuarioMapper`.
-  - ArchUnit (`archunit-junit5`): `api` no depende de `repository` ni de clases `@Entity`.
-  - Tests de API: sin credenciales 401, contraseña incorrecta 401, usuario inactivo 401, `/api/yo` 200. Los tests web existentes siguen pasando.
-  - Archivos: `config/SecurityConfig.java`, `security/*`, `api/ApiExceptionHandler.java`, `api/YoController.java`, `service/excepcion/*`, `dto/UsuarioResponse.java`, `src/test/.../ArquitecturaTest.java`.
+- [x] **T2. Seguridad, errores, ArchUnit y `GET /api/yo`** (M)
+  - `SecurityConfig`: `httpBasic`, CSRF ignorado y 401/403 en JSON (`security/RespuestaProblemaJson`) solo en `/api/**`; la web conserva `formLogin` y la redirección a `/login`.
+  - `security/UsuarioPrincipal` (principal con id) y `UsuarioAutenticado`; excepciones de `service/excepcion/` y `api/ApiExceptionHandler` con `ProblemDetail`.
+  - `GET /api/yo` con `UsuarioService`, `UsuarioResponse` y `UsuarioMapper`. ArchUnit en `ArquitecturaTest`; tests de API en `api/YoControllerTest`.
 
 - [ ] **T3. `AccesoJugadorService` (propiedad)** (M)
   - `verificarLectura`, `verificarEscrituraPlan` y `verificarEscrituraPropia`, que reciben `UsuarioAutenticado` y `jugadorId` (decisión 41).

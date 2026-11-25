@@ -1,5 +1,6 @@
 package com.entrenamiento.app_entrenamiento.support;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,8 +30,14 @@ public abstract class ApiTest {
     protected DatosDePrueba datos;
 
     // Autentica el request como ese usuario, sin pasar por el login.
-    // El helper con HTTP Basic real se agrega en T2, cuando exista.
+    // Sirve para los controllers web; en /api/** usar conCredenciales.
     protected static RequestPostProcessor como(Usuario usuario) {
         return user(usuario.getEmail()).roles(usuario.getRol().name());
+    }
+
+    // Manda HTTP Basic real con la contraseña de DatosDePrueba: pasa por
+    // UsuarioDetailsService y deja el principal con id.
+    protected static RequestPostProcessor conCredenciales(Usuario usuario) {
+        return httpBasic(usuario.getEmail(), DatosDePrueba.PASSWORD);
     }
 }

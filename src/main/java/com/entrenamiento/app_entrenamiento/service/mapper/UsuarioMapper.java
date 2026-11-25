@@ -1,0 +1,19 @@
+package com.entrenamiento.app_entrenamiento.service.mapper;
+
+import com.entrenamiento.app_entrenamiento.dto.UsuarioResponse;
+import com.entrenamiento.app_entrenamiento.model.Usuario;
+
+// Mapeo manual Usuario -> DTO (decisión 39). Solo lo usan los services.
+public final class UsuarioMapper {
+
+    private UsuarioMapper() {
+    }
+
+    public static UsuarioResponse aResponse(Usuario usuario) {
+        return new UsuarioResponse(
+                usuario.getId(),
+                usuario.getNombre(),
+                usuario.getEmail(),
+                usuario.getRol());
+    }
+}

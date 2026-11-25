@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-25 — T2. Seguridad, errores, ArchUnit y `GET /api/yo`
+
+- **Objetivo:** HTTP Basic y errores JSON en `/api/**`, principal con id, `ProblemDetail`, primer endpoint y regla ArchUnit.
+- **Resultado:** `SecurityConfig` con Basic, CSRF ignorado y 401/403 en JSON solo en `/api/**`; paquetes `security`, `api`, `dto`, `service.mapper`, `service.excepcion`; `UsuarioService` (agregado con aprobación, no estaba en la lista de archivos); `GET /api/yo`; ArchUnit 1.4.1; helper `conCredenciales` en `ApiTest`.
+- **Verificaciones:** base antes de empezar: 35 tests. Al cerrar: `./mvnw test` con 41 en verde (+4 `YoControllerTest`, +2 `ArquitecturaTest`). Los tests web, incluida la redirección a `/login`, siguen pasando.
+- **Pendientes:** ninguno de T2. Visto de paso: imports comodín sin uso en `Usuario`, `Rol`, `UsuarioDetailsService` y `SecurityConfig`. Siguiente: T3.
+
 ## 2026-11-25 — T1. Dependencias y Swagger
 
 - **Objetivo:** agregar springdoc y Bean Validation, el esquema `basic` de OpenAPI y las rutas de documentación públicas.

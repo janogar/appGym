@@ -8,7 +8,7 @@ Dónde está cada cosa y cómo se conecta. Describe el código; las reglas que l
 - PostgreSQL 18 (Docker Compose, puerto 5433 del host) + Flyway. Hibernate solo valida (`ddl-auto=validate`).
 - Tests: JUnit 5, Mockito, Testcontainers (PostgreSQL), JaCoCo.
 - Hoy todavía: Thymeleaf + `formLogin` (se eliminan en T13, decisión 38).
-- Ya agregados en el paso 3: springdoc-openapi 3.2.1 (Swagger UI) y Bean Validation. Falta ArchUnit (T2).
+- Ya agregados en el paso 3: springdoc-openapi 3.2.1 (Swagger UI), Bean Validation y ArchUnit 1.4.1 (tests).
 
 ## Estructura del repo
 
@@ -37,14 +37,14 @@ Base: `com.entrenamiento.app_entrenamiento`.
 | `controller` | Controllers web Thymeleaf: `EntrenamientoController`, `JugadorController`, `RegistroController` | Solo referencia hasta T13 |
 | `model` | Entidades JPA (ver abajo) | Existe |
 | `repository` | Repositorios Spring Data | Existe |
-| `service` | `EntrenamientoService`, `ResultadoSerieService`, `SemanaEntrenamientoService`, `UsuarioDetailsService` | Existe; crece en el paso 3 |
+| `service` | `EntrenamientoService`, `ResultadoSerieService`, `SemanaEntrenamientoService`, `UsuarioDetailsService` (devuelve `UsuarioPrincipal`), `UsuarioService` | Existe; crece en el paso 3 |
 | `util` | `CalculadoraEntrenamiento` (kilos, redondeo) | Existe |
 | `init` | `DatosIniciales` (ejercicios del CSV), `DatosUsuariosIniciales` (usuarios con contraseña fija, a reemplazar en el paso 4) | Existe |
-| `api` | `@RestController` nuevos y `ApiExceptionHandler` | Paso 3 |
-| `dto` | Records de request y response | Paso 3 |
-| `service.mapper` | Mappers manuales entidad → DTO (decisión 39) | Paso 3 |
-| `service.excepcion` | Excepciones de dominio (decisión 40) | Paso 3 |
-| `security` | `UsuarioAutenticado`, principal con id, puntos de entrada 401/403 | Paso 3 |
+| `api` | `@RestController` nuevos (`YoController`) y `ApiExceptionHandler` (solo para este paquete) | Existe (T2) |
+| `dto` | Records de request y response (`UsuarioResponse`) | Existe (T2) |
+| `service.mapper` | Mappers manuales entidad → DTO (decisión 39): `UsuarioMapper` | Existe (T2) |
+| `service.excepcion` | Excepciones de dominio (decisión 40): `DatosInvalidos`, `AccesoDenegado`, `RecursoNoEncontrado`, `Conflicto` | Existe (T2) |
+| `security` | `UsuarioAutenticado`, `UsuarioPrincipal` (principal con id), `RespuestaProblemaJson` (401/403 de `/api/**` en `ProblemDetail`) | Existe (T2) |
 
 Dependencias permitidas: `api → service → repository`. `api` no depende de `repository` ni de clases `@Entity` (lo verifica ArchUnit desde T2).
 
@@ -68,7 +68,7 @@ Roles de acceso según la decisión 41: "Lectura" = el jugador o su entrenador; 
 
 | Método y ruta | Acceso | Reemplaza a | Tarea |
 |---|---|---|---|
-| `GET /api/yo` | Autenticado | Datos de `WebModelAdvice` | T2 |
+| `GET /api/yo` | Autenticado | Datos de `WebModelAdvice` | T2 ✅ |
 | `POST /api/registro` | Público | `POST /registro` | T4 |
 | `GET /api/jugadores` | ENTRENADOR | `GET /jugadores` | T4 |
 | `POST /api/jugadores` | ENTRENADOR | `POST /jugadores/nuevo` | T4 |
@@ -98,9 +98,11 @@ Rutas públicas además de `/api/registro`: `/v3/api-docs/**` y `/swagger-ui/**`
 | Ruta | Qué es |
 |---|---|
 | `support/PostgresTestcontainersConfig` | PostgreSQL temporal para los tests de integración |
-| `support/ApiTest` | Base para tests de API: MockMvc, Testcontainers, `@Transactional` |
+| `support/ApiTest` | Base para tests de API: MockMvc, Testcontainers, `@Transactional`; helpers `como(usuario)` (web) y `conCredenciales(usuario)` (HTTP Basic real) |
 | `support/DatosDePrueba` | Crea entrenador, jugador, ejercicio y día con ejercicio |
 | `config/OpenApiTest` | `GET /v3/api-docs` público y con el esquema `basic` |
+| `ArquitecturaTest` | ArchUnit: `api` no depende de `repository` ni de clases `@Entity` |
+| `api/YoControllerTest` | `GET /api/yo`: 401 sin credenciales, con contraseña incorrecta o usuario inactivo; 200 autenticado |
 | `util/CalculadoraEntrenamientoTest` | Unitarios de kilos y redondeo |
 | `controller/HistorialEjercicioSeguridadTest` | Seguridad web; se borra en T13 (cubierto en T11) |
 | `EliminarEjercicioConHistorialTest`, `DatosInicialesTest` | Integración |
