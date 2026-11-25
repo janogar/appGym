@@ -2,29 +2,33 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T4. Usuarios (paso 3, riesgo medio)
+## T5. Catálogo de ejercicios (paso 3, riesgo bajo)
 
 ### Qué hacer
 
-1. `UsuarioService.registrar` y `UsuarioService.crearJugador`, con la lógica de `RegistroController` y `JugadorController`: trim y minúsculas, regex de email, contraseña ≥ 8, email único sin distinguir mayúsculas. El alta y la creación de días van en una transacción.
-2. El registro sigue aceptando el rol ENTRENADOR (bloqueante del paso 4, documentado con un test).
-3. Endpoints de la tabla de `PROJECT_MAP.md`: `POST /api/registro` (público), `GET /api/jugadores`, `POST /api/jugadores` y `GET /api/jugadores/{id}`. Los tres últimos usan `AccesoJugadorService` (T3) cuando corresponde.
-4. Unitarios por rama de validación; tests de API para 201, 400, 409, 403 de un jugador ajeno y el orden por nombre.
+1. `EjercicioService` (listar, obtener, crear), sacado de `EntrenamientoService` (`obtenerEjercicios`, `obtenerEjercicio`, `guardarEjercicio`), con la validación que hoy hace `EntrenamientoController.POST /ejercicios/nuevo`. Los datos inválidos lanzan `DatosInvalidosException` (decisión 40).
+2. Endpoints de la tabla de `PROJECT_MAP.md`: `GET /api/ejercicios` y `GET /api/ejercicios/{id}` (autenticado) y `POST /api/ejercicios` (ENTRENADOR). La comprobación del rol ENTRENADOR va en el service, como en T4.
+3. `EjercicioMapper` en `service.mapper` (decisión 39) y los DTOs de request y response. Las columnas `foto` y `video` no se exponen (decisión 46).
+4. Unitarios por rama de validación y tests de API: 201, 400, 409 si el nombre ya existe (solo si hoy se rechaza; ver la nota abajo), 403 para un JUGADOR que crea y 404 para un id inexistente.
 
 ### Archivos
 
-`service/UsuarioService.java`, un controller nuevo en `api/` (y `dto/` con los requests y responses), `SecurityConfig` solo para dejar pública `/api/registro`, y los tests en `src/test/.../service/` y `src/test/.../api/`. Referencia de la lógica actual: `controller/RegistroController.java` y `controller/JugadorController.java` (no se tocan hasta T13).
+`service/EjercicioService.java`, `service/mapper/EjercicioMapper.java`, un controller nuevo en `api/` y `dto/` con el request y el response, y los tests en `src/test/.../service/` y `src/test/.../api/`. Referencia de la lógica actual: `controller/EntrenamientoController.java` (`/ejercicios`, `/ejercicios/nuevo`) y `service/EntrenamientoService.java`; no se tocan hasta T13.
 
 ### Terminado cuando
 
-- Los endpoints de punto 3 responden como describe el punto 4 y la lógica de validación está en el service.
-- `./mvnw test` en verde (60 tests al cerrar T3, más los nuevos).
+- Los endpoints del punto 2 responden como describe el punto 4 y la validación está en el service.
+- `./mvnw test` en verde (100 tests al cerrar T4, más los nuevos).
 
 Los documentos de `docs/` y el commit los resuelve `/cierre` (un solo commit, decisión 43).
 
 ### Fuera de alcance
 
-Cambiar la contraseña mínima a 10 o pedir apellido (paso 4, decisión 7), códigos de invitación, el rol ADMIN, y borrar los controllers web.
+Exponer `foto` y `video`, editar o borrar ejercicios, paginación, cambiar el modelo de `Ejercicio` y borrar los controllers web.
+
+### Nota para esta tarea
+
+Antes de escribir la validación, leer `EntrenamientoController.POST /ejercicios/nuevo` y `EntrenamientoService.guardarEjercicio` para copiar solo las reglas que existen hoy (nombre, tipo, duplicados). Si el código actual no rechaza nombres repetidos, no agregar ese 409: preguntar antes.
 
 ### Verificación pendiente
 

@@ -2,15 +2,15 @@
 
 En qué punto está el proyecto. Se actualiza al cerrar cada tarea, en el mismo commit.
 
-**Última actualización:** 2026-11-25, después de T3.
+**Última actualización:** 2026-11-25, después de T4.
 
 ## Resumen
 
 - **Paso actual:** 3, API REST sobre el modelo actual.
-- **Tarea actual:** T4 (ver `NEXT_ACTION.md`).
+- **Tarea actual:** T5 (ver `NEXT_ACTION.md`).
 - **Rama de trabajo:** `desarrollo`. No se mergea a `main` hasta cerrar el paso 4 (decisión 42).
-- **Tests:** 60 en verde con `./mvnw test` (Testcontainers, necesita Docker).
-- **La app hoy:** funciona como web Thymeleaf sobre PostgreSQL. La API tiene `GET /api/yo` con HTTP Basic; el resto sigue en los controllers web.
+- **Tests:** 100 en verde con `./mvnw test` (Testcontainers, necesita Docker).
+- **La app hoy:** funciona como web Thymeleaf sobre PostgreSQL. La API tiene `GET /api/yo`, el registro y los jugadores (T4) con HTTP Basic; el resto sigue en los controllers web.
 
 ## Hoja de ruta
 
@@ -51,10 +51,11 @@ Riesgo: B = bajo, M = medio, A = alto. Endpoints de cada tarea en `PROJECT_MAP.m
 
 ### Usuarios y catálogo
 
-- [ ] **T4. Usuarios** (M)
+- [x] **T4. Usuarios** (M)
   - `UsuarioService.registrar` y `UsuarioService.crearJugador`, con la lógica de `RegistroController` y `JugadorController`: trim y minúsculas, regex de email, contraseña ≥ 8, email único sin distinguir mayúsculas. El alta y la creación de días van en una transacción.
   - El registro sigue aceptando el rol ENTRENADOR (bloqueante del paso 4, documentado con un test).
   - Unitarios por rama de validación; tests de API para 201, 400, 409, 403 de un jugador ajeno y el orden por nombre.
+  - Hecho: `UsuarioService` (`registrar`, `crearJugador`, `listarJugadores`, `buscarJugador`) y `api/UsuarioController`. El rol ENTRENADOR de `GET` y `POST /api/jugadores` se comprueba en el service (403). 22 unitarios y 18 tests de API.
 
 - [ ] **T5. Catálogo de ejercicios** (B)
   - `EjercicioService` (listar, obtener, crear), sacado de `EntrenamientoService`.

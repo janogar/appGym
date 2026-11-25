@@ -1,0 +1,305 @@
+package com.entrenamiento.app_entrenamiento.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import com.entrenamiento.app_entrenamiento.dto.CrearJugadorRequest;
+import com.entrenamiento.app_entrenamiento.dto.RegistroRequest;
+import com.entrenamiento.app_entrenamiento.dto.UsuarioResponse;
+import com.entrenamiento.app_entrenamiento.model.Rol;
+import com.entrenamiento.app_entrenamiento.model.Usuario;
+import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
+import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
+import com.entrenamiento.app_entrenamiento.service.excepcion.AccesoDenegadoException;
+import com.entrenamiento.app_entrenamiento.service.excepcion.ConflictoException;
+import com.entrenamiento.app_entrenamiento.service.excepcion.DatosInvalidosException;
+import com.entrenamiento.app_entrenamiento.service.excepcion.RecursoNoEncontradoException;
+
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
+class UsuarioServiceTest {
+
+    private static final int ENTRENADOR_ID = 1;
+    private static final int JUGADOR_ID = 10;
+
+    @Mock
+    private UsuarioRepository usuarioRepository;
+
+    @Mock
+    private PasswordEncoder passwordEncoder;
+
+    @Mock
+    private EntrenamientoService entrenamientoService;
+
+    @Mock
+    private AccesoJugadorService accesoJugadorService;
+
+    @InjectMocks
+    private UsuarioService service;
+
+    private final UsuarioAutenticado entrenador = new UsuarioAutenticado(ENTRENADOR_ID, Rol.ENTRENADOR);
+    private final UsuarioAutenticado jugador = new UsuarioAutenticado(JUGADOR_ID, Rol.JUGADOR);
+    private Usuario entrenadorEntidad;
+
+    @BeforeEach
+    void preparar() {
+        entrenadorEntidad = usuario(ENTRENADOR_ID, "Entrenador", Rol.ENTRENADOR);
+        when(usuarioRepository.findById(ENTRENADOR_ID)).thenReturn(Optional.of(entrenadorEntidad));
+        when(passwordEncoder.encode(any())).thenAnswer(i -> "hash(" + i.getArgument(0) + ")");
+        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(i -> i.getArgument(0));
+    }
+
+    private static Usuario usuario(int id, String nombre, Rol rol) {
+        Usuario u = new Usuario(nombre, nombre.toLowerCase() + "@test.com", "hash", rol, true);
+        ReflectionTestUtils.setField(u, "id", id);
+        return u;
+    }
+
+    private static RegistroRequest registro(String nombre, String email, String password, String rol) {
+        return new RegistroRequest(nombre, email, password, rol);
+    }
+
+    private static CrearJugadorRequest nuevoJugador(String nombre, String email, String password) {
+        return new CrearJugadorRequest(nombre, email, password);
+    }
+
+    // ---------- registrar ----------
+
+    @Test
+    void registrarRechazaNombreVacio() {
+        assertThatThrownBy(() -> service.registrar(registro("  ", "a@b.com", "12345678", "JUGADOR")))
+                .isInstanceOf(DatosInvalidosException.class)
+                .hasMessage("Completa todos los campos.");
+    }
+
+    @Test
+    void registrarRechazaEmailVacio() {
+        assertThatThrownBy(() -> service.registrar(registro("Ana", " ", "12345678", "JUGADOR")))
+                .isInstanceOf(DatosInvalidosException.class)
+                .hasMessage("Completa todos los campos.");
+    }
+
+    @Test
+    void registrarRechazaContrasenaVaciaONula() {
+        assertThatThrownBy(() -> service.registrar(registro("Ana", "a@b.com", " ", "JUGADOR")))
+                .isInstanceOf(DatosInvalidosException.class)
+                .hasMessage("Completa todos los campos.");
+        assertThatThrownBy(() -> service.registrar(registro("Ana", "a@b.com", null, "JUGADOR")))
+                .isInstanceOf(DatosInvalidosException.class)
+                .hasMessage("Completa todos los campos.");
+    }
+
+    @Test
+    void registrarRechazaRolVacioONulo() {
+        assertThatThrownBy(() -> service.registrar(registro("Ana", "a@b.com", "12345678", "")))
+                .isInstanceOf(DatosInvalidosException.class)
+                .hasMessage("Completa todos los campos.");
+        assertThatThrownBy(() -> service.registrar(registro("Ana", "a@b.com", "12345678", null)))
+                .isInstanceOf(DatosInvalidosException.class)
+                .hasMessage("Completa todos los campos.");
+    }
+
+    @Test
+    void registrarRechazaEmailConFormatoInvalido() {
+        assertThatThrownBy(() -> service.registrar(registro("Ana", "sin-arroba", "12345678", "JUGADOR")))
+                .isInstanceOf(DatosInvalidosException.class)
+                .hasMessage("Introduce un email válido.");
+        assertThatThrownBy(() -> service.registrar(registro("Ana", "a b@c.com", "12345678", "JUGADOR")))
+                .isInstanceOf(DatosInvalidosException.class);
+        assertThatThrownBy(() -> service.registrar(registro("Ana", "a@sinpunto", "12345678", "JUGADOR")))
+                .isInstanceOf(DatosInvalidosException.class);
+    }
+
+    @Test
+    void registrarRechazaContrasenaDeMenosDeOchoCaracteres() {
+        assertThatThrownBy(() -> service.registrar(registro("Ana", "a@b.com", "1234567", "JUGADOR")))
+                .isInstanceOf(DatosInvalidosException.class)
+                .hasMessage("La contraseña debe tener al menos 8 caracteres.");
+    }
+
+    @Test
+    void registrarAceptaContrasenaDeOchoCaracteres() {
+        UsuarioResponse r = service.registrar(registro("Ana", "a@b.com", "12345678", "JUGADOR"));
+
+        assertThat(r.email()).isEqualTo("a@b.com");
+    }
+
+    @Test
+    void registrarRechazaRolInvalido() {
+        assertThatThrownBy(() -> service.registrar(registro("Ana", "a@b.com", "12345678", "ADMIN")))
+                .isInstanceOf(DatosInvalidosException.class)
+                .hasMessage("Selecciona un rol válido.");
+        assertThatThrownBy(() -> service.registrar(registro("Ana", "a@b.com", "12345678", "jugador")))
+                .isInstanceOf(DatosInvalidosException.class);
+    }
+
+    @Test
+    void registrarRechazaEmailDuplicadoSinDistinguirMayusculas() {
+        when(usuarioRepository.existsByEmailIgnoreCase("a@b.com")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.registrar(registro("Ana", " A@B.com ", "12345678", "JUGADOR")))
+                .isInstanceOf(ConflictoException.class)
+                .hasMessage("Ya existe un usuario con ese email.");
+        verify(usuarioRepository, never()).save(any());
+    }
+
+    @Test
+    void registrarLimpiaNombreYEmailYGuardaLaContrasenaCifrada() {
+        UsuarioResponse r = service.registrar(registro("  Ana Pérez ", "  ANA@Mail.COM ", "12345678", "JUGADOR"));
+
+        ArgumentCaptor<Usuario> guardado = ArgumentCaptor.forClass(Usuario.class);
+        verify(usuarioRepository).save(guardado.capture());
+        Usuario u = guardado.getValue();
+        assertThat(u.getNombre()).isEqualTo("Ana Pérez");
+        assertThat(u.getEmail()).isEqualTo("ana@mail.com");
+        assertThat(u.getPasswordHash()).isEqualTo("hash(12345678)");
+        assertThat(u.getRol()).isEqualTo(Rol.JUGADOR);
+        assertThat(u.isActivo()).isTrue();
+        assertThat(u.getEntrenador()).isNull();
+        assertThat(r.nombre()).isEqualTo("Ana Pérez");
+        assertThat(r.email()).isEqualTo("ana@mail.com");
+        assertThat(r.rol()).isEqualTo(Rol.JUGADOR);
+    }
+
+    // Bloqueante conocido del paso 4 (decisión 42): hoy el registro libre
+    // acepta el rol ENTRENADOR. Cuando el paso 4 lo cierre, este test cambia.
+    @Test
+    void registrarAceptaElRolEntrenadorHastaElPaso4() {
+        UsuarioResponse r = service.registrar(registro("Coach", "coach@b.com", "12345678", "ENTRENADOR"));
+
+        assertThat(r.rol()).isEqualTo(Rol.ENTRENADOR);
+    }
+
+    // ---------- crearJugador ----------
+
+    @Test
+    void crearJugadorExigeRolEntrenador() {
+        assertThatThrownBy(() -> service.crearJugador(jugador, nuevoJugador("Ana", "a@b.com", "12345678")))
+                .isInstanceOf(AccesoDenegadoException.class);
+        verify(usuarioRepository, never()).save(any());
+    }
+
+    @Test
+    void crearJugadorRechazaNombreVacio() {
+        assertThatThrownBy(() -> service.crearJugador(entrenador, nuevoJugador(" ", "a@b.com", "12345678")))
+                .isInstanceOf(DatosInvalidosException.class)
+                .hasMessage("Introduce un nombre y un email válido.");
+        assertThatThrownBy(() -> service.crearJugador(entrenador, nuevoJugador(null, "a@b.com", "12345678")))
+                .isInstanceOf(DatosInvalidosException.class);
+    }
+
+    @Test
+    void crearJugadorRechazaEmailVacioOInvalido() {
+        assertThatThrownBy(() -> service.crearJugador(entrenador, nuevoJugador("Ana", "", "12345678")))
+                .isInstanceOf(DatosInvalidosException.class)
+                .hasMessage("Introduce un nombre y un email válido.");
+        assertThatThrownBy(() -> service.crearJugador(entrenador, nuevoJugador("Ana", "sin-arroba", "12345678")))
+                .isInstanceOf(DatosInvalidosException.class)
+                .hasMessage("Introduce un nombre y un email válido.");
+    }
+
+    @Test
+    void crearJugadorRechazaContrasenaCortaONula() {
+        assertThatThrownBy(() -> service.crearJugador(entrenador, nuevoJugador("Ana", "a@b.com", "1234567")))
+                .isInstanceOf(DatosInvalidosException.class)
+                .hasMessage("La contraseña debe tener al menos 8 caracteres.");
+        assertThatThrownBy(() -> service.crearJugador(entrenador, nuevoJugador("Ana", "a@b.com", null)))
+                .isInstanceOf(DatosInvalidosException.class)
+                .hasMessage("La contraseña debe tener al menos 8 caracteres.");
+    }
+
+    @Test
+    void crearJugadorRechazaEmailDuplicadoSinDistinguirMayusculas() {
+        when(usuarioRepository.existsByEmailIgnoreCase("a@b.com")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.crearJugador(entrenador, nuevoJugador("Ana", "A@B.COM", "12345678")))
+                .isInstanceOf(ConflictoException.class)
+                .hasMessage("Ya existe un usuario con ese email.");
+        verify(usuarioRepository, never()).save(any());
+        verify(entrenamientoService, never()).crearEntrenamientosParaJugador(any());
+    }
+
+    @Test
+    void crearJugadorLoDejaConSuEntrenadorYCreaLosDias() {
+        UsuarioResponse r = service.crearJugador(entrenador, nuevoJugador(" Ana ", " ANA@B.com ", "12345678"));
+
+        ArgumentCaptor<Usuario> guardado = ArgumentCaptor.forClass(Usuario.class);
+        verify(usuarioRepository).save(guardado.capture());
+        Usuario u = guardado.getValue();
+        assertThat(u.getNombre()).isEqualTo("Ana");
+        assertThat(u.getEmail()).isEqualTo("ana@b.com");
+        assertThat(u.getPasswordHash()).isEqualTo("hash(12345678)");
+        assertThat(u.getRol()).isEqualTo(Rol.JUGADOR);
+        assertThat(u.isActivo()).isTrue();
+        assertThat(u.getEntrenador()).isSameAs(entrenadorEntidad);
+        verify(entrenamientoService).crearEntrenamientosParaJugador(u);
+        assertThat(r.rol()).isEqualTo(Rol.JUGADOR);
+    }
+
+    // ---------- listarJugadores ----------
+
+    @Test
+    void listarJugadoresExigeRolEntrenador() {
+        assertThatThrownBy(() -> service.listarJugadores(jugador))
+                .isInstanceOf(AccesoDenegadoException.class);
+    }
+
+    @Test
+    void listarJugadoresDevuelveLosDelEntrenadorEnElOrdenDelRepositorio() {
+        when(usuarioRepository.findByRolAndEntrenadorIdOrderByNombreAsc(Rol.JUGADOR, ENTRENADOR_ID))
+                .thenReturn(List.of(usuario(11, "Ana", Rol.JUGADOR), usuario(12, "Zoe", Rol.JUGADOR)));
+
+        List<UsuarioResponse> r = service.listarJugadores(entrenador);
+
+        assertThat(r).extracting(UsuarioResponse::nombre).containsExactly("Ana", "Zoe");
+    }
+
+    // ---------- buscarJugador ----------
+
+    @Test
+    void buscarJugadorVerificaLaLecturaYDevuelveElJugador() {
+        Usuario j = usuario(JUGADOR_ID, "Ana", Rol.JUGADOR);
+        when(usuarioRepository.findById(JUGADOR_ID)).thenReturn(Optional.of(j));
+
+        UsuarioResponse r = service.buscarJugador(entrenador, JUGADOR_ID);
+
+        verify(accesoJugadorService).verificarLectura(entrenador, JUGADOR_ID);
+        assertThat(r.id()).isEqualTo(JUGADOR_ID);
+    }
+
+    @Test
+    void buscarJugadorPropagaElAccesoDenegado() {
+        doThrow(new AccesoDenegadoException("no")).when(accesoJugadorService).verificarLectura(entrenador, 99);
+
+        assertThatThrownBy(() -> service.buscarJugador(entrenador, 99))
+                .isInstanceOf(AccesoDenegadoException.class);
+    }
+
+    @Test
+    void buscarJugadorInexistenteDa404() {
+        doThrow(new RecursoNoEncontradoException("no")).when(accesoJugadorService).verificarLectura(entrenador, 99);
+
+        assertThatThrownBy(() -> service.buscarJugador(entrenador, 99))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+    }
+}

@@ -37,11 +37,11 @@ Base: `com.entrenamiento.app_entrenamiento`.
 | `controller` | Controllers web Thymeleaf: `EntrenamientoController`, `JugadorController`, `RegistroController` | Solo referencia hasta T13 |
 | `model` | Entidades JPA (ver abajo) | Existe |
 | `repository` | Repositorios Spring Data | Existe |
-| `service` | `EntrenamientoService`, `ResultadoSerieService`, `SemanaEntrenamientoService`, `UsuarioDetailsService` (devuelve `UsuarioPrincipal`), `UsuarioService`, `AccesoJugadorService` (propiedad, decisión 41) | Existe; crece en el paso 3 |
+| `service` | `EntrenamientoService`, `ResultadoSerieService`, `SemanaEntrenamientoService`, `UsuarioDetailsService` (devuelve `UsuarioPrincipal`), `UsuarioService` (registro, jugadores), `AccesoJugadorService` (propiedad, decisión 41) | Existe; crece en el paso 3 |
 | `util` | `CalculadoraEntrenamiento` (kilos, redondeo) | Existe |
 | `init` | `DatosIniciales` (ejercicios del CSV), `DatosUsuariosIniciales` (usuarios con contraseña fija, a reemplazar en el paso 4) | Existe |
-| `api` | `@RestController` nuevos (`YoController`) y `ApiExceptionHandler` (solo para este paquete) | Existe (T2) |
-| `dto` | Records de request y response (`UsuarioResponse`) | Existe (T2) |
+| `api` | `@RestController` nuevos (`YoController`, `UsuarioController`) y `ApiExceptionHandler` (solo para este paquete) | Existe (T2) |
+| `dto` | Records de request y response (`UsuarioResponse`, `RegistroRequest`, `CrearJugadorRequest`) | Existe (T2, T4) |
 | `service.mapper` | Mappers manuales entidad → DTO (decisión 39): `UsuarioMapper` | Existe (T2) |
 | `service.excepcion` | Excepciones de dominio (decisión 40): `DatosInvalidos`, `AccesoDenegado`, `RecursoNoEncontrado`, `Conflicto` | Existe (T2) |
 | `security` | `UsuarioAutenticado`, `UsuarioPrincipal` (principal con id), `RespuestaProblemaJson` (401/403 de `/api/**` en `ProblemDetail`) | Existe (T2) |
@@ -69,10 +69,10 @@ Roles de acceso según la decisión 41: "Lectura" = el jugador o su entrenador; 
 | Método y ruta | Acceso | Reemplaza a | Tarea |
 |---|---|---|---|
 | `GET /api/yo` | Autenticado | Datos de `WebModelAdvice` | T2 ✅ |
-| `POST /api/registro` | Público | `POST /registro` | T4 |
-| `GET /api/jugadores` | ENTRENADOR | `GET /jugadores` | T4 |
-| `POST /api/jugadores` | ENTRENADOR | `POST /jugadores/nuevo` | T4 |
-| `GET /api/jugadores/{id}` | Lectura | `GET /jugadores/{id}` | T4 |
+| `POST /api/registro` | Público | `POST /registro` | T4 ✅ |
+| `GET /api/jugadores` | ENTRENADOR | `GET /jugadores` | T4 ✅ |
+| `POST /api/jugadores` | ENTRENADOR | `POST /jugadores/nuevo` | T4 ✅ |
+| `GET /api/jugadores/{id}` | Lectura | `GET /jugadores/{id}` | T4 ✅ |
 | `GET /api/ejercicios`, `GET /api/ejercicios/{id}` | Autenticado | `GET /ejercicios` | T5 |
 | `POST /api/ejercicios` | ENTRENADOR | `POST /ejercicios/nuevo` | T5 |
 | `GET /api/jugadores/{id}/dias` | Lectura | `GET /` | T6 |
@@ -102,6 +102,8 @@ Rutas públicas además de `/api/registro`: `/v3/api-docs/**` y `/swagger-ui/**`
 | `support/DatosDePrueba` | Crea entrenador, jugador, ejercicio y día con ejercicio |
 | `config/OpenApiTest` | `GET /v3/api-docs` público y con el esquema `basic` |
 | `ArquitecturaTest` | ArchUnit: `api` no depende de `repository` ni de clases `@Entity` |
+| `api/UsuarioControllerTest` | Registro (201, 400, 409, ENTRENADOR aceptado hasta el paso 4), listado por nombre, alta de jugador con sus 5 días y lectura con 403 y 404 |
+| `service/UsuarioServiceTest` | Unitarios Mockito de cada rama de validación de `registrar` y `crearJugador`, y del 403 de `listarJugadores` |
 | `api/YoControllerTest` | `GET /api/yo`: 401 sin credenciales, con contraseña incorrecta o usuario inactivo; 200 autenticado |
 | `service/AccesoJugadorServiceTest` | Unitarios Mockito de la matriz de propiedad: lectura, escritura del plan, escritura propia, 403 y 404 |
 | `util/CalculadoraEntrenamientoTest` | Unitarios de kilos y redondeo |

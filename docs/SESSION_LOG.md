@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-25 — T4. Usuarios
+
+- **Objetivo:** registro, alta y consulta de jugadores por la API, con la validación en el service.
+- **Resultado:** `UsuarioService` con `registrar`, `crearJugador` (alta y 5 días en una transacción), `listarJugadores` y `buscarJugador` (vía `AccesoJugadorService`); `api/UsuarioController` con `POST /api/registro` (público), `GET` y `POST /api/jugadores` y `GET /api/jugadores/{id}`; `RegistroRequest` y `CrearJugadorRequest`; `/api/registro` público en `SecurityConfig`. El rol ENTRENADOR de `GET` y `POST /api/jugadores` se comprueba en el service (403), no en `SecurityConfig`. El registro sigue aceptando ENTRENADOR, con un test que lo documenta.
+- **Verificaciones:** `./mvnw test` con 100 en verde (60 anteriores + 22 en `UsuarioServiceTest` + 18 en `UsuarioControllerTest`).
+- **Pendientes:** ninguno de T4. Visto de paso: no hay test del rollback del alta si falla la creación de días (`ApiTest` es `@Transactional`); un alta concurrente con el mismo email podría dar 500 si no hay índice único sobre `email` (sin verificar); los emails de `DatosDePrueba` (`entrenador1@test`) no pasan la regex de email. Siguiente: T5.
+
 ## 2026-11-25 — T3. `AccesoJugadorService` (propiedad)
 
 - **Objetivo:** decidir sin sesión quién lee, escribe el plan o escribe resultados y RM de un jugador (decisión 41).
