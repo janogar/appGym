@@ -1,0 +1,144 @@
+# Estado actual
+
+En qué punto está el proyecto. Se actualiza al cerrar cada tarea, en el mismo commit.
+
+**Última actualización:** 2026-11-25, después de T0 (`879d2c9`).
+
+## Resumen
+
+- **Paso actual:** 3, API REST sobre el modelo actual.
+- **Tarea actual:** T1 (ver `NEXT_ACTION.md`).
+- **Rama de trabajo:** `desarrollo`. No se mergea a `main` hasta cerrar el paso 4 (decisión 42).
+- **Tests:** 31 en verde con `./mvnw test` (Testcontainers, necesita Docker).
+- **La app hoy:** funciona como web Thymeleaf sobre PostgreSQL. Todavía no hay ningún endpoint `/api/**`.
+
+## Hoja de ruta
+
+Antes era la sección 7 de `ARQUITECTURA.md` (hoy `DECISIONS.md`). Los números de paso son estables.
+
+| Paso | Contenido | Estado |
+|---|---|---|
+| 1 | Documento de arquitectura (`DECISIONS.md`) | ✅ Hecho |
+| 2 | PostgreSQL + Flyway | ✅ Hecho (`503cadc`) |
+| 3 | API REST (`/api/**`) sobre el modelo actual: lógica de los controllers a services, con tests, y eliminar Thymeleaf cuando la API la cubra | 🟡 En curso |
+| 4 | Seguridad: JWT, refresh, roles (ADMIN), invitaciones, contraseñas temporales, auditoría | ⏳ |
+| 5 | Endpoints REST por recurso para el resto del modelo de la v1 | ⏳ |
+| 6 | ~~Eliminar Thymeleaf~~: absorbido por el paso 3. El número se conserva. | — |
+| 7 | Cliente de consola | ⏳ |
+| 8 | Web con framework | Futuro |
+
+## Paso 3: tareas
+
+Riesgo: B = bajo, M = medio, A = alto. Endpoints de cada tarea en `PROJECT_MAP.md`.
+
+### Base
+
+- [x] **T0. Línea base e infraestructura de tests** (B)
+  - Docker levantado y `./mvnw test` en verde: 31 tests, incluido `EliminarEjercicioConHistorialTest`, así que T10 queda en su lugar.
+  - `support/DatosDePrueba` y `support/ApiTest`. El helper con `httpBasic` se agrega en T2.
+
+- [ ] **T1. Dependencias y Swagger** (B). Detalle en `NEXT_ACTION.md`.
+
+- [ ] **T2. Seguridad, errores, ArchUnit y `GET /api/yo`** (M)
+  - `SecurityConfig`: `httpBasic`, CSRF ignorado en `/api/**`, rutas públicas, `/api/**` autenticado, 401 y 403 en JSON. `formLogin` sigue por ahora (decisión 38).
+  - `UsuarioAutenticado` y un principal con `id` (ajuste de `UsuarioDetailsService`).
+  - Excepciones de dominio y `ApiExceptionHandler` con `ProblemDetail` (decisión 40).
+  - `GET /api/yo`, `UsuarioResponse` y `UsuarioMapper`.
+  - ArchUnit (`archunit-junit5`): `api` no depende de `repository` ni de clases `@Entity`.
+  - Tests de API: sin credenciales 401, contraseña incorrecta 401, usuario inactivo 401, `/api/yo` 200. Los tests web existentes siguen pasando.
+  - Archivos: `config/SecurityConfig.java`, `security/*`, `api/ApiExceptionHandler.java`, `api/YoController.java`, `service/excepcion/*`, `dto/UsuarioResponse.java`, `src/test/.../ArquitecturaTest.java`.
+
+- [ ] **T3. `AccesoJugadorService` (propiedad)** (M)
+  - `verificarLectura`, `verificarEscrituraPlan` y `verificarEscrituraPropia`, que reciben `UsuarioAutenticado` y `jugadorId` (decisión 41).
+  - Unitarios con Mockito para la matriz completa: jugador propio y ajeno, entrenador propio y ajeno, id inexistente.
+
+### Usuarios y catálogo
+
+- [ ] **T4. Usuarios** (M)
+  - `UsuarioService.registrar` y `UsuarioService.crearJugador`, con la lógica de `RegistroController` y `JugadorController`: trim y minúsculas, regex de email, contraseña ≥ 8, email único sin distinguir mayúsculas. El alta y la creación de días van en una transacción.
+  - El registro sigue aceptando el rol ENTRENADOR (bloqueante del paso 4, documentado con un test).
+  - Unitarios por rama de validación; tests de API para 201, 400, 409, 403 de un jugador ajeno y el orden por nombre.
+
+- [ ] **T5. Catálogo de ejercicios** (B)
+  - `EjercicioService` (listar, obtener, crear), sacado de `EntrenamientoService`.
+  - Tests: unitarios y de API (un JUGADOR que crea recibe 403; 404).
+
+### Plan
+
+- [ ] **T6. Lectura del plan** (A)
+  - `DiaDetalleResponse`: ejercicios, bloques y series con `kilos` (RM vigente y redondeo) y `completada`, más `seriesCompletadas` y `seriesTotales`.
+  - `DiaMapper` y un cálculo de kilos con `CalculadoraEntrenamiento`.
+  - Riesgo alto porque concentra los cálculos que hoy hace `dia.html`.
+  - Tests: unitarios de kilos (RM faltante da `null`, desempate de RM por id, tipo distinto de `P` sin kilos, redondeo de .25 hacia arriba) y de API (jugador propio, entrenador propio, ajeno 403, día inexistente 404).
+
+- [ ] **T7. Edición del plan** (M)
+  - Renombrar día, agregar, eliminar y mover ejercicio, nueva semana. Los services lanzan 404 o 400 en vez de ignorar.
+  - Tests: bordes de mover (el primero no sube, el último no baja, sin error), nombre vacío 400, nombre con trim, ejercicio del día de otro jugador 404, un JUGADOR que edita recibe 403.
+
+- [ ] **T8. Configuración de ejercicio** (M)
+  - `ConfiguracionEjercicioRequest` con Bean Validation y `PUT …/configuracion`. `configurarEjercicio` recibe un command en lugar de 6 arrays.
+  - Tests: unitarios parametrizados por modo y de API para 200 y 400.
+
+### Resultados, RM y progreso
+
+- [ ] **T9. Resultados y RM** (M)
+  - `POST …/resultados`: 201; serie repetida en la misma semana da 409; negativos 400; el RM sube si el peso lo supera.
+  - `RegistroRMService`: `GET` y `POST /api/jugadores/{id}/rm` (RM vigente más historial por ejercicio; peso ≤ 0 da 400).
+  - Un entrenador que carga resultados o RM recibe 403.
+
+- [ ] **T10. FK de `resultado_serie`** (M)
+  - `V2__fk_resultado_serie_ejercicio_entrenamiento.sql`: pone en NULL las referencias huérfanas, crea la FK con `ON DELETE SET NULL` y un índice sobre la columna.
+  - Ampliar `EliminarEjercicioConHistorialTest`: la referencia queda en NULL y el historial se lee bien. Test de que un id inexistente se rechaza.
+  - El rol ADMIN pasa a V3.
+
+- [ ] **T11. Progreso** (B)
+  - `ProgresoService`: resumen del día, estadísticas, historial general e historial por ejercicio, cada uno como record.
+  - Pasar a tests de API los escenarios de `HistorialEjercicioSeguridadTest`.
+  - Tests: unitarios (0 series da 0 %, pendientes con mínimo 0, el volumen incluye la parte 2) y de API.
+
+### Cierre
+
+- [ ] **T12. Revisión de cobertura** (B)
+  - Recorrer la tabla de endpoints de `PROJECT_MAP.md` contra los controllers web y confirmar que todo está cubierto.
+  - Revisar Swagger: descripciones, ejemplos y códigos de respuesta.
+
+- [ ] **T13. Eliminar Thymeleaf** (M)
+  - Borrar `controller/*`, `templates/`, `config/WebModelAdvice.java`, `model/Jugador.java`, `spring-boot-starter-thymeleaf`, `formLogin` y los métodos de service que solo usaban los controllers web.
+  - Cadena `STATELESS`, sin CSRF, solo `/api/**` y Swagger; cualquier otra ruta da 404 o 401.
+  - Borrar `HistorialEjercicioSeguridadTest` (cubierto en T11).
+  - Actualizar `README.md` y `PROJECT_MAP.md`.
+
+### Cambios de comportamiento que trae la API
+
+- **Kilos con el RM vigente.** `dia.html` usaba `Jugador.obtenerRM` (último registro de una lista sin orden, buscado por nombre). La API usa el RM de fecha más reciente con desempate por id (decisión 28) y el redondeo de la decisión 30. Si falta el RM de una serie en %, `kilos` viene `null` y el cliente muestra el aviso.
+- **Serie completada por jugador.** `completada` se calcula para el jugador de la URL, también cuando consulta el entrenador.
+- **Configuración en JSON estructurado.** `{observacion, bloques: [{modo, porcentaje, series: [...]}]}` con `modo` en `REPETICIONES`, `COMBINADAS` o `SEGUNDOS`. Desaparece el parseo de `b1s1parte1`. Un valor inválido da 400 en vez de convertirse en 0. Se mantienen las reglas: máximo 5 bloques y 5 series, el % solo aplica a ejercicios de tipo `P`, un bloque sin datos se omite, y una serie combinada necesita las dos partes mayores a 0.
+- **El peso > 0 vale para todo RM cargado.** Antes solo se exigía desde el perfil.
+- **El GET de días no escribe.** Los 5 días se crean al dar de alta al jugador (como hoy) y al registrarse como JUGADOR (hoy no se crean). La lectura mantiene una creación idempotente solo para usuarios previos.
+- **Se mantiene a propósito:** el resumen del día sigue mezclando semana activa y fecha de hoy (ver problemas conocidos).
+
+## Problemas conocidos
+
+### Bloqueantes para publicar (paso 4)
+
+- **El registro libre permite crear cuentas ENTRENADOR.** `/registro` (y `POST /api/registro` desde T4) toma el rol del formulario. Se resuelve con los códigos de invitación (decisión 16). Por esto rige la decisión 42.
+- **`DatosUsuariosIniciales` usa contraseñas fijas** (`entrenador123`, `jugador123`). Reemplazar por el alta del primer ADMIN desde variables de entorno (decisión 6).
+- **El rol ADMIN necesita la migración V3.** `usuario.rol` tiene un `CHECK` que solo admite `JUGADOR` y `ENTRENADOR`.
+
+### Del paso 3
+
+- **FK `resultado_serie.ejercicio_entrenamiento_id` omitida en V1.** Quitar un ejercicio del día borra su fila de `ejercicio_entrenamiento` y deja resultados huérfanos. Se resuelve en T10.
+
+### Sin paso asignado
+
+- **`DatosIniciales` carga los 530 ejercicios sin una transacción única.** Un `save` por fila: lento y, si falla a mitad de camino, deja la carga incompleta.
+- **El resumen del día mezcla dos criterios.** Las series completadas se cuentan por semana activa, pero el volumen y el peso máximo salen de los resultados con fecha de hoy. La API del paso 3 conserva este comportamiento.
+- **El README describe la app web.** Se actualiza en T13, cuando la API reemplaza a Thymeleaf.
+
+### Obsoletos (desaparecen con Thymeleaf en T13)
+
+Quedan registrados para no volver a analizarlos.
+
+- Los kilos de `dia.html` usan `Jugador.obtenerRM` y no el RM vigente de la decisión 28.
+- `serieCompletadaHoy` siempre devuelve `false` para el entrenador porque `dia.html` la llama sin sesión.
+- `POST /ejercicios/{id}/rm` no lo puede usar nadie: `SecurityConfig` exige ENTRENADOR y el controller exige JUGADOR. La API usa `POST /api/jugadores/{id}/rm`.

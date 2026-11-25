@@ -1,6 +1,8 @@
 # App de Entrenamiento
 
-Proyecto Spring Boot + Java + PostgreSQL (Flyway) + Thymeleaf.
+Proyecto Spring Boot + Java + PostgreSQL (Flyway) + Thymeleaf. La interfaz Thymeleaf se reemplaza por una API REST durante el paso 3.
+
+Documentación del proyecto en `docs/`: `DECISIONS.md`, `PROJECT_MAP.md`, `CURRENT_STATE.md` y `NEXT_ACTION.md`.
 
 ## Requisitos
 

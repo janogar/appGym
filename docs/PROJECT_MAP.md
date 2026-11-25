@@ -1,0 +1,111 @@
+# Mapa del proyecto
+
+Dónde está cada cosa y cómo se conecta. Describe el código; las reglas que lo gobiernan están en `DECISIONS.md`. Se actualiza en el mismo commit que mueve, crea o borra paquetes, endpoints o migraciones.
+
+## Stack
+
+- Java 21, Spring Boot 4, Maven (wrapper `./mvnw`).
+- PostgreSQL 18 (Docker Compose, puerto 5433 del host) + Flyway. Hibernate solo valida (`ddl-auto=validate`).
+- Tests: JUnit 5, Mockito, Testcontainers (PostgreSQL), JaCoCo.
+- Hoy todavía: Thymeleaf + `formLogin` (se eliminan en T13, decisión 38).
+- A agregar en el paso 3: springdoc-openapi (Swagger UI), Bean Validation, ArchUnit.
+
+## Estructura del repo
+
+| Ruta | Qué es |
+|---|---|
+| `docs/` | `DECISIONS.md`, `PROJECT_MAP.md`, `CURRENT_STATE.md`, `NEXT_ACTION.md` |
+| `src/main/java/com/entrenamiento/app_entrenamiento/` | Código de la aplicación (paquetes abajo) |
+| `src/main/resources/application.properties` | Conexión a la base por variables `DB_URL`, `DB_USER`, `DB_PASSWORD` |
+| `src/main/resources/db/migration/` | Migraciones Flyway (`V1__esquema_inicial.sql`) |
+| `src/main/resources/ejercicios.csv`, `entrenamientos.csv` | Datos que carga `DatosIniciales` |
+| `src/main/resources/templates/` | Plantillas Thymeleaf (solo referencia, se borran en T13) |
+| `src/test/java/.../` | Tests (ver abajo) |
+| `docker-compose.yml` | PostgreSQL local |
+| `.github/workflows/deploy.yml` | Deploy automático al hacer push a `main` |
+| `importador_dias.txt` | Notas viejas de importación (sin uso en el código) |
+
+No versionados (ignorados por `.gitignore`): los `.db` de SQLite de la raíz y la carpeta `_viejos/`. No se usan desde la migración a PostgreSQL (decisión 2).
+
+## Paquetes
+
+Base: `com.entrenamiento.app_entrenamiento`.
+
+| Paquete | Contenido | Estado |
+|---|---|---|
+| `config` | `SecurityConfig`, `WebModelAdvice` (se borra en T13), `OpenApiConfig` (T1) | Existe |
+| `controller` | Controllers web Thymeleaf: `EntrenamientoController`, `JugadorController`, `RegistroController` | Solo referencia hasta T13 |
+| `model` | Entidades JPA (ver abajo) | Existe |
+| `repository` | Repositorios Spring Data | Existe |
+| `service` | `EntrenamientoService`, `ResultadoSerieService`, `SemanaEntrenamientoService`, `UsuarioDetailsService` | Existe; crece en el paso 3 |
+| `util` | `CalculadoraEntrenamiento` (kilos, redondeo) | Existe |
+| `init` | `DatosIniciales` (ejercicios del CSV), `DatosUsuariosIniciales` (usuarios con contraseña fija, a reemplazar en el paso 4) | Existe |
+| `api` | `@RestController` nuevos y `ApiExceptionHandler` | Paso 3 |
+| `dto` | Records de request y response | Paso 3 |
+| `service.mapper` | Mappers manuales entidad → DTO (decisión 39) | Paso 3 |
+| `service.excepcion` | Excepciones de dominio (decisión 40) | Paso 3 |
+| `security` | `UsuarioAutenticado`, principal con id, puntos de entrada 401/403 | Paso 3 |
+
+Dependencias permitidas: `api → service → repository`. `api` no depende de `repository` ni de clases `@Entity` (lo verifica ArchUnit desde T2).
+
+## Modelo actual
+
+`Usuario` (con `Rol`: `JUGADOR`, `ENTRENADOR`), `Jugador` (solo lo usa `dia.html`, se borra en T13), `Ejercicio`, `Entrenamiento` (día), `EjercicioEntrenamiento` (ejercicio del día), `BloqueCarga`, `SemanaEntrenamiento`, `ResultadoSerie`, `RegistroRM`.
+
+El modelo objetivo de la v1 (`Plantilla > Semana > Día > EjercicioDelDía > Serie`, `PlanAsignado`, `CodigoInvitacion`, auditoría) se construye en el paso 5 (sección 5 de `DECISIONS.md`).
+
+## Migraciones
+
+| Versión | Contenido | Estado |
+|---|---|---|
+| V1 | Esquema inicial | Hecha |
+| V2 | FK `resultado_serie.ejercicio_entrenamiento_id` con `ON DELETE SET NULL` | T10 |
+| V3 | Rol `ADMIN` en el `CHECK` de `usuario.rol` | Paso 4 |
+
+## Endpoints de la API (paso 3)
+
+Roles de acceso según la decisión 41: "Lectura" = el jugador o su entrenador; "Escritura del plan" = su entrenador; "Escritura propia" = el propio jugador.
+
+| Método y ruta | Acceso | Reemplaza a | Tarea |
+|---|---|---|---|
+| `GET /api/yo` | Autenticado | Datos de `WebModelAdvice` | T2 |
+| `POST /api/registro` | Público | `POST /registro` | T4 |
+| `GET /api/jugadores` | ENTRENADOR | `GET /jugadores` | T4 |
+| `POST /api/jugadores` | ENTRENADOR | `POST /jugadores/nuevo` | T4 |
+| `GET /api/jugadores/{id}` | Lectura | `GET /jugadores/{id}` | T4 |
+| `GET /api/ejercicios`, `GET /api/ejercicios/{id}` | Autenticado | `GET /ejercicios` | T5 |
+| `POST /api/ejercicios` | ENTRENADOR | `POST /ejercicios/nuevo` | T5 |
+| `GET /api/jugadores/{id}/dias` | Lectura | `GET /` | T6 |
+| `GET /api/jugadores/{id}/dias/{dia}` | Lectura | `GET /dia/{n}` (y los cálculos de `dia.html`) | T6 |
+| `PATCH /api/jugadores/{id}/dias/{dia}` | Escritura del plan | `POST /dia/{dia}/editar` | T7 |
+| `POST /api/jugadores/{id}/dias/{dia}/ejercicios` | Escritura del plan | `POST /dia/{dia}/ejercicios/agregar` | T7 |
+| `DELETE /api/jugadores/{id}/dias/{dia}/ejercicios/{ejercicioDelDiaId}` | Escritura del plan | `POST …/eliminar` | T7 |
+| `POST /api/jugadores/{id}/dias/{dia}/ejercicios/{ejercicioDelDiaId}/mover` | Escritura del plan | `POST …/subir` y `…/bajar` | T7 |
+| `PUT /api/jugadores/{id}/dias/{dia}/ejercicios/{ejercicioDelDiaId}/configuracion` | Escritura del plan | `GET` y `POST …/configurar` | T8 |
+| `POST /api/jugadores/{id}/semanas` | Escritura del plan | `POST /semana/nueva` | T7 |
+| `POST /api/jugadores/{id}/dias/{dia}/resultados` | Escritura propia | `POST …/resultado` | T9 |
+| `GET /api/jugadores/{id}/rm` | Lectura | `GET /jugadores/{id}/rm`, `GET /perfil`, `GET /ejercicios/{id}/rm` | T9 |
+| `POST /api/jugadores/{id}/rm` | Escritura propia | `POST /perfil/rm`, `POST /ejercicios/{id}/rm` | T9 |
+| `GET /api/jugadores/{id}/dias/{dia}/resumen` | Lectura | `GET /dia/{dia}/resumen` | T11 |
+| `GET /api/jugadores/{id}/resultados` | Lectura | `GET /historial` | T11 |
+| `GET /api/jugadores/{id}/estadisticas` | Lectura | `GET /jugadores/{id}/estadisticas` | T11 |
+| `GET /api/jugadores/{id}/ejercicios/{ejercicioId}/historial` | Lectura | `GET /ejercicios/{id}/historial` | T11 |
+
+Rutas públicas además de `/api/registro`: `/v3/api-docs/**` y `/swagger-ui/**`. En producción Swagger se apaga por propiedad (`springdoc.api-docs.enabled=false`, `springdoc.swagger-ui.enabled=false`).
+
+## Tests
+
+| Ruta | Qué es |
+|---|---|
+| `support/PostgresTestcontainersConfig` | PostgreSQL temporal para los tests de integración |
+| `support/ApiTest` | Base para tests de API: MockMvc, Testcontainers, `@Transactional` |
+| `support/DatosDePrueba` | Crea entrenador, jugador, ejercicio y día con ejercicio |
+| `util/CalculadoraEntrenamientoTest` | Unitarios de kilos y redondeo |
+| `controller/HistorialEjercicioSeguridadTest` | Seguridad web; se borra en T13 (cubierto en T11) |
+| `EliminarEjercicioConHistorialTest`, `DatosInicialesTest` | Integración |
+
+Comando: `./mvnw test` (necesita Docker en ejecución).
+
+## Módulos previstos
+
+Proyecto multi-módulo Maven a partir del paso 7 (decisión 4): `api` (este código) y `consola` (cliente con menús numerados que consume la API por HTTP).

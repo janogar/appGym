@@ -1,6 +1,14 @@
-# Arquitectura de la aplicación
+# Decisiones
 
-Este documento registra decisiones ya tomadas. No se modifican ni se amplían sin una decisión explícita. La sección 8 completa los puntos que las secciones 1 a 7 dejaban sin definir.
+Este documento registra decisiones ya tomadas. No se modifican ni se amplían sin una decisión explícita. La sección 8 completa los puntos que las secciones 1 a 6 dejaban sin definir.
+
+Reglas de mantenimiento:
+
+- La numeración de las secciones y de los puntos de la sección 8 es estable: otros documentos y commits los citan ("decisión 28").
+- Una decisión nueva se agrega al final de la sección 8 con el número siguiente. Nunca se renumera.
+- Si una decisión se reemplaza, se tacha y se indica el punto que la reemplaza; no se borra.
+
+Documentos relacionados: `PROJECT_MAP.md` (dónde está cada cosa), `CURRENT_STATE.md` (en qué estamos), `NEXT_ACTION.md` (qué sigue).
 
 ## 1. Objetivo
 
@@ -99,18 +107,11 @@ Pagos, libras, notificaciones, videos y fotos.
 
 ## 7. Orden de trabajo
 
-1. Este documento.
-2. PostgreSQL + Flyway.
-3. API REST (`/api/**`) sobre el modelo actual: migrar la lógica de los controllers a services, con tests, y eliminar Thymeleaf cuando la API cubra su funcionalidad. Plan en `docs/PLAN-PASO-3.md`.
-4. Seguridad: JWT, refresh, roles, invitaciones, contraseñas temporales, auditoría.
-5. Endpoints REST por recurso para el resto del modelo de la v1.
-6. ~~Eliminar Thymeleaf.~~ Absorbido por el paso 3. El número se conserva para no romper referencias.
-7. Cliente de consola.
-8. Web con framework (futuro).
+Se movió a `CURRENT_STATE.md` (hoja de ruta, pasos 1 a 8, con su estado). Los números de paso no cambian.
 
 ## 8. Decisiones complementarias
 
-Resuelven los huecos detectados al redactar las secciones 1 a 7. La numeración es estable para poder referenciarlas.
+Resuelven los huecos detectados al redactar las secciones 1 a 6. La numeración es estable para poder referenciarlas.
 
 ### Transición y entorno
 
@@ -168,3 +169,39 @@ Resuelven los huecos detectados al redactar las secciones 1 a 7. La numeración 
 35. **Peso máximo.** Sale de `ResultadoSerie`, no de `RegistroRM`.
 36. **Comentarios.** Un comentario por día de plan; el jugador lo puede editar y se guarda la fecha de edición.
 37. **Auditoría de RM.** Registra altas, ediciones y borrados.
+
+### Paso 3: API REST
+
+Tomadas al planificar el paso 3. Rigen hasta que el paso 4 las reemplace donde se indica.
+
+38. **Autenticación durante el paso 3: HTTP Basic.** Una sola `SecurityFilterChain`, con HTTP Basic sobre el `UsuarioDetailsService` actual y los mismos roles (detalla el punto 1). No se adelanta JWT:
+    - JWT implica refresh tokens en la base, rotación, revocación y logout (punto 8); mezclarlo con el traslado de la lógica junta dos cambios grandes.
+    - Lo que deja el paso 3 (roles por ruta y propiedad en los services) no depende del mecanismo; en el paso 4 solo cambia el filtro.
+    - Swagger UI y los tests (`httpBasic(...)` de `spring-security-test`) funcionan con Basic sin trabajo extra.
+    - Costo aceptado: las credenciales viajan en cada request. Nada se publica hasta el paso 4.
+    - Transición: hasta T13 la cadena conserva `formLogin` para los controllers web de referencia. Basic no guarda contexto en sesión, así que `/api/**` ya funciona sin estado. CSRF se ignora en `/api/**`. En T13 se quitan `formLogin` y CSRF y la cadena pasa a `STATELESS`.
+39. **Mapeo entidad-DTO: mappers manuales.** Uno por agregado (`UsuarioMapper`, `EjercicioMapper`, `DiaMapper`, …) en `service.mapper`, con métodos estáticos y usados solo por los services. No MapStruct:
+    - Varios DTOs incluyen valores calculados (kilos con el RM vigente, serie completada) que necesitan otros services; en MapStruct eso requiere `@Context` o expresiones en texto.
+    - No suma un procesador de anotaciones al build; un mapper manual se prueba con un unitario directo.
+    - El modelo de planes se reemplaza más adelante (`Plantilla > Semana > Día > …`), así que estos mappers tienen vida corta.
+40. **Errores con `ProblemDetail` (RFC 9457)** desde un `@RestControllerAdvice`. Los services dejan de ignorar datos inválidos y lanzan excepciones de dominio. Es un cambio deliberado: hoy esos casos terminan en un redirect silencioso, y en una API un error silencioso no se distingue de un éxito.
+
+    | Excepción | HTTP |
+    |---|---|
+    | Bean Validation o `DatosInvalidosException` | 400 |
+    | Sin credenciales o credenciales inválidas | 401 |
+    | Rol incorrecto o `AccesoDenegadoException` (propiedad) | 403 |
+    | `RecursoNoEncontradoException` | 404 |
+    | `ConflictoException` (email duplicado, serie ya registrada) | 409 |
+
+41. **Propiedad sin sesión.** Desaparece el "jugador seleccionado" en sesión. Los recursos del jugador cuelgan de `/api/jugadores/{jugadorId}/…` y `AccesoJugadorService` decide:
+
+    | Operación | Quién puede |
+    |---|---|
+    | Lectura (plan, resultados, RM, progreso) | El propio jugador o su entrenador |
+    | Escritura del plan (días, ejercicios, configuración, semanas) | Su entrenador |
+    | Escritura de resultados y RM | El propio jugador |
+
+    Un id ajeno en la URL da 403 (sección 3). En el paso 4 se suma la excepción del ADMIN (punto 13). El usuario autenticado se expone como `UsuarioAutenticado(id, rol)`, tomado del principal; los controllers no cargan entidades.
+42. **No se mergea `desarrollo` a `main` hasta cerrar el paso 4.** El push a `main` despliega (`.github/workflows/deploy.yml`) y el registro libre como ENTRENADOR sigue abierto (ver bloqueantes en `CURRENT_STATE.md`).
+43. **Cada tarea es un commit** que compila y pasa `./mvnw test`.
