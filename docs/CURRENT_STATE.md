@@ -2,14 +2,14 @@
 
 En qué punto está el proyecto. Se actualiza al cerrar cada tarea, en el mismo commit.
 
-**Última actualización:** 2026-11-25, después de T2.
+**Última actualización:** 2026-11-25, después de T3.
 
 ## Resumen
 
 - **Paso actual:** 3, API REST sobre el modelo actual.
-- **Tarea actual:** T3 (ver `NEXT_ACTION.md`).
+- **Tarea actual:** T4 (ver `NEXT_ACTION.md`).
 - **Rama de trabajo:** `desarrollo`. No se mergea a `main` hasta cerrar el paso 4 (decisión 42).
-- **Tests:** 41 en verde con `./mvnw test` (Testcontainers, necesita Docker).
+- **Tests:** 60 en verde con `./mvnw test` (Testcontainers, necesita Docker).
 - **La app hoy:** funciona como web Thymeleaf sobre PostgreSQL. La API tiene `GET /api/yo` con HTTP Basic; el resto sigue en los controllers web.
 
 ## Hoja de ruta
@@ -45,9 +45,9 @@ Riesgo: B = bajo, M = medio, A = alto. Endpoints de cada tarea en `PROJECT_MAP.m
   - `security/UsuarioPrincipal` (principal con id) y `UsuarioAutenticado`; excepciones de `service/excepcion/` y `api/ApiExceptionHandler` con `ProblemDetail`.
   - `GET /api/yo` con `UsuarioService`, `UsuarioResponse` y `UsuarioMapper`. ArchUnit en `ArquitecturaTest`; tests de API en `api/YoControllerTest`.
 
-- [ ] **T3. `AccesoJugadorService` (propiedad)** (M)
-  - `verificarLectura`, `verificarEscrituraPlan` y `verificarEscrituraPropia`, que reciben `UsuarioAutenticado` y `jugadorId` (decisión 41).
-  - Unitarios con Mockito para la matriz completa: jugador propio y ajeno, entrenador propio y ajeno, id inexistente.
+- [x] **T3. `AccesoJugadorService` (propiedad)** (M)
+  - `verificarLectura`, `verificarEscrituraPlan` y `verificarEscrituraPropia`, que reciben `UsuarioAutenticado` y `jugadorId` (decisión 41). Id inexistente, o de un usuario que no es JUGADOR, da 404; id ajeno da 403.
+  - 19 unitarios con Mockito en `AccesoJugadorServiceTest` para la matriz completa.
 
 ### Usuarios y catálogo
 

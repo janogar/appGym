@@ -37,7 +37,7 @@ Base: `com.entrenamiento.app_entrenamiento`.
 | `controller` | Controllers web Thymeleaf: `EntrenamientoController`, `JugadorController`, `RegistroController` | Solo referencia hasta T13 |
 | `model` | Entidades JPA (ver abajo) | Existe |
 | `repository` | Repositorios Spring Data | Existe |
-| `service` | `EntrenamientoService`, `ResultadoSerieService`, `SemanaEntrenamientoService`, `UsuarioDetailsService` (devuelve `UsuarioPrincipal`), `UsuarioService` | Existe; crece en el paso 3 |
+| `service` | `EntrenamientoService`, `ResultadoSerieService`, `SemanaEntrenamientoService`, `UsuarioDetailsService` (devuelve `UsuarioPrincipal`), `UsuarioService`, `AccesoJugadorService` (propiedad, decisión 41) | Existe; crece en el paso 3 |
 | `util` | `CalculadoraEntrenamiento` (kilos, redondeo) | Existe |
 | `init` | `DatosIniciales` (ejercicios del CSV), `DatosUsuariosIniciales` (usuarios con contraseña fija, a reemplazar en el paso 4) | Existe |
 | `api` | `@RestController` nuevos (`YoController`) y `ApiExceptionHandler` (solo para este paquete) | Existe (T2) |
@@ -103,6 +103,7 @@ Rutas públicas además de `/api/registro`: `/v3/api-docs/**` y `/swagger-ui/**`
 | `config/OpenApiTest` | `GET /v3/api-docs` público y con el esquema `basic` |
 | `ArquitecturaTest` | ArchUnit: `api` no depende de `repository` ni de clases `@Entity` |
 | `api/YoControllerTest` | `GET /api/yo`: 401 sin credenciales, con contraseña incorrecta o usuario inactivo; 200 autenticado |
+| `service/AccesoJugadorServiceTest` | Unitarios Mockito de la matriz de propiedad: lectura, escritura del plan, escritura propia, 403 y 404 |
 | `util/CalculadoraEntrenamientoTest` | Unitarios de kilos y redondeo |
 | `controller/HistorialEjercicioSeguridadTest` | Seguridad web; se borra en T13 (cubierto en T11) |
 | `EliminarEjercicioConHistorialTest`, `DatosInicialesTest` | Integración |

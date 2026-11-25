@@ -2,31 +2,29 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T3. `AccesoJugadorService` (propiedad) (paso 3, riesgo medio)
+## T4. Usuarios (paso 3, riesgo medio)
 
 ### Qué hacer
 
-1. `AccesoJugadorService` con `verificarLectura`, `verificarEscrituraPlan` y `verificarEscrituraPropia`. Cada uno recibe `UsuarioAutenticado` y `jugadorId` (decisión 41).
-   - Lectura: el propio jugador o su entrenador.
-   - Escritura del plan: su entrenador.
-   - Escritura propia (resultados y RM): el propio jugador.
-2. Un id ajeno lanza `AccesoDenegadoException` (403, decisión 40). Un id inexistente lanza `RecursoNoEncontradoException` (404).
-3. Unitarios con Mockito para la matriz completa: jugador propio y ajeno, entrenador propio y ajeno, id inexistente.
+1. `UsuarioService.registrar` y `UsuarioService.crearJugador`, con la lógica de `RegistroController` y `JugadorController`: trim y minúsculas, regex de email, contraseña ≥ 8, email único sin distinguir mayúsculas. El alta y la creación de días van en una transacción.
+2. El registro sigue aceptando el rol ENTRENADOR (bloqueante del paso 4, documentado con un test).
+3. Endpoints de la tabla de `PROJECT_MAP.md`: `POST /api/registro` (público), `GET /api/jugadores`, `POST /api/jugadores` y `GET /api/jugadores/{id}`. Los tres últimos usan `AccesoJugadorService` (T3) cuando corresponde.
+4. Unitarios por rama de validación; tests de API para 201, 400, 409, 403 de un jugador ajeno y el orden por nombre.
 
 ### Archivos
 
-`service/AccesoJugadorService.java` y `src/test/.../service/AccesoJugadorServiceTest.java`. Usa `security/UsuarioAutenticado`, `repository/UsuarioRepository` y las excepciones de `service/excepcion/` (creadas en T2).
+`service/UsuarioService.java`, un controller nuevo en `api/` (y `dto/` con los requests y responses), `SecurityConfig` solo para dejar pública `/api/registro`, y los tests en `src/test/.../service/` y `src/test/.../api/`. Referencia de la lógica actual: `controller/RegistroController.java` y `controller/JugadorController.java` (no se tocan hasta T13).
 
 ### Terminado cuando
 
-- Los tres métodos cubren la matriz de la decisión 41 y los unitarios pasan.
-- `./mvnw test` en verde (41 tests al cerrar T2, más los nuevos).
+- Los endpoints de punto 3 responden como describe el punto 4 y la lógica de validación está en el service.
+- `./mvnw test` en verde (60 tests al cerrar T3, más los nuevos).
 
 Los documentos de `docs/` y el commit los resuelve `/cierre` (un solo commit, decisión 43).
 
 ### Fuera de alcance
 
-Usar el service desde endpoints (llega en T4 y siguientes), la excepción del ADMIN (paso 4, punto 13), cualquier endpoint nuevo y cambios en `SecurityConfig`.
+Cambiar la contraseña mínima a 10 o pedir apellido (paso 4, decisión 7), códigos de invitación, el rol ADMIN, y borrar los controllers web.
 
 ### Verificación pendiente
 

@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-25 — T3. `AccesoJugadorService` (propiedad)
+
+- **Objetivo:** decidir sin sesión quién lee, escribe el plan o escribe resultados y RM de un jugador (decisión 41).
+- **Resultado:** `service/AccesoJugadorService` con `verificarLectura`, `verificarEscrituraPlan` y `verificarEscrituraPropia`; id ajeno da 403 e id inexistente 404. Un id que existe pero no es de un JUGADOR también da 404 (criterio no escrito en NEXT_ACTION; aprobado al cerrar). Unitarios en `service/AccesoJugadorServiceTest`.
+- **Verificaciones:** `./mvnw test` con 60 en verde (41 anteriores + 19 nuevos), incluido `ArquitecturaTest`.
+- **Pendientes:** ninguno de T3. Siguiente: T4.
+
 ## 2026-11-25 — T2. Seguridad, errores, ArchUnit y `GET /api/yo`
 
 - **Objetivo:** HTTP Basic y errores JSON en `/api/**`, principal con id, `ProblemDetail`, primer endpoint y regla ArchUnit.
