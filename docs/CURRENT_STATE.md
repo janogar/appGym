@@ -25,7 +25,7 @@ Antes era la sección 7 de `ARQUITECTURA.md` (hoy `DECISIONS.md`). Los números 
 | 5 | Endpoints REST por recurso para el resto del modelo de la v1 | ⏳ |
 | 6 | ~~Eliminar Thymeleaf~~: absorbido por el paso 3. El número se conserva. | — |
 | 7 | Cliente de consola | ⏳ |
-| 8 | Web con framework | Futuro |
+| 8 | Web con framework, pensada para celular (decisión 44) | Futuro |
 
 ## Paso 3: tareas
 
@@ -124,6 +124,7 @@ Riesgo: B = bajo, M = medio, A = alto. Endpoints de cada tarea en `PROJECT_MAP.m
 - **El registro libre permite crear cuentas ENTRENADOR.** `/registro` (y `POST /api/registro` desde T4) toma el rol del formulario. Se resuelve con los códigos de invitación (decisión 16). Por esto rige la decisión 42.
 - **`DatosUsuariosIniciales` usa contraseñas fijas** (`entrenador123`, `jugador123`). Reemplazar por el alta del primer ADMIN desde variables de entorno (decisión 6).
 - **El rol ADMIN necesita la migración V3.** `usuario.rol` tiene un `CHECK` que solo admite `JUGADOR` y `ENTRENADOR`.
+- **El registro no cumple la decisión 7.** Hoy exige contraseña ≥ 8 y solo pide `nombre`; la decisión 7 pide ≥ 10 y nombre más apellido. T4 conserva el comportamiento actual; se ajusta en el paso 4.
 
 ### Del paso 3
 

@@ -103,7 +103,7 @@ Los números entre paréntesis remiten a los puntos de la sección 8.
 
 ## 6. Fuera de la v1
 
-Pagos, libras, notificaciones, videos y fotos.
+Pagos, libras, notificaciones, videos y fotos (incluidos los links a videos externos, punto 46), apps publicadas en Play Store o App Store (punto 44).
 
 ## 7. Orden de trabajo
 
@@ -205,3 +205,14 @@ Tomadas al planificar el paso 3. Rigen hasta que el paso 4 las reemplace donde s
     Un id ajeno en la URL da 403 (sección 3). En el paso 4 se suma la excepción del ADMIN (punto 13). El usuario autenticado se expone como `UsuarioAutenticado(id, rol)`, tomado del principal; los controllers no cargan entidades.
 42. **No se mergea `desarrollo` a `main` hasta cerrar el paso 4.** El push a `main` despliega (`.github/workflows/deploy.yml`) y el registro libre como ENTRENADOR sigue abierto (ver bloqueantes en `CURRENT_STATE.md`).
 43. **Cada tarea es un commit** que compila y pasa `./mvnw test`.
+
+### Alcance y clientes
+
+Confirmadas en la revisión del 2026-11-25.
+
+44. **La web es la interfaz de los usuarios y se diseña para celular.** Jugadores y entrenadores la usan desde el navegador del celular en el gimnasio. No hay app en Play Store ni App Store en la v1. El cliente de consola (paso 7) se mantiene y va antes que la web.
+45. **Altura de salto.** `ResultadoSerie` conserva `alturaSaltoCm` como campo opcional en la v1, además de peso, repeticiones y duración (punto 31).
+46. **Fotos y links a videos de ejercicios.** Las columnas `foto` y `video` de `ejercicio` no se exponen en la API de la v1 (sección 6).
+47. **Escala de la v1: varios entrenadores.** La v1 es una plataforma multi-entrenador; ADMIN, invitaciones, reasignación y auditoría (secciones 3 a 5) entran tal como están.
+48. **Datos y continuidad.** Lo desplegado hoy en `main` (Thymeleaf + SQLite) es solo de prueba y nadie depende de ello. Confirma el punto 2 (no se migran datos) y que la app quede sin interfaz entre T13 y el paso 8.
+49. **Orden del paso 3.** Se mantiene: primero la API sobre el modelo actual y después el modelo nuevo (paso 5), aunque parte de los endpoints se rehaga.
