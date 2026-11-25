@@ -2,7 +2,7 @@
 name: tarea
 description: Trabaja solo en la tarea de docs/NEXT_ACTION.md. No propone mejoras, no mira otras tareas y lee solo los archivos que la tarea necesita.
 disable-model-invocation: true
-argument-hint: "[id de tarea opcional, ej. T1]"
+argument-hint: "[id de tarea opcional, ej. T1] [cerrar]"
 ---
 
 # Tarea enfocada
@@ -20,7 +20,7 @@ Leé en este orden y no abras otros documentos:
 
 No leas `docs/CURRENT_STATE.md` ni `docs/SESSION_LOG.md`: las otras tareas no te incumben.
 
-Si el argumento nombra una tarea distinta de la de NEXT_ACTION, pará y preguntá cuál es la correcta antes de leer nada más.
+La palabra "cerrar" en el argumento no es parte del id de la tarea: ver el paso 4 de "Terminar". Si el argumento nombra una tarea distinta de la de NEXT_ACTION, pará y preguntá cuál es la correcta antes de leer nada más.
 
 ### Buscar archivos
 
@@ -55,4 +55,5 @@ Si algo de NEXT_ACTION es ambiguo o contradice el código, preguntá ahora. No l
    - el resultado de los tests (cuántos, en verde o no);
    - cada criterio de terminado: cumplido o no;
    - "Visto de paso": la lista de lo que anotaste, sin proponer arreglarlo. Omitila si está vacía.
-3. No commitees y no actualices los documentos de `docs/`. Eso lo hace `/cierre`, y decíselo al usuario en una línea.
+3. Si el argumento **no** incluye la palabra "cerrar": no commitees y no actualices los documentos de `docs/`. Eso lo hace `/cierre`; decíselo al usuario en una línea.
+4. Si el argumento incluye "cerrar" (por ejemplo `/tarea T1 cerrar`): después del reporte, leé `.claude/skills/cierre/SKILL.md` y seguí sus pasos al pie de la letra. Eso incluye pedir la aprobación del usuario antes de tocar los documentos y su confirmación antes de commitear. Los tests que ya corriste en el punto 1 valen para la verificación del cierre si después no cambió nada.
