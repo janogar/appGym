@@ -1,8 +1,12 @@
-Antes de cualquier tarea, leé los cuatro documentos de `docs/`:
+Si la sesión empezó con `/tarea`, seguí el orden de lectura de esa skill (`.claude/skills/tarea/SKILL.md`) en lugar del de abajo.
+
+Antes de cualquier otra tarea, leé los cuatro documentos de `docs/`:
 
 - `docs/DECISIONS.md`: decisiones tomadas. Respetalas; no las cambies ni amplíes sin una decisión explícita del usuario.
 - `docs/PROJECT_MAP.md`: dónde está cada cosa (paquetes, endpoints, migraciones, tests).
 - `docs/CURRENT_STATE.md`: paso y tarea actual, problemas conocidos.
 - `docs/NEXT_ACTION.md`: la próxima tarea y su criterio de terminado.
 
-Al cerrar una tarea, en el mismo commit: marcala en `CURRENT_STATE.md`, reescribí `NEXT_ACTION.md` con la siguiente y actualizá `PROJECT_MAP.md` si cambió la estructura. Una decisión nueva va al final de `DECISIONS.md` con el número siguiente.
+`docs/SESSION_LOG.md` es el registro de sesiones. No hace falta leerlo entero; sirve para ver qué pasó en las últimas.
+
+Al terminar una sesión, el usuario corre `/cierre` (`.claude/skills/cierre/SKILL.md`). Ese cierre actualiza `NEXT_ACTION.md` y `SESSION_LOG.md`, y también `CURRENT_STATE.md` o `PROJECT_MAP.md` cuando corresponde. Una decisión nueva va al final de `DECISIONS.md` con el número siguiente, solo si el usuario la aprueba.

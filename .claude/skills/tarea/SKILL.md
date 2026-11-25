@@ -1,0 +1,58 @@
+---
+name: tarea
+description: Trabaja solo en la tarea de docs/NEXT_ACTION.md. No propone mejoras, no mira otras tareas y lee solo los archivos que la tarea necesita.
+disable-model-invocation: true
+argument-hint: "[id de tarea opcional, ej. T1]"
+---
+
+# Tarea enfocada
+
+Tu único trabajo en esta sesión es la tarea de `docs/NEXT_ACTION.md`. Argumento del usuario: $ARGUMENTS
+
+## 1. Qué leer (y nada más)
+
+Leé en este orden y no abras otros documentos:
+
+1. `docs/NEXT_ACTION.md`, completo. Define la tarea, los archivos, cuándo está terminada y qué queda fuera de alcance.
+2. `docs/DECISIONS.md`: **solo los puntos que NEXT_ACTION cita** (por ejemplo "decisión 38"). Buscalos por número; no leas el resto.
+3. `docs/PROJECT_MAP.md`: solo las secciones que necesites para ubicar los archivos de la tarea (paquetes, endpoints, tests).
+4. Los archivos de código listados en "Archivos" de NEXT_ACTION.
+
+No leas `docs/CURRENT_STATE.md` ni `docs/SESSION_LOG.md`: las otras tareas no te incumben.
+
+Si el argumento nombra una tarea distinta de la de NEXT_ACTION, pará y preguntá cuál es la correcta antes de leer nada más.
+
+### Buscar archivos
+
+- Usá primero las rutas exactas de NEXT_ACTION y PROJECT_MAP. Base del código: `src/main/java/com/entrenamiento/app_entrenamiento/`; tests: `src/test/java/com/entrenamiento/app_entrenamiento/`.
+- Si necesitás un archivo que no está listado (por ejemplo, para ver cómo se usa una clase), buscalo con un `grep` puntual por el nombre de la clase o método. Nada de recorridos amplios del repo.
+- No abras `_viejos/`, `target/` ni las plantillas de `templates/`, salvo que la tarea lo pida.
+
+## 2. Confirmar antes de tocar nada
+
+Antes de editar, escribí en 3 a 5 líneas:
+
+- qué tarea vas a hacer;
+- qué archivos vas a crear o modificar;
+- cómo vas a comprobar que está terminada.
+
+Si algo de NEXT_ACTION es ambiguo o contradice el código, preguntá ahora. No lo resuelvas por tu cuenta.
+
+## 3. Reglas mientras trabajás
+
+- **Solo lo que pide la tarea.** No refactorices, no renombres, no reformatees, no actualices dependencias ni agregues tests o funcionalidades que la tarea no menciona.
+- **No toques archivos fuera de la lista** de NEXT_ACTION. Si de verdad hace falta uno más, explicá por qué y pedí permiso antes de editarlo.
+- **"Fuera de alcance" es una prohibición**, no una sugerencia.
+- **Lo que veas de paso, no lo arregles.** Si encontrás un bug, código feo o una mejora posible, anotalo en una lista "Visto de paso" para el reporte final y seguí con la tarea.
+- **Respetá `docs/DECISIONS.md`.** Si la tarea parece pedir algo que la contradice, pará y preguntá.
+- No propongas tareas siguientes ni adelantes trabajo de otras tareas.
+
+## 4. Terminar
+
+1. Corré `./mvnw test` y verificá cada punto de "Terminado cuando" de NEXT_ACTION.
+2. Reportá de forma breve:
+   - qué cambiaste (archivos);
+   - el resultado de los tests (cuántos, en verde o no);
+   - cada criterio de terminado: cumplido o no;
+   - "Visto de paso": la lista de lo que anotaste, sin proponer arreglarlo. Omitila si está vacía.
+3. No commitees y no actualices los documentos de `docs/`. Eso lo hace `/cierre`, y decíselo al usuario en una línea.

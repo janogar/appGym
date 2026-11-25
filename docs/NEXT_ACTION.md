@@ -21,8 +21,8 @@ Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md
 
 - Un test verifica que `GET /v3/api-docs` responde 200 sin credenciales.
 - `./mvnw test` en verde (los 31 tests actuales más el nuevo).
-- Un solo commit (decisión 43).
-- `CURRENT_STATE.md`: T1 marcada y tarea actual = T2. `PROJECT_MAP.md`: stack y `config` actualizados. Este archivo reescrito con T2.
+
+Los documentos de `docs/` y el commit los resuelve `/cierre` (un solo commit, decisión 43).
 
 ### Fuera de alcance
 
