@@ -37,12 +37,12 @@ Base: `com.entrenamiento.app_entrenamiento`.
 | `controller` | Controllers web Thymeleaf: `EntrenamientoController`, `JugadorController`, `RegistroController` | Solo referencia hasta T13 |
 | `model` | Entidades JPA (ver abajo) | Existe |
 | `repository` | Repositorios Spring Data | Existe |
-| `service` | `EntrenamientoService`, `ResultadoSerieService`, `SemanaEntrenamientoService`, `UsuarioDetailsService` (devuelve `UsuarioPrincipal`), `UsuarioService` (registro, jugadores), `EjercicioService` (catálogo), `AccesoJugadorService` (propiedad, decisión 41), `PlanService` (lectura del plan), `EdicionPlanService` (edición del plan, configuración de ejercicios y semanas), `ResultadoService` (registro de resultados), `RegistroRMService` (lectura y carga de RM) | Existe; crece en el paso 3 |
+| `service` | `EntrenamientoService`, `ResultadoSerieService`, `SemanaEntrenamientoService`, `UsuarioDetailsService` (devuelve `UsuarioPrincipal`), `UsuarioService` (registro, jugadores), `EjercicioService` (catálogo), `AccesoJugadorService` (propiedad, decisión 41), `PlanService` (lectura del plan), `EdicionPlanService` (edición del plan, configuración de ejercicios y semanas), `ResultadoService` (registro de resultados), `RegistroRMService` (lectura y carga de RM), `ProgresoService` (resumen del día, historial y estadísticas) | Existe; crece en el paso 3 |
 | `util` | `CalculadoraEntrenamiento` (kilos, redondeo) | Existe |
 | `init` | `DatosIniciales` (ejercicios del CSV), `DatosUsuariosIniciales` (usuarios con contraseña fija, a reemplazar en el paso 4) | Existe |
-| `api` | `@RestController` nuevos (`YoController`, `UsuarioController`, `EjercicioController`, `DiaController`, `SemanaController`, `ResultadoController`, `RMController`) y `ApiExceptionHandler` (solo para este paquete) | Existe (T2) |
-| `dto` | Records de request y response (`UsuarioResponse`, `RegistroRequest`, `CrearJugadorRequest`, `EjercicioResponse`, `CrearEjercicioRequest`, `DiaResumenResponse`, `DiaDetalleResponse`, `EjercicioDelDiaResponse`, `BloqueResponse`, `SerieResponse`, `RenombrarDiaRequest`, `AgregarEjercicioRequest`, `MoverEjercicioRequest`, `SemanaResponse`, `ConfiguracionEjercicioRequest`, `ResultadoSerieRequest`, `ResultadoSerieResponse`, `CargarRMRequest`, `RegistroRMResponse`, `RMEjercicioResponse`) | Existe (T2, T4, T5, T6, T7, T8, T9) |
-| `service.mapper` | Mappers manuales entidad → DTO (decisión 39): `UsuarioMapper`, `EjercicioMapper`, `DiaMapper` (kilos con RM vigente), `SemanaMapper`, `ResultadoMapper`, `RegistroRMMapper` (RM vigente e historial por ejercicio) | Existe (T2, T5, T6, T7, T9) |
+| `api` | `@RestController` nuevos (`YoController`, `UsuarioController`, `EjercicioController`, `DiaController`, `SemanaController`, `ResultadoController`, `RMController`, `ProgresoController`) y `ApiExceptionHandler` (solo para este paquete) | Existe (T2) |
+| `dto` | Records de request y response (`UsuarioResponse`, `RegistroRequest`, `CrearJugadorRequest`, `EjercicioResponse`, `CrearEjercicioRequest`, `DiaResumenResponse`, `DiaDetalleResponse`, `EjercicioDelDiaResponse`, `BloqueResponse`, `SerieResponse`, `RenombrarDiaRequest`, `AgregarEjercicioRequest`, `MoverEjercicioRequest`, `SemanaResponse`, `ConfiguracionEjercicioRequest`, `ResultadoSerieRequest`, `ResultadoSerieResponse`, `CargarRMRequest`, `RegistroRMResponse`, `RMEjercicioResponse`, `ResumenDiaResponse`, `EstadisticasJugadorResponse`, `ResultadoHistorialResponse`, `HistorialEjercicioResponse`) | Existe (T2, T4, T5, T6, T7, T8, T9, T11) |
+| `service.mapper` | Mappers manuales entidad → DTO (decisión 39): `UsuarioMapper`, `EjercicioMapper`, `DiaMapper` (kilos con RM vigente), `SemanaMapper`, `ResultadoMapper`, `RegistroRMMapper` (RM vigente e historial por ejercicio), `ProgresoMapper` (resultados del historial, con el ejercicio del día en NULL) | Existe (T2, T5, T6, T7, T9, T11) |
 | `service.excepcion` | Excepciones de dominio (decisión 40): `DatosInvalidos`, `AccesoDenegado`, `RecursoNoEncontrado`, `Conflicto` | Existe (T2) |
 | `security` | `UsuarioAutenticado`, `UsuarioPrincipal` (principal con id), `RespuestaProblemaJson` (401/403 de `/api/**` en `ProblemDetail`) | Existe (T2) |
 
@@ -86,10 +86,10 @@ Roles de acceso según la decisión 41: "Lectura" = el jugador o su entrenador; 
 | `POST /api/jugadores/{id}/dias/{dia}/resultados` | Escritura propia | `POST …/resultado` | T9 ✅ |
 | `GET /api/jugadores/{id}/rm` | Lectura | `GET /jugadores/{id}/rm`, `GET /perfil`, `GET /ejercicios/{id}/rm` | T9 ✅ |
 | `POST /api/jugadores/{id}/rm` | Escritura propia | `POST /perfil/rm`, `POST /ejercicios/{id}/rm` | T9 ✅ |
-| `GET /api/jugadores/{id}/dias/{dia}/resumen` | Lectura | `GET /dia/{dia}/resumen` | T11 |
-| `GET /api/jugadores/{id}/resultados` | Lectura | `GET /historial` | T11 |
-| `GET /api/jugadores/{id}/estadisticas` | Lectura | `GET /jugadores/{id}/estadisticas` | T11 |
-| `GET /api/jugadores/{id}/ejercicios/{ejercicioId}/historial` | Lectura | `GET /ejercicios/{id}/historial` | T11 |
+| `GET /api/jugadores/{id}/dias/{dia}/resumen` | Lectura | `GET /dia/{dia}/resumen` | T11 ✅ |
+| `GET /api/jugadores/{id}/resultados` | Lectura | `GET /historial` | T11 ✅ |
+| `GET /api/jugadores/{id}/estadisticas` | Lectura | `GET /jugadores/{id}/estadisticas` | T11 ✅ |
+| `GET /api/jugadores/{id}/ejercicios/{ejercicioId}/historial` | Lectura | `GET /ejercicios/{id}/historial` | T11 ✅ |
 
 Rutas públicas además de `/api/registro`: `/v3/api-docs/**` y `/swagger-ui/**`. En producción Swagger se apaga por propiedad (`springdoc.api-docs.enabled=false`, `springdoc.swagger-ui.enabled=false`).
 
@@ -116,9 +116,11 @@ Rutas públicas además de `/api/registro`: `/v3/api-docs/**` y `/swagger-ui/**`
 | `api/RMControllerTest` | RM: POST 201 (fecha pasada o de hoy), 400 (peso ≤ 0, sin peso, fecha futura), 403 de un entrenador y de otro jugador, 404 de ejercicio inexistente; GET 200 del jugador y su entrenador con vigente e historial ordenado, desempate por id, 403 y 404 |
 | `service/ResultadoServiceTest` | Unitarios Mockito: 409 sin guardar, 400 de bloque o serie inexistentes (también por tiempo), validación de negativos del request, 404, el RM sube solo si el peso supera al vigente (y con repeticiones y peso > 0), RM anterior en el resultado y desempate por id |
 | `service/RegistroRMServiceTest` | Unitarios Mockito: peso ≤ 0 y fecha futura dan 400 sin guardar, fecha null = hoy, 404 de ejercicio, listado por ejercicio y por nombre, vigente con desempate por id, y sin acceso no se toca nada |
+| `api/ProgresoControllerTest` | Progreso: los 4 endpoints con 200 del jugador y su entrenador, 403 de un entrenador ajeno y de otro jugador, 404 (jugador, ejercicio, día) y 401; escenarios de `HistorialEjercicioSeguridadTest` (sin mezclar jugadores); resumen con una serie registrada; un resultado de un ejercicio quitado del día sigue en el historial |
+| `service/ProgresoServiceTest` | Unitarios Mockito con un `ResultadoSerieService` real: 0 series da 0 %, pendientes con mínimo 0, el volumen incluye la parte 2, estadísticas, historial con el ejercicio del día en NULL, 404 y que sin acceso no se consulta nada |
 | `service/AccesoJugadorServiceTest` | Unitarios Mockito de la matriz de propiedad: lectura, escritura del plan, escritura propia, 403 y 404 |
 | `util/CalculadoraEntrenamientoTest` | Unitarios de kilos y redondeo |
-| `controller/HistorialEjercicioSeguridadTest` | Seguridad web; se borra en T13 (cubierto en T11) |
+| `controller/HistorialEjercicioSeguridadTest` | Seguridad web; se borra en T13 (cubierto por `api/ProgresoControllerTest`) |
 | `EliminarEjercicioConHistorialTest` | Integración: quitar un ejercicio del día deja en NULL la referencia de sus resultados y el historial se lee; la FK rechaza un ejercicio del día inexistente |
 | `MigracionFkResultadoSerieTest` | Flyway en un esquema aparte: V2 limpia resultados huérfanos y crea la FK |
 | `DatosInicialesTest` | Integración |

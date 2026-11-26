@@ -2,46 +2,31 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T11. Progreso (paso 3, riesgo bajo)
+## T12. Revisión de cobertura (paso 3, riesgo bajo)
 
 ### Qué hacer
 
-1. `ProgresoService` con cuatro lecturas, cada una con su record de response:
-   - resumen del día (series completadas y pendientes, volumen, peso máximo);
-   - estadísticas del jugador;
-   - historial general de resultados;
-   - historial por ejercicio.
-2. Endpoints, todos con acceso "Lectura" (decisión 41):
-   - `GET /api/jugadores/{id}/dias/{dia}/resumen`
-   - `GET /api/jugadores/{id}/resultados`
-   - `GET /api/jugadores/{id}/estadisticas`
-   - `GET /api/jugadores/{id}/ejercicios/{ejercicioId}/historial`
-3. Pasar a tests de API los escenarios de `controller/HistorialEjercicioSeguridadTest`: el entrenador ve solo a sus jugadores, no ve los de otro entrenador, y el jugador ve solo lo suyo.
+1. Recorrer cada ruta de los controllers web (`controller/EntrenamientoController`, `controller/JugadorController`, `controller/RegistroController`) contra la tabla "Endpoints de la API" de `PROJECT_MAP.md` y confirmar que cada una tiene su endpoint en `/api/**`. Las que no lo necesitan (login, pantallas que solo muestran un formulario, como `GET /ejercicios/nuevo` o `GET /dia/{dia}/editar`) se listan como "sin equivalente" con el motivo.
+2. Revisar Swagger (`/swagger-ui`, `/v3/api-docs`): cada endpoint de `/api/**` con una descripción corta y los códigos de respuesta que realmente devuelve (200, 201, 204, 400, 401, 403, 404, 409 según el caso), y los ejemplos que hagan falta en los requests.
 
 ### Archivos
 
-`service/ProgresoService.java`, un controller nuevo en `api/` y sus records en `dto/` (nuevos), y sus tests en `service/` y `api/`.
-
-Referencia: `controller/EntrenamientoController` (`GET /dia/{dia}/resumen`, `GET /historial`, `GET /ejercicios/{id}/historial`), `controller/JugadorController` (`GET /jugadores/{id}/estadisticas`), `service/ResultadoSerieService` (volumen, peso máximo, conteos) y `controller/HistorialEjercicioSeguridadTest`.
+Los controllers de `api/` (anotaciones de springdoc), `config/OpenApiConfig.java` si hace falta, `test/.../config/OpenApiTest.java` si se agrega una comprobación, y `docs/PROJECT_MAP.md` (la lista de rutas sin equivalente).
 
 ### Terminado cuando
 
-- Los 4 endpoints responden 200 al jugador y a su entrenador, 403 a un entrenador ajeno y a otro jugador, y 404 a un jugador o ejercicio inexistente.
-- Tests:
-  - Unitarios: 0 series da 0 %, las pendientes no bajan de 0, el volumen incluye la parte 2.
-  - De API: los escenarios de `HistorialEjercicioSeguridadTest`.
-  - Un resultado cuyo ejercicio del día se quitó (referencia en NULL, T10) aparece en el historial con su ejercicio, peso y repeticiones.
-- `./mvnw test` en verde (230 tests al cerrar T10, más los nuevos).
+- Cada ruta web tiene su endpoint en la tabla de `PROJECT_MAP.md` o figura como "sin equivalente" con el motivo.
+- Cada endpoint de `/api/**` aparece en `/v3/api-docs` con descripción y sus códigos de respuesta.
+- `./mvnw test` en verde (255 tests al cerrar T11, más los nuevos si los hay).
 
 Los documentos de `docs/` y el commit los resuelve `/cierre` (un solo commit, decisión 43).
 
 ### Fuera de alcance
 
-- Cambiar el criterio mixto del resumen del día (semana activa para las series, fecha de hoy para volumen y peso máximo): se conserva (problema conocido).
-- Borrar `HistorialEjercicioSeguridadTest` o tocar los controllers web y las plantillas (T13).
+- Agregar endpoints o cambiar el comportamiento de los existentes. Si falta un endpoint, se anota y se decide con el usuario antes de hacer nada.
+- Borrar los controllers web, las plantillas o `HistorialEjercicioSeguridadTest` (T13).
 - Cambiar las entidades o las migraciones.
 
 ### Verificación pendiente
 
 - `docker` no está en el PATH del shell de Claude Code: usar `PATH="$PATH:/Applications/Docker.app/Contents/Resources/bin"`.
-- Desde T10, `resultado_serie.ejercicio_entrenamiento_id` puede ser NULL (ejercicio del día quitado). `ResultadoMapper.aResponse` (T9) lee `getEjercicioEntrenamiento().getId()`: si T11 lo reusa para el historial, tiene que admitir NULL.

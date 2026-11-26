@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-26 — T11. Progreso
+
+- **Objetivo:** leer el progreso del jugador por la API (resumen del día, historial, estadísticas e historial por ejercicio) con acceso de "Lectura", y pasar a tests de API los escenarios de `HistorialEjercicioSeguridadTest`.
+- **Resultado:** `service/ProgresoService`, `api/ProgresoController` con los 4 endpoints, `service/mapper/ProgresoMapper` (archivo fuera de la lista, aprobado; admite el ejercicio del día en NULL) y 4 records en `dto/`. Reusa `ResultadoSerieService` y `EntrenamientoService` sin modificarlos; se conserva el criterio mixto del resumen. Día, jugador o ejercicio inexistente dan 404. Formas de respuesta aprobadas en la sesión (decisión 55): el historial por ejercicio no repite los RM y las estadísticas no traen la lista de resultados. Solo archivos nuevos; la web no se tocó.
+- **Verificaciones:** `./mvnw test` con 255 en verde (230 anteriores + 12 en `ProgresoServiceTest` + 13 en `ProgresoControllerTest`), incluido `ArquitecturaTest`. El test del ejercicio quitado vacía la caché de Hibernate entre requests porque todo el test corre en una transacción.
+- **Pendientes:** ninguno de T11. Visto de paso: el historial se ordena solo por fecha, sin desempate (los resultados del mismo día salen en orden no garantizado); `GET …/dias` crea los 5 días si el jugador no tiene ninguno, pero el resumen da 404 en ese caso. Siguiente: T12.
+
 ## 2026-11-26 — T10. FK de `resultado_serie`
 
 - **Objetivo:** que la base controle la referencia de `resultado_serie` al ejercicio del día: sin huérfanos y sin perder resultados al quitar un ejercicio.

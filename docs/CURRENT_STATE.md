@@ -2,15 +2,15 @@
 
 En qué punto está el proyecto. Se actualiza al cerrar cada tarea, en el mismo commit.
 
-**Última actualización:** 2026-11-26, después de T10.
+**Última actualización:** 2026-11-26, después de T11.
 
 ## Resumen
 
 - **Paso actual:** 3, API REST sobre el modelo actual.
-- **Tarea actual:** T11 (ver `NEXT_ACTION.md`).
+- **Tarea actual:** T12 (ver `NEXT_ACTION.md`).
 - **Rama de trabajo:** `desarrollo`. No se mergea a `main` hasta cerrar el paso 4 (decisión 42).
-- **Tests:** 230 en verde con `./mvnw test` (Testcontainers, necesita Docker).
-- **La app hoy:** funciona como web Thymeleaf sobre PostgreSQL. La API tiene `GET /api/yo`, el registro y los jugadores (T4) el catálogo de ejercicios (T5), la lectura del plan (T6), su edición (T7), la configuración de ejercicios (T8) y los resultados y RM (T9) con HTTP Basic; el resto sigue en los controllers web.
+- **Tests:** 255 en verde con `./mvnw test` (Testcontainers, necesita Docker).
+- **La app hoy:** funciona como web Thymeleaf sobre PostgreSQL. La API tiene `GET /api/yo`, el registro y los jugadores (T4) el catálogo de ejercicios (T5), la lectura del plan (T6), su edición (T7), la configuración de ejercicios (T8) los resultados y RM (T9) y el progreso (T11) con HTTP Basic; el resto sigue en los controllers web.
 
 ## Hoja de ruta
 
@@ -95,10 +95,11 @@ Riesgo: B = bajo, M = medio, A = alto. Endpoints de cada tarea en `PROJECT_MAP.m
   - El rol ADMIN pasa a V3.
   - Hecho: V2 con la FK `fk_resultado_serie_ejercicio_entrenamiento` y el índice. `EliminarEjercicioConHistorialTest` ampliado (referencia en NULL, peso y repeticiones; id inexistente rechazado por la FK) y `MigracionFkResultadoSerieTest` (V2 sobre una base con huérfanos). Entidades sin cambios. 2 tests nuevos.
 
-- [ ] **T11. Progreso** (B)
+- [x] **T11. Progreso** (B)
   - `ProgresoService`: resumen del día, estadísticas, historial general e historial por ejercicio, cada uno como record.
   - Pasar a tests de API los escenarios de `HistorialEjercicioSeguridadTest`.
   - Tests: unitarios (0 series da 0 %, pendientes con mínimo 0, el volumen incluye la parte 2) y de API.
+  - Hecho: `ProgresoService`, `api/ProgresoController` (4 endpoints) y `ProgresoMapper`, que admite el ejercicio del día en NULL (T10). Reusa `ResultadoSerieService` y `EntrenamientoService` sin cambiarlos. Forma de las respuestas en la decisión 55. 12 unitarios y 13 tests de API.
 
 ### Cierre
 
@@ -123,6 +124,7 @@ Riesgo: B = bajo, M = medio, A = alto. Endpoints de cada tarea en `PROJECT_MAP.m
 - **RM con fecha (T9).** `POST /api/jugadores/{id}/rm` acepta una fecha pasada o de hoy (decisión 28); la web siempre usaba la de hoy. Una fecha futura da 400.
 - **El GET de días no escribe.** Los 5 días se crean al dar de alta al jugador (como hoy) y al registrarse como JUGADOR (hoy no se crean). La lectura mantiene una creación idempotente solo para usuarios previos.
 - **Nombre de ejercicio único en la API.** `POST /api/ejercicios` rechaza un nombre repetido sin distinguir mayúsculas (409, decisión 50). La web lo aceptaba.
+- **Progreso con errores (T11).** Un día, jugador o ejercicio inexistente da 404; la web redirigía. El historial por ejercicio no trae los RM (salen de `GET …/rm`, decisión 55).
 - **Se mantiene a propósito:** el resumen del día sigue mezclando semana activa y fecha de hoy (ver problemas conocidos).
 
 ## Problemas conocidos
