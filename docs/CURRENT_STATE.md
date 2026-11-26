@@ -2,14 +2,14 @@
 
 En qué punto está el proyecto. Se actualiza al cerrar cada tarea, en el mismo commit.
 
-**Última actualización:** 2026-11-27, después de T22.
+**Última actualización:** 2026-11-27, después de la revisión general (arreglo del login y decisión 67).
 
 ## Resumen
 
 - **Paso actual:** 5, endpoints REST por recurso. Paso 4 terminado con T22. Las tareas del paso 5 todavía no están definidas.
 - **Tarea actual:** planificar el paso 5 (ver `NEXT_ACTION.md`).
-- **Rama de trabajo:** `desarrollo`. Al cerrar el paso 4 se mergeó a `main` por fast-forward (decisión 42). El push a `main` despliega y queda pendiente hasta confirmar el servidor (ver "Bloqueantes para publicar").
-- **Tests:** 373 en verde con `./mvnw test` (Testcontainers, necesita Docker).
+- **Rama de trabajo:** `desarrollo`. Al cerrar el paso 4 se mergeó a `main` por fast-forward (decisión 42). `origin/main` ya está en `f4cbf73` (push del 2026-11-27 a las 00:32), así que `deploy.yml` probablemente desplegó: falta confirmar cómo quedó el servidor (ver "Bloqueantes para publicar").
+- **Tests:** 375 en verde con `./mvnw test` (Testcontainers, necesita Docker).
 - **La app hoy:** API REST sobre PostgreSQL, sin interfaz (decisión 48): access token JWT (`Bearer`, 15 minutos, `POST /api/auth/login`) y refresh token de 7 días con rotación (`POST /api/auth/refresh` y `/logout`, T16) en una cadena `STATELESS`, solo `/api/**` y Swagger; HTTP Basic se quitó en T15. Tiene `GET /api/yo`, el registro con código de invitación (T17: crea solo jugadores) y los códigos del entrenador, los jugadores (T4), el catálogo de ejercicios (T5), la lectura del plan (T6), su edición (T7), la configuración de ejercicios (T8), los resultados y RM (T9) y el progreso (T11). Thymeleaf se eliminó en T13. Desde T14, el rol ADMIN existe y el primer ADMIN se crea desde `ADMIN_EMAIL` y `ADMIN_PASSWORD`; no hay usuarios con contraseña fija. Desde T18, el ADMIN lee los datos de cualquier jugador (no los edita) y da de alta entrenadores (`POST /api/entrenadores`). Desde T19, cada usuario cambia su contraseña (`POST /api/yo/password`), el ADMIN la resetea (`POST /api/usuarios/{id}/reset-password`) y con `debeCambiarPassword=true` todo `/api/**` da 403 salvo el cambio y el logout. Desde T20, 5 logins fallidos seguidos bloquean 15 minutos y el ADMIN bloquea y desbloquea usuarios; un bloqueado no loguea ni renueva tokens. Desde T21, los logins fallidos, los bloqueos y desbloqueos, los resets de contraseña y las altas de RM quedan en la auditoría, que lee solo el ADMIN (`GET /api/auditoria`).
 
 ## Hoja de ruta
@@ -24,8 +24,8 @@ Antes era la sección 7 de `ARQUITECTURA.md` (hoy `DECISIONS.md`). Los números 
 | 4 | Seguridad: JWT, refresh, roles (ADMIN), invitaciones, contraseñas temporales, auditoría | ✅ Hecho (T14–T22) |
 | 5 | Endpoints REST por recurso para el resto del modelo de la v1 | 🟡 Siguiente (tareas por definir) |
 | 6 | ~~Eliminar Thymeleaf~~: absorbido por el paso 3. El número se conserva. | — |
-| 7 | Cliente de consola | ⏳ |
-| 8 | Web con framework, pensada para celular (decisión 44) | Futuro |
+| 7 | ~~Cliente de consola~~: descartado (decisión 67). El número se conserva. | — |
+| 8 | Web con framework, pensada para celular (decisiones 44 y 67); único cliente de la v1, después del paso 5 | ⏳ |
 
 ## Paso 3: tareas
 
@@ -206,18 +206,23 @@ Decisión 56. Desactivar y reactivar jugadores (10, 14); baja de entrenador y re
 ### Bloqueantes para publicar (paso 4)
 
 - Ninguno en el código, revisado en T22: el registro crea solo jugadores (T17), no hay contraseñas fijas (T14) y V1–V7 aplican sobre un PostgreSQL vacío (los datos de SQLite no se migran: decisiones 2 y 48).
-- Condición del servidor, no del código: antes del push a `main` hay que confirmar que `actualizar.sh` define las variables de "Despliegue" del README (`JWT_SECRET`, `DB_*`, `ADMIN_*` y Swagger apagado) y que hay un PostgreSQL. `main` hoy corre con SQLite.
+- Condición del servidor, no del código: `actualizar.sh` tiene que definir las variables de "Despliegue" del README (`JWT_SECRET`, `DB_*`, `ADMIN_*` y Swagger apagado) y tiene que haber un PostgreSQL. El push a `main` ya se hizo (2026-11-27, 00:32) sin esa confirmación: sin `JWT_SECRET` la app no arranca. Hay que revisar el servidor.
 
 ### Sin paso asignado
 
 - **La decisión 29 (RM según la fecha del día) todavía no se aplica.** Los días del modelo actual no tienen fecha; la API usa el RM vigente de hoy. Se resuelve con el modelo nuevo (paso 5).
 - **`DatosIniciales` carga los 530 ejercicios sin una transacción única.** Un `save` por fila: lento y, si falla a mitad de camino, deja la carga incompleta.
 - **El resumen del día mezcla dos criterios.** Las series completadas se cuentan por semana activa, pero el volumen y el peso máximo salen de los resultados con fecha de hoy. La API del paso 3 conserva este comportamiento.
+- **`usuario.email` no tiene `UNIQUE` y admite null** (V1). Solo lo controla el código (`existsByEmailIgnoreCase`): dos registros simultáneos con el mismo email quedan duplicados, y después `findByEmail` falla (500) y ese usuario no puede loguearse. Tampoco hay restricción en la base para "serie ya registrada esta semana". Visto en la revisión del 2026-11-27.
+- **La zona horaria configurable de la decisión 5 no existe.** Hay 10 `LocalDate.now()` con la zona del servidor y ningún `app.zona-horaria`. Si el servidor corre en UTC, un resultado cargado de noche en Argentina queda con la fecha del día siguiente. Pesa más con el modelo nuevo del paso 5, donde los días tienen fecha.
+- **El constructor de `EntrenamientoService` crea 5 días sin jugador** si la tabla `entrenamiento` está vacía: va a pasar en el primer arranque sobre el PostgreSQL vacío del servidor (visto en T6 y T7).
+- **El RM sube solo con cualquier serie.** `ResultadoService` crea un `RegistroRM` si el peso de un resultado supera el RM vigente, sin mirar las repeticiones (un 5×100 deja el RM en 100). Viene de la web y no figura en `DECISIONS.md`: es una pregunta de producto para el paso 5.
 
 ### Resueltos en el paso 4
 
 - **Contraseñas fijas de `DatosUsuariosIniciales`** y **falta de la migración V3 para el rol ADMIN**: resueltos en T14.
 - **El registro libre permitía crear cuentas ENTRENADOR** y **el registro no cumplía la decisión 7** (contraseña ≥ 10, apellido): resueltos en T17.
+- **El login distinguía mayúsculas en el email.** El alta guarda el email en minúsculas, pero el login lo buscaba tal cual: con la primera letra en mayúscula daba 401 y el fallo no contaba para el bloqueo. Resuelto el 2026-11-27 (`d3bc6f0`): `LoginService` normaliza el email (trim y minúsculas).
 
 ### Obsoletos (desaparecieron con Thymeleaf en T13)
 

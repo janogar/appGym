@@ -21,7 +21,7 @@ App de entrenamiento de levantamiento olímpico. El entrenador arma planes con %
   - Los controllers no tienen lógica de negocio.
   - DTOs de entrada y salida (records); nunca se exponen entidades. Ninguna entidad sale de la capa de services.
   - Documentación de la API con springdoc-openapi (Swagger UI).
-- **Cliente de consola:** proyecto/módulo aparte, con menús numerados, que consume la API por HTTP.
+- ~~**Cliente de consola:** proyecto/módulo aparte, con menús numerados, que consume la API por HTTP.~~ Descartado: lo reemplaza el punto 67 de la sección 8.
 - **Web futura** (framework a definir): consume la misma API.
 - **Thymeleaf se abandona** desde el paso 3: no se mantiene ni se adapta ninguna pantalla. Sus controllers quedan solo como referencia y se eliminan (con plantillas, `WebModelAdvice`, la dependencia y el `formLogin`) cuando la API cubre su funcionalidad.
 - **Base de datos:** PostgreSQL + Flyway para migraciones (no `ddl-auto=update`).
@@ -118,7 +118,7 @@ Resuelven los huecos detectados al redactar las secciones 1 a 6. La numeración 
 1. **Seguridad durante la transición.** Hay una sola `SecurityFilterChain`. En el paso 3, `/api/**` usa HTTP Basic con roles (temporal) y la misma cadena conserva el `formLogin` solo mientras existan los controllers web de referencia. Al eliminar Thymeleaf, la cadena queda sin estado y solo con `/api/**`. En el paso 4, HTTP Basic se reemplaza por JWT.
 2. **Datos existentes.** No se migran datos de SQLite: la base PostgreSQL arranca vacía con Flyway.
 3. **Tests.** Tests de integración con Testcontainers (PostgreSQL); tests unitarios con Mockito, sin base.
-4. **Cliente de consola.** Es un módulo Maven en el mismo repo (proyecto multi-módulo: `api` y `consola`).
+4. ~~**Cliente de consola.** Es un módulo Maven en el mismo repo (proyecto multi-módulo: `api` y `consola`).~~ Reemplazada por el punto 67.
 5. **Fechas y zona horaria.** Instantes en UTC; fechas del plan como `LocalDate`; la tarea diaria usa una zona configurable (`app.zona-horaria`).
 
 ### Usuarios y seguridad
@@ -210,7 +210,7 @@ Tomadas al planificar el paso 3. Rigen hasta que el paso 4 las reemplace donde s
 
 Confirmadas en la revisión del 2026-11-25.
 
-44. **La web es la interfaz de los usuarios y se diseña para celular.** Jugadores y entrenadores la usan desde el navegador del celular en el gimnasio. No hay app en Play Store ni App Store en la v1. El cliente de consola (paso 7) se mantiene y va antes que la web.
+44. **La web es la interfaz de los usuarios y se diseña para celular.** Jugadores y entrenadores la usan desde el navegador del celular en el gimnasio. No hay app en Play Store ni App Store en la v1. ~~El cliente de consola (paso 7) se mantiene y va antes que la web.~~ Reemplazada por el punto 67.
 45. **Altura de salto.** `ResultadoSerie` conserva `alturaSaltoCm` como campo opcional en la v1, además de peso, repeticiones y duración (punto 31).
 46. **Fotos y links a videos de ejercicios.** Las columnas `foto` y `video` de `ejercicio` no se exponen en la API de la v1 (sección 6).
 47. **Escala de la v1: varios entrenadores.** La v1 es una plataforma multi-entrenador; ADMIN, invitaciones, reasignación y auditoría (secciones 3 a 5) entran tal como están.
@@ -236,3 +236,7 @@ Confirmadas en la revisión del 2026-11-25.
 64. **Contraseñas.** `debeCambiarPassword` se hace cumplir con un claim en el access token (sin ir a la base, como la decisión 60): con ese claim, todo `/api/**` da 403 salvo `POST /api/yo/password` y el logout; el login y el refresh siguen funcionando. `POST /api/yo/password` recibe `{passwordActual, passwordNueva}` (≥ 10), revoca todos los refresh tokens del usuario y devuelve 200 con un par nuevo sin el claim; la actual incorrecta o la nueva corta dan 400. `POST /api/usuarios/{id}/reset-password` (solo ADMIN) recibe `{password}` con la temporal que elige el ADMIN (≥ 10), responde 204, deja `debeCambiarPassword=true` y revoca todos sus refresh tokens; 400, 404 y 403 de otro rol. Aprobada en T19 (2026-11-27).
 65. **Bloqueos.** Cuenta como fallo solo una contraseña incorrecta de un usuario existente: no cuentan un email inexistente ni un intento mientras está bloqueado. Al 5.º fallo seguido queda bloqueado 15 minutos y el contador vuelve a 0; un login correcto lo reinicia. `POST /api/usuarios/{id}/bloquear` y `/desbloquear` (solo ADMIN) responden 204 y son idempotentes; 404 si el usuario no existe y 403 a otro rol. Bloquear revoca todos sus refresh tokens y da 400 si el ADMIN se bloquea a sí mismo. Desbloquear levanta el bloqueo manual y el automático vigente y reinicia el contador. Un bloqueado recibe el mismo 401 en el login y 401 en el refresh; su access token vigente sigue hasta vencer (decisión 60). V6: `intentos_fallidos`, `bloqueado_hasta` y `bloqueo_manual`. Aprobada en T20 (2026-11-27).
 66. **Auditoría.** Tabla `evento_auditoria` (V7): actor (null = el sistema, como en el login fallido y el bloqueo automático) y afectado como FK a `usuario`, tipo como texto con `CHECK` y enum `TipoEventoAuditoria`, fecha UTC y un detalle opcional sin emails ni nombres (en `ALTA_RM`, el ejercicio y el peso). El evento se guarda en la transacción de la acción: una acción rechazada no deja registro; el login fallido no se pierde porque `BloqueoService.registrarFallo` hace commit antes del 401. Un login fallido con un email inexistente no se audita. `GET /api/auditoria` (solo ADMIN, 403 al resto) devuelve la lista completa, del más nuevo al más viejo, sin paginación. Aprobada en T21 (2026-11-27).
+
+### Clientes
+
+67. **Sin cliente de consola.** Se descarta el paso 7: la web (paso 8) es el único cliente de la v1 y va después del paso 5. Un cliente de consola sería trabajo que se tira apenas exista la web, y para probar la API alcanzan Swagger, `curl` y los tests. Reemplaza al punto 4 y a la última oración del punto 44. El backend sigue siendo un solo módulo Maven; dónde vive la web en el repo se decide junto con su framework. Aprobada el 2026-11-27.

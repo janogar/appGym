@@ -2,6 +2,16 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-27 — Revisión general, arreglo del login y sin consola
+
+- **Objetivo:** revisar toda la app (docs, código, tests e historial) para ver si el proyecto va bien encaminado.
+- **Resultado:**
+  - Revisión: proceso, tests y seguridad en buen estado; el núcleo de la v1 (modelo nuevo de planes) todavía no existe y llega en el paso 5. Riesgos nuevos anotados en "Problemas conocidos" de `CURRENT_STATE.md`: `usuario.email` sin `UNIQUE`, zona horaria de la decisión 5 sin aplicar y el RM que sube con cualquier serie.
+  - `d3bc6f0`: el login normaliza el email (trim y minúsculas) antes de autenticar y de contar el fallo; antes, un email con mayúscula daba 401 con la contraseña correcta. Tests nuevos en `AuthControllerTest` y `BloqueoControllerTest`.
+  - Decisión 67, aprobada por el usuario: se descarta el cliente de consola (paso 7); la web es el único cliente de la v1 y va después del paso 5. Tacha el punto 4, la línea de la sección 2 y la última oración del 44. Hoja de ruta y `PROJECT_MAP.md` actualizados.
+- **Verificaciones:** `./mvnw test` con 375 en verde (373 anteriores + 2).
+- **Pendientes:** `origin/main` ya está en `f4cbf73` (push de las 00:32), aunque el registro de T22 decía que el push seguía pendiente: revisar el servidor. Siguiente: planificar el paso 5, con los insumos de esta revisión en `NEXT_ACTION.md`.
+
 ## 2026-11-27 — T22. Despliegue y merge a `main`
 
 - **Objetivo:** documentar lo que necesita el servidor para arrancar la versión nueva, confirmar que no queda ningún bloqueante y mergear `desarrollo` a `main` (decisión 42). Cierra el paso 4.

@@ -161,4 +161,4 @@ Comando: `./mvnw test` (necesita Docker en ejecución).
 
 ## Módulos previstos
 
-Proyecto multi-módulo Maven a partir del paso 7 (decisión 4): `api` (este código) y `consola` (cliente con menús numerados que consume la API por HTTP).
+Sin cliente de consola (decisión 67): el backend sigue siendo un solo módulo Maven. La web del paso 8 consume esta API; dónde vive en el repo se decide junto con su framework.
