@@ -2,39 +2,41 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## Planificar el paso 5 (endpoints REST por recurso)
+## T23. `UNIQUE` en `usuario.email` (B)
 
-El paso 4 terminó con T22. El paso 5 todavía no tiene tareas definidas en `CURRENT_STATE.md`.
+Primera tarea del paso 5 (lista en `CURRENT_STATE.md`, "Paso 5: tareas"). Hoy `usuario.email` es `varchar(255)` sin `NOT NULL` ni `UNIQUE` (V1): solo lo controla `existsByEmailIgnoreCase`, así que dos altas simultáneas con el mismo email quedan duplicadas y después `findByEmail` falla con 500 y ese usuario no puede loguearse.
 
 ### Qué hacer
 
-1. Con el usuario, dividir el paso 5 en tareas numeradas a partir de T23, con riesgo (B, M o A), al estilo de "Paso 4: tareas". El contenido sale de la hoja de ruta (endpoints REST por recurso para el resto del modelo de la v1) y de lo que pasó del paso 4 (`CURRENT_STATE.md`, "Pasan al paso 5", decisión 56):
-   - desactivar y reactivar jugadores (decisiones 10 y 14);
-   - baja de entrenador y reasignación de jugadores (11 y 12);
-   - borrado `@Scheduled` de cuentas al año y anonimización de la auditoría (17, sección 5), y retención de 2 años de la auditoría;
-   - unificar ejercicios (19);
-   - edición y borrado de RM con su auditoría (37).
-   - En "Sin paso asignado", la decisión 29 (RM según la fecha del día) se resuelve con el modelo nuevo del paso 5.
-   - Insumos de la revisión general del 2026-11-27 (detalle en "Problemas conocidos" de `CURRENT_STATE.md`):
-     - Orden sugerido: primero el modelo nuevo de planes (`Plantilla > Semana > Día > EjercicioDelDía > Serie`, `PlanAsignado` con fechas, mover días, RM según la fecha), que es el núcleo de la v1. Después lo administrativo (reasignar, unificar ejercicios, borrado programado).
-     - Decidir con el usuario si se adelanta una web mínima antes de terminar el paso 5, para que alguien pueda usar la app antes. Hoy la decisión 67 pone la web después del paso 5 completo.
-     - Considerar una tarea para `UNIQUE` en `usuario.email` (con `NOT NULL`) y la zona horaria de la decisión 5 (`app.zona-horaria`) antes de que los días tengan fecha.
-     - Pregunta de producto: ¿un resultado de varias repeticiones debe subir el RM? (`ResultadoService` lo hace hoy con cualquier serie).
-2. Agregar la sección "Paso 5: tareas" a `CURRENT_STATE.md` y reescribir este archivo con la primera tarea.
+1. `V8__email_unico.sql`: `NOT NULL` en `usuario.email` y un índice único sobre `lower(email)`, que es el mismo criterio que `existsByEmailIgnoreCase` (sin distinguir mayúsculas). La base del servidor arranca vacía (decisión 48), así que la migración no limpia duplicados ni nulos: si los hubiera, falla.
+2. `Usuario.email` con `@Column(nullable = false)`. Hibernate solo valida (`ddl-auto=validate`), así que el índice no se declara en la entidad.
+3. En `UsuarioService` (`registrar`, `crearJugador` y `crearEntrenador`), el alta que choca con el índice da el mismo 409 (`Conflicto`) que hoy da el email repetido, no un 500. El `save` tiene que llegar a la base dentro del método (`saveAndFlush`) para poder traducir la `DataIntegrityViolationException`.
+4. Tests:
+   - de integración: la base rechaza un segundo usuario con el mismo email en otras mayúsculas, y un usuario sin email;
+   - unitarios en `UsuarioServiceTest`: si el repositorio lanza `DataIntegrityViolationException`, cada alta lanza `Conflicto`.
 
 ### Archivos
 
-`docs/CURRENT_STATE.md` y `docs/NEXT_ACTION.md`. Ningún archivo de código.
+- `src/main/resources/db/migration/V8__email_unico.sql` (nuevo)
+- `src/main/java/com/entrenamiento/app_entrenamiento/model/Usuario.java`
+- `src/main/java/com/entrenamiento/app_entrenamiento/service/UsuarioService.java`
+- `src/test/java/com/entrenamiento/app_entrenamiento/service/UsuarioServiceTest.java`
+- Un test de integración nuevo para el índice, al estilo de `MigracionFkResultadoSerieTest`.
+- `docs/PROJECT_MAP.md`: V8 en "Estructura del repo" y "Migraciones".
 
 ### Terminado cuando
 
-- `CURRENT_STATE.md` tiene la lista de tareas del paso 5, aprobada por el usuario.
-- `NEXT_ACTION.md` describe la primera tarea del paso 5 con el formato de siempre (qué hacer, archivos, terminado cuando, fuera de alcance).
+- V8 aplica sobre una base vacía y `./mvnw test` está en verde.
+- La base rechaza un email repetido sin distinguir mayúsculas y un email nulo.
+- Las tres altas de `UsuarioService` dan 409 cuando choca el índice.
+- `PROJECT_MAP.md` lista V8.
 
 ### Fuera de alcance
 
-- Escribir código o migraciones.
-- Tomar decisiones nuevas sin la aprobación del usuario. Si hacen falta, van al final de `DECISIONS.md` con el número siguiente.
+- La zona horaria (T24) y cualquier otra restricción de la base, como la de "serie ya registrada" (T30).
+- Cambiar la normalización del email (trim y minúsculas), que ya hacen el alta, el login y `PrimerAdmin`.
+- `UNIQUE` en `ejercicio.nombre` (decisión 50).
+- Tocar `ApiExceptionHandler` o `PrimerAdmin`.
 
 ### Verificación pendiente
 

@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-27 — Planificación del paso 5
+
+- **Objetivo:** dividir el paso 5 (endpoints REST por recurso) en tareas numeradas con su riesgo.
+- **Resultado:** 18 tareas aprobadas, T23–T40, en `CURRENT_STATE.md` ("Paso 5: tareas"). Van en este orden: base (email único y zona horaria), núcleo de planes (plantillas, `PlanAsignado`, fechas, mover días, resultados, progreso, comentarios y retiro del modelo viejo), RM y ejercicios (edición de RM, ciclo de vida, unificar), administración (desactivar jugadores, baja de entrenador, borrado programado) y cierre. Decisiones del usuario: la web sigue después del paso 5 completo (se mantiene la 67); nueva 68 (el RM automático sube solo con series de 1 repetición, en T30); nueva 69 (el modelo nuevo va en tablas nuevas y T33 borra el viejo sin migrar datos). Los problemas conocidos que ya tienen tarea pasaron a "Asignados al paso 5". `NEXT_ACTION.md` describe T23.
+- **Verificaciones:** `./mvnw test` con 375 en verde, los mismos que antes. Solo cambiaron documentos.
+- **Pendientes:** T23. Sigue pendiente revisar el servidor después del push a `main` (ver "Verificación pendiente" en `NEXT_ACTION.md`).
+
 ## 2026-11-27 — Revisión general, arreglo del login y sin consola
 
 - **Objetivo:** revisar toda la app (docs, código, tests e historial) para ver si el proyecto va bien encaminado.

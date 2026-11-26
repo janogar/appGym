@@ -2,12 +2,12 @@
 
 En qué punto está el proyecto. Se actualiza al cerrar cada tarea, en el mismo commit.
 
-**Última actualización:** 2026-11-27, después de la revisión general (arreglo del login y decisión 67).
+**Última actualización:** 2026-11-27, al planificar el paso 5 (T23–T40, decisiones 68 y 69).
 
 ## Resumen
 
-- **Paso actual:** 5, endpoints REST por recurso. Paso 4 terminado con T22. Las tareas del paso 5 todavía no están definidas.
-- **Tarea actual:** planificar el paso 5 (ver `NEXT_ACTION.md`).
+- **Paso actual:** 5, endpoints REST por recurso. Paso 4 terminado con T22. Tareas del paso 5 definidas (T23–T40).
+- **Tarea actual:** T23, `UNIQUE` en `usuario.email` (ver `NEXT_ACTION.md`).
 - **Rama de trabajo:** `desarrollo`. Al cerrar el paso 4 se mergeó a `main` por fast-forward (decisión 42). `origin/main` ya está en `f4cbf73` (push del 2026-11-27 a las 00:32), así que `deploy.yml` probablemente desplegó: falta confirmar cómo quedó el servidor (ver "Bloqueantes para publicar").
 - **Tests:** 375 en verde con `./mvnw test` (Testcontainers, necesita Docker).
 - **La app hoy:** API REST sobre PostgreSQL, sin interfaz (decisión 48): access token JWT (`Bearer`, 15 minutos, `POST /api/auth/login`) y refresh token de 7 días con rotación (`POST /api/auth/refresh` y `/logout`, T16) en una cadena `STATELESS`, solo `/api/**` y Swagger; HTTP Basic se quitó en T15. Tiene `GET /api/yo`, el registro con código de invitación (T17: crea solo jugadores) y los códigos del entrenador, los jugadores (T4), el catálogo de ejercicios (T5), la lectura del plan (T6), su edición (T7), la configuración de ejercicios (T8), los resultados y RM (T9) y el progreso (T11). Thymeleaf se eliminó en T13. Desde T14, el rol ADMIN existe y el primer ADMIN se crea desde `ADMIN_EMAIL` y `ADMIN_PASSWORD`; no hay usuarios con contraseña fija. Desde T18, el ADMIN lee los datos de cualquier jugador (no los edita) y da de alta entrenadores (`POST /api/entrenadores`). Desde T19, cada usuario cambia su contraseña (`POST /api/yo/password`), el ADMIN la resetea (`POST /api/usuarios/{id}/reset-password`) y con `debeCambiarPassword=true` todo `/api/**` da 403 salvo el cambio y el logout. Desde T20, 5 logins fallidos seguidos bloquean 15 minutos y el ADMIN bloquea y desbloquea usuarios; un bloqueado no loguea ni renueva tokens. Desde T21, los logins fallidos, los bloqueos y desbloqueos, los resets de contraseña y las altas de RM quedan en la auditoría, que lee solo el ADMIN (`GET /api/auditoria`).
@@ -22,7 +22,7 @@ Antes era la sección 7 de `ARQUITECTURA.md` (hoy `DECISIONS.md`). Los números 
 | 2 | PostgreSQL + Flyway | ✅ Hecho (`503cadc`) |
 | 3 | API REST (`/api/**`) sobre el modelo actual: lógica de los controllers a services, con tests, y eliminar Thymeleaf cuando la API la cubra | ✅ Hecho (T0–T13) |
 | 4 | Seguridad: JWT, refresh, roles (ADMIN), invitaciones, contraseñas temporales, auditoría | ✅ Hecho (T14–T22) |
-| 5 | Endpoints REST por recurso para el resto del modelo de la v1 | 🟡 Siguiente (tareas por definir) |
+| 5 | Endpoints REST por recurso para el resto del modelo de la v1 | 🟡 En curso (T23–T40) |
 | 6 | ~~Eliminar Thymeleaf~~: absorbido por el paso 3. El número se conserva. | — |
 | 7 | ~~Cliente de consola~~: descartado (decisión 67). El número se conserva. | — |
 | 8 | Web con framework, pensada para celular (decisiones 44 y 67); único cliente de la v1, después del paso 5 | ⏳ |
@@ -201,6 +201,77 @@ Riesgo: B = bajo, M = medio, A = alto. Alcance según la decisión 56: del rol A
 
 Decisión 56. Desactivar y reactivar jugadores (10, 14); baja de entrenador y reasignación de jugadores (11, 12); borrado `@Scheduled` de cuentas al año y anonimización de la auditoría (17, sección 5); retención de 2 años de la auditoría; unificar ejercicios (19); edición y borrado de RM con su auditoría (37).
 
+## Paso 5: tareas
+
+Riesgo: B = bajo, M = medio, A = alto. Orden: primero el modelo nuevo de planes (núcleo de la v1) y después lo administrativo. El modelo nuevo va en tablas nuevas y convive con el viejo hasta T33 (decisión 69). La web (paso 8) va después del paso 5 completo (decisión 67).
+
+### Base
+
+- [ ] **T23. `UNIQUE` en `usuario.email`** (B)
+  - V8: `NOT NULL` y un índice único sobre `lower(email)`. Un alta que choca con el índice da 409, no 500.
+
+- [ ] **T24. Zona horaria (decisión 5)** (M)
+  - `app.zona-horaria` y un `Clock` que reemplacen los `LocalDate.now()` con la zona del servidor. Va antes de que los días tengan fecha.
+
+### Modelo nuevo de planes
+
+- [ ] **T25. Plantillas: esquema y lectura** (A)
+  - Tablas de `Plantilla > Semana > Día > EjercicioDelDía > Serie`, con tipo de carga (`PORCENTAJE_RM`, `KILOS_FIJOS`, `SIN_CARGA`) y ejercicio base del % (27).
+  - El entrenador crea y lee sus plantillas (privadas, 26); el ADMIN las lee.
+
+- [ ] **T26. Edición de plantillas** (M)
+  - Agregar, quitar y mover semanas, días, ejercicios y series; borrar la plantilla sin afectar planes asignados (26).
+
+- [ ] **T27. Asignar plantilla (`PlanAsignado`)** (A)
+  - Copia independiente con `fechaInicio`, a uno o varios jugadores de una vez; un solo plan activo por jugador (25).
+
+- [ ] **T28. Lectura y edición del plan asignado** (A)
+  - Fecha de cada día (22), kilos según el tipo de carga y el ejercicio base, y RM según la fecha del día (29).
+  - El entrenador edita el contenido del plan asignado (24).
+
+- [ ] **T29. Mover días** (M)
+  - `fechaOriginal` y `fechaActual`. El jugador mueve solo días sin resultados y nunca a una fecha pasada; si el entrenador cambia la fecha, vale la suya (23, 24).
+
+- [ ] **T30. Resultados sobre el plan nuevo** (A)
+  - Resultado por serie del plan asignado, con `duracionSegundos` (31); nada en días futuros; edición y borrado del jugador hasta 7 días (32).
+  - "Serie ya registrada" como restricción en la base. El RM sube solo con una serie de 1 repetición (decisión 68).
+
+- [ ] **T31. Progreso sobre el modelo nuevo** (M)
+  - Volumen por semana ISO, cumplimiento (las series `SIN_CARGA` cuentan) y peso máximo (33, 34, 35). Elimina el resumen que mezcla semana activa y fecha de hoy.
+
+- [ ] **T32. Comentarios por día** (B)
+  - Un comentario por día del plan; el jugador lo edita, con fecha de edición, y el entrenador lo lee (36).
+
+- [ ] **T33. Retirar el modelo viejo** (M)
+  - Borrar `Entrenamiento`, `EjercicioEntrenamiento`, `BloqueCarga`, `SemanaEntrenamiento`, sus tablas y endpoints, los 5 días sin jugador del constructor de `EntrenamientoService` y `entrenamientos.csv`, sin migrar datos (decisión 69).
+
+### RM y ejercicios
+
+- [ ] **T34. Edición y borrado de RM** (B)
+  - El jugador edita y borra sus RM; cada edición y borrado queda en la auditoría (37, 58).
+
+- [ ] **T35. Ciclo de vida de los ejercicios** (M)
+  - Editar (el creador o el ADMIN), borrar si no se usa y desactivar si se usa (sección 5, 20, 21).
+
+- [ ] **T36. Unificar ejercicios** (A)
+  - Solo ADMIN: RM, resultados y series del duplicado pasan al que queda; el duplicado se desactiva; queda en la auditoría (19).
+
+### Usuarios y administración
+
+- [ ] **T37. Desactivar y reactivar jugadores** (M)
+  - El entrenador o el ADMIN desactivan y reactivan (`activo`, `fechaDesactivacion`); el entrenador lee al desactivado en modo lectura; queda en la auditoría (10, 14).
+
+- [ ] **T38. Baja de entrenador y reasignación de jugadores** (A)
+  - El ADMIN reasigna jugadores con su historial; un entrenador con jugadores activos no se da de baja; sus códigos pendientes se revocan y sus plantillas quedan inactivas y se pueden pasar a otro (11, 12).
+
+- [ ] **T39. Borrado programado y retención de la auditoría** (A)
+  - `@Scheduled` diario, con la zona de T24: borra las cuentas desactivadas hace más de un año con sus datos, tokens y códigos; anonimiza su auditoría y borra la de más de 2 años (sección 5, 17).
+
+### Cierre
+
+- [ ] **T40. Revisión de cobertura, Swagger y merge a `main`** (B)
+  - Recorrer endpoints y Swagger como en T12; mergear `desarrollo` a `main` con la aprobación del usuario.
+
 ## Problemas conocidos
 
 ### Bloqueantes para publicar (paso 4)
@@ -208,15 +279,19 @@ Decisión 56. Desactivar y reactivar jugadores (10, 14); baja de entrenador y re
 - Ninguno en el código, revisado en T22: el registro crea solo jugadores (T17), no hay contraseñas fijas (T14) y V1–V7 aplican sobre un PostgreSQL vacío (los datos de SQLite no se migran: decisiones 2 y 48).
 - Condición del servidor, no del código: `actualizar.sh` tiene que definir las variables de "Despliegue" del README (`JWT_SECRET`, `DB_*`, `ADMIN_*` y Swagger apagado) y tiene que haber un PostgreSQL. El push a `main` ya se hizo (2026-11-27, 00:32) sin esa confirmación: sin `JWT_SECRET` la app no arranca. Hay que revisar el servidor.
 
+### Asignados al paso 5
+
+- **`usuario.email` no tiene `UNIQUE` y admite null** (V1). Solo lo controla el código (`existsByEmailIgnoreCase`): dos registros simultáneos con el mismo email quedan duplicados, y después `findByEmail` falla (500) y ese usuario no puede loguearse. Visto en la revisión del 2026-11-27. Va en T23.
+- **La zona horaria configurable de la decisión 5 no existe.** Hay 10 `LocalDate.now()` con la zona del servidor y ningún `app.zona-horaria`. Si el servidor corre en UTC, un resultado cargado de noche en Argentina queda con la fecha del día siguiente. Pesa más con el modelo nuevo del paso 5, donde los días tienen fecha. Va en T24.
+- **La decisión 29 (RM según la fecha del día) todavía no se aplica.** Los días del modelo actual no tienen fecha; la API usa el RM vigente de hoy. Va en T28.
+- **Sin restricción en la base para "serie ya registrada esta semana".** Solo la controla el código. Va en T30, sobre el modelo nuevo.
+- **El RM sube solo con cualquier serie.** `ResultadoService` crea un `RegistroRM` si el peso de un resultado supera el RM vigente, sin mirar las repeticiones (un 5×100 deja el RM en 100). Viene de la web. La decisión 68 lo limita a series de 1 repetición: va en T30.
+- **El resumen del día mezcla dos criterios.** Las series completadas se cuentan por semana activa, pero el volumen y el peso máximo salen de los resultados con fecha de hoy. La API del paso 3 conserva este comportamiento. Desaparece en T31.
+- **El constructor de `EntrenamientoService` crea 5 días sin jugador** si la tabla `entrenamiento` está vacía: va a pasar en el primer arranque sobre el PostgreSQL vacío del servidor (visto en T6 y T7). Desaparece en T33.
+
 ### Sin paso asignado
 
-- **La decisión 29 (RM según la fecha del día) todavía no se aplica.** Los días del modelo actual no tienen fecha; la API usa el RM vigente de hoy. Se resuelve con el modelo nuevo (paso 5).
 - **`DatosIniciales` carga los 530 ejercicios sin una transacción única.** Un `save` por fila: lento y, si falla a mitad de camino, deja la carga incompleta.
-- **El resumen del día mezcla dos criterios.** Las series completadas se cuentan por semana activa, pero el volumen y el peso máximo salen de los resultados con fecha de hoy. La API del paso 3 conserva este comportamiento.
-- **`usuario.email` no tiene `UNIQUE` y admite null** (V1). Solo lo controla el código (`existsByEmailIgnoreCase`): dos registros simultáneos con el mismo email quedan duplicados, y después `findByEmail` falla (500) y ese usuario no puede loguearse. Tampoco hay restricción en la base para "serie ya registrada esta semana". Visto en la revisión del 2026-11-27.
-- **La zona horaria configurable de la decisión 5 no existe.** Hay 10 `LocalDate.now()` con la zona del servidor y ningún `app.zona-horaria`. Si el servidor corre en UTC, un resultado cargado de noche en Argentina queda con la fecha del día siguiente. Pesa más con el modelo nuevo del paso 5, donde los días tienen fecha.
-- **El constructor de `EntrenamientoService` crea 5 días sin jugador** si la tabla `entrenamiento` está vacía: va a pasar en el primer arranque sobre el PostgreSQL vacío del servidor (visto en T6 y T7).
-- **El RM sube solo con cualquier serie.** `ResultadoService` crea un `RegistroRM` si el peso de un resultado supera el RM vigente, sin mirar las repeticiones (un 5×100 deja el RM en 100). Viene de la web y no figura en `DECISIONS.md`: es una pregunta de producto para el paso 5.
 
 ### Resueltos en el paso 4
 

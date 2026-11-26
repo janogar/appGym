@@ -240,3 +240,8 @@ Confirmadas en la revisión del 2026-11-25.
 ### Clientes
 
 67. **Sin cliente de consola.** Se descarta el paso 7: la web (paso 8) es el único cliente de la v1 y va después del paso 5. Un cliente de consola sería trabajo que se tira apenas exista la web, y para probar la API alcanzan Swagger, `curl` y los tests. Reemplaza al punto 4 y a la última oración del punto 44. El backend sigue siendo un solo módulo Maven; dónde vive la web en el repo se decide junto con su framework. Aprobada el 2026-11-27.
+
+### Paso 5: endpoints por recurso
+
+68. **RM automático por resultado.** Un resultado sube el RM solo si es de 1 repetición y su peso supera el RM vigente; la serie que lo sube queda registrada como un alta de RM en la auditoría. Las series de más repeticiones no tocan el RM. Reemplaza el comportamiento heredado de la web (cualquier serie). Se aplica en T30. Aprobada al planificar el paso 5 (2026-11-27).
+69. **Reemplazo del modelo viejo de días.** El modelo de la sección 5 (`Plantilla`, `PlanAsignado` y sus semanas, días, ejercicios y series) se crea en tablas nuevas y convive con el viejo (`Entrenamiento`, `EjercicioEntrenamiento`, `BloqueCarga`, `SemanaEntrenamiento`) hasta T33, que borra las tablas, entidades y endpoints viejos sin migrar datos (decisiones 48 y 49). Aprobada al planificar el paso 5 (2026-11-27).
