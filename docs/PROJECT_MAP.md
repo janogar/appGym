@@ -17,7 +17,7 @@ Dónde está cada cosa y cómo se conecta. Describe el código; las reglas que l
 | `docs/` | `DECISIONS.md`, `PROJECT_MAP.md`, `CURRENT_STATE.md`, `NEXT_ACTION.md` |
 | `src/main/java/com/entrenamiento/app_entrenamiento/` | Código de la aplicación (paquetes abajo) |
 | `src/main/resources/application.properties` | Conexión a la base por variables `DB_URL`, `DB_USER`, `DB_PASSWORD` |
-| `src/main/resources/db/migration/` | Migraciones Flyway (`V1__esquema_inicial.sql`) |
+| `src/main/resources/db/migration/` | Migraciones Flyway (`V1__esquema_inicial.sql`, `V2__fk_resultado_serie_ejercicio_entrenamiento.sql`) |
 | `src/main/resources/ejercicios.csv`, `entrenamientos.csv` | Datos que carga `DatosIniciales` |
 | `src/main/resources/templates/` | Plantillas Thymeleaf (solo referencia, se borran en T13) |
 | `src/test/java/.../` | Tests (ver abajo) |
@@ -59,7 +59,7 @@ El modelo objetivo de la v1 (`Plantilla > Semana > Día > EjercicioDelDía > Ser
 | Versión | Contenido | Estado |
 |---|---|---|
 | V1 | Esquema inicial | Hecha |
-| V2 | FK `resultado_serie.ejercicio_entrenamiento_id` con `ON DELETE SET NULL` | T10 |
+| V2 | FK `resultado_serie.ejercicio_entrenamiento_id` con `ON DELETE SET NULL`, índice sobre la columna | Hecha (T10) |
 | V3 | Rol `ADMIN` en el `CHECK` de `usuario.rol` | Paso 4 |
 
 ## Endpoints de la API (paso 3)
@@ -119,7 +119,9 @@ Rutas públicas además de `/api/registro`: `/v3/api-docs/**` y `/swagger-ui/**`
 | `service/AccesoJugadorServiceTest` | Unitarios Mockito de la matriz de propiedad: lectura, escritura del plan, escritura propia, 403 y 404 |
 | `util/CalculadoraEntrenamientoTest` | Unitarios de kilos y redondeo |
 | `controller/HistorialEjercicioSeguridadTest` | Seguridad web; se borra en T13 (cubierto en T11) |
-| `EliminarEjercicioConHistorialTest`, `DatosInicialesTest` | Integración |
+| `EliminarEjercicioConHistorialTest` | Integración: quitar un ejercicio del día deja en NULL la referencia de sus resultados y el historial se lee; la FK rechaza un ejercicio del día inexistente |
+| `MigracionFkResultadoSerieTest` | Flyway en un esquema aparte: V2 limpia resultados huérfanos y crea la FK |
+| `DatosInicialesTest` | Integración |
 
 Comando: `./mvnw test` (necesita Docker en ejecución).
 

@@ -3,12 +3,15 @@ package com.entrenamiento.app_entrenamiento;
 import org.springframework.context.annotation.Import;
 import com.entrenamiento.app_entrenamiento.support.PostgresTestcontainersConfig;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.entrenamiento.app_entrenamiento.model.Ejercicio;
 import com.entrenamiento.app_entrenamiento.model.ResultadoSerie;
@@ -26,6 +29,7 @@ class EliminarEjercicioConHistorialTest {
     @Autowired EntrenamientoService entrenamientoService;
     @Autowired ResultadoSerieService resultadoSerieService;
     @Autowired UsuarioRepository usuarios;
+    @Autowired JdbcTemplate jdbc;
 
     @Test
     void historialSigueLegibleTrasEliminarEjercicioDelPlan() {
@@ -47,8 +51,22 @@ class EliminarEjercicioConHistorialTest {
 
         List<ResultadoSerie> historial = resultadoSerieService.obtenerTodas(alumno);
         assertThat(historial).hasSize(1);
+        // La FK (ON DELETE SET NULL) deja el resultado sin referencia al ejercicio del día.
+        assertThat(historial.get(0).getEjercicioEntrenamiento()).isNull();
         assertThat(historial.get(0).getEjercicio().getId()).isEqualTo(ej.getId());
         // El resultado conserva su snapshot aunque el ejercicio del plan ya no exista.
         assertThat(historial.get(0).getPeso()).isEqualTo(50.0);
+        assertThat(historial.get(0).getRepeticiones()).isEqualTo(5);
+    }
+
+    @Test
+    void resultadoConEjercicioDelDiaInexistenteSeRechaza() {
+        // Insert directo: el servicio ya lo rechaza antes, así que esto prueba la FK de la base.
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO resultado_serie (ejercicio_entrenamiento_id, dia, numero_bloque,
+                    numero_serie, peso, repeticiones, repeticiones_parte2, segundos, rm)
+                VALUES (-1, 1, 1, 1, 50, 5, 0, 0, 0)
+                """))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 }

@@ -2,43 +2,46 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T10. FK de `resultado_serie` (paso 3, riesgo medio)
+## T11. Progreso (paso 3, riesgo bajo)
 
 ### Qué hacer
 
-1. Migración `V2__fk_resultado_serie_ejercicio_entrenamiento.sql`:
-   - pone en NULL las referencias a `ejercicio_entrenamiento` que ya no existen (huérfanas);
-   - crea la FK `resultado_serie.ejercicio_entrenamiento_id` → `ejercicio_entrenamiento.id` con `ON DELETE SET NULL`;
-   - crea un índice sobre `resultado_serie.ejercicio_entrenamiento_id`.
-2. Ampliar `EliminarEjercicioConHistorialTest`: al quitar un ejercicio del día, la referencia de sus resultados queda en NULL y el historial se sigue leyendo bien.
-3. Un test de que un `ejercicio_entrenamiento_id` inexistente se rechaza al guardar un resultado.
-4. El rol ADMIN pasa a V3 (solo cambia el número en los documentos; la migración V3 es del paso 4).
+1. `ProgresoService` con cuatro lecturas, cada una con su record de response:
+   - resumen del día (series completadas y pendientes, volumen, peso máximo);
+   - estadísticas del jugador;
+   - historial general de resultados;
+   - historial por ejercicio.
+2. Endpoints, todos con acceso "Lectura" (decisión 41):
+   - `GET /api/jugadores/{id}/dias/{dia}/resumen`
+   - `GET /api/jugadores/{id}/resultados`
+   - `GET /api/jugadores/{id}/estadisticas`
+   - `GET /api/jugadores/{id}/ejercicios/{ejercicioId}/historial`
+3. Pasar a tests de API los escenarios de `controller/HistorialEjercicioSeguridadTest`: el entrenador ve solo a sus jugadores, no ve los de otro entrenador, y el jugador ve solo lo suyo.
 
 ### Archivos
 
-`src/main/resources/db/migration/V2__fk_resultado_serie_ejercicio_entrenamiento.sql` (nuevo) y `src/test/java/.../EliminarEjercicioConHistorialTest.java`. Si el test del id inexistente no encaja ahí, va en un test nuevo junto a él.
+`service/ProgresoService.java`, un controller nuevo en `api/` y sus records en `dto/` (nuevos), y sus tests en `service/` y `api/`.
 
-Referencia: `src/main/resources/db/migration/V1__esquema_inicial.sql` (tabla `resultado_serie` y nombres de columnas), `model/ResultadoSerie.java` y `service/EdicionPlanService.quitarEjercicio` (hoy deja resultados huérfanos).
+Referencia: `controller/EntrenamientoController` (`GET /dia/{dia}/resumen`, `GET /historial`, `GET /ejercicios/{id}/historial`), `controller/JugadorController` (`GET /jugadores/{id}/estadisticas`), `service/ResultadoSerieService` (volumen, peso máximo, conteos) y `controller/HistorialEjercicioSeguridadTest`.
 
 ### Terminado cuando
 
-- Flyway aplica V2 sobre una base vacía y sobre una con resultados huérfanos (decisión 2: no se migran datos de SQLite).
-- Hibernate sigue validando el esquema (`ddl-auto=validate`) sin cambios en las entidades.
+- Los 4 endpoints responden 200 al jugador y a su entrenador, 403 a un entrenador ajeno y a otro jugador, y 404 a un jugador o ejercicio inexistente.
 - Tests:
-  - Quitar un ejercicio del día deja en NULL `ejercicio_entrenamiento_id` de sus resultados, que se siguen leyendo con su ejercicio, peso y repeticiones.
-  - Un id inexistente de `ejercicio_entrenamiento` se rechaza por la FK.
-- `./mvnw test` en verde (228 tests al cerrar T9, más los nuevos).
+  - Unitarios: 0 series da 0 %, las pendientes no bajan de 0, el volumen incluye la parte 2.
+  - De API: los escenarios de `HistorialEjercicioSeguridadTest`.
+  - Un resultado cuyo ejercicio del día se quitó (referencia en NULL, T10) aparece en el historial con su ejercicio, peso y repeticiones.
+- `./mvnw test` en verde (230 tests al cerrar T10, más los nuevos).
 
 Los documentos de `docs/` y el commit los resuelve `/cierre` (un solo commit, decisión 43).
 
 ### Fuera de alcance
 
-- La migración V3 y el rol ADMIN (paso 4).
-- Cambiar las entidades `ResultadoSerie` o `EjercicioEntrenamiento`.
-- Resumen, estadísticas e historiales (T11).
-- Tocar los controllers web o las plantillas (T13).
+- Cambiar el criterio mixto del resumen del día (semana activa para las series, fecha de hoy para volumen y peso máximo): se conserva (problema conocido).
+- Borrar `HistorialEjercicioSeguridadTest` o tocar los controllers web y las plantillas (T13).
+- Cambiar las entidades o las migraciones.
 
 ### Verificación pendiente
 
 - `docker` no está en el PATH del shell de Claude Code: usar `PATH="$PATH:/Applications/Docker.app/Contents/Resources/bin"`.
-- `ResultadoMapper.aResponse` (T9) lee `getEjercicioEntrenamiento().getId()`: solo se usa con el resultado recién creado, que siempre tiene referencia. Si T11 lo reusa para el historial, tiene que admitir NULL.
+- Desde T10, `resultado_serie.ejercicio_entrenamiento_id` puede ser NULL (ejercicio del día quitado). `ResultadoMapper.aResponse` (T9) lee `getEjercicioEntrenamiento().getId()`: si T11 lo reusa para el historial, tiene que admitir NULL.

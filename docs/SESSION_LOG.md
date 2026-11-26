@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-26 — T10. FK de `resultado_serie`
+
+- **Objetivo:** que la base controle la referencia de `resultado_serie` al ejercicio del día: sin huérfanos y sin perder resultados al quitar un ejercicio.
+- **Resultado:** `V2__fk_resultado_serie_ejercicio_entrenamiento.sql`: pone en NULL las referencias huérfanas, crea la FK `fk_resultado_serie_ejercicio_entrenamiento` con `ON DELETE SET NULL` y el índice `ix_resultado_serie_ejercicio_entrenamiento`. `EliminarEjercicioConHistorialTest` comprueba la referencia en NULL y las repeticiones, y suma un test de que un id inexistente se rechaza (insert directo, porque el servicio lo rechaza antes). `MigracionFkResultadoSerieTest` (nuevo, aprobado en la sesión) aplica V1 en un esquema aparte, carga un huérfano y aplica V2. Entidades sin cambios. El rol ADMIN ya figuraba como V3 en los documentos.
+- **Verificaciones:** `./mvnw test` con 230 en verde (228 anteriores + 2 nuevos). Flyway aplica V2 sobre la base vacía de los tests y sobre una con huérfanos; Hibernate valida el esquema.
+- **Pendientes:** ninguno de T10. Al cerrar, el código y los documentos de T9 seguían sin commitear (el último commit era T8). Siguiente: T11.
+
 ## 2026-11-26 — T9. Resultados y RM
 
 - **Objetivo:** registrar resultados de series y cargar o leer RM por la API, con acceso "Escritura propia" y "Lectura" y errores en vez de ignorar.

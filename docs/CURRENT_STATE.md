@@ -2,14 +2,14 @@
 
 En qué punto está el proyecto. Se actualiza al cerrar cada tarea, en el mismo commit.
 
-**Última actualización:** 2026-11-26, después de T9.
+**Última actualización:** 2026-11-26, después de T10.
 
 ## Resumen
 
 - **Paso actual:** 3, API REST sobre el modelo actual.
-- **Tarea actual:** T10 (ver `NEXT_ACTION.md`).
+- **Tarea actual:** T11 (ver `NEXT_ACTION.md`).
 - **Rama de trabajo:** `desarrollo`. No se mergea a `main` hasta cerrar el paso 4 (decisión 42).
-- **Tests:** 228 en verde con `./mvnw test` (Testcontainers, necesita Docker).
+- **Tests:** 230 en verde con `./mvnw test` (Testcontainers, necesita Docker).
 - **La app hoy:** funciona como web Thymeleaf sobre PostgreSQL. La API tiene `GET /api/yo`, el registro y los jugadores (T4) el catálogo de ejercicios (T5), la lectura del plan (T6), su edición (T7), la configuración de ejercicios (T8) y los resultados y RM (T9) con HTTP Basic; el resto sigue en los controllers web.
 
 ## Hoja de ruta
@@ -89,10 +89,11 @@ Riesgo: B = bajo, M = medio, A = alto. Endpoints de cada tarea en `PROJECT_MAP.m
   - Un entrenador que carga resultados o RM recibe 403.
   - Hecho: `ResultadoService` y `api/ResultadoController` (`POST …/resultados`), `RegistroRMService` y `api/RMController` (`GET` y `POST …/rm`), con `ResultadoMapper` y `RegistroRMMapper` (regla del RM vigente). Forma del JSON en la decisión 54. La semana activa se crea si no hay, como en la web. `ResultadoSerieService`, `EntrenamientoService` y la web no se tocaron. 27 unitarios y 23 tests de API.
 
-- [ ] **T10. FK de `resultado_serie`** (M)
+- [x] **T10. FK de `resultado_serie`** (M)
   - `V2__fk_resultado_serie_ejercicio_entrenamiento.sql`: pone en NULL las referencias huérfanas, crea la FK con `ON DELETE SET NULL` y un índice sobre la columna.
   - Ampliar `EliminarEjercicioConHistorialTest`: la referencia queda en NULL y el historial se lee bien. Test de que un id inexistente se rechaza.
   - El rol ADMIN pasa a V3.
+  - Hecho: V2 con la FK `fk_resultado_serie_ejercicio_entrenamiento` y el índice. `EliminarEjercicioConHistorialTest` ampliado (referencia en NULL, peso y repeticiones; id inexistente rechazado por la FK) y `MigracionFkResultadoSerieTest` (V2 sobre una base con huérfanos). Entidades sin cambios. 2 tests nuevos.
 
 - [ ] **T11. Progreso** (B)
   - `ProgresoService`: resumen del día, estadísticas, historial general e historial por ejercicio, cada uno como record.
@@ -132,10 +133,6 @@ Riesgo: B = bajo, M = medio, A = alto. Endpoints de cada tarea en `PROJECT_MAP.m
 - **`DatosUsuariosIniciales` usa contraseñas fijas** (`entrenador123`, `jugador123`). Reemplazar por el alta del primer ADMIN desde variables de entorno (decisión 6).
 - **El rol ADMIN necesita la migración V3.** `usuario.rol` tiene un `CHECK` que solo admite `JUGADOR` y `ENTRENADOR`.
 - **El registro no cumple la decisión 7.** Hoy exige contraseña ≥ 8 y solo pide `nombre`; la decisión 7 pide ≥ 10 y nombre más apellido. T4 conserva el comportamiento actual; se ajusta en el paso 4.
-
-### Del paso 3
-
-- **FK `resultado_serie.ejercicio_entrenamiento_id` omitida en V1.** Quitar un ejercicio del día borra su fila de `ejercicio_entrenamiento` y deja resultados huérfanos. Se resuelve en T10.
 
 ### Sin paso asignado
 
