@@ -2,13 +2,11 @@ package com.entrenamiento.app_entrenamiento.service;
 
 import com.entrenamiento.app_entrenamiento.model.*;
 import com.entrenamiento.app_entrenamiento.repository.*;
-import com.entrenamiento.app_entrenamiento.controller.*;
 import com.entrenamiento.app_entrenamiento.config.*;
 import com.entrenamiento.app_entrenamiento.init.*;
 import com.entrenamiento.app_entrenamiento.util.*;
 
 import java.util.List;
-import java.util.Collections;
 import java.util.Comparator;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -137,12 +135,6 @@ public class EntrenamientoService {
         }
     }
 
-    // Obtiene todos los entrenamientos
-    public List<Entrenamiento> obtenerEntrenamientos() {
-
-        return entrenamientoRepository.findAll();
-    }
-
     // Obtiene entrenamientos del jugador
     public List<Entrenamiento> obtenerEntrenamientos(
             Usuario jugador) {
@@ -197,53 +189,9 @@ public class EntrenamientoService {
         return null;
     }
 
-
-    // Cambia el nombre del día del jugador
-    public void cambiarNombreDia(
-            Usuario jugador,
-            int dia,
-            String nombre) {
-
-        if (jugador == null || nombre == null) {
-            return;
-        }
-
-        Entrenamiento entrenamiento = entrenamientoRepository
-                .findByJugadorIdAndDia(jugador.getId(), dia)
-                .orElse(null);
-
-        if (entrenamiento == null) {
-            return;
-        }
-
-        String nombreLimpio = nombre.trim();
-
-        if (nombreLimpio.isBlank()) {
-            return;
-        }
-
-        entrenamiento.setNombre(nombreLimpio);
-        entrenamientoRepository.save(entrenamiento);
-    }
-
-
     // =========================================================
     // EJERCICIOS
     // =========================================================
-
-    // Obtiene todos los ejercicios
-    public List<Ejercicio> obtenerEjercicios() {
-
-        return ejercicioRepository.findAll();
-    }
-
-    // Obtiene un ejercicio por ID
-    public Ejercicio obtenerEjercicio(int id) {
-
-        return ejercicioRepository
-                .findById(id)
-                .orElse(null);
-    }
 
     // Guarda un ejercicio
     public void guardarEjercicio(
@@ -293,187 +241,6 @@ public class EntrenamientoService {
         entrenamientoRepository.save(entrenamiento);
     }
 
-    // =========================================================
-    // JUGADOR
-    // =========================================================
-
-
-    // Crea el jugador autenticado
-    public Jugador crearJugador(
-            Usuario usuario) {
-
-        Jugador jugador = new Jugador(usuario.getNombre());
-
-        List<RegistroRM> registros = registroRMRepository
-                .findByJugadorId(
-                        usuario.getId());
-
-        for (RegistroRM registro : registros) {
-            jugador.agregarRM(registro);
-        }
-
-        return jugador;
-    }
-
-    // =========================================================
-    // CONFIGURACIÓN DEL EJERCICIO
-    // =========================================================
-
-
-    // Configura ejercicio del jugador seleccionado
-    public void configurarEjercicio(
-            Usuario jugador,
-            int dia,
-            int ejercicioEntrenamientoId,
-            String observacion,
-            double[] porcentajes,
-            int[][] repeticiones,
-            int[][] repeticionesParte2,
-            boolean[] combinadas,
-            int[][] segundos,
-            boolean[] usaSegundos) {
-
-        Entrenamiento entrenamiento = obtenerEntrenamiento(jugador, dia);
-
-        configurarEjercicioEnEntrenamiento(
-                entrenamiento,
-                ejercicioEntrenamientoId,
-                observacion,
-                porcentajes,
-                repeticiones,
-                repeticionesParte2,
-                combinadas,
-                segundos,
-                usaSegundos);
-    }
-
-    private void configurarEjercicioEnEntrenamiento(
-            Entrenamiento entrenamiento,
-            int ejercicioEntrenamientoId,
-            String observacion,
-            double[] porcentajes,
-            int[][] repeticiones,
-            int[][] repeticionesParte2,
-            boolean[] combinadas,
-            int[][] segundos,
-            boolean[] usaSegundos) {
-
-        if (entrenamiento == null) {
-            return;
-        }
-
-        EjercicioEntrenamiento ejercicio = entrenamiento.obtenerEjercicio(
-                ejercicioEntrenamientoId);
-
-        if (ejercicio == null) {
-            return;
-        }
-
-        ejercicio.setObservacion(
-                observacion == null
-                        ? ""
-                        : observacion.trim());
-
-        ejercicio.limpiarBloques();
-
-        boolean usaRM = "P".equalsIgnoreCase(
-                ejercicio.getEjercicio().getTipo());
-
-        for (int i = 0; i < 5; i++) {
-
-            boolean modoSegundos = usaSegundos != null
-                    && usaSegundos[i];
-
-            boolean modoCombinado = combinadas != null
-                    && combinadas[i]
-                    && !modoSegundos;
-
-            double porcentaje = usaRM
-                    ? porcentajes[i]
-                    : 0;
-
-            boolean hayDatos = false;
-
-            for (int j = 0; j < 5; j++) {
-
-                if (modoSegundos) {
-
-                    hayDatos = hayDatos
-                            || segundos[i][j] > 0;
-
-                } else {
-
-                    hayDatos = hayDatos
-                            || repeticiones[i][j] > 0;
-
-                    if (modoCombinado) {
-
-                        hayDatos = hayDatos
-                                || repeticionesParte2[i][j] > 0;
-                    }
-                }
-            }
-
-            if (!hayDatos) {
-                continue;
-            }
-
-            BloqueCarga bloque = new BloqueCarga(
-                    i + 1,
-                    porcentaje);
-
-            bloque.setUsaSegundos(
-                    modoSegundos);
-
-            if (modoSegundos) {
-
-                for (int j = 0; j < 5; j++) {
-
-                    if (segundos[i][j] > 0) {
-                        bloque.agregarSegundos(
-                                segundos[i][j]);
-                    }
-                }
-
-            } else if (modoCombinado) {
-
-                bloque.setRepeticionesCombinadas(
-                        true);
-
-                for (int j = 0; j < 5; j++) {
-
-                    int parte1 = repeticiones[i][j];
-
-                    int parte2 = repeticionesParte2[i][j];
-
-                    if (parte1 > 0
-                            && parte2 > 0) {
-
-                        bloque.agregarRepeticionCombinada(
-                                parte1,
-                                parte2);
-                    }
-                }
-
-            } else {
-
-                for (int j = 0; j < 5; j++) {
-
-                    if (repeticiones[i][j] > 0) {
-
-                        bloque.agregarRepeticiones(
-                                repeticiones[i][j]);
-                    }
-                }
-            }
-
-            ejercicio.agregarBloque(bloque);
-        }
-
-        entrenamientoRepository.save(entrenamiento);
-    }
-
-
     // Elimina ejercicio del jugador seleccionado
     public void eliminarEjercicioDelDia(
             Usuario jugador,
@@ -499,98 +266,6 @@ public class EntrenamientoService {
             entrenamientoRepository.save(
                     entrenamiento);
         }
-    }
-
-
-    // Mueve ejercicio del jugador hacia arriba
-    public void moverEjercicioArriba(
-            Usuario jugador,
-            int dia,
-            int ejercicioEntrenamientoId) {
-
-        moverEjercicioPorId(
-                jugador,
-                dia,
-                ejercicioEntrenamientoId,
-                -1);
-    }
-
-
-    // Mueve ejercicio del jugador hacia abajo
-    public void moverEjercicioAbajo(
-            Usuario jugador,
-            int dia,
-            int ejercicioEntrenamientoId) {
-
-        moverEjercicioPorId(
-                jugador,
-                dia,
-                ejercicioEntrenamientoId,
-                1);
-    }
-
-    private void moverEjercicioPorId(
-            Usuario jugador,
-            int dia,
-            int ejercicioEntrenamientoId,
-            int desplazamiento) {
-
-        Entrenamiento entrenamiento = obtenerEntrenamiento(jugador, dia);
-
-        if (entrenamiento == null) {
-            return;
-        }
-
-        int indice = -1;
-
-        for (int i = 0; i < entrenamiento.getEjercicios().size(); i++) {
-
-            if (entrenamiento
-                    .getEjercicios()
-                    .get(i)
-                    .getId() == ejercicioEntrenamientoId) {
-
-                indice = i;
-                break;
-            }
-        }
-
-        if (indice < 0) {
-            return;
-        }
-
-        moverEjercicio(
-                entrenamiento,
-                indice,
-                indice + desplazamiento);
-    }
-
-    // Cambia el orden de dos ejercicios
-    private void moverEjercicio(
-            Entrenamiento entrenamiento,
-            int ejercicioIndex,
-            int nuevoIndice) {
-
-        if (entrenamiento == null
-                || ejercicioIndex < 0
-                || nuevoIndice < 0
-                || ejercicioIndex >= entrenamiento
-                        .getEjercicios()
-                        .size()
-                || nuevoIndice >= entrenamiento
-                        .getEjercicios()
-                        .size()) {
-
-            return;
-        }
-
-        Collections.swap(
-                entrenamiento.getEjercicios(),
-                ejercicioIndex,
-                nuevoIndice);
-
-        entrenamientoRepository.save(
-                entrenamiento);
     }
 
 
@@ -635,35 +310,6 @@ public class EntrenamientoService {
                     return semanaRepository.save(
                             semana);
                 });
-    }
-
-    // =========================================================
-    // RESULTADOS DE SERIES
-    // =========================================================
-
-
-    // Guarda resultado con firma antigua
-    public void guardarResultadoSerie(
-            Usuario jugador,
-            int ejercicioEntrenamientoId,
-            int dia,
-            int numeroBloque,
-            int numeroSerie,
-            double peso,
-            int repeticiones,
-            int repeticionesParte2) {
-
-        guardarResultadoSerie(
-                jugador,
-                ejercicioEntrenamientoId,
-                dia,
-                numeroBloque,
-                numeroSerie,
-                peso,
-                repeticiones,
-                repeticionesParte2,
-                0,
-                null);
     }
 
     // =========================================================
@@ -798,34 +444,6 @@ public class EntrenamientoService {
     // =========================================================
     // SERIES COMPLETADAS
     // =========================================================
-
-
-    // Comprueba una serie del jugador
-    // dentro de la semana activa
-    public boolean serieCompletadaHoy(
-            Usuario jugador,
-            int ejercicioEntrenamientoId,
-            int dia,
-            int numeroBloque,
-            int numeroSerie) {
-
-        SemanaEntrenamiento semana = semanaRepository
-                .findByJugadorIdAndActivaTrue(
-                        jugador.getId())
-                .orElse(null);
-
-        if (semana == null) {
-            return false;
-        }
-
-        return resultadoSerieRepository
-                .existsBySemanaIdAndJugadorIdAndEjercicioEntrenamientoIdAndNumeroBloqueAndNumeroSerie(
-                        semana.getId(),
-                        jugador.getId(),
-                        ejercicioEntrenamientoId,
-                        numeroBloque,
-                        numeroSerie);
-    }
 
 
     // Cuenta series del jugador

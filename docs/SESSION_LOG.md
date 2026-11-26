@@ -2,6 +2,19 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-26 — T13. Eliminar Thymeleaf
+
+- **Objetivo:** dejar la app solo como API: borrar la interfaz Thymeleaf y pasar la seguridad a una cadena `STATELESS` con HTTP Basic (decisión 38).
+- **Resultado:** borrados `controller/*`, `templates/`, `WebModelAdvice`, `Jugador`, `spring-boot-starter-thymeleaf` y `HistorialEjercicioSeguridadTest`. Se quitaron los métodos que solo usaba la web de `EntrenamientoService` y `ResultadoSerieService`, comprobados con grep. Se quitó el `import ...controller.*` sin uso de 18 archivos fuera de la lista (aprobado en la sesión). `SecurityConfig`: sin CSRF, `formLogin` ni logout, 401/403 en JSON. `ApiTestInfraestructuraTest` pasa a `GET /api/jugadores`; nuevo `config/SeguridadRutasTest`. `README.md` y `PROJECT_MAP.md` describen la API. Paso 3 terminado.
+- **Verificaciones:** `./mvnw clean test` con 251 en verde (257 − 10 de `HistorialEjercicioSeguridadTest` + 4 de `SeguridadRutasTest`), incluido `ArquitecturaTest`. Fuera de `/api/**` y Swagger: 401 sin `Location` sin credenciales y 404 con credenciales; Swagger UI responde 200. La app no se levantó a mano; el arranque lo cubren los tests de contexto.
+- **Pendientes:** definir las tareas del paso 4. Visto de paso:
+  - Quedaron sin uso `UsuarioRepository.findByIdAndRolAndEntrenadorId` y `findByRolAndEntrenadorIdOrderByNombreAsc`, y `RegistroRMRepository.findByJugadorIdOrderByFechaAscIdAsc` y `findByJugadorIdOrderByFechaDescIdDesc`.
+  - El campo `ResultadoSerieService.registroRMRepository` no se usa (sigue en el constructor que usa `ProgresoServiceTest`).
+  - `SemanaEntrenamientoService` tiene `obtenerSemanas`, `obtenerSemanaActiva` y `cerrarSemana` sin uso.
+  - `ApiTest.como()` quedó sin uso y su comentario sigue hablando de la web.
+  - El constructor de `EntrenamientoService` crea 5 días sin jugador (`crearEntrenamientos()`).
+  - Hay imports con comodín sin uso en muchos archivos.
+
 ## 2026-11-26 — T12. Revisión de cobertura
 
 - **Objetivo:** confirmar que cada ruta web tiene su endpoint en `/api/**` y que Swagger documenta cada endpoint con descripción, códigos reales y los ejemplos necesarios.

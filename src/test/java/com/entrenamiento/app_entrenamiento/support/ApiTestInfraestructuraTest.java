@@ -2,10 +2,9 @@ package com.entrenamiento.app_entrenamiento.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -49,9 +48,9 @@ class ApiTestInfraestructuraTest extends ApiTest {
         Usuario entrenador = datos.entrenador();
         Usuario jugador = datos.jugadorDe(entrenador);
 
-        mvc.perform(get("/jugadores").with(como(entrenador)))
+        mvc.perform(get("/api/jugadores").with(conCredenciales(entrenador)))
                 .andExpect(status().isOk())
-                .andExpect(model().attribute("jugadores",
-                        Matchers.contains(Matchers.hasProperty("id", Matchers.is(jugador.getId())))));
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(jugador.getId()));
     }
 }

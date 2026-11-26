@@ -1,6 +1,6 @@
 # App de Entrenamiento
 
-Proyecto Spring Boot + Java + PostgreSQL (Flyway) + Thymeleaf. La interfaz Thymeleaf se reemplaza por una API REST durante el paso 3.
+API REST en Spring Boot + Java + PostgreSQL (Flyway), con autenticación HTTP Basic. Por ahora no tiene interfaz: se usa desde Swagger UI o cualquier cliente HTTP.
 
 Documentación del proyecto en `docs/`: `DECISIONS.md`, `PROJECT_MAP.md`, `CURRENT_STATE.md` y `NEXT_ACTION.md`.
 
@@ -48,7 +48,7 @@ docker compose up -d
 ./mvnw spring-boot:run
 ```
 
-Después abre `http://localhost:8080`.
+La API queda en `http://localhost:8080/api/...`. La documentación interactiva (Swagger UI) está en `http://localhost:8080/swagger-ui/index.html`: el botón "Authorize" pide email y contraseña (HTTP Basic). Cualquier ruta fuera de `/api/**` y de Swagger responde 401 (o 404 con credenciales).
 
 ## Usuarios iniciales
 

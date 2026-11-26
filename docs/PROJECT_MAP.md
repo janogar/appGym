@@ -7,7 +7,7 @@ Dónde está cada cosa y cómo se conecta. Describe el código; las reglas que l
 - Java 21, Spring Boot 4, Maven (wrapper `./mvnw`).
 - PostgreSQL 18 (Docker Compose, puerto 5433 del host) + Flyway. Hibernate solo valida (`ddl-auto=validate`).
 - Tests: JUnit 5, Mockito, Testcontainers (PostgreSQL), JaCoCo.
-- Hoy todavía: Thymeleaf + `formLogin` (se eliminan en T13, decisión 38).
+- API REST sin interfaz web (Thymeleaf y `formLogin` eliminados en T13). Seguridad: una sola cadena `STATELESS` con HTTP Basic, sin CSRF (decisión 38).
 - Ya agregados en el paso 3: springdoc-openapi 3.2.1 (Swagger UI), Bean Validation y ArchUnit 1.4.1 (tests).
 
 ## Estructura del repo
@@ -19,7 +19,6 @@ Dónde está cada cosa y cómo se conecta. Describe el código; las reglas que l
 | `src/main/resources/application.properties` | Conexión a la base por variables `DB_URL`, `DB_USER`, `DB_PASSWORD` |
 | `src/main/resources/db/migration/` | Migraciones Flyway (`V1__esquema_inicial.sql`, `V2__fk_resultado_serie_ejercicio_entrenamiento.sql`) |
 | `src/main/resources/ejercicios.csv`, `entrenamientos.csv` | Datos que carga `DatosIniciales` |
-| `src/main/resources/templates/` | Plantillas Thymeleaf (solo referencia, se borran en T13) |
 | `src/test/java/.../` | Tests (ver abajo) |
 | `docker-compose.yml` | PostgreSQL local |
 | `.github/workflows/deploy.yml` | Deploy automático al hacer push a `main` |
@@ -33,8 +32,7 @@ Base: `com.entrenamiento.app_entrenamiento`.
 
 | Paquete | Contenido | Estado |
 |---|---|---|
-| `config` | `SecurityConfig`, `WebModelAdvice` (se borra en T13), `OpenApiConfig` | Existe |
-| `controller` | Controllers web Thymeleaf: `EntrenamientoController`, `JugadorController`, `RegistroController` | Solo referencia hasta T13 |
+| `config` | `SecurityConfig` (una cadena `STATELESS`, HTTP Basic; solo `/api/**` y Swagger), `OpenApiConfig` | Existe |
 | `model` | Entidades JPA (ver abajo) | Existe |
 | `repository` | Repositorios Spring Data | Existe |
 | `service` | `EntrenamientoService`, `ResultadoSerieService`, `SemanaEntrenamientoService`, `UsuarioDetailsService` (devuelve `UsuarioPrincipal`), `UsuarioService` (registro, jugadores), `EjercicioService` (catálogo), `AccesoJugadorService` (propiedad, decisión 41), `PlanService` (lectura del plan), `EdicionPlanService` (edición del plan, configuración de ejercicios y semanas), `ResultadoService` (registro de resultados), `RegistroRMService` (lectura y carga de RM), `ProgresoService` (resumen del día, historial y estadísticas) | Existe; crece en el paso 3 |
@@ -50,7 +48,7 @@ Dependencias permitidas: `api → service → repository`. `api` no depende de `
 
 ## Modelo actual
 
-`Usuario` (con `Rol`: `JUGADOR`, `ENTRENADOR`), `Jugador` (solo lo usa `dia.html`, se borra en T13), `Ejercicio`, `Entrenamiento` (día), `EjercicioEntrenamiento` (ejercicio del día), `BloqueCarga`, `SemanaEntrenamiento`, `ResultadoSerie`, `RegistroRM`.
+`Usuario` (con `Rol`: `JUGADOR`, `ENTRENADOR`), `Ejercicio`, `Entrenamiento` (día), `EjercicioEntrenamiento` (ejercicio del día), `BloqueCarga`, `SemanaEntrenamiento`, `ResultadoSerie`, `RegistroRM`.
 
 El modelo objetivo de la v1 (`Plantilla > Semana > Día > EjercicioDelDía > Serie`, `PlanAsignado`, `CodigoInvitacion`, auditoría) se construye en el paso 5 (sección 5 de `DECISIONS.md`).
 
@@ -65,6 +63,8 @@ El modelo objetivo de la v1 (`Plantilla > Semana > Día > EjercicioDelDía > Ser
 ## Endpoints de la API (paso 3)
 
 Roles de acceso según la decisión 41: "Lectura" = el jugador o su entrenador; "Escritura del plan" = su entrenador; "Escritura propia" = el propio jugador.
+
+La columna "Reemplaza a" es histórica: nombra la ruta web (borrada en T13) que cada endpoint reemplazó.
 
 | Método y ruta | Acceso | Reemplaza a | Tarea |
 |---|---|---|---|
@@ -91,31 +91,18 @@ Roles de acceso según la decisión 41: "Lectura" = el jugador o su entrenador; 
 | `GET /api/jugadores/{id}/estadisticas` | Lectura | `GET /jugadores/{id}/estadisticas` | T11 ✅ |
 | `GET /api/jugadores/{id}/ejercicios/{ejercicioId}/historial` | Lectura | `GET /ejercicios/{id}/historial` | T11 ✅ |
 
-Rutas públicas además de `/api/registro`: `/v3/api-docs/**` y `/swagger-ui/**`. En producción Swagger se apaga por propiedad (`springdoc.api-docs.enabled=false`, `springdoc.swagger-ui.enabled=false`).
+Rutas públicas además de `/api/registro`: `/v3/api-docs/**` y `/swagger-ui/**`. Cualquier otra ruta fuera de `/api/**` da 401 sin credenciales y 404 con credenciales, sin redirect. En producción Swagger se apaga por propiedad (`springdoc.api-docs.enabled=false`, `springdoc.swagger-ui.enabled=false`).
 
 En Swagger cada endpoint tiene resumen, sus códigos de respuesta y los errores como `ProblemDetail` (`OpenApiConfig.erroresComoProblemDetail`). Los requests de configuración, resultado y mover llevan un ejemplo (T12).
-
-### Rutas web sin equivalente en la API
-
-El resto de las rutas de `controller/` tiene su endpoint en la tabla de arriba (revisado en T12).
-
-| Ruta web | Motivo |
-|---|---|
-| `GET /login` | La API usa HTTP Basic (decisión 38): no hay pantalla de login. |
-| `GET /registro` | Solo muestra el formulario; el alta es `POST /api/registro`. |
-| `GET /jugadores/nuevo` | Solo muestra el formulario; el alta es `POST /api/jugadores`. |
-| `GET /ejercicios/nuevo` | Solo muestra el formulario; el alta es `POST /api/ejercicios`. |
-| `GET /dia/{dia}/editar` | Solo muestra el formulario; el cambio es `PATCH /api/jugadores/{id}/dias/{dia}`. |
-| `GET /dia/{dia}/ejercicios` | Pantalla para elegir qué agregar; los datos salen de `GET /api/ejercicios`. |
-| `GET /jugadores/{id}/entrenamientos` | Guardaba el "jugador seleccionado" en sesión, que desaparece (decisión 41). Los 5 días se crean en `GET /api/jugadores/{id}/dias`. |
 
 ## Tests
 
 | Ruta | Qué es |
 |---|---|
 | `support/PostgresTestcontainersConfig` | PostgreSQL temporal para los tests de integración |
-| `support/ApiTest` | Base para tests de API: MockMvc, Testcontainers, `@Transactional`; helpers `como(usuario)` (web) y `conCredenciales(usuario)` (HTTP Basic real) |
+| `support/ApiTest` | Base para tests de API: MockMvc, Testcontainers, `@Transactional`; helpers `como(usuario)` (era para la web; hoy sin uso) y `conCredenciales(usuario)` (HTTP Basic real) |
 | `support/DatosDePrueba` | Crea entrenador, jugador, ejercicio y día con ejercicio |
+| `config/SeguridadRutasTest` | Sin interfaz web: rutas fuera de `/api/**` dan 401 sin `Location` (sin redirect a `/login`), 404 con credenciales, `POST /logout` no existe y Swagger UI es público |
 | `config/OpenApiTest` | `GET /v3/api-docs` público y con el esquema `basic`; cada operación de `/api/**` con resumen, código de éxito, 401 (salvo el registro) y errores como `ProblemDetail`; los GET sin 400 ni 409 |
 | `ArquitecturaTest` | ArchUnit: `api` no depende de `repository` ni de clases `@Entity` |
 | `api/UsuarioControllerTest` | Registro (201, 400, 409, ENTRENADOR aceptado hasta el paso 4), listado por nombre, alta de jugador con sus 5 días y lectura con 403 y 404 |
@@ -132,11 +119,10 @@ El resto de las rutas de `controller/` tiene su endpoint en la tabla de arriba (
 | `api/RMControllerTest` | RM: POST 201 (fecha pasada o de hoy), 400 (peso ≤ 0, sin peso, fecha futura), 403 de un entrenador y de otro jugador, 404 de ejercicio inexistente; GET 200 del jugador y su entrenador con vigente e historial ordenado, desempate por id, 403 y 404 |
 | `service/ResultadoServiceTest` | Unitarios Mockito: 409 sin guardar, 400 de bloque o serie inexistentes (también por tiempo), validación de negativos del request, 404, el RM sube solo si el peso supera al vigente (y con repeticiones y peso > 0), RM anterior en el resultado y desempate por id |
 | `service/RegistroRMServiceTest` | Unitarios Mockito: peso ≤ 0 y fecha futura dan 400 sin guardar, fecha null = hoy, 404 de ejercicio, listado por ejercicio y por nombre, vigente con desempate por id, y sin acceso no se toca nada |
-| `api/ProgresoControllerTest` | Progreso: los 4 endpoints con 200 del jugador y su entrenador, 403 de un entrenador ajeno y de otro jugador, 404 (jugador, ejercicio, día) y 401; escenarios de `HistorialEjercicioSeguridadTest` (sin mezclar jugadores); resumen con una serie registrada; un resultado de un ejercicio quitado del día sigue en el historial |
+| `api/ProgresoControllerTest` | Progreso: los 4 endpoints con 200 del jugador y su entrenador, 403 de un entrenador ajeno y de otro jugador, 404 (jugador, ejercicio, día) y 401; escenarios del viejo `HistorialEjercicioSeguridadTest` (sin mezclar jugadores); resumen con una serie registrada; un resultado de un ejercicio quitado del día sigue en el historial |
 | `service/ProgresoServiceTest` | Unitarios Mockito con un `ResultadoSerieService` real: 0 series da 0 %, pendientes con mínimo 0, el volumen incluye la parte 2, estadísticas, historial con el ejercicio del día en NULL, 404 y que sin acceso no se consulta nada |
 | `service/AccesoJugadorServiceTest` | Unitarios Mockito de la matriz de propiedad: lectura, escritura del plan, escritura propia, 403 y 404 |
 | `util/CalculadoraEntrenamientoTest` | Unitarios de kilos y redondeo |
-| `controller/HistorialEjercicioSeguridadTest` | Seguridad web; se borra en T13 (cubierto por `api/ProgresoControllerTest`) |
 | `EliminarEjercicioConHistorialTest` | Integración: quitar un ejercicio del día deja en NULL la referencia de sus resultados y el historial se lee; la FK rechaza un ejercicio del día inexistente |
 | `MigracionFkResultadoSerieTest` | Flyway en un esquema aparte: V2 limpia resultados huérfanos y crea la FK |
 | `DatosInicialesTest` | Integración |

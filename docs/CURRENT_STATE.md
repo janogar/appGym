@@ -2,15 +2,15 @@
 
 En qué punto está el proyecto. Se actualiza al cerrar cada tarea, en el mismo commit.
 
-**Última actualización:** 2026-11-26, después de T12.
+**Última actualización:** 2026-11-26, después de T13.
 
 ## Resumen
 
-- **Paso actual:** 3, API REST sobre el modelo actual.
-- **Tarea actual:** T13 (ver `NEXT_ACTION.md`).
+- **Paso actual:** 4, seguridad. Paso 3 terminado con T13. Las tareas del paso 4 todavía no están definidas.
+- **Tarea actual:** planificar el paso 4 (ver `NEXT_ACTION.md`).
 - **Rama de trabajo:** `desarrollo`. No se mergea a `main` hasta cerrar el paso 4 (decisión 42).
-- **Tests:** 257 en verde con `./mvnw test` (Testcontainers, necesita Docker).
-- **La app hoy:** funciona como web Thymeleaf sobre PostgreSQL. La API tiene `GET /api/yo`, el registro y los jugadores (T4) el catálogo de ejercicios (T5), la lectura del plan (T6), su edición (T7), la configuración de ejercicios (T8) los resultados y RM (T9) y el progreso (T11) con HTTP Basic. T12 confirmó que la API cubre todas las rutas web; los controllers web siguen hasta T13.
+- **Tests:** 251 en verde con `./mvnw test` (Testcontainers, necesita Docker).
+- **La app hoy:** API REST sobre PostgreSQL, sin interfaz (decisión 48): HTTP Basic en una cadena `STATELESS`, solo `/api/**` y Swagger. Tiene `GET /api/yo`, el registro y los jugadores (T4), el catálogo de ejercicios (T5), la lectura del plan (T6), su edición (T7), la configuración de ejercicios (T8), los resultados y RM (T9) y el progreso (T11). Thymeleaf se eliminó en T13.
 
 ## Hoja de ruta
 
@@ -20,8 +20,8 @@ Antes era la sección 7 de `ARQUITECTURA.md` (hoy `DECISIONS.md`). Los números 
 |---|---|---|
 | 1 | Documento de arquitectura (`DECISIONS.md`) | ✅ Hecho |
 | 2 | PostgreSQL + Flyway | ✅ Hecho (`503cadc`) |
-| 3 | API REST (`/api/**`) sobre el modelo actual: lógica de los controllers a services, con tests, y eliminar Thymeleaf cuando la API la cubra | 🟡 En curso |
-| 4 | Seguridad: JWT, refresh, roles (ADMIN), invitaciones, contraseñas temporales, auditoría | ⏳ |
+| 3 | API REST (`/api/**`) sobre el modelo actual: lógica de los controllers a services, con tests, y eliminar Thymeleaf cuando la API la cubra | ✅ Hecho (T0–T13) |
+| 4 | Seguridad: JWT, refresh, roles (ADMIN), invitaciones, contraseñas temporales, auditoría | 🟡 Siguiente (tareas por definir) |
 | 5 | Endpoints REST por recurso para el resto del modelo de la v1 | ⏳ |
 | 6 | ~~Eliminar Thymeleaf~~: absorbido por el paso 3. El número se conserva. | — |
 | 7 | Cliente de consola | ⏳ |
@@ -108,11 +108,12 @@ Riesgo: B = bajo, M = medio, A = alto. Endpoints de cada tarea en `PROJECT_MAP.m
   - Revisar Swagger: descripciones, ejemplos y códigos de respuesta.
   - Hecho: todas las rutas web que hacen algo tienen endpoint; 7 rutas figuran como "sin equivalente" con su motivo en `PROJECT_MAP.md`. Los 8 controllers de `api/` tienen `@Tag`, `@Operation` y un `@ApiResponse` por código real; `OpenApiConfig.erroresComoProblemDetail` documenta los 4xx como `ProblemDetail`; ejemplos en configuración, resultado y mover; el registro figura como público. 2 tests nuevos en `OpenApiTest`. Ningún endpoint cambió.
 
-- [ ] **T13. Eliminar Thymeleaf** (M)
+- [x] **T13. Eliminar Thymeleaf** (M)
   - Borrar `controller/*`, `templates/`, `config/WebModelAdvice.java`, `model/Jugador.java`, `spring-boot-starter-thymeleaf`, `formLogin` y los métodos de service que solo usaban los controllers web.
   - Cadena `STATELESS`, sin CSRF, solo `/api/**` y Swagger; cualquier otra ruta da 404 o 401.
   - Borrar `HistorialEjercicioSeguridadTest` (cubierto en T11).
   - Actualizar `README.md` y `PROJECT_MAP.md`.
+  - Hecho: web borrada y métodos solo web quitados de `EntrenamientoService` y `ResultadoSerieService` (comprobado con grep). Se quitó el `import ...controller.*` sin uso de 18 archivos (aprobado en la sesión). `SecurityConfig` con una cadena `STATELESS`, sin CSRF, `formLogin` ni logout; 401/403 siempre en JSON. Fuera de `/api/**` y Swagger: 401 sin credenciales, 404 con credenciales, sin redirect (`config/SeguridadRutasTest`, 4 tests). `ApiTestInfraestructuraTest` usa `GET /api/jugadores`.
 
 ### Cambios de comportamiento que trae la API
 
@@ -132,7 +133,7 @@ Riesgo: B = bajo, M = medio, A = alto. Endpoints de cada tarea en `PROJECT_MAP.m
 
 ### Bloqueantes para publicar (paso 4)
 
-- **El registro libre permite crear cuentas ENTRENADOR.** `/registro` (y `POST /api/registro` desde T4) toma el rol del formulario. Se resuelve con los códigos de invitación (decisión 16). Por esto rige la decisión 42.
+- **El registro libre permite crear cuentas ENTRENADOR.** `POST /api/registro` toma el rol del request. Se resuelve con los códigos de invitación (decisión 16). Por esto rige la decisión 42.
 - **`DatosUsuariosIniciales` usa contraseñas fijas** (`entrenador123`, `jugador123`). Reemplazar por el alta del primer ADMIN desde variables de entorno (decisión 6).
 - **El rol ADMIN necesita la migración V3.** `usuario.rol` tiene un `CHECK` que solo admite `JUGADOR` y `ENTRENADOR`.
 - **El registro no cumple la decisión 7.** Hoy exige contraseña ≥ 8 y solo pide `nombre`; la decisión 7 pide ≥ 10 y nombre más apellido. T4 conserva el comportamiento actual; se ajusta en el paso 4.
@@ -142,9 +143,8 @@ Riesgo: B = bajo, M = medio, A = alto. Endpoints de cada tarea en `PROJECT_MAP.m
 - **La decisión 29 (RM según la fecha del día) todavía no se aplica.** Los días del modelo actual no tienen fecha; la API usa el RM vigente de hoy. Se resuelve con el modelo nuevo (paso 5).
 - **`DatosIniciales` carga los 530 ejercicios sin una transacción única.** Un `save` por fila: lento y, si falla a mitad de camino, deja la carga incompleta.
 - **El resumen del día mezcla dos criterios.** Las series completadas se cuentan por semana activa, pero el volumen y el peso máximo salen de los resultados con fecha de hoy. La API del paso 3 conserva este comportamiento.
-- **El README describe la app web.** Se actualiza en T13, cuando la API reemplaza a Thymeleaf.
 
-### Obsoletos (desaparecen con Thymeleaf en T13)
+### Obsoletos (desaparecieron con Thymeleaf en T13)
 
 Quedan registrados para no volver a analizarlos.
 

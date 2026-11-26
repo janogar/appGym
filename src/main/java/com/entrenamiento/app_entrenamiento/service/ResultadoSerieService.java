@@ -2,7 +2,6 @@ package com.entrenamiento.app_entrenamiento.service;
 
 import com.entrenamiento.app_entrenamiento.model.*;
 import com.entrenamiento.app_entrenamiento.repository.*;
-import com.entrenamiento.app_entrenamiento.controller.*;
 import com.entrenamiento.app_entrenamiento.config.*;
 import com.entrenamiento.app_entrenamiento.init.*;
 import com.entrenamiento.app_entrenamiento.util.*;
@@ -107,77 +106,6 @@ public class ResultadoSerieService {
         }
 
         return ejercicios.size();
-    }
-
-
-    // Obtiene RM del jugador
-    public List<RegistroRM> obtenerRM(
-            Usuario jugador,
-            int ejercicioId) {
-
-        return registroRMRepository.findByJugadorIdAndEjercicioId(
-                jugador.getId(),
-                ejercicioId);
-    }
-
-
-// Peso máximo del jugador
-public double obtenerPesoMaximo(
-        Usuario jugador,
-        int ejercicioId) {
-
-    List<ResultadoSerie> resultados =
-            obtenerPorEjercicio(jugador, ejercicioId);
-
-    double maximo = 0;
-
-    for (ResultadoSerie resultado : resultados) {
-        if (resultado.getPeso() > maximo) {
-            maximo = resultado.getPeso();
-        }
-    }
-
-    return maximo;
-}
-
-
-// Cantidad de series del jugador
-public int obtenerCantidadSeries(
-        Usuario jugador,
-        int ejercicioId) {
-
-    return obtenerPorEjercicio(jugador, ejercicioId).size();
-}
-
-
-// Volumen total del jugador
-public double obtenerVolumenTotal(
-        Usuario jugador,
-        int ejercicioId) {
-
-    List<ResultadoSerie> resultados =
-            obtenerPorEjercicio(jugador, ejercicioId);
-
-    double volumen = 0;
-
-    for (ResultadoSerie resultado : resultados) {
-
-        int repeticiones = resultado.getRepeticiones()
-                + resultado.getRepeticionesParte2();
-
-        volumen += resultado.getPeso() * repeticiones;
-    }
-
-    return volumen;
-}
-    public java.util.List<RegistroRM> obtenerUltimosRMs(Usuario jugador) {
-        java.util.LinkedHashMap<Integer, RegistroRM> ultimos = new java.util.LinkedHashMap<>();
-        for (RegistroRM registro : registroRMRepository.findByJugadorIdOrderByFechaDescIdDesc(jugador.getId())) {
-            if (!ultimos.containsKey(registro.getEjercicio().getId())) {
-                ultimos.put(registro.getEjercicio().getId(), registro);
-            }
-        }
-        return new java.util.ArrayList<>(ultimos.values());
     }
 
 }
