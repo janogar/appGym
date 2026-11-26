@@ -61,17 +61,29 @@ La API queda en `http://localhost:8080/api/...`. Cualquier ruta fuera de `/api/*
 
 ### Autenticación
 
-`POST /api/auth/login` (público) recibe email y contraseña y devuelve un access token JWT que dura 15 minutos:
+`POST /api/auth/login` (público) recibe email y contraseña y devuelve un access token JWT que dura 15 minutos y un refresh token que dura 7 días:
 
 ```bash
 curl -s -X POST http://localhost:8080/api/auth/login -H 'Content-Type: application/json' -d '{"email": "admin@ejemplo.com", "password": "una-clave-segura"}'
 ```
 
 ```json
-{"accessToken": "eyJ...", "tipo": "Bearer", "expiraEn": 900}
+{"accessToken": "eyJ...", "tipo": "Bearer", "expiraEn": 900, "refreshToken": "q3Zx..."}
 ```
 
-`expiraEn` está en segundos. El resto de `/api/**` (salvo `POST /api/registro`) pide el token en el header `Authorization: Bearer <accessToken>`; sin token, o con uno vencido o mal firmado, responde 401. HTTP Basic ya no se acepta. Cuando el token vence hay que volver a hacer login.
+`expiraEn` está en segundos. El resto de `/api/**` (salvo `POST /api/registro` y las rutas de `/api/auth`) pide el token en el header `Authorization: Bearer <accessToken>`; sin token, o con uno vencido o mal firmado, responde 401. HTTP Basic ya no se acepta.
+
+Cuando el access token vence, se renueva con el refresh token, sin volver a hacer login. `POST /api/auth/refresh` (público) devuelve un par nuevo con el mismo formato que el login, y el refresh token usado deja de servir: hay que guardar siempre el último. Si se presenta uno ya usado, se revocan todos los refresh tokens del usuario y hay que volver a hacer login. Uno vencido, revocado, inexistente o de un usuario desactivado da 401.
+
+```bash
+curl -s -X POST http://localhost:8080/api/auth/refresh -H 'Content-Type: application/json' -d '{"refreshToken": "q3Zx..."}'
+```
+
+Para cerrar sesión, `POST /api/auth/logout` (público) revoca el refresh token y responde 204 (también si el token no existe o ya no servía). El access token sigue valiendo hasta que vence, 15 minutos como máximo.
+
+```bash
+curl -s -X POST http://localhost:8080/api/auth/logout -H 'Content-Type: application/json' -d '{"refreshToken": "q3Zx..."}'
+```
 
 La documentación interactiva (Swagger UI) está en `http://localhost:8080/swagger-ui/index.html`. Para probar endpoints protegidos: ejecutar `POST /api/auth/login` desde Swagger, copiar el `accessToken`, apretar "Authorize" y pegarlo (sin el prefijo `Bearer`).
 

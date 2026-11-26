@@ -2,15 +2,15 @@
 
 En qué punto está el proyecto. Se actualiza al cerrar cada tarea, en el mismo commit.
 
-**Última actualización:** 2026-11-26, después de T15.
+**Última actualización:** 2026-11-26, después de T16.
 
 ## Resumen
 
 - **Paso actual:** 4, seguridad. Paso 3 terminado con T13. Tareas del paso 4: T14–T22 (decisiones 56 a 58).
-- **Tarea actual:** T16, refresh token y logout (ver `NEXT_ACTION.md`).
+- **Tarea actual:** T17, códigos de invitación y registro (ver `NEXT_ACTION.md`).
 - **Rama de trabajo:** `desarrollo`. No se mergea a `main` hasta cerrar el paso 4 (decisión 42).
-- **Tests:** 261 en verde con `./mvnw test` (Testcontainers, necesita Docker).
-- **La app hoy:** API REST sobre PostgreSQL, sin interfaz (decisión 48): access token JWT (`Bearer`, 15 minutos, `POST /api/auth/login`) en una cadena `STATELESS`, solo `/api/**` y Swagger; HTTP Basic se quitó en T15. Tiene `GET /api/yo`, el registro y los jugadores (T4), el catálogo de ejercicios (T5), la lectura del plan (T6), su edición (T7), la configuración de ejercicios (T8), los resultados y RM (T9) y el progreso (T11). Thymeleaf se eliminó en T13. Desde T14, el rol ADMIN existe y el primer ADMIN se crea desde `ADMIN_EMAIL` y `ADMIN_PASSWORD`; no hay usuarios con contraseña fija.
+- **Tests:** 274 en verde con `./mvnw test` (Testcontainers, necesita Docker).
+- **La app hoy:** API REST sobre PostgreSQL, sin interfaz (decisión 48): access token JWT (`Bearer`, 15 minutos, `POST /api/auth/login`) y refresh token de 7 días con rotación (`POST /api/auth/refresh` y `/logout`, T16) en una cadena `STATELESS`, solo `/api/**` y Swagger; HTTP Basic se quitó en T15. Tiene `GET /api/yo`, el registro y los jugadores (T4), el catálogo de ejercicios (T5), la lectura del plan (T6), su edición (T7), la configuración de ejercicios (T8), los resultados y RM (T9) y el progreso (T11). Thymeleaf se eliminó en T13. Desde T14, el rol ADMIN existe y el primer ADMIN se crea desde `ADMIN_EMAIL` y `ADMIN_PASSWORD`; no hay usuarios con contraseña fija.
 
 ## Hoja de ruta
 
@@ -149,10 +149,11 @@ Riesgo: B = bajo, M = medio, A = alto. Alcance según la decisión 56: del rol A
   - Riesgo alto: cambia la autenticación de todos los tests de API.
   - Hecho (`d002c52`): `SecurityConfig` con `JwtEncoder`/`JwtDecoder` HS256 desde `JWT_SECRET` (sin él, o con menos de 32 bytes, la app no arranca) y `oauth2ResourceServer().jwt()`. `LoginService` valida con `UsuarioDetailsService` y emite el token con `sub` = id y `rol`; responde `{accessToken, tipo: "Bearer", expiraEn: 900}` (segundos). Todo fallo de login da el mismo 401. `security/JwtAUsuarioPrincipal` arma el `UsuarioPrincipal` desde el token, sin ir a la base; los controllers no cambiaron. Fuera de la lista, aprobado: `src/test/resources/config/application.properties` con el secreto de los tests. `AuthControllerTest` con 9 tests; `YoControllerTest` y `OpenApiTest` ajustados.
 
-- [ ] **T16. Refresh token y logout** (A)
+- [x] **T16. Refresh token y logout** (A)
   - V4: tabla de refresh tokens, guardados con hash.
   - Duran 7 días, con rotación; si se reutiliza uno ya usado, se revocan todos los del usuario (decisión 8).
   - `POST /api/auth/refresh` y `POST /api/auth/logout` (revoca el refresh token). Un usuario inactivo no renueva.
+  - Hecho: V4 (`refresh_token` con `token_hash` `UNIQUE` e índice por usuario), `RefreshToken`, `RefreshTokenRepository` y `RefreshTokenService`: valor aleatorio de 32 bytes, en la base solo su SHA-256. El login suma `refreshToken` a la respuesta; `/refresh` devuelve un par nuevo con el mismo formato. La rotación es un `UPDATE` condicional (dos pedidos con el mismo token: uno rota y el otro cuenta como reutilización). Cualquier token revocado presentado en `/refresh` revoca todos los del usuario; el logout es público y responde siempre 204 (decisión 61). 10 tests de API nuevos en `AuthControllerTest`, 3 unitarios en `RefreshTokenServiceTest`; `OpenApiTest` con 26 operaciones.
 
 ### Alta de usuarios
 

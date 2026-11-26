@@ -2,6 +2,19 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-26 — T16. Refresh token y logout
+
+- **Objetivo:** sumar el refresh token guardado en la base, con rotación y revocación (sección 3, decisión 8), sobre el login de T15.
+- **Resultado:**
+  - `V4__refresh_token.sql` (tabla `refresh_token`: usuario, `token_hash` `UNIQUE`, `creado_en`, `vence_en`, `revocado_en`; índice por `usuario_id`), `model/RefreshToken` y `repository/RefreshTokenRepository` (`revocarSiActivo` y `revocarTodosDelUsuario` como `UPDATE`).
+  - `service/RefreshTokenService`: emite un token opaco de 32 bytes (Base64URL) de 7 días y guarda solo su SHA-256; rota con un `UPDATE` condicional; un token revocado, o uno que otro pedido rotó primero, revoca todos los del usuario. Devuelve `Optional` en vez de lanzar, para que esa revocación no se deshaga con un rollback.
+  - `LoginService` suma `renovar` y `logout`; `LoginResponse` suma `refreshToken`; `RefreshTokenRequest` nuevo. `AuthController`: `POST /api/auth/refresh` (200 o 401 `ProblemDetail`) y `POST /api/auth/logout` (siempre 204), públicos en `SecurityConfig` y en Swagger.
+  - Elegido por el usuario al empezar: logout público solo con el refresh token, 204 siempre, y cualquier token revocado presentado en `/refresh` cuenta como reutilización.
+  - README (renovar y cerrar sesión con `curl`) y `PROJECT_MAP.md` actualizados.
+- **Verificaciones:** `./mvnw test` con 274 en verde (261 + 10 de `AuthControllerTest` + 3 de `RefreshTokenServiceTest`). Flyway aplicó V4 en Testcontainers y `ddl-auto=validate` aceptó el mapeo. Refresh y logout no se probaron a mano con la app levantada.
+- **Decisiones:** 61 (logout público con 204 siempre y reutilización de cualquier token revocado), aprobada por el usuario.
+- **Pendientes:** ninguno de T16. Visto de paso: un header `Authorization` con un access token vencido hace que `/login`, `/refresh` y `/logout` den 401 aunque sean públicos (lo hace el filtro Bearer de Spring); los refresh tokens vencidos o revocados se acumulan sin limpieza; `RefreshTokenRepository.findByUsuarioId` solo lo usan los tests. Siguiente: T17.
+
 ## 2026-11-26 — T15. Login con JWT de acceso
 
 - **Objetivo:** reemplazar HTTP Basic por un access token JWT de 15 minutos (decisiones 1 y 57, sección 3).

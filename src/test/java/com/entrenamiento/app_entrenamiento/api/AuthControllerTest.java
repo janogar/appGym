@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 
 import javax.crypto.spec.SecretKeySpec;
 
@@ -28,14 +29,17 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.test.web.servlet.ResultActions;
 
+import com.entrenamiento.app_entrenamiento.model.RefreshToken;
 import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
+import com.entrenamiento.app_entrenamiento.repository.RefreshTokenRepository;
 import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
+import com.entrenamiento.app_entrenamiento.service.RefreshTokenService;
 import com.entrenamiento.app_entrenamiento.support.ApiTest;
 import com.entrenamiento.app_entrenamiento.support.DatosDePrueba;
 import com.jayway.jsonpath.JsonPath;
 
-// POST /api/auth/login y validación del access token en /api/**.
+// POST /api/auth/login, /refresh y /logout, y validación del access token en /api/**.
 class AuthControllerTest extends ApiTest {
 
     private static final String DETALLE_LOGIN_FALLIDO = "Email o contraseña incorrectos";
@@ -52,10 +56,37 @@ class AuthControllerTest extends ApiTest {
     @Autowired
     JwtDecoder jwtDecoder;
 
+    @Autowired
+    RefreshTokenRepository refreshTokens;
+
+    @Autowired
+    RefreshTokenService refreshTokenService;
+
     private ResultActions login(String email, String password) throws Exception {
         return mvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\": \"" + email + "\", \"password\": \"" + password + "\"}"));
+    }
+
+    private ResultActions refresh(String refreshToken) throws Exception {
+        return mvc.perform(post("/api/auth/refresh")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"refreshToken\": \"" + refreshToken + "\"}"));
+    }
+
+    private ResultActions logout(String refreshToken) throws Exception {
+        return mvc.perform(post("/api/auth/logout")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"refreshToken\": \"" + refreshToken + "\"}"));
+    }
+
+    private static String campo(ResultActions resultado, String campo) throws Exception {
+        return JsonPath.read(resultado.andReturn().getResponse().getContentAsString(), "$." + campo);
+    }
+
+    // Login correcto y su refresh token.
+    private String refreshTokenDelLogin(Usuario usuario) throws Exception {
+        return campo(login(usuario.getEmail(), DatosDePrueba.PASSWORD).andExpect(status().isOk()), "refreshToken");
     }
 
     private void esperar401EnJson(ResultActions resultado) throws Exception {
@@ -114,6 +145,116 @@ class AuthControllerTest extends ApiTest {
 
         esperar401EnJson(login(inactivo.getEmail(), DatosDePrueba.PASSWORD)
                 .andExpect(jsonPath("$.detail").value(DETALLE_LOGIN_FALLIDO)));
+    }
+
+    // Refresh token y logout
+
+    @Test
+    void loginDevuelveRefreshTokenDe7DiasYEnLaBaseSoloQuedaSuHash() throws Exception {
+        Usuario entrenador = datos.entrenador();
+
+        String valor = refreshTokenDelLogin(entrenador);
+
+        assertThat(valor).isNotBlank();
+        List<RefreshToken> guardados = refreshTokens.findByUsuarioId(entrenador.getId());
+        assertThat(guardados).singleElement().satisfies(token -> {
+            assertThat(token.getTokenHash()).isEqualTo(RefreshTokenService.hash(valor)).isNotEqualTo(valor);
+            assertThat(token.isRevocado()).isFalse();
+            assertThat(Duration.between(token.getCreadoEn(), token.getVenceEn())).isEqualTo(Duration.ofDays(7));
+        });
+    }
+
+    @Test
+    void refreshDevuelveUnParNuevoCuyoAccessTokenSirve() throws Exception {
+        Usuario jugador = datos.jugadorDe(datos.entrenador());
+        String viejo = refreshTokenDelLogin(jugador);
+
+        ResultActions resultado = refresh(viejo)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tipo").value("Bearer"))
+                .andExpect(jsonPath("$.expiraEn").value(900));
+
+        assertThat(campo(resultado, "refreshToken")).isNotBlank().isNotEqualTo(viejo);
+        mvc.perform(get("/api/yo").with(conToken(campo(resultado, "accessToken"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(jugador.getId()))
+                .andExpect(jsonPath("$.rol").value("JUGADOR"));
+    }
+
+    @Test
+    void refreshRotaElNuevoSirveYElViejoNo() throws Exception {
+        String viejo = refreshTokenDelLogin(datos.entrenador());
+        String nuevo = campo(refresh(viejo).andExpect(status().isOk()), "refreshToken");
+
+        refresh(nuevo).andExpect(status().isOk());
+        esperar401EnJson(refresh(viejo));
+    }
+
+    @Test
+    void reutilizarUnoYaUsadoRevocaTodosLosDelUsuario() throws Exception {
+        Usuario entrenador = datos.entrenador();
+        String sesionA = refreshTokenDelLogin(entrenador);
+        String sesionB = refreshTokenDelLogin(entrenador);
+        String nuevoA = campo(refresh(sesionA).andExpect(status().isOk()), "refreshToken");
+
+        esperar401EnJson(refresh(sesionA));
+
+        assertThat(refreshTokens.findByUsuarioId(entrenador.getId()))
+                .hasSize(3)
+                .allMatch(RefreshToken::isRevocado);
+        esperar401EnJson(refresh(nuevoA));
+        esperar401EnJson(refresh(sesionB));
+    }
+
+    @Test
+    void refreshTokenVencidoDa401() throws Exception {
+        Usuario entrenador = datos.entrenador();
+        String valor = "refresh-vencido-" + entrenador.getId();
+        Instant ahora = Instant.now();
+        refreshTokens.save(new RefreshToken(entrenador, RefreshTokenService.hash(valor),
+                ahora.minus(Duration.ofDays(8)), ahora.minus(Duration.ofDays(1))));
+
+        esperar401EnJson(refresh(valor));
+    }
+
+    @Test
+    void refreshTokenInexistenteDa401() throws Exception {
+        esperar401EnJson(refresh("no-existe"));
+    }
+
+    @Test
+    void refreshSinTokenDa401() throws Exception {
+        esperar401EnJson(mvc.perform(post("/api/auth/refresh")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}")));
+    }
+
+    @Test
+    void refreshTokenDeUsuarioInactivoDa401() throws Exception {
+        Usuario inactivo = usuarios.save(new Usuario(
+                "inactivo", "inactivo-refresh@test",
+                passwordEncoder.encode(DatosDePrueba.PASSWORD), Rol.JUGADOR, false));
+        String valor = refreshTokenService.emitir(inactivo.getId());
+
+        esperar401EnJson(refresh(valor));
+    }
+
+    @Test
+    void logoutRevocaElRefreshToken() throws Exception {
+        String valor = refreshTokenDelLogin(datos.entrenador());
+
+        logout(valor)
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        assertThat(refreshTokens.findByTokenHash(RefreshTokenService.hash(valor)))
+                .get().matches(RefreshToken::isRevocado);
+        esperar401EnJson(refresh(valor));
+    }
+
+    @Test
+    void logoutConTokenInexistenteDa204() throws Exception {
+        logout("no-existe").andExpect(status().isNoContent());
     }
 
     // Validación del token

@@ -88,6 +88,8 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/api/registro",
                                 "/api/auth/login",
+                                "/api/auth/refresh",
+                                "/api/auth/logout",
                                 "/error",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",

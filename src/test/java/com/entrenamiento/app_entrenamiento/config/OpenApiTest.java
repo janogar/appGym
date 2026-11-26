@@ -26,8 +26,8 @@ class OpenApiTest extends ApiTest {
     }
 
     // Cada operación de /api/** tiene resumen, un código de éxito y sus errores
-    // como ProblemDetail; 401 en todas salvo el registro y el login, que son
-    // públicos (sin requisito de seguridad).
+    // como ProblemDetail; 401 en todas salvo el registro y el logout. Login,
+    // refresh y logout son públicos (sin requisito de seguridad).
     @Test
     void cadaEndpointDeLaApiTieneResumenYSusCodigos() throws Exception {
         String json = mvc.perform(get("/v3/api-docs"))
@@ -54,12 +54,13 @@ class OpenApiTest extends ApiTest {
                                 .asString().contains("application/problem+json", "ProblemDetail");
                     }
                 });
-                if (ruta.getKey().equals("/api/registro")) {
+                if (ruta.getKey().equals("/api/registro") || ruta.getKey().equals("/api/auth/logout")) {
                     assertThat(respuestas).as(nombre).doesNotContainKey("401");
-                } else if (ruta.getKey().equals("/api/auth/login")) {
-                    assertThat(operacion.getValue().get("security")).as(nombre).asList().isEmpty();
                 } else {
                     assertThat(respuestas).as(nombre).containsKey("401");
+                }
+                if (ruta.getKey().startsWith("/api/auth/")) {
+                    assertThat(operacion.getValue().get("security")).as(nombre).asList().isEmpty();
                 }
                 if (operacion.getKey().equals("get")) {
                     assertThat(respuestas).as(nombre).doesNotContainKeys("400", "409");
@@ -68,7 +69,7 @@ class OpenApiTest extends ApiTest {
             }
         }
 
-        assertThat(operaciones).isEqualTo(24);
+        assertThat(operaciones).isEqualTo(26);
     }
 
     @Test

@@ -2,47 +2,52 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T16. Refresh token y logout (A)
+## T17. Códigos de invitación y registro (A)
 
-Tercera tarea del paso 4 (lista en `CURRENT_STATE.md`, "Paso 4: tareas"). Agrega el refresh token guardado en la base, con rotación y revocación (decisión 8, sección 3), sobre el login de T15. Es de riesgo alto porque toca el login y la detección de reutilización.
+Cuarta tarea del paso 4 (lista en `CURRENT_STATE.md`, "Paso 4: tareas"). El registro deja de ser libre: hace falta un código de invitación de un entrenador y siempre crea un JUGADOR (decisiones 7 y 16). Resuelve los dos bloqueantes del registro ("Problemas conocidos" de `CURRENT_STATE.md`). Es de riesgo alto porque cambia el alta de usuarios y cierra el registro como ENTRENADOR.
 
 ### Qué hacer
 
-1. **Migración V4.** `V4__refresh_token.sql`: tabla de refresh tokens con el usuario (FK), el **hash** del token (nunca el valor en claro), creación, vencimiento y revocación. Índice por hash.
-2. **Entidad y repositorio.** `model/RefreshToken` y `repository/RefreshTokenRepository`. `ddl-auto=validate` tiene que aceptar el mapeo.
-3. **Emisión en el login.** `POST /api/auth/login` devuelve además un `refreshToken` opaco y aleatorio, que dura 7 días (decisión 8). Se guarda solo su hash. `LoginResponse` suma el campo; lo demás no cambia.
-4. **`POST /api/auth/refresh`** (público). Recibe `{refreshToken}`. Si es válido, lo revoca y devuelve un par nuevo (access token y refresh token): rotación. Si se presenta uno ya usado, revoca **todos** los refresh tokens del usuario y da 401 (decisión 8). Vencido, inexistente o de un usuario inactivo: 401 en `ProblemDetail` (sección 3).
-5. **`POST /api/auth/logout`.** Recibe `{refreshToken}` y lo revoca (decisión 8). Con `debeCambiarPassword=true` el logout tiene que seguir permitido (decisión 15, aunque esa regla se aplica en T19). Si pide además el access token, se decide al empezar la tarea.
-6. **Seguridad y Swagger.** `SecurityConfig` deja públicas las rutas que correspondan. Swagger documenta los dos endpoints con sus códigos; `OpenApiTest` ajusta la cantidad de operaciones y las rutas sin 401.
-7. **Tests.** De API: login devuelve refresh token; refresh rota (el viejo deja de servir y el nuevo sí); reutilizar uno usado revoca todos los del usuario; vencido, inexistente o de usuario inactivo da 401; logout revoca. Unitarios del service si hay lógica que lo justifique.
-8. **Documentación.** README (cómo renovar y cerrar sesión) y `PROJECT_MAP.md` (migración, endpoints, paquetes y tests).
+1. **Migración V5.** `V5__codigo_invitacion.sql`: tabla `codigo_invitacion` con el código, el entrenador que lo creó (FK), creación, vencimiento, uso (quién y cuándo) y revocación; el código es único. Columna `apellido` en `usuario`.
+2. **Entidad y repositorio.** `model/CodigoInvitacion` y `repository/CodigoInvitacionRepository`; `Usuario` suma `apellido`. `ddl-auto=validate` tiene que aceptar el mapeo.
+3. **Códigos del entrenador.** Endpoints para que un ENTRENADOR genere, liste y revoque sus códigos. Un solo uso y vencen a los 7 días (decisión 16). Otro rol da 403; revocar uno ajeno o inexistente da 404. Las rutas exactas y la forma de las respuestas se deciden al empezar la tarea.
+4. **Registro.** `POST /api/registro` recibe nombre, apellido, email, contraseña (mínimo 10) y código (decisión 7). Crea siempre un JUGADOR asignado al entrenador del código, con sus 5 días como hoy, y marca el código como usado en la misma transacción. El rol sale del request. Código inexistente, vencido, usado o revocado: error con `ProblemDetail` (el código HTTP se decide al empezar). La decisión 59 deja de aplicar porque ya no hay rol en el request.
+5. **Swagger.** Documentar los endpoints nuevos y el registro nuevo; `OpenApiTest` ajusta la cantidad de operaciones.
+6. **Tests.** Unitarios de `UsuarioService.registrar` y del service de códigos. De API: generar, listar y revocar (con 403 de otro rol y 404 de uno ajeno); registro correcto crea un JUGADOR del entrenador del código y el código queda usado; reusar un código, uno vencido o uno revocado falla; contraseña de 9 caracteres da 400; sin apellido da 400; un `rol` en el request no cambia nada.
+7. **Documentación.** README (cómo registrarse con código) y `PROJECT_MAP.md` (migración, endpoints, paquetes y tests). Quitar los dos bloqueantes del registro de `CURRENT_STATE.md` al cerrar.
 
 ### Archivos
 
-- `src/main/resources/db/migration/V4__refresh_token.sql` (nuevo)
-- `model/RefreshToken.java`, `repository/RefreshTokenRepository.java` (nuevos)
-- `service/LoginService.java` o un service nuevo de refresh tokens en `service/`
-- `api/AuthController.java`, `dto/LoginResponse.java` y los records nuevos en `dto/`
-- `config/SecurityConfig.java`
-- `src/test/java/.../api/AuthControllerTest.java`, `config/OpenApiTest.java` y los tests nuevos
+- `src/main/resources/db/migration/V5__codigo_invitacion.sql` (nuevo)
+- `model/CodigoInvitacion.java`, `repository/CodigoInvitacionRepository.java` (nuevos); `model/Usuario.java`
+- `service/UsuarioService.java` y un service nuevo de códigos en `service/`; `service/mapper/UsuarioMapper.java` si la respuesta suma `apellido`
+- `api/UsuarioController.java` y un controller nuevo de códigos en `api/`
+- `dto/RegistroRequest.java` y los records nuevos en `dto/`
+- `src/test/java/.../api/UsuarioControllerTest.java`, `service/UsuarioServiceTest.java`, `config/OpenApiTest.java` y los tests nuevos
 - `README.md`, `docs/PROJECT_MAP.md`
 
 ### Terminado cuando
 
-- El login devuelve un refresh token de 7 días y en la base solo queda su hash.
-- `POST /api/auth/refresh` rota el token; reutilizar uno ya usado revoca todos los del usuario.
-- Un refresh token vencido, revocado, inexistente o de un usuario inactivo da 401 en `ProblemDetail`.
-- `POST /api/auth/logout` revoca el refresh token.
+- Un ENTRENADOR genera, lista y revoca sus códigos; otro rol recibe 403.
+- `POST /api/registro` con un código válido crea un JUGADOR del entrenador del código, con apellido y contraseña de al menos 10 caracteres, y el código queda usado.
+- Un código usado, vencido, revocado o inexistente no registra a nadie.
+- Ya no se puede crear un ENTRENADOR ni un ADMIN por el registro.
 - `./mvnw test` en verde.
 
 ### Fuera de alcance
 
-- Registro con códigos de invitación (T17); permisos del ADMIN (T18).
-- Hacer cumplir `debeCambiarPassword` y revocar tokens en el reset de contraseña (T19); bloqueos e intentos fallidos (T20); auditoría (T21).
-- Borrar los tokens al borrar una cuenta (decisión 17, paso 5).
+- Alta de entrenadores por el ADMIN y lectura del ADMIN (T18).
+- Cambio y reset de contraseña, y hacer cumplir `debeCambiarPassword` (T19); bloqueos (T20); auditoría (T21).
+- Borrar los códigos al borrar una cuenta (decisión 17, paso 5); revocar los códigos pendientes en la baja de un entrenador (decisión 11, paso 5).
 - Mergear a `main` (decisión 42).
+
+### A decidir al empezar
+
+- Si el mínimo de 10 caracteres también se aplica a `POST /api/jugadores` (alta de un jugador por su entrenador). Hoy ambos usan `PASSWORD_MINIMA = 8` en `UsuarioService`.
+- Formato del código (largo y alfabeto) y si se guarda en claro o con hash.
 
 ### Verificación pendiente
 
 - `docker` no está en el PATH del shell de Claude Code: usar `PATH="$PATH:/Applications/Docker.app/Contents/Resources/bin"`.
 - "Authorize" de Swagger UI con el token de T15: lo cubre `OpenApiTest` (esquema `bearer`), pero no se probó a mano en el navegador.
+- Refresh y logout de T16 desde Swagger o `curl` con la app levantada: los cubren los tests de API, pero no se probaron a mano.
