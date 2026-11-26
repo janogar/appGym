@@ -2,15 +2,15 @@
 
 En qué punto está el proyecto. Se actualiza al cerrar cada tarea, en el mismo commit.
 
-**Última actualización:** 2026-11-26, después de T8.
+**Última actualización:** 2026-11-26, después de T9.
 
 ## Resumen
 
 - **Paso actual:** 3, API REST sobre el modelo actual.
-- **Tarea actual:** T9 (ver `NEXT_ACTION.md`).
+- **Tarea actual:** T10 (ver `NEXT_ACTION.md`).
 - **Rama de trabajo:** `desarrollo`. No se mergea a `main` hasta cerrar el paso 4 (decisión 42).
-- **Tests:** 178 en verde con `./mvnw test` (Testcontainers, necesita Docker).
-- **La app hoy:** funciona como web Thymeleaf sobre PostgreSQL. La API tiene `GET /api/yo`, el registro y los jugadores (T4) el catálogo de ejercicios (T5), la lectura del plan (T6), su edición (T7) y la configuración de ejercicios (T8) con HTTP Basic; el resto sigue en los controllers web.
+- **Tests:** 228 en verde con `./mvnw test` (Testcontainers, necesita Docker).
+- **La app hoy:** funciona como web Thymeleaf sobre PostgreSQL. La API tiene `GET /api/yo`, el registro y los jugadores (T4) el catálogo de ejercicios (T5), la lectura del plan (T6), su edición (T7), la configuración de ejercicios (T8) y los resultados y RM (T9) con HTTP Basic; el resto sigue en los controllers web.
 
 ## Hoja de ruta
 
@@ -83,10 +83,11 @@ Riesgo: B = bajo, M = medio, A = alto. Endpoints de cada tarea en `PROJECT_MAP.m
 
 ### Resultados, RM y progreso
 
-- [ ] **T9. Resultados y RM** (M)
+- [x] **T9. Resultados y RM** (M)
   - `POST …/resultados`: 201; serie repetida en la misma semana da 409; negativos 400; el RM sube si el peso lo supera.
   - `RegistroRMService`: `GET` y `POST /api/jugadores/{id}/rm` (RM vigente más historial por ejercicio; peso ≤ 0 da 400).
   - Un entrenador que carga resultados o RM recibe 403.
+  - Hecho: `ResultadoService` y `api/ResultadoController` (`POST …/resultados`), `RegistroRMService` y `api/RMController` (`GET` y `POST …/rm`), con `ResultadoMapper` y `RegistroRMMapper` (regla del RM vigente). Forma del JSON en la decisión 54. La semana activa se crea si no hay, como en la web. `ResultadoSerieService`, `EntrenamientoService` y la web no se tocaron. 27 unitarios y 23 tests de API.
 
 - [ ] **T10. FK de `resultado_serie`** (M)
   - `V2__fk_resultado_serie_ejercicio_entrenamiento.sql`: pone en NULL las referencias huérfanas, crea la FK con `ON DELETE SET NULL` y un índice sobre la columna.
@@ -117,6 +118,8 @@ Riesgo: B = bajo, M = medio, A = alto. Endpoints de cada tarea en `PROJECT_MAP.m
 - **Sin kilos en series por tiempo ni en bloques sin porcentaje.** `kilos` viene `null` en esos casos (`dia.html` mostraba 0 kg). El RM se busca por id de ejercicio, no por nombre (T6).
 - **Configuración en JSON estructurado.** `{observacion, bloques: [{modo, porcentaje, series: [...]}]}` con `modo` en `REPETICIONES`, `COMBINADAS` o `SEGUNDOS`. Desaparece el parseo de `b1s1parte1`. Un valor inválido da 400 en vez de convertirse en 0. Se mantienen las reglas: máximo 5 bloques y 5 series, el % solo aplica a ejercicios de tipo `P`, un bloque sin datos se omite, y una serie combinada necesita las dos partes mayores a 0. Cambian (decisión 53): una serie en 0 dentro de un bloque con datos da 400 en vez de omitirse, el % se limita a 0–115 y los bloques se numeran seguido.
 - **El peso > 0 vale para todo RM cargado.** Antes solo se exigía desde el perfil.
+- **Resultados con errores en vez de redirect silencioso (T9).** Un valor negativo, un día o ejercicio del día inexistente y una serie ya registrada en la semana dan 400, 404 y 409; la web los ignoraba. Un bloque o una serie que no existen en la configuración del ejercicio dan 400 (decisión 54); la web los aceptaba.
+- **RM con fecha (T9).** `POST /api/jugadores/{id}/rm` acepta una fecha pasada o de hoy (decisión 28); la web siempre usaba la de hoy. Una fecha futura da 400.
 - **El GET de días no escribe.** Los 5 días se crean al dar de alta al jugador (como hoy) y al registrarse como JUGADOR (hoy no se crean). La lectura mantiene una creación idempotente solo para usuarios previos.
 - **Nombre de ejercicio único en la API.** `POST /api/ejercicios` rechaza un nombre repetido sin distinguir mayúsculas (409, decisión 50). La web lo aceptaba.
 - **Se mantiene a propósito:** el resumen del día sigue mezclando semana activa y fecha de hoy (ver problemas conocidos).

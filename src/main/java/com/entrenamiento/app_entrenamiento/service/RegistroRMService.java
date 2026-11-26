@@ -1,0 +1,72 @@
+package com.entrenamiento.app_entrenamiento.service;
+
+import java.time.LocalDate;
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.entrenamiento.app_entrenamiento.dto.CargarRMRequest;
+import com.entrenamiento.app_entrenamiento.dto.RMEjercicioResponse;
+import com.entrenamiento.app_entrenamiento.dto.RegistroRMResponse;
+import com.entrenamiento.app_entrenamiento.model.Ejercicio;
+import com.entrenamiento.app_entrenamiento.model.RegistroRM;
+import com.entrenamiento.app_entrenamiento.model.Usuario;
+import com.entrenamiento.app_entrenamiento.repository.EjercicioRepository;
+import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
+import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
+import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
+import com.entrenamiento.app_entrenamiento.service.excepcion.DatosInvalidosException;
+import com.entrenamiento.app_entrenamiento.service.excepcion.RecursoNoEncontradoException;
+import com.entrenamiento.app_entrenamiento.service.mapper.RegistroRMMapper;
+
+// RM del jugador: lectura (jugador o su entrenador) y carga (el propio jugador),
+// decisión 41. El RM vigente sigue la decisión 28.
+@Service
+@Transactional(readOnly = true)
+public class RegistroRMService {
+
+    private final AccesoJugadorService accesoJugadorService;
+    private final RegistroRMRepository registroRMRepository;
+    private final EjercicioRepository ejercicioRepository;
+    private final UsuarioRepository usuarioRepository;
+
+    public RegistroRMService(
+            AccesoJugadorService accesoJugadorService,
+            RegistroRMRepository registroRMRepository,
+            EjercicioRepository ejercicioRepository,
+            UsuarioRepository usuarioRepository) {
+
+        this.accesoJugadorService = accesoJugadorService;
+        this.registroRMRepository = registroRMRepository;
+        this.ejercicioRepository = ejercicioRepository;
+        this.usuarioRepository = usuarioRepository;
+    }
+
+    public List<RMEjercicioResponse> listar(UsuarioAutenticado autenticado, int jugadorId) {
+        accesoJugadorService.verificarLectura(autenticado, jugadorId);
+        return RegistroRMMapper.aListaPorEjercicio(registroRMRepository.findByJugadorId(jugadorId));
+    }
+
+    // Peso > 0 para todo RM cargado; fecha pasada o de hoy (null = hoy), no futura.
+    @Transactional
+    public RegistroRMResponse cargar(UsuarioAutenticado autenticado, int jugadorId, CargarRMRequest request) {
+        accesoJugadorService.verificarEscrituraPropia(autenticado, jugadorId);
+        if (request.peso() == null || request.peso() <= 0) {
+            throw new DatosInvalidosException("El peso del RM tiene que ser mayor a 0");
+        }
+        LocalDate hoy = LocalDate.now();
+        LocalDate fecha = request.fecha() == null ? hoy : request.fecha();
+        if (fecha.isAfter(hoy)) {
+            throw new DatosInvalidosException("La fecha del RM no puede ser futura");
+        }
+        Ejercicio ejercicio = ejercicioRepository.findById(request.ejercicioId())
+                .orElseThrow(() -> new RecursoNoEncontradoException("Ejercicio no encontrado"));
+        Usuario jugador = usuarioRepository.findById(jugadorId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Jugador no encontrado"));
+
+        RegistroRM registro = new RegistroRM(ejercicio, request.peso(), fecha);
+        registro.setJugador(jugador);
+        return RegistroRMMapper.aResponse(registroRMRepository.save(registro));
+    }
+}

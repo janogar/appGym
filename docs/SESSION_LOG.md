@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-26 — T9. Resultados y RM
+
+- **Objetivo:** registrar resultados de series y cargar o leer RM por la API, con acceso "Escritura propia" y "Lectura" y errores en vez de ignorar.
+- **Resultado:** `service/ResultadoService` y `api/ResultadoController` (`POST /api/jugadores/{id}/dias/{dia}/resultados`, 201 con el resultado y `rmActualizado`); `service/RegistroRMService` y `api/RMController` (`GET` y `POST /api/jugadores/{id}/rm`); `ResultadoMapper` y `RegistroRMMapper`, y 5 DTOs. Serie repetida en la semana 409, negativos 400, bloque o serie inexistentes 400, RM con peso ≤ 0 o fecha futura 400, entrenador o jugador ajeno 403. El RM sube si el peso supera el vigente, como en la web. Forma de los endpoints aprobada en la sesión (decisión 54). Solo archivos nuevos; la web, `EntrenamientoService` y `ResultadoSerieService` no se tocaron.
+- **Verificaciones:** `./mvnw test` con 228 en verde (178 anteriores + 15 en `ResultadoServiceTest`, 12 en `RegistroRMServiceTest`, 11 en `ResultadoControllerTest` y 12 en `RMControllerTest`), incluido `ArquitecturaTest`.
+- **Pendientes:** ninguno de T9. Visto de paso: la regla del RM vigente está en tres lugares (`DiaMapper.VIGENCIA` privada, `RegistroRMMapper.VIGENCIA` y `EntrenamientoService.obtenerRM`); el modelo usa `segundos` y la decisión 31 habla de `duracionSegundos`; "hoy" sale de `LocalDate.now()` sin la zona configurable de la decisión 5. Siguiente: T10.
+
 ## 2026-11-26 — T8. Configuración de ejercicio
 
 - **Objetivo:** configurar los bloques y series de un ejercicio del día por la API, en JSON estructurado y con 400 en vez de convertir valores inválidos en 0.

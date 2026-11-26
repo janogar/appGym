@@ -1,0 +1,193 @@
+package com.entrenamiento.app_entrenamiento.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import com.entrenamiento.app_entrenamiento.dto.CargarRMRequest;
+import com.entrenamiento.app_entrenamiento.dto.RMEjercicioResponse;
+import com.entrenamiento.app_entrenamiento.dto.RegistroRMResponse;
+import com.entrenamiento.app_entrenamiento.model.Ejercicio;
+import com.entrenamiento.app_entrenamiento.model.RegistroRM;
+import com.entrenamiento.app_entrenamiento.model.Rol;
+import com.entrenamiento.app_entrenamiento.model.Usuario;
+import com.entrenamiento.app_entrenamiento.repository.EjercicioRepository;
+import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
+import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
+import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
+import com.entrenamiento.app_entrenamiento.service.excepcion.AccesoDenegadoException;
+import com.entrenamiento.app_entrenamiento.service.excepcion.DatosInvalidosException;
+import com.entrenamiento.app_entrenamiento.service.excepcion.RecursoNoEncontradoException;
+
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
+class RegistroRMServiceTest {
+
+    private static final int JUGADOR_ID = 10;
+
+    @Mock
+    private AccesoJugadorService accesoJugadorService;
+
+    @Mock
+    private RegistroRMRepository registroRMRepository;
+
+    @Mock
+    private EjercicioRepository ejercicioRepository;
+
+    @Mock
+    private UsuarioRepository usuarioRepository;
+
+    @InjectMocks
+    private RegistroRMService service;
+
+    private final UsuarioAutenticado jugadorAutenticado = new UsuarioAutenticado(JUGADOR_ID, Rol.JUGADOR);
+    private final Ejercicio sentadilla = new Ejercicio(5, "Sentadilla", "P");
+    private final Ejercicio banco = new Ejercicio(6, "banco plano", "P");
+
+    @BeforeEach
+    void preparar() {
+        Usuario jugador = new Usuario("jugador", "j@test", "x", Rol.JUGADOR, true);
+        ReflectionTestUtils.setField(jugador, "id", JUGADOR_ID);
+        when(usuarioRepository.findById(JUGADOR_ID)).thenReturn(Optional.of(jugador));
+        when(ejercicioRepository.findById(5)).thenReturn(Optional.of(sentadilla));
+        when(ejercicioRepository.findById(999)).thenReturn(Optional.empty());
+        when(registroRMRepository.save(any(RegistroRM.class))).thenAnswer(i -> i.getArgument(0));
+    }
+
+    private static RegistroRM rm(int id, Ejercicio ejercicio, double peso, LocalDate fecha) {
+        RegistroRM registro = new RegistroRM(ejercicio, peso, fecha);
+        ReflectionTestUtils.setField(registro, "id", id);
+        return registro;
+    }
+
+    private RegistroRMResponse cargar(Double peso, LocalDate fecha) {
+        return service.cargar(jugadorAutenticado, JUGADOR_ID, new CargarRMRequest(5, peso, fecha));
+    }
+
+    // ---------- cargar ----------
+
+    @ParameterizedTest
+    @ValueSource(doubles = { 0, -0.5, -100 })
+    void pesoMenorOIgualACeroDa400SinGuardar(double peso) {
+        assertThatThrownBy(() -> cargar(peso, null)).isInstanceOf(DatosInvalidosException.class);
+        verify(registroRMRepository, never()).save(any());
+    }
+
+    @Test
+    void fechaFuturaDa400SinGuardar() {
+        assertThatThrownBy(() -> cargar(100.0, LocalDate.now().plusDays(1)))
+                .isInstanceOf(DatosInvalidosException.class);
+        verify(registroRMRepository, never()).save(any());
+    }
+
+    @Test
+    void sinFechaSeGuardaConLaDeHoy() {
+        RegistroRMResponse respuesta = cargar(100.0, null);
+
+        assertThat(respuesta.fecha()).isEqualTo(LocalDate.now());
+        assertThat(respuesta.peso()).isEqualTo(100);
+        assertThat(respuesta.ejercicioId()).isEqualTo(5);
+        assertThat(respuesta.ejercicioNombre()).isEqualTo("Sentadilla");
+    }
+
+    @Test
+    void aceptaFechaPasadaYDeHoyYGuardaElJugador() {
+        LocalDate pasada = LocalDate.now().minusDays(30);
+
+        assertThat(cargar(100.0, pasada).fecha()).isEqualTo(pasada);
+        assertThat(cargar(101.0, LocalDate.now()).fecha()).isEqualTo(LocalDate.now());
+
+        ArgumentCaptor<RegistroRM> guardado = ArgumentCaptor.forClass(RegistroRM.class);
+        verify(registroRMRepository, org.mockito.Mockito.times(2)).save(guardado.capture());
+        assertThat(guardado.getValue().getJugador().getId()).isEqualTo(JUGADOR_ID);
+    }
+
+    @Test
+    void ejercicioInexistenteDa404() {
+        assertThatThrownBy(() -> service.cargar(jugadorAutenticado, JUGADOR_ID,
+                new CargarRMRequest(999, 100.0, null)))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+        verify(registroRMRepository, never()).save(any());
+    }
+
+    @Test
+    void sinEscrituraPropiaNoCarga() {
+        doThrow(new AccesoDenegadoException("no"))
+                .when(accesoJugadorService).verificarEscrituraPropia(jugadorAutenticado, JUGADOR_ID);
+
+        assertThatThrownBy(() -> cargar(100.0, null)).isInstanceOf(AccesoDenegadoException.class);
+        verifyNoInteractions(registroRMRepository, ejercicioRepository, usuarioRepository);
+    }
+
+    // ---------- listar ----------
+
+    @Test
+    void elVigenteDesempataPorIdYElHistorialVaDelMasRecienteAlMasViejo() {
+        LocalDate fecha = LocalDate.now().minusDays(5);
+        when(registroRMRepository.findByJugadorId(JUGADOR_ID)).thenReturn(List.of(
+                rm(1, sentadilla, 100, fecha),
+                rm(3, sentadilla, 80, fecha.minusDays(20)),
+                rm(2, sentadilla, 95, fecha)));
+
+        List<RMEjercicioResponse> rms = service.listar(jugadorAutenticado, JUGADOR_ID);
+
+        assertThat(rms).hasSize(1);
+        RMEjercicioResponse rm = rms.get(0);
+        assertThat(rm.ejercicioId()).isEqualTo(5);
+        assertThat(rm.ejercicioNombre()).isEqualTo("Sentadilla");
+        assertThat(rm.vigente().id()).isEqualTo(2);
+        assertThat(rm.vigente().peso()).isEqualTo(95);
+        assertThat(rm.historial()).extracting(RMEjercicioResponse.Item::id).containsExactly(2, 1, 3);
+    }
+
+    @Test
+    void unaEntradaPorEjercicioOrdenadaPorNombre() {
+        LocalDate hoy = LocalDate.now();
+        when(registroRMRepository.findByJugadorId(JUGADOR_ID)).thenReturn(List.of(
+                rm(1, sentadilla, 100, hoy),
+                rm(2, banco, 70, hoy)));
+
+        assertThat(service.listar(jugadorAutenticado, JUGADOR_ID))
+                .extracting(RMEjercicioResponse::ejercicioNombre)
+                .containsExactly("banco plano", "Sentadilla");
+    }
+
+    @Test
+    void sinRMsDevuelveListaVacia() {
+        when(registroRMRepository.findByJugadorId(JUGADOR_ID)).thenReturn(List.of());
+
+        assertThat(service.listar(jugadorAutenticado, JUGADOR_ID)).isEmpty();
+    }
+
+    @Test
+    void sinLecturaNoLee() {
+        doThrow(new AccesoDenegadoException("no"))
+                .when(accesoJugadorService).verificarLectura(jugadorAutenticado, JUGADOR_ID);
+
+        assertThatThrownBy(() -> service.listar(jugadorAutenticado, JUGADOR_ID))
+                .isInstanceOf(AccesoDenegadoException.class);
+        verifyNoInteractions(registroRMRepository);
+    }
+}
