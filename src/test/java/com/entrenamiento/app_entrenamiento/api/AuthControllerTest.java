@@ -126,6 +126,17 @@ class AuthControllerTest extends ApiTest {
     }
 
     @Test
+    void elEmailDelLoginNoDistingueMayusculasNiEspacios() throws Exception {
+        Usuario jugador = datos.jugadorDe(datos.entrenador());
+        String json = login("  " + jugador.getEmail().toUpperCase() + " ", DatosDePrueba.PASSWORD)
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        Jwt token = jwtDecoder.decode(JsonPath.read(json, "$.accessToken"));
+        assertThat(token.getSubject()).isEqualTo(String.valueOf(jugador.getId()));
+    }
+
+    @Test
     void contrasenaIncorrectaDa401() throws Exception {
         esperar401EnJson(login(datos.entrenador().getEmail(), "incorrecta")
                 .andExpect(jsonPath("$.detail").value(DETALLE_LOGIN_FALLIDO)));

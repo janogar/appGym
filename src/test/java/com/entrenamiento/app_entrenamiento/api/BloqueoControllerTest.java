@@ -99,6 +99,16 @@ class BloqueoControllerTest extends ApiTest {
     }
 
     @Test
+    void unFalloConElEmailEnMayusculasTambienCuenta() throws Exception {
+        Usuario jugador = datos.jugadorDe(datos.entrenador());
+
+        login(jugador.getEmail().toUpperCase(), "no-es-la-clave")
+                .andExpect(status().isUnauthorized());
+
+        assertThat(recargar(jugador).getIntentosFallidos()).isEqualTo(1);
+    }
+
+    @Test
     void alVencerElBloqueoVuelveAEntrar() throws Exception {
         Usuario jugador = datos.jugadorDe(datos.entrenador());
         bloquearConFallos(jugador);

@@ -2,6 +2,7 @@ package com.entrenamiento.app_entrenamiento.service;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Optional;
 
 import org.springframework.security.authentication.AuthenticationManager;
@@ -57,14 +58,17 @@ public class LoginService {
     // Credenciales incorrectas, usuario inexistente, inactivo o bloqueado lanzan
     // AuthenticationException, sin distinguir el motivo. Una contraseña
     // incorrecta suma un intento fallido; un login correcto los reinicia (decisión 9).
+    // El email se normaliza como en el alta (trim y minúsculas): el teclado del
+    // celular suele poner la primera letra en mayúscula.
     public LoginResponse login(LoginRequest request) throws AuthenticationException {
+        String email = normalizarEmail(request.email());
         UsuarioPrincipal principal;
         try {
             principal = (UsuarioPrincipal) authenticationManager.authenticate(
-                    UsernamePasswordAuthenticationToken.unauthenticated(request.email(), request.password()))
+                    UsernamePasswordAuthenticationToken.unauthenticated(email, request.password()))
                     .getPrincipal();
         } catch (BadCredentialsException e) {
-            bloqueoService.registrarFallo(request.email());
+            bloqueoService.registrarFallo(email);
             throw e;
         }
         UsuarioAutenticado usuario = principal.usuarioAutenticado();
@@ -86,6 +90,10 @@ public class LoginService {
     // Par nuevo después de cambiar la contraseña: ya sin el claim.
     public LoginResponse nuevaSesion(int usuarioId, Rol rol) {
         return respuesta(usuarioId, rol, false, refreshTokenService.emitir(usuarioId));
+    }
+
+    private static String normalizarEmail(String email) {
+        return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
     }
 
     public void logout(String refreshToken) {
