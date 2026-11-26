@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-26 — Planificar el paso 4 (seguridad)
+
+- **Objetivo:** dividir el paso 4 en tareas con riesgo y dejar lista la primera.
+- **Resultado:** `CURRENT_STATE.md` tiene "Paso 4: tareas" con T14 a T22 y la lista de lo que pasa al paso 5; cada bloqueante cita la tarea que lo resuelve. Decisiones nuevas, aprobadas por el usuario: 56 (del rol ADMIN entra solo lo de seguridad), 57 (JWT con `spring-boot-starter-oauth2-resource-server`, HS256, `JWT_SECRET`) y 58 (auditoría de los eventos que ya existen). El paso 4 termina con una tarea de despliegue y merge a `main` (T22). `NEXT_ACTION.md` describe T14. Sin cambios de código.
+- **Verificaciones:** `./mvnw test`: 251 en verde.
+- **Pendientes:** ninguno.
+
 ## 2026-11-26 — T13. Eliminar Thymeleaf
 
 - **Objetivo:** dejar la app solo como API: borrar la interfaz Thymeleaf y pasar la seguridad a una cadena `STATELESS` con HTTP Basic (decisión 38).

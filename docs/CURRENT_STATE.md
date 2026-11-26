@@ -2,12 +2,12 @@
 
 En qué punto está el proyecto. Se actualiza al cerrar cada tarea, en el mismo commit.
 
-**Última actualización:** 2026-11-26, después de T13.
+**Última actualización:** 2026-11-26, después de planificar el paso 4.
 
 ## Resumen
 
-- **Paso actual:** 4, seguridad. Paso 3 terminado con T13. Las tareas del paso 4 todavía no están definidas.
-- **Tarea actual:** planificar el paso 4 (ver `NEXT_ACTION.md`).
+- **Paso actual:** 4, seguridad. Paso 3 terminado con T13. Tareas del paso 4: T14–T22 (decisiones 56 a 58).
+- **Tarea actual:** T14, rol ADMIN y primer ADMIN (ver `NEXT_ACTION.md`).
 - **Rama de trabajo:** `desarrollo`. No se mergea a `main` hasta cerrar el paso 4 (decisión 42).
 - **Tests:** 251 en verde con `./mvnw test` (Testcontainers, necesita Docker).
 - **La app hoy:** API REST sobre PostgreSQL, sin interfaz (decisión 48): HTTP Basic en una cadena `STATELESS`, solo `/api/**` y Swagger. Tiene `GET /api/yo`, el registro y los jugadores (T4), el catálogo de ejercicios (T5), la lectura del plan (T6), su edición (T7), la configuración de ejercicios (T8), los resultados y RM (T9) y el progreso (T11). Thymeleaf se eliminó en T13.
@@ -21,7 +21,7 @@ Antes era la sección 7 de `ARQUITECTURA.md` (hoy `DECISIONS.md`). Los números 
 | 1 | Documento de arquitectura (`DECISIONS.md`) | ✅ Hecho |
 | 2 | PostgreSQL + Flyway | ✅ Hecho (`503cadc`) |
 | 3 | API REST (`/api/**`) sobre el modelo actual: lógica de los controllers a services, con tests, y eliminar Thymeleaf cuando la API la cubra | ✅ Hecho (T0–T13) |
-| 4 | Seguridad: JWT, refresh, roles (ADMIN), invitaciones, contraseñas temporales, auditoría | 🟡 Siguiente (tareas por definir) |
+| 4 | Seguridad: JWT, refresh, roles (ADMIN), invitaciones, contraseñas temporales, auditoría | 🟡 En curso (T14–T22) |
 | 5 | Endpoints REST por recurso para el resto del modelo de la v1 | ⏳ |
 | 6 | ~~Eliminar Thymeleaf~~: absorbido por el paso 3. El número se conserva. | — |
 | 7 | Cliente de consola | ⏳ |
@@ -129,14 +129,77 @@ Riesgo: B = bajo, M = medio, A = alto. Endpoints de cada tarea en `PROJECT_MAP.m
 - **Progreso con errores (T11).** Un día, jugador o ejercicio inexistente da 404; la web redirigía. El historial por ejercicio no trae los RM (salen de `GET …/rm`, decisión 55).
 - **Se mantiene a propósito:** el resumen del día sigue mezclando semana activa y fecha de hoy (ver problemas conocidos).
 
+## Paso 4: tareas
+
+Riesgo: B = bajo, M = medio, A = alto. Alcance según la decisión 56: del rol ADMIN entra solo lo de seguridad.
+
+### Base
+
+- [ ] **T14. Rol ADMIN y primer ADMIN** (M)
+  - V3: el `CHECK` de `usuario.rol` admite `ADMIN` y se agrega la columna `debe_cambiar_password`. `Rol.ADMIN`.
+  - Al arrancar, si no hay ningún ADMIN, se crea desde `ADMIN_EMAIL` y `ADMIN_PASSWORD` con `debeCambiarPassword=true` (decisión 6).
+  - `DatosUsuariosIniciales` deja de crear usuarios con contraseñas fijas; se ajustan `DatosInicialesTest` y el README.
+  - Resuelve los bloqueantes de las contraseñas fijas y de la migración V3.
+
+- [ ] **T15. Login con JWT de acceso** (A)
+  - `spring-boot-starter-oauth2-resource-server` (decisión 57). `POST /api/auth/login` con email y contraseña devuelve un access token de 15 minutos (sección 3), firmado con `JWT_SECRET`.
+  - La cadena valida `Bearer` y HTTP Basic desaparece (decisión 1). El principal lleva el id desde el token.
+  - `support/ApiTest` pasa a Bearer; Swagger con esquema `bearer`.
+  - Riesgo alto: cambia la autenticación de todos los tests de API.
+
+- [ ] **T16. Refresh token y logout** (A)
+  - V4: tabla de refresh tokens, guardados con hash.
+  - Duran 7 días, con rotación; si se reutiliza uno ya usado, se revocan todos los del usuario (decisión 8).
+  - `POST /api/auth/refresh` y `POST /api/auth/logout` (revoca el refresh token). Un usuario inactivo no renueva.
+
+### Alta de usuarios
+
+- [ ] **T17. Códigos de invitación y registro** (A)
+  - V5: tabla `codigo_invitacion` y columna `apellido` en `usuario`.
+  - El entrenador genera, lista y revoca códigos: un solo uso, vencen a los 7 días (decisión 16).
+  - `POST /api/registro` pide nombre, apellido, email, contraseña ≥ 10 y código (decisión 7). Crea siempre un JUGADOR con el entrenador del código y marca el código como usado; el rol ya no viene en el request.
+  - Resuelve los bloqueantes del registro como ENTRENADOR y de la decisión 7.
+
+- [ ] **T18. ADMIN: lectura y alta de entrenadores** (M)
+  - `AccesoJugadorService` deja leer al ADMIN sin verificar propiedad y le niega la escritura (decisión 13).
+  - El ADMIN da de alta entrenadores con contraseña temporal y `debeCambiarPassword=true`.
+
+### Contraseñas, bloqueos y auditoría
+
+- [ ] **T19. Contraseñas** (M)
+  - Cambio de contraseña propio: actual más nueva ≥ 10.
+  - Con `debeCambiarPassword=true`, todo da 403 salvo cambiar la contraseña y el logout (decisión 15).
+  - El ADMIN resetea una contraseña con una temporal; el reset revoca los refresh tokens del usuario (sección 5).
+
+- [ ] **T20. Bloqueos** (M)
+  - V6: columnas de intentos fallidos y bloqueo.
+  - Automático: 15 minutos tras 5 logins fallidos seguidos, se levanta solo. Manual: lo pone y lo levanta solo el ADMIN (decisión 9).
+  - Los usuarios bloqueados o inactivos no loguean ni renuevan tokens (sección 3).
+
+- [ ] **T21. Auditoría** (M)
+  - V7: tabla de auditoría con quién, qué, sobre quién y cuándo.
+  - Registra los eventos de funciones que ya existen (decisión 58): logins fallidos, bloqueos y desbloqueos, resets de contraseña y altas de RM.
+  - `GET /api/auditoria`, solo ADMIN (decisión 17).
+
+### Cierre
+
+- [ ] **T22. Despliegue y merge a `main`** (B)
+  - Documentar en el README las variables que necesita `actualizar.sh` del servidor: `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `JWT_SECRET` y `DB_*`.
+  - Confirmar que no queda ningún bloqueante para publicar.
+  - Mergear `desarrollo` a `main` con la aprobación del usuario (decisión 42).
+
+### Pasan al paso 5
+
+Decisión 56. Desactivar y reactivar jugadores (10, 14); baja de entrenador y reasignación de jugadores (11, 12); borrado `@Scheduled` de cuentas al año y anonimización de la auditoría (17, sección 5); retención de 2 años de la auditoría; unificar ejercicios (19); edición y borrado de RM con su auditoría (37).
+
 ## Problemas conocidos
 
 ### Bloqueantes para publicar (paso 4)
 
-- **El registro libre permite crear cuentas ENTRENADOR.** `POST /api/registro` toma el rol del request. Se resuelve con los códigos de invitación (decisión 16). Por esto rige la decisión 42.
-- **`DatosUsuariosIniciales` usa contraseñas fijas** (`entrenador123`, `jugador123`). Reemplazar por el alta del primer ADMIN desde variables de entorno (decisión 6).
-- **El rol ADMIN necesita la migración V3.** `usuario.rol` tiene un `CHECK` que solo admite `JUGADOR` y `ENTRENADOR`.
-- **El registro no cumple la decisión 7.** Hoy exige contraseña ≥ 8 y solo pide `nombre`; la decisión 7 pide ≥ 10 y nombre más apellido. T4 conserva el comportamiento actual; se ajusta en el paso 4.
+- **El registro libre permite crear cuentas ENTRENADOR.** `POST /api/registro` toma el rol del request. Se resuelve con los códigos de invitación (decisión 16). Por esto rige la decisión 42. Lo resuelve T17.
+- **`DatosUsuariosIniciales` usa contraseñas fijas** (`entrenador123`, `jugador123`). Reemplazar por el alta del primer ADMIN desde variables de entorno (decisión 6). Lo resuelve T14.
+- **El rol ADMIN necesita la migración V3.** `usuario.rol` tiene un `CHECK` que solo admite `JUGADOR` y `ENTRENADOR`. Lo resuelve T14.
+- **El registro no cumple la decisión 7.** Hoy exige contraseña ≥ 8 y solo pide `nombre`; la decisión 7 pide ≥ 10 y nombre más apellido. T4 conserva el comportamiento actual; se ajusta en el paso 4. Lo resuelve T17.
 
 ### Sin paso asignado
 
