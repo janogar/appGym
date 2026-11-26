@@ -85,6 +85,24 @@ Para cerrar sesión, `POST /api/auth/logout` (público) revoca el refresh token 
 curl -s -X POST http://localhost:8080/api/auth/logout -H 'Content-Type: application/json' -d '{"refreshToken": "q3Zx..."}'
 ```
 
+### Registro con código de invitación
+
+El registro no es libre: hace falta un código de invitación de un entrenador. El entrenador lo genera con su token (`POST /api/codigos-invitacion`), ve los suyos con `GET /api/codigos-invitacion` y puede revocar uno pendiente con `POST /api/codigos-invitacion/{id}/revocar`. Cada código tiene 10 caracteres, sirve una sola vez y vence a los 7 días.
+
+```bash
+curl -s -X POST http://localhost:8080/api/codigos-invitacion -H 'Authorization: Bearer <accessToken del entrenador>'
+```
+
+```json
+{"id": 1, "codigo": "K7QM2XHP9R", "estado": "PENDIENTE", "creadoEn": "...", "venceEn": "...", "usadoEn": null, "usadoPorId": null, "revocadoEn": null}
+```
+
+Con ese código, el jugador se registra en `POST /api/registro` (público) con nombre, apellido, email, contraseña (al menos 10 caracteres) y código. Queda como JUGADOR del entrenador que generó el código, con sus 5 días de entrenamiento, y el código pasa a usado. El rol no se elige: el registro no crea entrenadores ni administradores. Un código inexistente, vencido, usado o revocado da 400.
+
+```bash
+curl -s -X POST http://localhost:8080/api/registro -H 'Content-Type: application/json' -d '{"nombre": "Ana", "apellido": "Pérez", "email": "ana@ejemplo.com", "password": "una-clave-larga", "codigo": "K7QM2XHP9R"}'
+```
+
 La documentación interactiva (Swagger UI) está en `http://localhost:8080/swagger-ui/index.html`. Para probar endpoints protegidos: ejecutar `POST /api/auth/login` desde Swagger, copiar el `accessToken`, apretar "Authorize" y pegarlo (sin el prefijo `Bearer`).
 
 ## Usuarios iniciales
@@ -98,7 +116,7 @@ ADMIN_EMAIL=admin@ejemplo.com ADMIN_PASSWORD='una-clave-segura' JWT_SECRET='un-s
 - Se crea solo si no existe ningún ADMIN. Si ya hay uno, no se toca nada (ni su contraseña), aunque las variables cambien.
 - Queda activo y marcado para cambiar la contraseña (`debeCambiarPassword`).
 - Si falta alguna de las dos variables, no se crea ningún ADMIN: la app arranca igual y deja un aviso en el log.
-- El registro público (`POST /api/registro`) no acepta el rol `ADMIN`.
+- El registro público (`POST /api/registro`) crea solo jugadores: no hay forma de registrarse como ADMIN ni como ENTRENADOR.
 
 ## Tests
 

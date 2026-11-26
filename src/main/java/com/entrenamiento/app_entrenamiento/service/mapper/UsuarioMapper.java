@@ -13,6 +13,7 @@ public final class UsuarioMapper {
         return new UsuarioResponse(
                 usuario.getId(),
                 usuario.getNombre(),
+                usuario.getApellido(),
                 usuario.getEmail(),
                 usuario.getRol());
     }

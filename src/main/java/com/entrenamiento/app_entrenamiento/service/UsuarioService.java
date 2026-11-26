@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.entrenamiento.app_entrenamiento.dto.CrearJugadorRequest;
 import com.entrenamiento.app_entrenamiento.dto.RegistroRequest;
 import com.entrenamiento.app_entrenamiento.dto.UsuarioResponse;
+import com.entrenamiento.app_entrenamiento.model.CodigoInvitacion;
 import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
 import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
@@ -25,23 +26,26 @@ import com.entrenamiento.app_entrenamiento.service.mapper.UsuarioMapper;
 public class UsuarioService {
 
     private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
-    private static final int PASSWORD_MINIMA = 8;
+    private static final int PASSWORD_MINIMA = 10;
 
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
     private final EntrenamientoService entrenamientoService;
     private final AccesoJugadorService accesoJugadorService;
+    private final CodigoInvitacionService codigoInvitacionService;
 
     public UsuarioService(
             UsuarioRepository usuarioRepository,
             PasswordEncoder passwordEncoder,
             EntrenamientoService entrenamientoService,
-            AccesoJugadorService accesoJugadorService) {
+            AccesoJugadorService accesoJugadorService,
+            CodigoInvitacionService codigoInvitacionService) {
 
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
         this.entrenamientoService = entrenamientoService;
         this.accesoJugadorService = accesoJugadorService;
+        this.codigoInvitacionService = codigoInvitacionService;
     }
 
     public UsuarioResponse buscarPorId(int id) {
@@ -50,25 +54,35 @@ public class UsuarioService {
                 .orElseThrow(() -> new RecursoNoEncontradoException("Usuario no encontrado"));
     }
 
-    // Registro público. Hoy acepta cualquier rol, también ENTRENADOR:
-    // es un bloqueante conocido que se cierra en el paso 4 (decisión 42).
+    // Registro público con código de invitación (decisiones 7 y 16). Crea
+    // siempre un JUGADOR del entrenador del código, con sus cinco días, y
+    // marca el código como usado. Todo va en la misma transacción: si el
+    // código ya no sirve al marcarlo, no queda el jugador.
     @Transactional
     public UsuarioResponse registrar(RegistroRequest request) {
         String nombre = limpiar(request.nombre());
+        String apellido = limpiar(request.apellido());
         String email = limpiar(request.email()).toLowerCase();
         String password = request.password() == null ? "" : request.password();
-        String rolTexto = limpiar(request.rol());
+        String codigoTexto = limpiar(request.codigo());
 
-        if (nombre.isBlank() || email.isBlank() || password.isBlank() || rolTexto.isBlank()) {
+        if (nombre.isBlank() || apellido.isBlank() || email.isBlank()
+                || password.isBlank() || codigoTexto.isBlank()) {
             throw new DatosInvalidosException("Completa todos los campos.");
         }
         validarEmail(email);
         validarPassword(password);
-        Rol rol = parsearRol(rolTexto);
+        CodigoInvitacion codigo = codigoInvitacionService.vigente(codigoTexto);
         validarEmailLibre(email);
 
-        Usuario usuario = new Usuario(nombre, email, passwordEncoder.encode(password), rol, true);
-        return UsuarioMapper.aResponse(usuarioRepository.save(usuario));
+        Usuario jugador = new Usuario(nombre, email, passwordEncoder.encode(password), Rol.JUGADOR, true);
+        jugador.setApellido(apellido);
+        jugador.setEntrenador(codigo.getEntrenador());
+        usuarioRepository.save(jugador);
+        entrenamientoService.crearEntrenamientosParaJugador(jugador);
+        codigoInvitacionService.marcarUsado(codigo, jugador);
+
+        return UsuarioMapper.aResponse(jugador);
     }
 
     // Alta de un jugador por su entrenador. El alta y los cinco días van en
@@ -131,22 +145,8 @@ public class UsuarioService {
 
     private static void validarPassword(String password) {
         if (password.length() < PASSWORD_MINIMA) {
-            throw new DatosInvalidosException("La contraseña debe tener al menos 8 caracteres.");
+            throw new DatosInvalidosException("La contraseña debe tener al menos " + PASSWORD_MINIMA + " caracteres.");
         }
-    }
-
-    private static Rol parsearRol(String rolTexto) {
-        Rol rol;
-        try {
-            rol = Rol.valueOf(rolTexto);
-        } catch (IllegalArgumentException e) {
-            throw new DatosInvalidosException("Selecciona un rol válido.");
-        }
-        // El ADMIN no se registra: se crea al arrancar (decisión 6).
-        if (rol == Rol.ADMIN) {
-            throw new DatosInvalidosException("Selecciona un rol válido.");
-        }
-        return rol;
     }
 
     private void validarEmailLibre(String email) {

@@ -2,15 +2,15 @@
 
 En qué punto está el proyecto. Se actualiza al cerrar cada tarea, en el mismo commit.
 
-**Última actualización:** 2026-11-26, después de T16.
+**Última actualización:** 2026-11-26, después de T17.
 
 ## Resumen
 
 - **Paso actual:** 4, seguridad. Paso 3 terminado con T13. Tareas del paso 4: T14–T22 (decisiones 56 a 58).
-- **Tarea actual:** T17, códigos de invitación y registro (ver `NEXT_ACTION.md`).
+- **Tarea actual:** T18, ADMIN: lectura y alta de entrenadores (ver `NEXT_ACTION.md`).
 - **Rama de trabajo:** `desarrollo`. No se mergea a `main` hasta cerrar el paso 4 (decisión 42).
-- **Tests:** 274 en verde con `./mvnw test` (Testcontainers, necesita Docker).
-- **La app hoy:** API REST sobre PostgreSQL, sin interfaz (decisión 48): access token JWT (`Bearer`, 15 minutos, `POST /api/auth/login`) y refresh token de 7 días con rotación (`POST /api/auth/refresh` y `/logout`, T16) en una cadena `STATELESS`, solo `/api/**` y Swagger; HTTP Basic se quitó en T15. Tiene `GET /api/yo`, el registro y los jugadores (T4), el catálogo de ejercicios (T5), la lectura del plan (T6), su edición (T7), la configuración de ejercicios (T8), los resultados y RM (T9) y el progreso (T11). Thymeleaf se eliminó en T13. Desde T14, el rol ADMIN existe y el primer ADMIN se crea desde `ADMIN_EMAIL` y `ADMIN_PASSWORD`; no hay usuarios con contraseña fija.
+- **Tests:** 294 en verde con `./mvnw test` (Testcontainers, necesita Docker).
+- **La app hoy:** API REST sobre PostgreSQL, sin interfaz (decisión 48): access token JWT (`Bearer`, 15 minutos, `POST /api/auth/login`) y refresh token de 7 días con rotación (`POST /api/auth/refresh` y `/logout`, T16) en una cadena `STATELESS`, solo `/api/**` y Swagger; HTTP Basic se quitó en T15. Tiene `GET /api/yo`, el registro con código de invitación (T17: crea solo jugadores) y los códigos del entrenador, los jugadores (T4), el catálogo de ejercicios (T5), la lectura del plan (T6), su edición (T7), la configuración de ejercicios (T8), los resultados y RM (T9) y el progreso (T11). Thymeleaf se eliminó en T13. Desde T14, el rol ADMIN existe y el primer ADMIN se crea desde `ADMIN_EMAIL` y `ADMIN_PASSWORD`; no hay usuarios con contraseña fija.
 
 ## Hoja de ruta
 
@@ -157,11 +157,12 @@ Riesgo: B = bajo, M = medio, A = alto. Alcance según la decisión 56: del rol A
 
 ### Alta de usuarios
 
-- [ ] **T17. Códigos de invitación y registro** (A)
+- [x] **T17. Códigos de invitación y registro** (A)
   - V5: tabla `codigo_invitacion` y columna `apellido` en `usuario`.
   - El entrenador genera, lista y revoca códigos: un solo uso, vencen a los 7 días (decisión 16).
   - `POST /api/registro` pide nombre, apellido, email, contraseña ≥ 10 y código (decisión 7). Crea siempre un JUGADOR con el entrenador del código y marca el código como usado; el rol ya no viene en el request.
   - Resuelve los bloqueantes del registro como ENTRENADOR y de la decisión 7.
+  - Hecho: V5, `CodigoInvitacion`, `CodigoInvitacionRepository` (marca el uso con un `UPDATE` condicional: un código no registra a dos personas), `CodigoInvitacionService`, `CodigoInvitacionMapper` y `api/CodigoInvitacionController` (`POST` y `GET /api/codigos-invitacion`, `POST …/{id}/revocar`). Código de 10 caracteres en claro, sin caracteres ambiguos. El registro crea el JUGADOR con sus 5 días y usa el código en la misma transacción; código inexistente, vencido, usado o revocado da 400 con un solo mensaje. Contraseña mínima 10 también en `POST /api/jugadores`. `UsuarioResponse` suma `apellido`. Fuera de la lista, aprobado en el plan: `CodigoInvitacionMapper` (decisión 39). 14 unitarios y 7 tests de API nuevos; registro reescrito en `UsuarioServiceTest` y `UsuarioControllerTest`; `OpenApiTest` con 29 operaciones.
 
 - [ ] **T18. ADMIN: lectura y alta de entrenadores** (M)
   - `AccesoJugadorService` deja leer al ADMIN sin verificar propiedad y le niega la escritura (decisión 13).
@@ -199,8 +200,7 @@ Decisión 56. Desactivar y reactivar jugadores (10, 14); baja de entrenador y re
 
 ### Bloqueantes para publicar (paso 4)
 
-- **El registro libre permite crear cuentas ENTRENADOR.** `POST /api/registro` toma el rol del request. Se resuelve con los códigos de invitación (decisión 16). Por esto rige la decisión 42. Lo resuelve T17.
-- **El registro no cumple la decisión 7.** Hoy exige contraseña ≥ 8 y solo pide `nombre`; la decisión 7 pide ≥ 10 y nombre más apellido. T4 conserva el comportamiento actual; se ajusta en el paso 4. Lo resuelve T17.
+- Ninguno conocido por ahora. La decisión 42 sigue rigiendo hasta cerrar el paso 4 (T22).
 
 ### Sin paso asignado
 
@@ -211,6 +211,7 @@ Decisión 56. Desactivar y reactivar jugadores (10, 14); baja de entrenador y re
 ### Resueltos en el paso 4
 
 - **Contraseñas fijas de `DatosUsuariosIniciales`** y **falta de la migración V3 para el rol ADMIN**: resueltos en T14.
+- **El registro libre permitía crear cuentas ENTRENADOR** y **el registro no cumplía la decisión 7** (contraseña ≥ 10, apellido): resueltos en T17.
 
 ### Obsoletos (desaparecieron con Thymeleaf en T13)
 

@@ -2,6 +2,19 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-26 — T17. Códigos de invitación y registro
+
+- **Objetivo:** cerrar el registro libre: código de invitación de un entrenador, siempre JUGADOR, apellido y contraseña ≥ 10 (decisiones 7 y 16).
+- **Resultado:**
+  - `V5__codigo_invitacion.sql` (`usuario.apellido` y tabla `codigo_invitacion` con `codigo` `UNIQUE`, entrenador, vencimiento, uso y revocación), `model/CodigoInvitacion` y `repository/CodigoInvitacionRepository` (`marcarUsadoSiVigente` como `UPDATE` condicional).
+  - `service/CodigoInvitacionService` y `api/CodigoInvitacionController`: `POST /api/codigos-invitacion` (201), `GET` (los propios, del más nuevo al más viejo) y `POST …/{id}/revocar` (200; ajeno o inexistente 404, usado 409; revocado o vencido queda igual). Solo ENTRENADOR (403 al resto). `CodigoInvitacionMapper` calcula el estado (fuera de la lista, aprobado en el plan).
+  - `UsuarioService.registrar`: nombre, apellido, email, contraseña y código; crea un JUGADOR del entrenador del código con sus 5 días y marca el código en la misma transacción. `RegistroRequest` sin `rol` (uno enviado se ignora); `UsuarioResponse` con `apellido`.
+  - Elegido por el usuario al empezar: mínimo 10 también en `POST /api/jugadores`; código de 10 caracteres en claro sin ambiguos; revocar con `POST …/revocar`; código inválido = 400 con un solo mensaje.
+  - README (registro con código) y `PROJECT_MAP.md` actualizados; `CURRENT_STATE.md` sin bloqueantes del registro.
+- **Verificaciones:** `./mvnw test` con 294 en verde (274 + 14 de `CodigoInvitacionServiceTest` + 7 de `CodigoInvitacionControllerTest` − 3 de `UsuarioServiceTest` + 2 de `UsuarioControllerTest`). Flyway aplicó V5 en Testcontainers y `ddl-auto=validate` aceptó el mapeo. No se probó a mano con la app levantada.
+- **Decisiones:** 62 (formato y rutas de los códigos, 400 único en el registro, mínimo 10 también en el alta de jugador; reemplaza a la 59), aprobada por el usuario.
+- **Pendientes:** ninguno de T17. Visto de paso: `Usuario.java` y `UsuarioRepository.java` importan con comodín paquetes sin uso; `POST /api/jugadores` no pide apellido (queda en null); `POST /api/registro` no limita intentos (T20 bloquea solo el login). Siguiente: T18.
+
 ## 2026-11-26 — T16. Refresh token y logout
 
 - **Objetivo:** sumar el refresh token guardado en la base, con rotación y revocación (sección 3, decisión 8), sobre el login de T15.

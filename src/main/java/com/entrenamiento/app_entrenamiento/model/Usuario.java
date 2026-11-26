@@ -23,6 +23,8 @@ public class Usuario {
 
     private String nombre;
 
+    private String apellido;
+
     private String email;
 
     private String passwordHash;
@@ -60,6 +62,14 @@ public class Usuario {
 
     public String getNombre() {
         return nombre;
+    }
+
+    public String getApellido() {
+        return apellido;
+    }
+
+    public void setApellido(String apellido) {
+        this.apellido = apellido;
     }
 
     public String getEmail() {

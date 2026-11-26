@@ -38,10 +38,13 @@ public class UsuarioController {
     @PostMapping("/registro")
     @ResponseStatus(HttpStatus.CREATED)
     @SecurityRequirements
-    @Operation(summary = "Registrarse (público)",
-            description = "Rol JUGADOR o ENTRENADOR. La contraseña necesita al menos 8 caracteres.")
-    @ApiResponse(responseCode = "201", description = "Usuario creado")
-    @ApiResponse(responseCode = "400", description = "Faltan campos, email inválido, contraseña corta o rol desconocido")
+    @Operation(summary = "Registrarse con un código de invitación (público)",
+            description = "Crea siempre un JUGADOR del entrenador que generó el código, con sus 5 días, "
+                    + "y el código queda usado. Pide nombre, apellido, email, contraseña de al menos "
+                    + "10 caracteres y código. El rol no se elige.")
+    @ApiResponse(responseCode = "201", description = "Jugador creado")
+    @ApiResponse(responseCode = "400", description = "Faltan campos, email inválido, contraseña corta "
+            + "o código inexistente, vencido, usado o revocado")
     @ApiResponse(responseCode = "409", description = "Ya existe un usuario con ese email")
     public UsuarioResponse registrar(@RequestBody RegistroRequest request) {
         return usuarioService.registrar(request);
@@ -60,7 +63,8 @@ public class UsuarioController {
     @PostMapping("/jugadores")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Dar de alta un jugador del entrenador autenticado",
-            description = "Crea también sus 5 días de entrenamiento.")
+            description = "Crea también sus 5 días de entrenamiento. "
+                    + "La contraseña necesita al menos 10 caracteres.")
     @ApiResponse(responseCode = "201", description = "Jugador creado")
     @ApiResponse(responseCode = "400", description = "Falta nombre, email inválido o contraseña corta")
     @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
