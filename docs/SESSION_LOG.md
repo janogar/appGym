@@ -2,6 +2,17 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-27 — T22. Despliegue y merge a `main`
+
+- **Objetivo:** documentar lo que necesita el servidor para arrancar la versión nueva, confirmar que no queda ningún bloqueante y mergear `desarrollo` a `main` (decisión 42). Cierra el paso 4.
+- **Resultado:**
+  - README: sección "Despliegue" con `deploy.yml` y `actualizar.sh`, Java 21, PostgreSQL vacío (V1–V7 con Flyway, `ddl-auto=validate`, sin migrar los datos de SQLite: decisiones 2 y 48) y una tabla con `JWT_SECRET`, `DB_*`, `ADMIN_*` y `SPRINGDOC_API_DOCS_ENABLED`/`SPRINGDOC_SWAGGER_UI_ENABLED`, con lo que pasa si falta cada una.
+  - `CURRENT_STATE.md`: ningún bloqueante en el código; la configuración del servidor queda como condición antes del push. T22 y el paso 4 marcados como hechos; paso 5 siguiente, por planificar.
+  - Elegido por el usuario al empezar: merge fast-forward; el push lo hace Claude con confirmación; no se sabe si `actualizar.sh` ya define las variables, así que se revisa en el servidor antes del push.
+  - `desarrollo` mergeada a `main` por fast-forward en local, con la aprobación del usuario. Sin push todavía.
+- **Verificaciones:** `./mvnw test` con 373 en verde (Testcontainers aplica V1–V7 sobre un PostgreSQL vacío con `validate`, como en producción). Con `SPRINGDOC_API_DOCS_ENABLED=false` y `SPRINGDOC_SWAGGER_UI_ENABLED=false`, `OpenApiTest` falla con 404: las variables apagan Swagger.
+- **Pendientes:** el push a `main`, después de revisar `actualizar.sh` y el PostgreSQL del servidor (en "Verificación pendiente" de `NEXT_ACTION.md`). Visto de paso: `main` desplegaba SQLite + Thymeleaf, así que el primer despliegue de la versión nueva arranca sin datos y sin interfaz. `origin/desarrollo` estaba 6 commits atrás de la local (hasta T15). Siguiente: planificar el paso 5.
+
 ## 2026-11-27 — T21. Auditoría
 
 - **Objetivo:** tabla de auditoría y registro de los eventos de las funciones que ya existen (decisión 58), con lectura solo del ADMIN (decisión 17).

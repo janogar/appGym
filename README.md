@@ -187,6 +187,21 @@ curl -s http://localhost:8080/api/auditoria -H 'Authorization: Bearer <accessTok
 
 Devuelve la lista completa, del evento más nuevo al más viejo. Solo la lee el ADMIN: cualquier otro rol recibe 403.
 
+## Despliegue
+
+Cada push a `main` despliega: `.github/workflows/deploy.yml` corre en el runner del servidor (`self-hosted`) y ejecuta `./actualizar.sh` en `/DATA/AppData/app-entrenamiento`. `actualizar.sh` no está en el repositorio. Es quien arranca la aplicación, así que tiene que definir las variables de abajo, con los valores del servidor y nunca los de desarrollo.
+
+El servidor necesita Java 21 y un PostgreSQL al que llegue `DB_URL`. La base arranca vacía: al primer arranque, Flyway aplica las migraciones V1–V7 y Hibernate solo valida el esquema (`ddl-auto=validate`). Los datos de la versión anterior (SQLite) no se migran (decisiones 2 y 48).
+
+| Variable | Obligatoria | Si falta |
+|---|---|---|
+| `JWT_SECRET` | Sí, al menos 32 bytes | La aplicación no arranca (tampoco si tiene menos de 32 bytes). |
+| `DB_URL`, `DB_USER`, `DB_PASSWORD` | Sí | Se usan los valores de desarrollo (`localhost:5433`, usuario y contraseña `entrenamiento`). Si ahí no hay una base con esas credenciales, la aplicación no arranca. |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Solo para el primer arranque | Arranca igual, pero no crea el primer ADMIN y deja un aviso en el log. Sin ADMIN no se pueden dar de alta entrenadores. Una vez creado, las variables ya no tienen efecto (ver "Usuarios iniciales"). |
+| `SPRINGDOC_API_DOCS_ENABLED=false`, `SPRINGDOC_SWAGGER_UI_ENABLED=false` | Sí, en producción | Swagger UI y `/v3/api-docs` quedan publicados. Por defecto están encendidos; en producción se apagan con estas dos variables (propiedades `springdoc.api-docs.enabled` y `springdoc.swagger-ui.enabled`). |
+
+`DB_NAME` y `DB_PORT` los usa solo `docker-compose.yml`: hacen falta en el servidor únicamente si el PostgreSQL se levanta con ese compose.
+
 ## Tests
 
 ```bash

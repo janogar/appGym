@@ -2,13 +2,13 @@
 
 En qué punto está el proyecto. Se actualiza al cerrar cada tarea, en el mismo commit.
 
-**Última actualización:** 2026-11-27, después de T21.
+**Última actualización:** 2026-11-27, después de T22.
 
 ## Resumen
 
-- **Paso actual:** 4, seguridad. Paso 3 terminado con T13. Tareas del paso 4: T14–T22 (decisiones 56 a 58).
-- **Tarea actual:** T22, despliegue y merge a `main` (ver `NEXT_ACTION.md`).
-- **Rama de trabajo:** `desarrollo`. No se mergea a `main` hasta cerrar el paso 4 (decisión 42).
+- **Paso actual:** 5, endpoints REST por recurso. Paso 4 terminado con T22. Las tareas del paso 5 todavía no están definidas.
+- **Tarea actual:** planificar el paso 5 (ver `NEXT_ACTION.md`).
+- **Rama de trabajo:** `desarrollo`. Al cerrar el paso 4 se mergeó a `main` por fast-forward (decisión 42). El push a `main` despliega y queda pendiente hasta confirmar el servidor (ver "Bloqueantes para publicar").
 - **Tests:** 373 en verde con `./mvnw test` (Testcontainers, necesita Docker).
 - **La app hoy:** API REST sobre PostgreSQL, sin interfaz (decisión 48): access token JWT (`Bearer`, 15 minutos, `POST /api/auth/login`) y refresh token de 7 días con rotación (`POST /api/auth/refresh` y `/logout`, T16) en una cadena `STATELESS`, solo `/api/**` y Swagger; HTTP Basic se quitó en T15. Tiene `GET /api/yo`, el registro con código de invitación (T17: crea solo jugadores) y los códigos del entrenador, los jugadores (T4), el catálogo de ejercicios (T5), la lectura del plan (T6), su edición (T7), la configuración de ejercicios (T8), los resultados y RM (T9) y el progreso (T11). Thymeleaf se eliminó en T13. Desde T14, el rol ADMIN existe y el primer ADMIN se crea desde `ADMIN_EMAIL` y `ADMIN_PASSWORD`; no hay usuarios con contraseña fija. Desde T18, el ADMIN lee los datos de cualquier jugador (no los edita) y da de alta entrenadores (`POST /api/entrenadores`). Desde T19, cada usuario cambia su contraseña (`POST /api/yo/password`), el ADMIN la resetea (`POST /api/usuarios/{id}/reset-password`) y con `debeCambiarPassword=true` todo `/api/**` da 403 salvo el cambio y el logout. Desde T20, 5 logins fallidos seguidos bloquean 15 minutos y el ADMIN bloquea y desbloquea usuarios; un bloqueado no loguea ni renueva tokens. Desde T21, los logins fallidos, los bloqueos y desbloqueos, los resets de contraseña y las altas de RM quedan en la auditoría, que lee solo el ADMIN (`GET /api/auditoria`).
 
@@ -21,8 +21,8 @@ Antes era la sección 7 de `ARQUITECTURA.md` (hoy `DECISIONS.md`). Los números 
 | 1 | Documento de arquitectura (`DECISIONS.md`) | ✅ Hecho |
 | 2 | PostgreSQL + Flyway | ✅ Hecho (`503cadc`) |
 | 3 | API REST (`/api/**`) sobre el modelo actual: lógica de los controllers a services, con tests, y eliminar Thymeleaf cuando la API la cubra | ✅ Hecho (T0–T13) |
-| 4 | Seguridad: JWT, refresh, roles (ADMIN), invitaciones, contraseñas temporales, auditoría | 🟡 En curso (T14–T22) |
-| 5 | Endpoints REST por recurso para el resto del modelo de la v1 | ⏳ |
+| 4 | Seguridad: JWT, refresh, roles (ADMIN), invitaciones, contraseñas temporales, auditoría | ✅ Hecho (T14–T22) |
+| 5 | Endpoints REST por recurso para el resto del modelo de la v1 | 🟡 Siguiente (tareas por definir) |
 | 6 | ~~Eliminar Thymeleaf~~: absorbido por el paso 3. El número se conserva. | — |
 | 7 | Cliente de consola | ⏳ |
 | 8 | Web con framework, pensada para celular (decisión 44) | Futuro |
@@ -191,10 +191,11 @@ Riesgo: B = bajo, M = medio, A = alto. Alcance según la decisión 56: del rol A
 
 ### Cierre
 
-- [ ] **T22. Despliegue y merge a `main`** (B)
+- [x] **T22. Despliegue y merge a `main`** (B)
   - Documentar en el README las variables que necesita `actualizar.sh` del servidor: `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `JWT_SECRET` y `DB_*`.
   - Confirmar que no queda ningún bloqueante para publicar.
   - Mergear `desarrollo` a `main` con la aprobación del usuario (decisión 42).
+  - Hecho: README con la sección "Despliegue" (`deploy.yml` y `actualizar.sh`, Java 21, PostgreSQL vacío con V1–V7, y una tabla con `JWT_SECRET`, `DB_*`, `ADMIN_*` y las variables que apagan Swagger, con lo que pasa si falta cada una). Se comprobó que `SPRINGDOC_API_DOCS_ENABLED=false` y `SPRINGDOC_SWAGGER_UI_ENABLED=false` apagan Swagger (404). Ningún bloqueante en el código. `desarrollo` mergeada a `main` por fast-forward, con la aprobación del usuario; el push queda para cuando se confirme `actualizar.sh` en el servidor.
 
 ### Pasan al paso 5
 
@@ -204,7 +205,8 @@ Decisión 56. Desactivar y reactivar jugadores (10, 14); baja de entrenador y re
 
 ### Bloqueantes para publicar (paso 4)
 
-- Ninguno conocido por ahora. La decisión 42 sigue rigiendo hasta cerrar el paso 4 (T22).
+- Ninguno en el código, revisado en T22: el registro crea solo jugadores (T17), no hay contraseñas fijas (T14) y V1–V7 aplican sobre un PostgreSQL vacío (los datos de SQLite no se migran: decisiones 2 y 48).
+- Condición del servidor, no del código: antes del push a `main` hay que confirmar que `actualizar.sh` define las variables de "Despliegue" del README (`JWT_SECRET`, `DB_*`, `ADMIN_*` y Swagger apagado) y que hay un PostgreSQL. `main` hoy corre con SQLite.
 
 ### Sin paso asignado
 
