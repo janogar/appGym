@@ -8,6 +8,8 @@ import com.entrenamiento.app_entrenamiento.util.*;
 
 import com.entrenamiento.app_entrenamiento.security.UsuarioPrincipal;
 
+import java.time.Instant;
+
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -38,6 +40,9 @@ public class UsuarioDetailsService implements UserDetailsService {
                 usuario.getEmail(),
                 usuario.getPasswordHash(),
                 usuario.getRol(),
-                usuario.isActivo());
+                usuario.isActivo(),
+                // Bloqueado: el login falla con LockedException antes de
+                // comparar la contraseña (decisión 9).
+                usuario.estaBloqueado(Instant.now()));
     }
 }

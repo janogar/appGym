@@ -39,7 +39,9 @@ public class AuthController {
                     + "El access token se usa como `Authorization: Bearer <accessToken>` (en Swagger, "
                     + "con \"Authorize\"); el refresh token, en POST /api/auth/refresh y /logout.")
     @ApiResponse(responseCode = "200", description = "Access token, tipo Bearer, segundos de vida y refresh token")
-    @ApiResponse(responseCode = "401", description = "Email o contraseña incorrectos, o usuario inactivo")
+    @ApiResponse(responseCode = "401",
+            description = "Email o contraseña incorrectos, o usuario inactivo o bloqueado. "
+                    + "5 contraseñas incorrectas seguidas bloquean al usuario 15 minutos")
     public LoginResponse login(@RequestBody LoginRequest request) {
         try {
             return loginService.login(request);
@@ -58,7 +60,7 @@ public class AuthController {
                     + "todos los del usuario.")
     @ApiResponse(responseCode = "200", description = "Access token y refresh token nuevos")
     @ApiResponse(responseCode = "401",
-            description = "Refresh token inexistente, vencido, revocado o de un usuario inactivo")
+            description = "Refresh token inexistente, vencido, revocado o de un usuario inactivo o bloqueado")
     public LoginResponse refresh(@RequestBody RefreshTokenRequest request) {
         return loginService.renovar(request.refreshToken())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Refresh token inválido"));

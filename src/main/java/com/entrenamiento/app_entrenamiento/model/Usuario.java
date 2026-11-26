@@ -6,6 +6,8 @@ import com.entrenamiento.app_entrenamiento.config.*;
 import com.entrenamiento.app_entrenamiento.init.*;
 import com.entrenamiento.app_entrenamiento.util.*;
 
+import java.time.Instant;
+
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -35,6 +37,14 @@ public class Usuario {
     private boolean activo;
 
     private boolean debeCambiarPassword;
+
+    // Bloqueos (decisión 9): logins fallidos seguidos, fin del bloqueo
+    // automático y bloqueo manual del ADMIN.
+    private int intentosFallidos;
+
+    private Instant bloqueadoHasta;
+
+    private boolean bloqueoManual;
 
     @ManyToOne
     private Usuario entrenador;
@@ -98,6 +108,35 @@ public class Usuario {
 
     public void setDebeCambiarPassword(boolean debeCambiarPassword) {
         this.debeCambiarPassword = debeCambiarPassword;
+    }
+
+    public int getIntentosFallidos() {
+        return intentosFallidos;
+    }
+
+    public void setIntentosFallidos(int intentosFallidos) {
+        this.intentosFallidos = intentosFallidos;
+    }
+
+    public Instant getBloqueadoHasta() {
+        return bloqueadoHasta;
+    }
+
+    public void setBloqueadoHasta(Instant bloqueadoHasta) {
+        this.bloqueadoHasta = bloqueadoHasta;
+    }
+
+    public boolean isBloqueoManual() {
+        return bloqueoManual;
+    }
+
+    public void setBloqueoManual(boolean bloqueoManual) {
+        this.bloqueoManual = bloqueoManual;
+    }
+
+    // Bloqueo manual o automático todavía vigente.
+    public boolean estaBloqueado(Instant ahora) {
+        return bloqueoManual || (bloqueadoHasta != null && bloqueadoHasta.isAfter(ahora));
     }
 
     public Usuario getEntrenador() {

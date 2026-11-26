@@ -2,6 +2,19 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-27 — T20. Bloqueos
+
+- **Objetivo:** bloqueo automático por logins fallidos y bloqueo manual del ADMIN (decisión 9); un usuario bloqueado no loguea ni renueva tokens (sección 3).
+- **Resultado:**
+  - `V6__bloqueos.sql` (`usuario.intentos_fallidos`, `bloqueado_hasta`, `bloqueo_manual`) y `Usuario.estaBloqueado(ahora)`.
+  - `UsuarioPrincipal` recibe `bloqueado` (`accountNonLocked`) y `UsuarioDetailsService` lo calcula: el login de un bloqueado falla con `LockedException` sin comparar la contraseña, con el mismo 401. `RefreshTokenService.rotar` da 401 a un bloqueado.
+  - `service/BloqueoService`: `registrarFallo` (solo contraseña incorrecta de un usuario existente; al 5.º fallo bloquea 15 min y el contador vuelve a 0), `registrarExito`, `bloquear` (revoca los refresh tokens; 400 sobre sí mismo) y `desbloquear` (levanta el manual y el automático). `LoginService` los llama. `POST /api/usuarios/{id}/bloquear` y `/desbloquear` en `UsuarioController` (solo ADMIN, 204, 403, 404).
+  - Elegido por el usuario al empezar: desbloquear levanta ambos bloqueos y reinicia el contador; el ADMIN no puede bloquearse a sí mismo; el access token vigente sigue hasta vencer; tres columnas en V6.
+  - Fuera de la lista, aprobado en el plan: la descripción del 401 de login y refresh en `AuthController`. README (bloqueos) y `PROJECT_MAP.md` actualizados.
+- **Verificaciones:** `./mvnw test` con 359 en verde (335 + 12 de `BloqueoServiceTest` + 12 de `BloqueoControllerTest`; `OpenApiTest` con 34 operaciones). Flyway aplicó V6 y `ddl-auto=validate` aceptó el mapeo. El vencimiento se probó poniendo `bloqueadoHasta` en el pasado. No se probó a mano con la app levantada.
+- **Decisiones:** 65 (rutas y reglas del bloqueo), aprobada por el usuario.
+- **Pendientes:** ninguno de T20. Visto de paso: `registrarFallo` lee y escribe el contador sin bloqueo de fila (logins fallidos concurrentes pueden perder algún incremento); el login busca el email tal cual llega (sin minúsculas), así que otras mayúsculas fallan como email inexistente y no cuentan; un login correcto hace dos consultas extra por id (flag de contraseña y reinicio del contador). Siguiente: T21.
+
 ## 2026-11-27 — T19. Contraseñas
 
 - **Objetivo:** cambio de contraseña propio, hacer cumplir `debeCambiarPassword` (decisión 15) y reset de contraseña del ADMIN (decisión 56, sección 5).

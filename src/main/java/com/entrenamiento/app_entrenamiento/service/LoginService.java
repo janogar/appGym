@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.Optional;
 
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -38,25 +39,36 @@ public class LoginService {
     private final JwtEncoder jwtEncoder;
     private final RefreshTokenService refreshTokenService;
     private final UsuarioRepository usuarioRepository;
+    private final BloqueoService bloqueoService;
 
     public LoginService(
             AuthenticationManager authenticationManager,
             JwtEncoder jwtEncoder,
             RefreshTokenService refreshTokenService,
-            UsuarioRepository usuarioRepository) {
+            UsuarioRepository usuarioRepository,
+            BloqueoService bloqueoService) {
         this.authenticationManager = authenticationManager;
         this.jwtEncoder = jwtEncoder;
         this.refreshTokenService = refreshTokenService;
         this.usuarioRepository = usuarioRepository;
+        this.bloqueoService = bloqueoService;
     }
 
-    // Credenciales incorrectas, usuario inexistente o inactivo lanzan
-    // AuthenticationException, sin distinguir el motivo.
+    // Credenciales incorrectas, usuario inexistente, inactivo o bloqueado lanzan
+    // AuthenticationException, sin distinguir el motivo. Una contraseña
+    // incorrecta suma un intento fallido; un login correcto los reinicia (decisión 9).
     public LoginResponse login(LoginRequest request) throws AuthenticationException {
-        UsuarioPrincipal principal = (UsuarioPrincipal) authenticationManager.authenticate(
-                UsernamePasswordAuthenticationToken.unauthenticated(request.email(), request.password()))
-                .getPrincipal();
+        UsuarioPrincipal principal;
+        try {
+            principal = (UsuarioPrincipal) authenticationManager.authenticate(
+                    UsernamePasswordAuthenticationToken.unauthenticated(request.email(), request.password()))
+                    .getPrincipal();
+        } catch (BadCredentialsException e) {
+            bloqueoService.registrarFallo(request.email());
+            throw e;
+        }
         UsuarioAutenticado usuario = principal.usuarioAutenticado();
+        bloqueoService.registrarExito(usuario.id());
         boolean debeCambiarPassword = usuarioRepository.findById(usuario.id())
                 .map(Usuario::isDebeCambiarPassword)
                 .orElse(false);

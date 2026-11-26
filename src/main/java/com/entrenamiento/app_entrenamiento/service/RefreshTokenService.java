@@ -55,7 +55,7 @@ public class RefreshTokenService {
     }
 
     // Revoca el token y emite uno nuevo. Vacío si no existe, venció, el usuario
-    // está inactivo o ya estaba revocado; en este último caso se revocan antes
+    // está inactivo o bloqueado, o ya estaba revocado; en este último caso se revocan antes
     // todos los del usuario (reutilización). Devuelve Optional en vez de lanzar
     // una excepción para que esa revocación no se deshaga con un rollback.
     public Optional<Rotacion> rotar(String valor) {
@@ -77,7 +77,7 @@ public class RefreshTokenService {
             refreshTokens.revocarTodosDelUsuario(usuarioId, ahora);
             return Optional.empty();
         }
-        if (!token.getVenceEn().isAfter(ahora) || !usuario.isActivo()) {
+        if (!token.getVenceEn().isAfter(ahora) || !usuario.isActivo() || usuario.estaBloqueado(ahora)) {
             return Optional.empty();
         }
         // Otro pedido lo rotó entre la lectura y este update: también es reutilización.

@@ -150,6 +150,24 @@ curl -s -X POST http://localhost:8080/api/usuarios/7/reset-password -H 'Authoriz
 
 Responde 204. El usuario queda marcado para cambiar la contraseña y se revocan todos sus refresh tokens; un access token que ya tuviera sigue valiendo hasta que vence (15 minutos como máximo). El ADMIN nunca ve la contraseña guardada. Un usuario inexistente da 404, una contraseña corta 400 y cualquier otro rol recibe 403.
 
+### Bloqueos
+
+Bloquear no es lo mismo que desactivar. Hay dos tipos de bloqueo:
+
+- **Automático:** 5 contraseñas incorrectas seguidas bloquean al usuario 15 minutos, y el bloqueo se levanta solo al vencer. Un login correcto reinicia el conteo. Los intentos con un email que no existe y los que se hacen mientras el usuario ya está bloqueado no cuentan.
+- **Manual:** lo pone el ADMIN y solo él lo levanta.
+
+```bash
+curl -s -X POST http://localhost:8080/api/usuarios/7/bloquear -H 'Authorization: Bearer <accessToken del ADMIN>'
+curl -s -X POST http://localhost:8080/api/usuarios/7/desbloquear -H 'Authorization: Bearer <accessToken del ADMIN>'
+```
+
+- Los dos responden 204, también si el usuario ya estaba en ese estado.
+- Desbloquear levanta el bloqueo manual y también un bloqueo automático vigente.
+- Bloquear revoca todos los refresh tokens del usuario. Un access token que ya tuviera sigue valiendo hasta que vence (15 minutos como máximo).
+- Un usuario bloqueado recibe en el login el mismo 401 que cualquier fallo, y no puede renovar el token.
+- Un usuario inexistente da 404, el ADMIN que intenta bloquearse a sí mismo recibe 400 y cualquier otro rol recibe 403.
+
 El ADMIN también lee los datos de cualquier jugador (`GET /api/jugadores/{id}` y el plan, RM, resultados y progreso que cuelgan de esa ruta), pero no los edita: editar el plan o cargar resultados o RM le da 403.
 
 ## Tests

@@ -18,6 +18,7 @@ import com.entrenamiento.app_entrenamiento.dto.RegistroRequest;
 import com.entrenamiento.app_entrenamiento.dto.ResetPasswordRequest;
 import com.entrenamiento.app_entrenamiento.dto.UsuarioResponse;
 import com.entrenamiento.app_entrenamiento.security.UsuarioPrincipal;
+import com.entrenamiento.app_entrenamiento.service.BloqueoService;
 import com.entrenamiento.app_entrenamiento.service.PasswordService;
 import com.entrenamiento.app_entrenamiento.service.UsuarioService;
 
@@ -33,10 +34,15 @@ public class UsuarioController {
 
     private final UsuarioService usuarioService;
     private final PasswordService passwordService;
+    private final BloqueoService bloqueoService;
 
-    public UsuarioController(UsuarioService usuarioService, PasswordService passwordService) {
+    public UsuarioController(
+            UsuarioService usuarioService,
+            PasswordService passwordService,
+            BloqueoService bloqueoService) {
         this.usuarioService = usuarioService;
         this.passwordService = passwordService;
+        this.bloqueoService = bloqueoService;
     }
 
     // Público (ver SecurityConfig).
@@ -114,6 +120,40 @@ public class UsuarioController {
             @PathVariable int id,
             @RequestBody ResetPasswordRequest request) {
         passwordService.resetear(principal.usuarioAutenticado(), id, request);
+    }
+
+    @PostMapping("/usuarios/{id}/bloquear")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Bloquear un usuario (solo ADMIN)",
+            description = "Bloqueo manual: el usuario no puede hacer login ni renovar el token hasta que el "
+                    + "ADMIN lo desbloquee. Se revocan todos sus refresh tokens; un access token que ya tenga "
+                    + "sigue valiendo hasta que vence (15 minutos como máximo). Bloquear no es desactivar. "
+                    + "Si ya estaba bloqueado, responde igual.")
+    @ApiResponse(responseCode = "204", description = "Usuario bloqueado")
+    @ApiResponse(responseCode = "400", description = "El ADMIN intenta bloquearse a sí mismo")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = "El usuario no es ADMIN")
+    @ApiResponse(responseCode = "404", description = "Usuario inexistente")
+    public void bloquear(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id) {
+        bloqueoService.bloquear(principal.usuarioAutenticado(), id);
+    }
+
+    @PostMapping("/usuarios/{id}/desbloquear")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Desbloquear un usuario (solo ADMIN)",
+            description = "Levanta el bloqueo manual y también el automático (5 logins fallidos seguidos) "
+                    + "si sigue vigente, y reinicia el contador de intentos fallidos. "
+                    + "Si no estaba bloqueado, responde igual.")
+    @ApiResponse(responseCode = "204", description = "Usuario desbloqueado")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = "El usuario no es ADMIN")
+    @ApiResponse(responseCode = "404", description = "Usuario inexistente")
+    public void desbloquear(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id) {
+        bloqueoService.desbloquear(principal.usuarioAutenticado(), id);
     }
 
     @GetMapping("/jugadores/{id}")
