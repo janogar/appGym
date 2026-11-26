@@ -37,12 +37,12 @@ Base: `com.entrenamiento.app_entrenamiento`.
 | `controller` | Controllers web Thymeleaf: `EntrenamientoController`, `JugadorController`, `RegistroController` | Solo referencia hasta T13 |
 | `model` | Entidades JPA (ver abajo) | Existe |
 | `repository` | Repositorios Spring Data | Existe |
-| `service` | `EntrenamientoService`, `ResultadoSerieService`, `SemanaEntrenamientoService`, `UsuarioDetailsService` (devuelve `UsuarioPrincipal`), `UsuarioService` (registro, jugadores), `EjercicioService` (catálogo), `AccesoJugadorService` (propiedad, decisión 41) | Existe; crece en el paso 3 |
+| `service` | `EntrenamientoService`, `ResultadoSerieService`, `SemanaEntrenamientoService`, `UsuarioDetailsService` (devuelve `UsuarioPrincipal`), `UsuarioService` (registro, jugadores), `EjercicioService` (catálogo), `AccesoJugadorService` (propiedad, decisión 41), `PlanService` (lectura del plan) | Existe; crece en el paso 3 |
 | `util` | `CalculadoraEntrenamiento` (kilos, redondeo) | Existe |
 | `init` | `DatosIniciales` (ejercicios del CSV), `DatosUsuariosIniciales` (usuarios con contraseña fija, a reemplazar en el paso 4) | Existe |
-| `api` | `@RestController` nuevos (`YoController`, `UsuarioController`, `EjercicioController`) y `ApiExceptionHandler` (solo para este paquete) | Existe (T2) |
-| `dto` | Records de request y response (`UsuarioResponse`, `RegistroRequest`, `CrearJugadorRequest`, `EjercicioResponse`, `CrearEjercicioRequest`) | Existe (T2, T4, T5) |
-| `service.mapper` | Mappers manuales entidad → DTO (decisión 39): `UsuarioMapper`, `EjercicioMapper` | Existe (T2, T5) |
+| `api` | `@RestController` nuevos (`YoController`, `UsuarioController`, `EjercicioController`, `DiaController`) y `ApiExceptionHandler` (solo para este paquete) | Existe (T2) |
+| `dto` | Records de request y response (`UsuarioResponse`, `RegistroRequest`, `CrearJugadorRequest`, `EjercicioResponse`, `CrearEjercicioRequest`, `DiaResumenResponse`, `DiaDetalleResponse`, `EjercicioDelDiaResponse`, `BloqueResponse`, `SerieResponse`) | Existe (T2, T4, T5, T6) |
+| `service.mapper` | Mappers manuales entidad → DTO (decisión 39): `UsuarioMapper`, `EjercicioMapper`, `DiaMapper` (kilos con RM vigente) | Existe (T2, T5, T6) |
 | `service.excepcion` | Excepciones de dominio (decisión 40): `DatosInvalidos`, `AccesoDenegado`, `RecursoNoEncontrado`, `Conflicto` | Existe (T2) |
 | `security` | `UsuarioAutenticado`, `UsuarioPrincipal` (principal con id), `RespuestaProblemaJson` (401/403 de `/api/**` en `ProblemDetail`) | Existe (T2) |
 
@@ -75,8 +75,8 @@ Roles de acceso según la decisión 41: "Lectura" = el jugador o su entrenador; 
 | `GET /api/jugadores/{id}` | Lectura | `GET /jugadores/{id}` | T4 ✅ |
 | `GET /api/ejercicios`, `GET /api/ejercicios/{id}` | Autenticado | `GET /ejercicios` | T5 ✅ |
 | `POST /api/ejercicios` | ENTRENADOR | `POST /ejercicios/nuevo` | T5 ✅ |
-| `GET /api/jugadores/{id}/dias` | Lectura | `GET /` | T6 |
-| `GET /api/jugadores/{id}/dias/{dia}` | Lectura | `GET /dia/{n}` (y los cálculos de `dia.html`) | T6 |
+| `GET /api/jugadores/{id}/dias` | Lectura | `GET /` | T6 ✅ |
+| `GET /api/jugadores/{id}/dias/{dia}` | Lectura | `GET /dia/{n}` (y los cálculos de `dia.html`) | T6 ✅ |
 | `PATCH /api/jugadores/{id}/dias/{dia}` | Escritura del plan | `POST /dia/{dia}/editar` | T7 |
 | `POST /api/jugadores/{id}/dias/{dia}/ejercicios` | Escritura del plan | `POST /dia/{dia}/ejercicios/agregar` | T7 |
 | `DELETE /api/jugadores/{id}/dias/{dia}/ejercicios/{ejercicioDelDiaId}` | Escritura del plan | `POST …/eliminar` | T7 |
@@ -107,6 +107,8 @@ Rutas públicas además de `/api/registro`: `/v3/api-docs/**` y `/swagger-ui/**`
 | `api/EjercicioControllerTest` | Catálogo: listado y detalle sin `foto` ni `video`, 401, 404; alta con 201, 400, 409 sin distinguir mayúsculas y 403 de un jugador |
 | `service/EjercicioServiceTest` | Unitarios Mockito de listar, obtener (404) y cada rama de `crear` (trim, 400, 409, 403) |
 | `api/YoControllerTest` | `GET /api/yo`: 401 sin credenciales, con contraseña incorrecta o usuario inactivo; 200 autenticado |
+| `api/DiaControllerTest` | Lectura del plan: jugador propio y su entrenador 200 con kilos y `completada`, 403 de entrenador ajeno y de otro jugador, 404 de día inexistente, lista ordenada y creación idempotente de los 5 días |
+| `service/mapper/DiaMapperTest` | Unitarios de kilos (RM faltante, tipo distinto de `P`, serie por tiempo, bloque sin %, redondeo), desempate del RM vigente y conteo de series |
 | `service/AccesoJugadorServiceTest` | Unitarios Mockito de la matriz de propiedad: lectura, escritura del plan, escritura propia, 403 y 404 |
 | `util/CalculadoraEntrenamientoTest` | Unitarios de kilos y redondeo |
 | `controller/HistorialEjercicioSeguridadTest` | Seguridad web; se borra en T13 (cubierto en T11) |

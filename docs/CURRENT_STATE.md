@@ -2,15 +2,15 @@
 
 En qué punto está el proyecto. Se actualiza al cerrar cada tarea, en el mismo commit.
 
-**Última actualización:** 2026-11-26, después de T5.
+**Última actualización:** 2026-11-26, después de T6.
 
 ## Resumen
 
 - **Paso actual:** 3, API REST sobre el modelo actual.
-- **Tarea actual:** T6 (ver `NEXT_ACTION.md`).
+- **Tarea actual:** T7 (ver `NEXT_ACTION.md`).
 - **Rama de trabajo:** `desarrollo`. No se mergea a `main` hasta cerrar el paso 4 (decisión 42).
-- **Tests:** 116 en verde con `./mvnw test` (Testcontainers, necesita Docker).
-- **La app hoy:** funciona como web Thymeleaf sobre PostgreSQL. La API tiene `GET /api/yo`, el registro y los jugadores (T4) y el catálogo de ejercicios (T5) con HTTP Basic; el resto sigue en los controllers web.
+- **Tests:** 131 en verde con `./mvnw test` (Testcontainers, necesita Docker).
+- **La app hoy:** funciona como web Thymeleaf sobre PostgreSQL. La API tiene `GET /api/yo`, el registro y los jugadores (T4) el catálogo de ejercicios (T5) y la lectura del plan (T6) con HTTP Basic; el resto sigue en los controllers web.
 
 ## Hoja de ruta
 
@@ -64,11 +64,12 @@ Riesgo: B = bajo, M = medio, A = alto. Endpoints de cada tarea en `PROJECT_MAP.m
 
 ### Plan
 
-- [ ] **T6. Lectura del plan** (A)
+- [x] **T6. Lectura del plan** (A)
   - `DiaDetalleResponse`: ejercicios, bloques y series con `kilos` (RM vigente y redondeo) y `completada`, más `seriesCompletadas` y `seriesTotales`.
   - `DiaMapper` y un cálculo de kilos con `CalculadoraEntrenamiento`.
   - Riesgo alto porque concentra los cálculos que hoy hace `dia.html`.
   - Tests: unitarios de kilos (RM faltante da `null`, desempate de RM por id, tipo distinto de `P` sin kilos, redondeo de .25 hacia arriba) y de API (jugador propio, entrenador propio, ajeno 403, día inexistente 404).
+  - Hecho: `PlanService`, `DiaMapper` y `api/DiaController`. El RM vigente se busca por id de ejercicio. `completada` mira la semana activa del jugador de la URL, sin crearla. Los días se crean solo si el jugador no tiene ninguno. 8 unitarios y 7 tests de API.
 
 - [ ] **T7. Edición del plan** (M)
   - Renombrar día, agregar, eliminar y mover ejercicio, nueva semana. Los services lanzan 404 o 400 en vez de ignorar.
@@ -111,6 +112,7 @@ Riesgo: B = bajo, M = medio, A = alto. Endpoints de cada tarea en `PROJECT_MAP.m
 
 - **Kilos con el RM vigente.** `dia.html` usaba `Jugador.obtenerRM` (último registro de una lista sin orden, buscado por nombre). La API usa el RM de fecha más reciente con desempate por id (decisión 28) y el redondeo de la decisión 30. Si falta el RM de una serie en %, `kilos` viene `null` y el cliente muestra el aviso.
 - **Serie completada por jugador.** `completada` se calcula para el jugador de la URL, también cuando consulta el entrenador.
+- **Sin kilos en series por tiempo ni en bloques sin porcentaje.** `kilos` viene `null` en esos casos (`dia.html` mostraba 0 kg). El RM se busca por id de ejercicio, no por nombre (T6).
 - **Configuración en JSON estructurado.** `{observacion, bloques: [{modo, porcentaje, series: [...]}]}` con `modo` en `REPETICIONES`, `COMBINADAS` o `SEGUNDOS`. Desaparece el parseo de `b1s1parte1`. Un valor inválido da 400 en vez de convertirse en 0. Se mantienen las reglas: máximo 5 bloques y 5 series, el % solo aplica a ejercicios de tipo `P`, un bloque sin datos se omite, y una serie combinada necesita las dos partes mayores a 0.
 - **El peso > 0 vale para todo RM cargado.** Antes solo se exigía desde el perfil.
 - **El GET de días no escribe.** Los 5 días se crean al dar de alta al jugador (como hoy) y al registrarse como JUGADOR (hoy no se crean). La lectura mantiene una creación idempotente solo para usuarios previos.
@@ -132,6 +134,7 @@ Riesgo: B = bajo, M = medio, A = alto. Endpoints de cada tarea en `PROJECT_MAP.m
 
 ### Sin paso asignado
 
+- **La decisión 29 (RM según la fecha del día) todavía no se aplica.** Los días del modelo actual no tienen fecha; la API usa el RM vigente de hoy. Se resuelve con el modelo nuevo (paso 5).
 - **`DatosIniciales` carga los 530 ejercicios sin una transacción única.** Un `save` por fila: lento y, si falla a mitad de camino, deja la carga incompleta.
 - **El resumen del día mezcla dos criterios.** Las series completadas se cuentan por semana activa, pero el volumen y el peso máximo salen de los resultados con fecha de hoy. La API del paso 3 conserva este comportamiento.
 - **El README describe la app web.** Se actualiza en T13, cuando la API reemplaza a Thymeleaf.

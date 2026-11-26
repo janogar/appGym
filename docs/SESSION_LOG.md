@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-26 — T6. Lectura del plan
+
+- **Objetivo:** leer los días del plan por la API, con los kilos del RM vigente y las series completadas, sin escribir en el GET.
+- **Resultado:** `service/PlanService` (`listarDias`, `obtenerDia`), `service/mapper/DiaMapper` y `api/DiaController` con `GET /api/jugadores/{id}/dias` y `GET /api/jugadores/{id}/dias/{dia}`. Agrega 5 responses en `dto/`. RM vigente por id de ejercicio: fecha más reciente y desempate por id (decisión 28), calculado en Java, con el redondeo de la decisión 30. `completada` se calcula para el jugador de la URL en su semana activa, que no se crea al leer. Los 5 días se crean de forma idempotente solo si el jugador no tiene ninguno. Aprobado en la sesión: `kilos` es `null` en una serie por tiempo y en un bloque sin porcentaje (`dia.html` mostraba 0 kg), y el response no trae un campo `rm`.
+- **Verificaciones:** `./mvnw test` con 131 en verde (116 anteriores + 8 en `DiaMapperTest` + 7 en `DiaControllerTest`), incluido `ArquitecturaTest`.
+- **Pendientes:** ninguno de T6. Visto de paso: la decisión 29 (RM según la fecha del día) no se puede aplicar hasta que los días tengan fecha; el constructor de `EntrenamientoService` crea 5 días sin jugador si la tabla está vacía; `serieCompletadaHoy` mira la semana activa, no el día de hoy; el registro como JUGADOR sigue sin crear días (lo cubre la creación idempotente del GET). Siguiente: T7.
+
 ## 2026-11-26 — T5. Catálogo de ejercicios
 
 - **Objetivo:** listar, obtener y crear ejercicios por la API, con la validación en el service.
