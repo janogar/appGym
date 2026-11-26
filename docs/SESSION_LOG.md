@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-26 — T12. Revisión de cobertura
+
+- **Objetivo:** confirmar que cada ruta web tiene su endpoint en `/api/**` y que Swagger documenta cada endpoint con descripción, códigos reales y los ejemplos necesarios.
+- **Resultado:** todas las rutas web que hacen algo ya tenían endpoint; las 7 que no lo necesitan (login, pantallas de formulario y la selección de jugador en sesión) quedan en `PROJECT_MAP.md` como "sin equivalente" con su motivo. Anotaciones de springdoc en los 8 controllers de `api/` (sin cambios de lógica), `OpenApiConfig.erroresComoProblemDetail` para los 4xx, ejemplos en configuración, resultado y mover, y el registro sin requisito de seguridad en el documento. No hizo falta tocar `application.properties`: springdoc no copiaba los códigos del `ApiExceptionHandler` a todos los endpoints.
+- **Verificaciones:** `./mvnw test` con 257 en verde (255 anteriores + 2 en `OpenApiTest`: cada operación de `/api/**` con resumen, código de éxito, 401 salvo el registro, errores como `ProblemDetail` y GET sin 400 ni 409; el DELETE con 204). Revisión manual del `/v3/api-docs` generado: 23 operaciones.
+- **Pendientes:** ninguno de T12. Visto de paso: las respuestas de éxito salen con tipo de contenido `*/*` (lo que pone springdoc por defecto); los 400 genéricos (JSON mal formado, id no numérico) no se documentan endpoint por endpoint; `support/ApiTestInfraestructuraTest` usa `GET /jugadores` (web) y hay que ajustarlo en T13. Siguiente: T13.
+
 ## 2026-11-26 — T11. Progreso
 
 - **Objetivo:** leer el progreso del jugador por la API (resumen del día, historial, estadísticas e historial por ejercicio) con acceso de "Lectura", y pasar a tests de API los escenarios de `HistorialEjercicioSeguridadTest`.

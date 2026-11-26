@@ -12,9 +12,14 @@ import com.entrenamiento.app_entrenamiento.dto.SemanaResponse;
 import com.entrenamiento.app_entrenamiento.security.UsuarioPrincipal;
 import com.entrenamiento.app_entrenamiento.service.EdicionPlanService;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 // Semanas del jugador. Abrir una nueva es escritura del plan: su entrenador (decisión 41).
 @RestController
 @RequestMapping("/api/jugadores/{jugadorId}/semanas")
+@Tag(name = "Semanas", description = "Semanas de entrenamiento del jugador")
 public class SemanaController {
 
     private final EdicionPlanService edicionPlanService;
@@ -25,6 +30,11 @@ public class SemanaController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Abrir una semana nueva", description = "Solo su entrenador. Cierra la semana activa y abre la siguiente.")
+    @ApiResponse(responseCode = "201", description = "Semana creada")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = "No es el entrenador del jugador")
+    @ApiResponse(responseCode = "404", description = "Jugador inexistente")
     public SemanaResponse nuevaSemana(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int jugadorId) {

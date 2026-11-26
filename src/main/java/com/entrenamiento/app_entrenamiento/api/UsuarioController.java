@@ -18,8 +18,14 @@ import com.entrenamiento.app_entrenamiento.dto.UsuarioResponse;
 import com.entrenamiento.app_entrenamiento.security.UsuarioPrincipal;
 import com.entrenamiento.app_entrenamiento.service.UsuarioService;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 @RestController
 @RequestMapping("/api")
+@Tag(name = "Usuarios")
 public class UsuarioController {
 
     private final UsuarioService usuarioService;
@@ -31,18 +37,35 @@ public class UsuarioController {
     // Público (ver SecurityConfig).
     @PostMapping("/registro")
     @ResponseStatus(HttpStatus.CREATED)
+    @SecurityRequirements
+    @Operation(summary = "Registrarse (público)",
+            description = "Rol JUGADOR o ENTRENADOR. La contraseña necesita al menos 8 caracteres.")
+    @ApiResponse(responseCode = "201", description = "Usuario creado")
+    @ApiResponse(responseCode = "400", description = "Faltan campos, email inválido, contraseña corta o rol desconocido")
+    @ApiResponse(responseCode = "409", description = "Ya existe un usuario con ese email")
     public UsuarioResponse registrar(@RequestBody RegistroRequest request) {
         return usuarioService.registrar(request);
     }
 
     // Jugadores del entrenador autenticado, por nombre.
     @GetMapping("/jugadores")
+    @Operation(summary = "Jugadores del entrenador autenticado, ordenados por nombre")
+    @ApiResponse(responseCode = "200", description = "Lista de jugadores")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = "El usuario no es ENTRENADOR")
     public List<UsuarioResponse> listarJugadores(@AuthenticationPrincipal UsuarioPrincipal principal) {
         return usuarioService.listarJugadores(principal.usuarioAutenticado());
     }
 
     @PostMapping("/jugadores")
     @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Dar de alta un jugador del entrenador autenticado",
+            description = "Crea también sus 5 días de entrenamiento.")
+    @ApiResponse(responseCode = "201", description = "Jugador creado")
+    @ApiResponse(responseCode = "400", description = "Falta nombre, email inválido o contraseña corta")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = "El usuario no es ENTRENADOR")
+    @ApiResponse(responseCode = "409", description = "Ya existe un usuario con ese email")
     public UsuarioResponse crearJugador(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @RequestBody CrearJugadorRequest request) {
@@ -50,6 +73,11 @@ public class UsuarioController {
     }
 
     @GetMapping("/jugadores/{id}")
+    @Operation(summary = "Datos de un jugador", description = "Lo ven el propio jugador y su entrenador.")
+    @ApiResponse(responseCode = "200", description = "El jugador")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = "No es el propio jugador ni su entrenador")
+    @ApiResponse(responseCode = "404", description = "Jugador inexistente")
     public UsuarioResponse jugador(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int id) {

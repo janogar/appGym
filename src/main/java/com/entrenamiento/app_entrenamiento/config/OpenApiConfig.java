@@ -1,11 +1,17 @@
 package com.entrenamiento.app_entrenamiento.config;
 
+import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.ProblemDetail;
 
+import io.swagger.v3.core.converter.ModelConverters;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.media.Content;
+import io.swagger.v3.oas.models.media.MediaType;
+import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 
@@ -14,6 +20,8 @@ import io.swagger.v3.oas.models.security.SecurityScheme;
 public class OpenApiConfig {
 
     public static final String ESQUEMA_BASIC = "basic";
+
+    private static final String PROBLEM_JSON = "application/problem+json";
 
     @Bean
     public OpenAPI openApi() {
@@ -27,5 +35,23 @@ public class OpenApiConfig {
                                 .type(SecurityScheme.Type.HTTP)
                                 .scheme("basic")))
                 .addSecurityItem(new SecurityRequirement().addList(ESQUEMA_BASIC));
+    }
+
+    // Los errores de /api/** son ProblemDetail (decisión 40). Los controllers
+    // declaran solo el código y la descripción; acá se les pone el esquema.
+    @Bean
+    public OpenApiCustomizer erroresComoProblemDetail() {
+        return openApi -> {
+            ModelConverters.getInstance().read(ProblemDetail.class)
+                    .forEach(openApi.getComponents()::addSchemas);
+            Content problema = new Content().addMediaType(PROBLEM_JSON, new MediaType()
+                    .schema(new Schema<>().$ref("#/components/schemas/ProblemDetail")));
+            openApi.getPaths().values().forEach(ruta -> ruta.readOperations().forEach(operacion ->
+                    operacion.getResponses().forEach((codigo, respuesta) -> {
+                        if (codigo.startsWith("4")) {
+                            respuesta.setContent(problema);
+                        }
+                    })));
+        };
     }
 }

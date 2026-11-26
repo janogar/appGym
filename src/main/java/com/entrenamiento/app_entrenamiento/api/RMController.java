@@ -18,12 +18,16 @@ import com.entrenamiento.app_entrenamiento.dto.RegistroRMResponse;
 import com.entrenamiento.app_entrenamiento.security.UsuarioPrincipal;
 import com.entrenamiento.app_entrenamiento.service.RegistroRMService;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
 // RM del jugador (decisión 41). Lectura: el propio jugador o su entrenador.
 // Carga: solo el propio jugador.
 @RestController
 @RequestMapping("/api/jugadores/{jugadorId}/rm")
+@Tag(name = "RM", description = "Repetición máxima del jugador por ejercicio")
 public class RMController {
 
     private final RegistroRMService registroRMService;
@@ -33,6 +37,12 @@ public class RMController {
     }
 
     @GetMapping
+    @Operation(summary = "RM vigente e historial por ejercicio",
+            description = "Lo ven el propio jugador y su entrenador.")
+    @ApiResponse(responseCode = "200", description = "RM por ejercicio")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = "No es el propio jugador ni su entrenador")
+    @ApiResponse(responseCode = "404", description = "Jugador inexistente")
     public List<RMEjercicioResponse> listar(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int jugadorId) {
@@ -41,6 +51,12 @@ public class RMController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Cargar un RM", description = "Solo el propio jugador. Sin fecha, se toma la de hoy.")
+    @ApiResponse(responseCode = "201", description = "RM guardado")
+    @ApiResponse(responseCode = "400", description = "Peso faltante o menor o igual a 0, o fecha futura")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = "No es el propio jugador")
+    @ApiResponse(responseCode = "404", description = "Jugador o ejercicio inexistente")
     public RegistroRMResponse cargar(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int jugadorId,

@@ -93,6 +93,22 @@ Roles de acceso según la decisión 41: "Lectura" = el jugador o su entrenador; 
 
 Rutas públicas además de `/api/registro`: `/v3/api-docs/**` y `/swagger-ui/**`. En producción Swagger se apaga por propiedad (`springdoc.api-docs.enabled=false`, `springdoc.swagger-ui.enabled=false`).
 
+En Swagger cada endpoint tiene resumen, sus códigos de respuesta y los errores como `ProblemDetail` (`OpenApiConfig.erroresComoProblemDetail`). Los requests de configuración, resultado y mover llevan un ejemplo (T12).
+
+### Rutas web sin equivalente en la API
+
+El resto de las rutas de `controller/` tiene su endpoint en la tabla de arriba (revisado en T12).
+
+| Ruta web | Motivo |
+|---|---|
+| `GET /login` | La API usa HTTP Basic (decisión 38): no hay pantalla de login. |
+| `GET /registro` | Solo muestra el formulario; el alta es `POST /api/registro`. |
+| `GET /jugadores/nuevo` | Solo muestra el formulario; el alta es `POST /api/jugadores`. |
+| `GET /ejercicios/nuevo` | Solo muestra el formulario; el alta es `POST /api/ejercicios`. |
+| `GET /dia/{dia}/editar` | Solo muestra el formulario; el cambio es `PATCH /api/jugadores/{id}/dias/{dia}`. |
+| `GET /dia/{dia}/ejercicios` | Pantalla para elegir qué agregar; los datos salen de `GET /api/ejercicios`. |
+| `GET /jugadores/{id}/entrenamientos` | Guardaba el "jugador seleccionado" en sesión, que desaparece (decisión 41). Los 5 días se crean en `GET /api/jugadores/{id}/dias`. |
+
 ## Tests
 
 | Ruta | Qué es |
@@ -100,7 +116,7 @@ Rutas públicas además de `/api/registro`: `/v3/api-docs/**` y `/swagger-ui/**`
 | `support/PostgresTestcontainersConfig` | PostgreSQL temporal para los tests de integración |
 | `support/ApiTest` | Base para tests de API: MockMvc, Testcontainers, `@Transactional`; helpers `como(usuario)` (web) y `conCredenciales(usuario)` (HTTP Basic real) |
 | `support/DatosDePrueba` | Crea entrenador, jugador, ejercicio y día con ejercicio |
-| `config/OpenApiTest` | `GET /v3/api-docs` público y con el esquema `basic` |
+| `config/OpenApiTest` | `GET /v3/api-docs` público y con el esquema `basic`; cada operación de `/api/**` con resumen, código de éxito, 401 (salvo el registro) y errores como `ProblemDetail`; los GET sin 400 ni 409 |
 | `ArquitecturaTest` | ArchUnit: `api` no depende de `repository` ni de clases `@Entity` |
 | `api/UsuarioControllerTest` | Registro (201, 400, 409, ENTRENADOR aceptado hasta el paso 4), listado por nombre, alta de jugador con sus 5 días y lectura con 403 y 404 |
 | `service/UsuarioServiceTest` | Unitarios Mockito de cada rama de validación de `registrar` y `crearJugador`, y del 403 de `listarJugadores` |

@@ -2,15 +2,15 @@
 
 En qué punto está el proyecto. Se actualiza al cerrar cada tarea, en el mismo commit.
 
-**Última actualización:** 2026-11-26, después de T11.
+**Última actualización:** 2026-11-26, después de T12.
 
 ## Resumen
 
 - **Paso actual:** 3, API REST sobre el modelo actual.
-- **Tarea actual:** T12 (ver `NEXT_ACTION.md`).
+- **Tarea actual:** T13 (ver `NEXT_ACTION.md`).
 - **Rama de trabajo:** `desarrollo`. No se mergea a `main` hasta cerrar el paso 4 (decisión 42).
-- **Tests:** 255 en verde con `./mvnw test` (Testcontainers, necesita Docker).
-- **La app hoy:** funciona como web Thymeleaf sobre PostgreSQL. La API tiene `GET /api/yo`, el registro y los jugadores (T4) el catálogo de ejercicios (T5), la lectura del plan (T6), su edición (T7), la configuración de ejercicios (T8) los resultados y RM (T9) y el progreso (T11) con HTTP Basic; el resto sigue en los controllers web.
+- **Tests:** 257 en verde con `./mvnw test` (Testcontainers, necesita Docker).
+- **La app hoy:** funciona como web Thymeleaf sobre PostgreSQL. La API tiene `GET /api/yo`, el registro y los jugadores (T4) el catálogo de ejercicios (T5), la lectura del plan (T6), su edición (T7), la configuración de ejercicios (T8) los resultados y RM (T9) y el progreso (T11) con HTTP Basic. T12 confirmó que la API cubre todas las rutas web; los controllers web siguen hasta T13.
 
 ## Hoja de ruta
 
@@ -103,9 +103,10 @@ Riesgo: B = bajo, M = medio, A = alto. Endpoints de cada tarea en `PROJECT_MAP.m
 
 ### Cierre
 
-- [ ] **T12. Revisión de cobertura** (B)
+- [x] **T12. Revisión de cobertura** (B)
   - Recorrer la tabla de endpoints de `PROJECT_MAP.md` contra los controllers web y confirmar que todo está cubierto.
   - Revisar Swagger: descripciones, ejemplos y códigos de respuesta.
+  - Hecho: todas las rutas web que hacen algo tienen endpoint; 7 rutas figuran como "sin equivalente" con su motivo en `PROJECT_MAP.md`. Los 8 controllers de `api/` tienen `@Tag`, `@Operation` y un `@ApiResponse` por código real; `OpenApiConfig.erroresComoProblemDetail` documenta los 4xx como `ProblemDetail`; ejemplos en configuración, resultado y mover; el registro figura como público. 2 tests nuevos en `OpenApiTest`. Ningún endpoint cambió.
 
 - [ ] **T13. Eliminar Thymeleaf** (M)
   - Borrar `controller/*`, `templates/`, `config/WebModelAdvice.java`, `model/Jugador.java`, `spring-boot-starter-thymeleaf`, `formLogin` y los métodos de service que solo usaban los controllers web.
