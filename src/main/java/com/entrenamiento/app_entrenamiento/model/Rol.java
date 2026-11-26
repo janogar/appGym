@@ -8,5 +8,6 @@ import com.entrenamiento.app_entrenamiento.util.*;
 
 public enum Rol {
     JUGADOR,
-    ENTRENADOR
+    ENTRENADOR,
+    ADMIN
 }

@@ -32,6 +32,8 @@ public class Usuario {
 
     private boolean activo;
 
+    private boolean debeCambiarPassword;
+
     @ManyToOne
     private Usuario entrenador;
 
@@ -78,6 +80,14 @@ public class Usuario {
 
     public boolean isActivo() {
         return activo;
+    }
+
+    public boolean isDebeCambiarPassword() {
+        return debeCambiarPassword;
+    }
+
+    public void setDebeCambiarPassword(boolean debeCambiarPassword) {
+        this.debeCambiarPassword = debeCambiarPassword;
     }
 
     public Usuario getEntrenador() {

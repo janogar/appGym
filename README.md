@@ -31,6 +31,8 @@ El esquema lo crea Flyway al arrancar la aplicación (`src/main/resources/db/mig
 | `DB_PASSWORD` | aplicación y compose | `entrenamiento` |
 | `DB_NAME` | compose | `entrenamiento` |
 | `DB_PORT` | compose (puerto del host) | `5433` |
+| `ADMIN_EMAIL` | aplicación (primer ADMIN) | sin valor |
+| `ADMIN_PASSWORD` | aplicación (primer ADMIN) | sin valor |
 
 Los valores por defecto sirven solo para desarrollo local. En cualquier otro entorno hay que definirlas.
 
@@ -52,8 +54,16 @@ La API queda en `http://localhost:8080/api/...`. La documentación interactiva (
 
 ## Usuarios iniciales
 
-- Entrenador: `entrenador@local` / `entrenador123`
-- Jugador: `jugador@local` / `jugador123`
+La base arranca sin usuarios y el código no trae credenciales. El primer ADMIN se crea al arrancar a partir de `ADMIN_EMAIL` y `ADMIN_PASSWORD`:
+
+```bash
+ADMIN_EMAIL=admin@ejemplo.com ADMIN_PASSWORD='una-clave-segura' ./mvnw spring-boot:run
+```
+
+- Se crea solo si no existe ningún ADMIN. Si ya hay uno, no se toca nada (ni su contraseña), aunque las variables cambien.
+- Queda activo y marcado para cambiar la contraseña (`debeCambiarPassword`).
+- Si falta alguna de las dos variables, no se crea ningún ADMIN: la app arranca igual y deja un aviso en el log.
+- El registro público (`POST /api/registro`) no acepta el rol `ADMIN`.
 
 ## Tests
 

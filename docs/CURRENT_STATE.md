@@ -2,15 +2,15 @@
 
 En qué punto está el proyecto. Se actualiza al cerrar cada tarea, en el mismo commit.
 
-**Última actualización:** 2026-11-26, después de planificar el paso 4.
+**Última actualización:** 2026-11-26, después de T14.
 
 ## Resumen
 
 - **Paso actual:** 4, seguridad. Paso 3 terminado con T13. Tareas del paso 4: T14–T22 (decisiones 56 a 58).
-- **Tarea actual:** T14, rol ADMIN y primer ADMIN (ver `NEXT_ACTION.md`).
+- **Tarea actual:** T15, login con JWT de acceso (ver `NEXT_ACTION.md`).
 - **Rama de trabajo:** `desarrollo`. No se mergea a `main` hasta cerrar el paso 4 (decisión 42).
-- **Tests:** 251 en verde con `./mvnw test` (Testcontainers, necesita Docker).
-- **La app hoy:** API REST sobre PostgreSQL, sin interfaz (decisión 48): HTTP Basic en una cadena `STATELESS`, solo `/api/**` y Swagger. Tiene `GET /api/yo`, el registro y los jugadores (T4), el catálogo de ejercicios (T5), la lectura del plan (T6), su edición (T7), la configuración de ejercicios (T8), los resultados y RM (T9) y el progreso (T11). Thymeleaf se eliminó en T13.
+- **Tests:** 254 en verde con `./mvnw test` (Testcontainers, necesita Docker).
+- **La app hoy:** API REST sobre PostgreSQL, sin interfaz (decisión 48): HTTP Basic en una cadena `STATELESS`, solo `/api/**` y Swagger. Tiene `GET /api/yo`, el registro y los jugadores (T4), el catálogo de ejercicios (T5), la lectura del plan (T6), su edición (T7), la configuración de ejercicios (T8), los resultados y RM (T9) y el progreso (T11). Thymeleaf se eliminó en T13. Desde T14, el rol ADMIN existe y el primer ADMIN se crea desde `ADMIN_EMAIL` y `ADMIN_PASSWORD`; no hay usuarios con contraseña fija.
 
 ## Hoja de ruta
 
@@ -135,11 +135,12 @@ Riesgo: B = bajo, M = medio, A = alto. Alcance según la decisión 56: del rol A
 
 ### Base
 
-- [ ] **T14. Rol ADMIN y primer ADMIN** (M)
+- [x] **T14. Rol ADMIN y primer ADMIN** (M)
   - V3: el `CHECK` de `usuario.rol` admite `ADMIN` y se agrega la columna `debe_cambiar_password`. `Rol.ADMIN`.
   - Al arrancar, si no hay ningún ADMIN, se crea desde `ADMIN_EMAIL` y `ADMIN_PASSWORD` con `debeCambiarPassword=true` (decisión 6).
   - `DatosUsuariosIniciales` deja de crear usuarios con contraseñas fijas; se ajustan `DatosInicialesTest` y el README.
   - Resuelve los bloqueantes de las contraseñas fijas y de la migración V3.
+  - Hecho: V3 (`CHECK` con `ADMIN` y `debe_cambiar_password`), `Rol.ADMIN` y `Usuario.debeCambiarPassword`. `DatosUsuariosIniciales` pasó a `init/PrimerAdmin`: sin las variables no crea ADMIN y deja un aviso en el log; si ya hay un ADMIN no toca nada; si el email ya existe, no lo crea. Fuera de la lista, con aprobación: `UsuarioRepository.existsByRol` y el registro rechaza el rol `ADMIN` con 400 (sin esto, cualquiera podía registrarse como ADMIN). `DatosInicialesTest` reescrito y `PrimerAdminTest` con 3 tests.
 
 - [ ] **T15. Login con JWT de acceso** (A)
   - `spring-boot-starter-oauth2-resource-server` (decisión 57). `POST /api/auth/login` con email y contraseña devuelve un access token de 15 minutos (sección 3), firmado con `JWT_SECRET`.
@@ -197,8 +198,6 @@ Decisión 56. Desactivar y reactivar jugadores (10, 14); baja de entrenador y re
 ### Bloqueantes para publicar (paso 4)
 
 - **El registro libre permite crear cuentas ENTRENADOR.** `POST /api/registro` toma el rol del request. Se resuelve con los códigos de invitación (decisión 16). Por esto rige la decisión 42. Lo resuelve T17.
-- **`DatosUsuariosIniciales` usa contraseñas fijas** (`entrenador123`, `jugador123`). Reemplazar por el alta del primer ADMIN desde variables de entorno (decisión 6). Lo resuelve T14.
-- **El rol ADMIN necesita la migración V3.** `usuario.rol` tiene un `CHECK` que solo admite `JUGADOR` y `ENTRENADOR`. Lo resuelve T14.
 - **El registro no cumple la decisión 7.** Hoy exige contraseña ≥ 8 y solo pide `nombre`; la decisión 7 pide ≥ 10 y nombre más apellido. T4 conserva el comportamiento actual; se ajusta en el paso 4. Lo resuelve T17.
 
 ### Sin paso asignado
@@ -206,6 +205,10 @@ Decisión 56. Desactivar y reactivar jugadores (10, 14); baja de entrenador y re
 - **La decisión 29 (RM según la fecha del día) todavía no se aplica.** Los días del modelo actual no tienen fecha; la API usa el RM vigente de hoy. Se resuelve con el modelo nuevo (paso 5).
 - **`DatosIniciales` carga los 530 ejercicios sin una transacción única.** Un `save` por fila: lento y, si falla a mitad de camino, deja la carga incompleta.
 - **El resumen del día mezcla dos criterios.** Las series completadas se cuentan por semana activa, pero el volumen y el peso máximo salen de los resultados con fecha de hoy. La API del paso 3 conserva este comportamiento.
+
+### Resueltos en el paso 4
+
+- **Contraseñas fijas de `DatosUsuariosIniciales`** y **falta de la migración V3 para el rol ADMIN**: resueltos en T14.
 
 ### Obsoletos (desaparecieron con Thymeleaf en T13)
 

@@ -2,6 +2,17 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-26 — T14. Rol ADMIN y primer ADMIN
+
+- **Objetivo:** sacar las contraseñas fijas y crear el primer ADMIN desde variables de entorno (decisión 6), con la migración V3 para el rol.
+- **Resultado:**
+  - `V3__rol_admin.sql`: el `CHECK` `ck_usuario_rol` admite `ADMIN` y se agrega `debe_cambiar_password` (`NOT NULL DEFAULT false`). `Rol.ADMIN` y `Usuario.debeCambiarPassword`.
+  - `DatosUsuariosIniciales` pasó a `init/PrimerAdmin` (`git mv`). Crea el ADMIN desde `ADMIN_EMAIL` y `ADMIN_PASSWORD` (propiedades `app.admin.*`), activo, con BCrypt y `debeCambiarPassword=true`. Si ya hay un ADMIN no toca nada; sin las variables no lo crea y deja un aviso en el log; si el email ya existe, tampoco lo crea. Se quitó la asociación de datos huérfanos (decisión 2).
+  - Fuera de la lista, aprobado en la sesión: `UsuarioRepository.existsByRol`, y `UsuarioService.parsearRol` rechaza `ADMIN` con 400 para que nadie se registre como ADMIN (lo cubre `registroConRolInvalidoDa400`).
+  - `DatosInicialesTest` reescrito (sin usuarios fijos ni ADMIN) y `PrimerAdminTest` nuevo (crea uno solo con la contraseña cifrada, no duplica, sin variables no crea nada). README ("Usuarios iniciales" y variables) y `PROJECT_MAP.md` actualizados.
+- **Verificaciones:** `./mvnw test` con 254 en verde (251 + 3 de `PrimerAdminTest`). `grep` de `entrenador123` y `jugador123` en `src/` sin resultados. Flyway aplicó V3 en Testcontainers y `ddl-auto=validate` aceptó el mapeo.
+- **Pendientes:** ninguno de T14. Visto de paso: `PASSWORD_MINIMA` del registro sigue en 8 (la decisión 7 pide 10, lo resuelve T17); `PrimerAdmin` no exige un largo mínimo para `ADMIN_PASSWORD`. Siguiente: T15.
+
 ## 2026-11-26 — Planificar el paso 4 (seguridad)
 
 - **Objetivo:** dividir el paso 4 en tareas con riesgo y dejar lista la primera.

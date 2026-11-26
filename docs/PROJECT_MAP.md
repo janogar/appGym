@@ -16,8 +16,8 @@ Dónde está cada cosa y cómo se conecta. Describe el código; las reglas que l
 |---|---|
 | `docs/` | `DECISIONS.md`, `PROJECT_MAP.md`, `CURRENT_STATE.md`, `NEXT_ACTION.md` |
 | `src/main/java/com/entrenamiento/app_entrenamiento/` | Código de la aplicación (paquetes abajo) |
-| `src/main/resources/application.properties` | Conexión a la base por variables `DB_URL`, `DB_USER`, `DB_PASSWORD` |
-| `src/main/resources/db/migration/` | Migraciones Flyway (`V1__esquema_inicial.sql`, `V2__fk_resultado_serie_ejercicio_entrenamiento.sql`) |
+| `src/main/resources/application.properties` | Conexión a la base por variables `DB_URL`, `DB_USER`, `DB_PASSWORD`; primer ADMIN por `ADMIN_EMAIL`, `ADMIN_PASSWORD` (`app.admin.*`) |
+| `src/main/resources/db/migration/` | Migraciones Flyway (`V1__esquema_inicial.sql`, `V2__fk_resultado_serie_ejercicio_entrenamiento.sql`, `V3__rol_admin.sql`) |
 | `src/main/resources/ejercicios.csv`, `entrenamientos.csv` | Datos que carga `DatosIniciales` |
 | `src/test/java/.../` | Tests (ver abajo) |
 | `docker-compose.yml` | PostgreSQL local |
@@ -37,7 +37,7 @@ Base: `com.entrenamiento.app_entrenamiento`.
 | `repository` | Repositorios Spring Data | Existe |
 | `service` | `EntrenamientoService`, `ResultadoSerieService`, `SemanaEntrenamientoService`, `UsuarioDetailsService` (devuelve `UsuarioPrincipal`), `UsuarioService` (registro, jugadores), `EjercicioService` (catálogo), `AccesoJugadorService` (propiedad, decisión 41), `PlanService` (lectura del plan), `EdicionPlanService` (edición del plan, configuración de ejercicios y semanas), `ResultadoService` (registro de resultados), `RegistroRMService` (lectura y carga de RM), `ProgresoService` (resumen del día, historial y estadísticas) | Existe; crece en el paso 3 |
 | `util` | `CalculadoraEntrenamiento` (kilos, redondeo) | Existe |
-| `init` | `DatosIniciales` (ejercicios del CSV), `DatosUsuariosIniciales` (usuarios con contraseña fija, a reemplazar en el paso 4) | Existe |
+| `init` | `DatosIniciales` (ejercicios del CSV), `PrimerAdmin` (primer ADMIN desde `ADMIN_EMAIL` y `ADMIN_PASSWORD`, con `debeCambiarPassword`; sin ellas no lo crea; decisión 6) | Existe (T14) |
 | `api` | `@RestController` nuevos (`YoController`, `UsuarioController`, `EjercicioController`, `DiaController`, `SemanaController`, `ResultadoController`, `RMController`, `ProgresoController`) y `ApiExceptionHandler` (solo para este paquete) | Existe (T2) |
 | `dto` | Records de request y response (`UsuarioResponse`, `RegistroRequest`, `CrearJugadorRequest`, `EjercicioResponse`, `CrearEjercicioRequest`, `DiaResumenResponse`, `DiaDetalleResponse`, `EjercicioDelDiaResponse`, `BloqueResponse`, `SerieResponse`, `RenombrarDiaRequest`, `AgregarEjercicioRequest`, `MoverEjercicioRequest`, `SemanaResponse`, `ConfiguracionEjercicioRequest`, `ResultadoSerieRequest`, `ResultadoSerieResponse`, `CargarRMRequest`, `RegistroRMResponse`, `RMEjercicioResponse`, `ResumenDiaResponse`, `EstadisticasJugadorResponse`, `ResultadoHistorialResponse`, `HistorialEjercicioResponse`) | Existe (T2, T4, T5, T6, T7, T8, T9, T11) |
 | `service.mapper` | Mappers manuales entidad → DTO (decisión 39): `UsuarioMapper`, `EjercicioMapper`, `DiaMapper` (kilos con RM vigente), `SemanaMapper`, `ResultadoMapper`, `RegistroRMMapper` (RM vigente e historial por ejercicio), `ProgresoMapper` (resultados del historial, con el ejercicio del día en NULL) | Existe (T2, T5, T6, T7, T9, T11) |
@@ -48,7 +48,7 @@ Dependencias permitidas: `api → service → repository`. `api` no depende de `
 
 ## Modelo actual
 
-`Usuario` (con `Rol`: `JUGADOR`, `ENTRENADOR`), `Ejercicio`, `Entrenamiento` (día), `EjercicioEntrenamiento` (ejercicio del día), `BloqueCarga`, `SemanaEntrenamiento`, `ResultadoSerie`, `RegistroRM`.
+`Usuario` (con `Rol`: `JUGADOR`, `ENTRENADOR`, `ADMIN`, y `debeCambiarPassword`), `Ejercicio`, `Entrenamiento` (día), `EjercicioEntrenamiento` (ejercicio del día), `BloqueCarga`, `SemanaEntrenamiento`, `ResultadoSerie`, `RegistroRM`.
 
 El modelo objetivo de la v1 (`Plantilla > Semana > Día > EjercicioDelDía > Serie`, `PlanAsignado`, `CodigoInvitacion`, auditoría) se construye en el paso 5 (sección 5 de `DECISIONS.md`).
 
@@ -58,7 +58,7 @@ El modelo objetivo de la v1 (`Plantilla > Semana > Día > EjercicioDelDía > Ser
 |---|---|---|
 | V1 | Esquema inicial | Hecha |
 | V2 | FK `resultado_serie.ejercicio_entrenamiento_id` con `ON DELETE SET NULL`, índice sobre la columna | Hecha (T10) |
-| V3 | Rol `ADMIN` en el `CHECK` de `usuario.rol` | Paso 4 |
+| V3 | Rol `ADMIN` en el `CHECK` `ck_usuario_rol`; columna `usuario.debe_cambiar_password` (`NOT NULL DEFAULT false`) | Hecha (T14) |
 
 ## Endpoints de la API (paso 3)
 
@@ -105,7 +105,7 @@ En Swagger cada endpoint tiene resumen, sus códigos de respuesta y los errores 
 | `config/SeguridadRutasTest` | Sin interfaz web: rutas fuera de `/api/**` dan 401 sin `Location` (sin redirect a `/login`), 404 con credenciales, `POST /logout` no existe y Swagger UI es público |
 | `config/OpenApiTest` | `GET /v3/api-docs` público y con el esquema `basic`; cada operación de `/api/**` con resumen, código de éxito, 401 (salvo el registro) y errores como `ProblemDetail`; los GET sin 400 ni 409 |
 | `ArquitecturaTest` | ArchUnit: `api` no depende de `repository` ni de clases `@Entity` |
-| `api/UsuarioControllerTest` | Registro (201, 400, 409, ENTRENADOR aceptado hasta el paso 4), listado por nombre, alta de jugador con sus 5 días y lectura con 403 y 404 |
+| `api/UsuarioControllerTest` | Registro (201, 400 también con rol `ADMIN`, 409, ENTRENADOR aceptado hasta el paso 4), listado por nombre, alta de jugador con sus 5 días y lectura con 403 y 404 |
 | `service/UsuarioServiceTest` | Unitarios Mockito de cada rama de validación de `registrar` y `crearJugador`, y del 403 de `listarJugadores` |
 | `api/EjercicioControllerTest` | Catálogo: listado y detalle sin `foto` ni `video`, 401, 404; alta con 201, 400, 409 sin distinguir mayúsculas y 403 de un jugador |
 | `service/EjercicioServiceTest` | Unitarios Mockito de listar, obtener (404) y cada rama de `crear` (trim, 400, 409, 403) |
@@ -125,7 +125,8 @@ En Swagger cada endpoint tiene resumen, sus códigos de respuesta y los errores 
 | `util/CalculadoraEntrenamientoTest` | Unitarios de kilos y redondeo |
 | `EliminarEjercicioConHistorialTest` | Integración: quitar un ejercicio del día deja en NULL la referencia de sus resultados y el historial se lee; la FK rechaza un ejercicio del día inexistente |
 | `MigracionFkResultadoSerieTest` | Flyway en un esquema aparte: V2 limpia resultados huérfanos y crea la FK |
-| `DatosInicialesTest` | Integración |
+| `DatosInicialesTest` | Integración: sin `ADMIN_*` el arranque no crea usuarios fijos ni ADMIN |
+| `PrimerAdminTest` | Integración: con las variables crea un único ADMIN activo, con `debeCambiarPassword` y la contraseña en BCrypt; no duplica si ya hay uno; sin variables no crea nada |
 
 Comando: `./mvnw test` (necesita Docker en ejecución).
 

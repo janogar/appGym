@@ -17,6 +17,8 @@ public interface UsuarioRepository
 
     boolean existsByEmailIgnoreCase(String email);
 
+    boolean existsByRol(Rol rol);
+
     java.util.List<Usuario> findByRolAndEntrenadorIdOrderByNombreAsc(
         Rol rol,
         int entrenadorId);

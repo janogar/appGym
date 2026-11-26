@@ -136,11 +136,17 @@ public class UsuarioService {
     }
 
     private static Rol parsearRol(String rolTexto) {
+        Rol rol;
         try {
-            return Rol.valueOf(rolTexto);
+            rol = Rol.valueOf(rolTexto);
         } catch (IllegalArgumentException e) {
             throw new DatosInvalidosException("Selecciona un rol válido.");
         }
+        // El ADMIN no se registra: se crea al arrancar (decisión 6).
+        if (rol == Rol.ADMIN) {
+            throw new DatosInvalidosException("Selecciona un rol válido.");
+        }
+        return rol;
     }
 
     private void validarEmailLibre(String email) {
