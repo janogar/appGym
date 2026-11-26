@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-26 — T8. Configuración de ejercicio
+
+- **Objetivo:** configurar los bloques y series de un ejercicio del día por la API, en JSON estructurado y con 400 en vez de convertir valores inválidos en 0.
+- **Resultado:** `dto/ConfiguracionEjercicioRequest` (Bean Validation), `EdicionPlanService.configurarEjercicio` y `PUT /api/jugadores/{id}/dias/{dia}/ejercicios/{ejercicioDelDiaId}/configuracion` en `api/DiaController`, con 200 y el `DiaDetalleResponse` (decisión 52). Valida todo antes de modificar. Reglas aprobadas en la sesión (decisión 53): campos de serie por modo y 400 por un campo de otro modo, serie en 0 dentro de un bloque con datos 400, % de 0 a 115 (`null` = 0), bloques numerados seguido. La web y `EntrenamientoService` no se tocaron.
+- **Verificaciones:** `./mvnw test` con 178 en verde (159 anteriores + 13 en `EdicionPlanServiceTest` + 6 en `ConfiguracionEjercicioControllerTest`), incluido `ArquitecturaTest`.
+- **Pendientes:** ninguno de T8. Visto de paso: `BloqueCarga` importa con comodín los paquetes `controller`, `service`, `repository`, `config` e `init`; `EjercicioEntrenamiento.agregarBloque` y los `BloqueCarga.agregar*` descartan en silencio lo que pasa de 5 (la API ya lo rechaza antes). Siguiente: T9.
+
 ## 2026-11-26 — T7. Edición del plan
 
 - **Objetivo:** editar el plan del jugador por la API (renombrar día, agregar, quitar y mover ejercicios, nueva semana) con acceso de su entrenador y errores en vez de ignorar.

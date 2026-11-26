@@ -1,5 +1,6 @@
 package com.entrenamiento.app_entrenamiento.service;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -7,10 +8,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.entrenamiento.app_entrenamiento.dto.AgregarEjercicioRequest;
+import com.entrenamiento.app_entrenamiento.dto.ConfiguracionEjercicioRequest;
+import com.entrenamiento.app_entrenamiento.dto.ConfiguracionEjercicioRequest.BloqueRequest;
+import com.entrenamiento.app_entrenamiento.dto.ConfiguracionEjercicioRequest.Modo;
+import com.entrenamiento.app_entrenamiento.dto.ConfiguracionEjercicioRequest.SerieRequest;
 import com.entrenamiento.app_entrenamiento.dto.DiaDetalleResponse;
 import com.entrenamiento.app_entrenamiento.dto.MoverEjercicioRequest;
 import com.entrenamiento.app_entrenamiento.dto.RenombrarDiaRequest;
 import com.entrenamiento.app_entrenamiento.dto.SemanaResponse;
+import com.entrenamiento.app_entrenamiento.model.BloqueCarga;
 import com.entrenamiento.app_entrenamiento.model.Ejercicio;
 import com.entrenamiento.app_entrenamiento.model.EjercicioEntrenamiento;
 import com.entrenamiento.app_entrenamiento.model.Entrenamiento;
@@ -120,6 +126,40 @@ public class EdicionPlanService {
         return planService.obtenerDia(autenticado, jugadorId, dia);
     }
 
+    // Reemplaza observación y bloques del ejercicio del día. Valida todo antes de
+    // tocar el ejercicio, así un 400 no deja cambios a medias. Un bloque sin datos
+    // se omite y los guardados se numeran 1, 2, … El % solo aplica a tipo P.
+    public DiaDetalleResponse configurarEjercicio(
+            UsuarioAutenticado autenticado, int jugadorId, int dia, int ejercicioDelDiaId,
+            ConfiguracionEjercicioRequest request) {
+
+        accesoJugadorService.verificarEscrituraPlan(autenticado, jugadorId);
+        Entrenamiento entrenamiento = diaDe(jugadorId, dia);
+        EjercicioEntrenamiento ejercicio = entrenamiento.obtenerEjercicio(ejercicioDelDiaId);
+        if (ejercicio == null) {
+            throw ejercicioDelDiaNoEncontrado();
+        }
+
+        boolean usaRM = "P".equalsIgnoreCase(ejercicio.getEjercicio().getTipo());
+        List<BloqueCarga> bloques = new ArrayList<>();
+        for (BloqueRequest bloque : request.bloques()) {
+            for (SerieRequest serie : bloque.series()) {
+                validarCamposDelModo(bloque.modo(), serie);
+            }
+            if (esVacio(bloque)) {
+                continue;
+            }
+            double porcentaje = usaRM && bloque.porcentaje() != null ? bloque.porcentaje() / 100.0 : 0;
+            bloques.add(aBloque(bloques.size() + 1, porcentaje, bloque));
+        }
+
+        ejercicio.setObservacion(request.observacion() == null ? "" : request.observacion().trim());
+        ejercicio.limpiarBloques();
+        bloques.forEach(ejercicio::agregarBloque);
+        entrenamientoRepository.save(entrenamiento);
+        return planService.obtenerDia(autenticado, jugadorId, dia);
+    }
+
     // Cierra la semana activa y abre la siguiente.
     public SemanaResponse nuevaSemana(UsuarioAutenticado autenticado, int jugadorId) {
         accesoJugadorService.verificarEscrituraPlan(autenticado, jugadorId);
@@ -131,6 +171,52 @@ public class EdicionPlanService {
     private Entrenamiento diaDe(int jugadorId, int dia) {
         return entrenamientoRepository.findByJugadorIdAndDia(jugadorId, dia)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Día no encontrado"));
+    }
+
+    // Un campo de otro modo da 400.
+    private static void validarCamposDelModo(Modo modo, SerieRequest serie) {
+        boolean ajeno = switch (modo) {
+            case REPETICIONES -> serie.repeticionesParte2() != null || serie.segundos() != null;
+            case COMBINADAS -> serie.segundos() != null;
+            case SEGUNDOS -> serie.repeticiones() != null || serie.repeticionesParte2() != null;
+        };
+        if (ajeno) {
+            throw new DatosInvalidosException("Una serie de modo " + modo + " tiene campos de otro modo");
+        }
+    }
+
+    // Sin ningún valor mayor a 0 en sus series.
+    private static boolean esVacio(BloqueRequest bloque) {
+        return bloque.series().stream().noneMatch(serie ->
+                positivo(serie.repeticiones()) || positivo(serie.repeticionesParte2()) || positivo(serie.segundos()));
+    }
+
+    // En un bloque con datos, cada serie necesita todos los campos de su modo mayores a 0.
+    private static BloqueCarga aBloque(int numero, double porcentaje, BloqueRequest request) {
+        BloqueCarga bloque = new BloqueCarga(numero, porcentaje);
+        bloque.setUsaSegundos(request.modo() == Modo.SEGUNDOS);
+        bloque.setRepeticionesCombinadas(request.modo() == Modo.COMBINADAS);
+        for (SerieRequest serie : request.series()) {
+            switch (request.modo()) {
+                case REPETICIONES -> bloque.agregarRepeticiones(requerido(serie.repeticiones(), "repeticiones"));
+                case COMBINADAS -> bloque.agregarRepeticionCombinada(
+                        requerido(serie.repeticiones(), "repeticiones"),
+                        requerido(serie.repeticionesParte2(), "repeticionesParte2"));
+                case SEGUNDOS -> bloque.agregarSegundos(requerido(serie.segundos(), "segundos"));
+            }
+        }
+        return bloque;
+    }
+
+    private static int requerido(Integer valor, String campo) {
+        if (!positivo(valor)) {
+            throw new DatosInvalidosException("Cada serie necesita " + campo + " mayor a 0");
+        }
+        return valor;
+    }
+
+    private static boolean positivo(Integer valor) {
+        return valor != null && valor > 0;
     }
 
     private RecursoNoEncontradoException ejercicioDelDiaNoEncontrado() {

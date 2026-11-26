@@ -9,12 +9,14 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.entrenamiento.app_entrenamiento.dto.AgregarEjercicioRequest;
+import com.entrenamiento.app_entrenamiento.dto.ConfiguracionEjercicioRequest;
 import com.entrenamiento.app_entrenamiento.dto.DiaDetalleResponse;
 import com.entrenamiento.app_entrenamiento.dto.DiaResumenResponse;
 import com.entrenamiento.app_entrenamiento.dto.MoverEjercicioRequest;
@@ -91,6 +93,17 @@ public class DiaController {
             @PathVariable int ejercicioDelDiaId,
             @Valid @RequestBody MoverEjercicioRequest request) {
         return edicionPlanService.moverEjercicio(
+                principal.usuarioAutenticado(), jugadorId, dia, ejercicioDelDiaId, request);
+    }
+
+    @PutMapping("/{dia}/ejercicios/{ejercicioDelDiaId}/configuracion")
+    public DiaDetalleResponse configurarEjercicio(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int jugadorId,
+            @PathVariable int dia,
+            @PathVariable int ejercicioDelDiaId,
+            @Valid @RequestBody ConfiguracionEjercicioRequest request) {
+        return edicionPlanService.configurarEjercicio(
                 principal.usuarioAutenticado(), jugadorId, dia, ejercicioDelDiaId, request);
     }
 }
