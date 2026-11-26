@@ -2,15 +2,15 @@
 
 En qué punto está el proyecto. Se actualiza al cerrar cada tarea, en el mismo commit.
 
-**Última actualización:** 2026-11-26, después de T6.
+**Última actualización:** 2026-11-26, después de T7.
 
 ## Resumen
 
 - **Paso actual:** 3, API REST sobre el modelo actual.
-- **Tarea actual:** T7 (ver `NEXT_ACTION.md`).
+- **Tarea actual:** T8 (ver `NEXT_ACTION.md`).
 - **Rama de trabajo:** `desarrollo`. No se mergea a `main` hasta cerrar el paso 4 (decisión 42).
-- **Tests:** 131 en verde con `./mvnw test` (Testcontainers, necesita Docker).
-- **La app hoy:** funciona como web Thymeleaf sobre PostgreSQL. La API tiene `GET /api/yo`, el registro y los jugadores (T4) el catálogo de ejercicios (T5) y la lectura del plan (T6) con HTTP Basic; el resto sigue en los controllers web.
+- **Tests:** 159 en verde con `./mvnw test` (Testcontainers, necesita Docker).
+- **La app hoy:** funciona como web Thymeleaf sobre PostgreSQL. La API tiene `GET /api/yo`, el registro y los jugadores (T4) el catálogo de ejercicios (T5), la lectura del plan (T6) y su edición (T7) con HTTP Basic; el resto sigue en los controllers web.
 
 ## Hoja de ruta
 
@@ -71,9 +71,10 @@ Riesgo: B = bajo, M = medio, A = alto. Endpoints de cada tarea en `PROJECT_MAP.m
   - Tests: unitarios de kilos (RM faltante da `null`, desempate de RM por id, tipo distinto de `P` sin kilos, redondeo de .25 hacia arriba) y de API (jugador propio, entrenador propio, ajeno 403, día inexistente 404).
   - Hecho: `PlanService`, `DiaMapper` y `api/DiaController`. El RM vigente se busca por id de ejercicio. `completada` mira la semana activa del jugador de la URL, sin crearla. Los días se crean solo si el jugador no tiene ninguno. 8 unitarios y 7 tests de API.
 
-- [ ] **T7. Edición del plan** (M)
+- [x] **T7. Edición del plan** (M)
   - Renombrar día, agregar, eliminar y mover ejercicio, nueva semana. Los services lanzan 404 o 400 en vez de ignorar.
   - Tests: bordes de mover (el primero no sube, el último no baja, sin error), nombre vacío 400, nombre con trim, ejercicio del día de otro jugador 404, un JUGADOR que edita recibe 403.
+  - Hecho: `EdicionPlanService`, los 4 endpoints de edición en `api/DiaController` y `api/SemanaController` (`POST /api/jugadores/{id}/semanas`). Respuestas según la decisión 52. Editar no crea días. 13 unitarios y 15 tests de API.
 
 - [ ] **T8. Configuración de ejercicio** (M)
   - `ConfiguracionEjercicioRequest` con Bean Validation y `PUT …/configuracion`. `configurarEjercicio` recibe un command en lugar de 6 arrays.

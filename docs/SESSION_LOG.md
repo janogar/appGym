@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-26 — T7. Edición del plan
+
+- **Objetivo:** editar el plan del jugador por la API (renombrar día, agregar, quitar y mover ejercicios, nueva semana) con acceso de su entrenador y errores en vez de ignorar.
+- **Resultado:** `service/EdicionPlanService`, 4 endpoints nuevos en `api/DiaController` y `api/SemanaController` con `POST /api/jugadores/{id}/semanas`. Requests con Bean Validation (`RenombrarDiaRequest`, `AgregarEjercicioRequest`, `MoverEjercicioRequest`), `SemanaResponse` y `service/mapper/SemanaMapper` (archivo fuera de la lista, aprobado). Día, ejercicio del catálogo o ejercicio del día inexistente o de otro jugador da 404; nombre en blanco 400, guardado con trim; mover en los bordes da 200 sin cambios. Editar no crea días. Formatos de respuesta aprobados en la sesión (decisión 52).
+- **Verificaciones:** `./mvnw test` con 159 en verde (131 anteriores + 13 en `EdicionPlanServiceTest` + 15 en `EdicionPlanControllerTest`), incluido `ArquitecturaTest`.
+- **Pendientes:** ninguno de T7. Visto de paso: el constructor de `EntrenamientoService` crea 5 días sin jugador si la tabla está vacía (ya anotado en T6); `SemanaEntrenamientoService.iniciarNuevaSemana` usa `LocalDate.now()` sin la zona configurable de la decisión 5. Siguiente: T8.
+
 ## 2026-11-26 — T6. Lectura del plan
 
 - **Objetivo:** leer los días del plan por la API, con los kilos del RM vigente y las series completadas, sin escribir en el GET.
