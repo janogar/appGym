@@ -216,3 +216,4 @@ Confirmadas en la revisión del 2026-11-25.
 47. **Escala de la v1: varios entrenadores.** La v1 es una plataforma multi-entrenador; ADMIN, invitaciones, reasignación y auditoría (secciones 3 a 5) entran tal como están.
 48. **Datos y continuidad.** Lo desplegado hoy en `main` (Thymeleaf + SQLite) es solo de prueba y nadie depende de ello. Confirma el punto 2 (no se migran datos) y que la app quede sin interfaz entre T13 y el paso 8.
 49. **Orden del paso 3.** Se mantiene: primero la API sobre el modelo actual y después el modelo nuevo (paso 5), aunque parte de los endpoints se rehaga.
+50. **Nombre de ejercicio único desde el paso 3.** `POST /api/ejercicios` rechaza con 409 un nombre que ya existe, sin distinguir mayúsculas y después de quitar espacios. Adelanta la regla de la sección 5 y el punto 18. La web y `DatosIniciales` no la aplican y la tabla no tiene `UNIQUE`. Aprobada en T5 (2026-11-26).

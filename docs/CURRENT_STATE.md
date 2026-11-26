@@ -2,15 +2,15 @@
 
 En qué punto está el proyecto. Se actualiza al cerrar cada tarea, en el mismo commit.
 
-**Última actualización:** 2026-11-25, después de T4.
+**Última actualización:** 2026-11-26, después de T5.
 
 ## Resumen
 
 - **Paso actual:** 3, API REST sobre el modelo actual.
-- **Tarea actual:** T5 (ver `NEXT_ACTION.md`).
+- **Tarea actual:** T6 (ver `NEXT_ACTION.md`).
 - **Rama de trabajo:** `desarrollo`. No se mergea a `main` hasta cerrar el paso 4 (decisión 42).
-- **Tests:** 100 en verde con `./mvnw test` (Testcontainers, necesita Docker).
-- **La app hoy:** funciona como web Thymeleaf sobre PostgreSQL. La API tiene `GET /api/yo`, el registro y los jugadores (T4) con HTTP Basic; el resto sigue en los controllers web.
+- **Tests:** 116 en verde con `./mvnw test` (Testcontainers, necesita Docker).
+- **La app hoy:** funciona como web Thymeleaf sobre PostgreSQL. La API tiene `GET /api/yo`, el registro y los jugadores (T4) y el catálogo de ejercicios (T5) con HTTP Basic; el resto sigue en los controllers web.
 
 ## Hoja de ruta
 
@@ -57,9 +57,10 @@ Riesgo: B = bajo, M = medio, A = alto. Endpoints de cada tarea en `PROJECT_MAP.m
   - Unitarios por rama de validación; tests de API para 201, 400, 409, 403 de un jugador ajeno y el orden por nombre.
   - Hecho: `UsuarioService` (`registrar`, `crearJugador`, `listarJugadores`, `buscarJugador`) y `api/UsuarioController`. El rol ENTRENADOR de `GET` y `POST /api/jugadores` se comprueba en el service (403). 22 unitarios y 18 tests de API.
 
-- [ ] **T5. Catálogo de ejercicios** (B)
+- [x] **T5. Catálogo de ejercicios** (B)
   - `EjercicioService` (listar, obtener, crear), sacado de `EntrenamientoService`.
   - Tests: unitarios y de API (un JUGADOR que crea recibe 403; 404).
+  - Hecho: `EjercicioService` y `api/EjercicioController`, sin `foto` ni `video`. Nombre y tipo obligatorios con trim (400); nombre repetido sin distinguir mayúsculas da 409 (decisión 50). 8 unitarios y 8 tests de API.
 
 ### Plan
 
@@ -113,6 +114,7 @@ Riesgo: B = bajo, M = medio, A = alto. Endpoints de cada tarea en `PROJECT_MAP.m
 - **Configuración en JSON estructurado.** `{observacion, bloques: [{modo, porcentaje, series: [...]}]}` con `modo` en `REPETICIONES`, `COMBINADAS` o `SEGUNDOS`. Desaparece el parseo de `b1s1parte1`. Un valor inválido da 400 en vez de convertirse en 0. Se mantienen las reglas: máximo 5 bloques y 5 series, el % solo aplica a ejercicios de tipo `P`, un bloque sin datos se omite, y una serie combinada necesita las dos partes mayores a 0.
 - **El peso > 0 vale para todo RM cargado.** Antes solo se exigía desde el perfil.
 - **El GET de días no escribe.** Los 5 días se crean al dar de alta al jugador (como hoy) y al registrarse como JUGADOR (hoy no se crean). La lectura mantiene una creación idempotente solo para usuarios previos.
+- **Nombre de ejercicio único en la API.** `POST /api/ejercicios` rechaza un nombre repetido sin distinguir mayúsculas (409, decisión 50). La web lo aceptaba.
 - **Se mantiene a propósito:** el resumen del día sigue mezclando semana activa y fecha de hoy (ver problemas conocidos).
 
 ## Problemas conocidos

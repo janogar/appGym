@@ -1,0 +1,19 @@
+package com.entrenamiento.app_entrenamiento.service.mapper;
+
+import com.entrenamiento.app_entrenamiento.dto.EjercicioResponse;
+import com.entrenamiento.app_entrenamiento.model.Ejercicio;
+
+// Mapeo manual Ejercicio -> DTO (decisión 39). Solo lo usan los services.
+// foto y video no se exponen (decisión 46).
+public final class EjercicioMapper {
+
+    private EjercicioMapper() {
+    }
+
+    public static EjercicioResponse aResponse(Ejercicio ejercicio) {
+        return new EjercicioResponse(
+                ejercicio.getId(),
+                ejercicio.getNombre(),
+                ejercicio.getTipo());
+    }
+}

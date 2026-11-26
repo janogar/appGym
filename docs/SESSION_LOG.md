@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-26 — T5. Catálogo de ejercicios
+
+- **Objetivo:** listar, obtener y crear ejercicios por la API, con la validación en el service.
+- **Resultado:** `EjercicioService` (`listar`, `obtener`, `crear`) sacado de `EntrenamientoService`; `api/EjercicioController` con `GET /api/ejercicios`, `GET /api/ejercicios/{id}` y `POST /api/ejercicios`; `EjercicioMapper`, `CrearEjercicioRequest` y `EjercicioResponse`, sin `foto` ni `video` (decisión 46). El rol ENTRENADOR se comprueba en el service (403). Nombre y tipo obligatorios con trim (400); el tipo sigue siendo texto libre. Nombre repetido sin distinguir mayúsculas da 409: es una regla nueva, que la web no tiene (aprobada en la sesión, decisión 50). Para eso se agregó `existsByNombreIgnoreCase` a `EjercicioRepository`, que no estaba en la lista de archivos (aprobado).
+- **Verificaciones:** `./mvnw test` con 116 en verde (100 anteriores + 8 en `EjercicioServiceTest` + 8 en `EjercicioControllerTest`), incluido `ArquitecturaTest`.
+- **Pendientes:** ninguno de T5. Visto de paso: `EntrenamientoService.obtenerEjercicio` devuelve `null` en vez de lanzar; algunas filas de `ejercicios.csv` tienen comas en el nombre y cargan mal el `tipo`; el nombre único solo lo controla la API (sin `UNIQUE` en la tabla; la web y `DatosIniciales` aceptan duplicados). Siguiente: T6.
+
 ## 2026-11-25 — T4. Usuarios
 
 - **Objetivo:** registro, alta y consulta de jugadores por la API, con la validación en el service.
