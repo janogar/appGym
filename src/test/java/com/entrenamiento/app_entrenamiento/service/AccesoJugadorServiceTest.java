@@ -33,6 +33,7 @@ class AccesoJugadorServiceTest {
     private static final int OTRO_JUGADOR_ID = 11;
     private static final int JUGADOR_SIN_ENTRENADOR_ID = 12;
     private static final int INEXISTENTE_ID = 99;
+    private static final int ADMIN_ID = 50;
 
     @Mock
     private UsuarioRepository usuarioRepository;
@@ -44,6 +45,7 @@ class AccesoJugadorServiceTest {
     private final UsuarioAutenticado otroJugador = new UsuarioAutenticado(OTRO_JUGADOR_ID, Rol.JUGADOR);
     private final UsuarioAutenticado entrenador = new UsuarioAutenticado(ENTRENADOR_ID, Rol.ENTRENADOR);
     private final UsuarioAutenticado otroEntrenador = new UsuarioAutenticado(OTRO_ENTRENADOR_ID, Rol.ENTRENADOR);
+    private final UsuarioAutenticado admin = new UsuarioAutenticado(ADMIN_ID, Rol.ADMIN);
 
     @BeforeEach
     void datos() {
@@ -114,6 +116,34 @@ class AccesoJugadorServiceTest {
                 .isInstanceOf(RecursoNoEncontradoException.class);
     }
 
+    // --- verificarLectura: el ADMIN lee sin verificar propiedad (decisión 13) ---
+
+    @Test
+    void lecturaPermiteAlAdminConCualquierJugador() {
+        assertThatCode(() -> service.verificarLectura(admin, JUGADOR_ID)).doesNotThrowAnyException();
+        assertThatCode(() -> service.verificarLectura(admin, JUGADOR_SIN_ENTRENADOR_ID)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void lecturaDelAdminDaNoEncontradoConIdInexistente() {
+        assertThatThrownBy(() -> service.verificarLectura(admin, INEXISTENTE_ID))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+    }
+
+    @Test
+    void lecturaDelAdminDaNoEncontradoSiElIdEsDeUnEntrenador() {
+        assertThatThrownBy(() -> service.verificarLectura(admin, ENTRENADOR_ID))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+    }
+
+    @Test
+    void escrituraPropiaNoConfundeUnIdDeAdminConElIdDelJugador() {
+        // Un ADMIN lee igual, pero el id no lo vuelve "el propio jugador" para escribir.
+        UsuarioAutenticado adminConMismoId = new UsuarioAutenticado(JUGADOR_ID, Rol.ADMIN);
+        assertThatThrownBy(() -> service.verificarEscrituraPropia(adminConMismoId, JUGADOR_ID))
+                .isInstanceOf(AccesoDenegadoException.class);
+    }
+
     // --- verificarEscrituraPlan: su entrenador ---
 
     @Test
@@ -146,6 +176,12 @@ class AccesoJugadorServiceTest {
     }
 
     @Test
+    void escrituraPlanNiegaAlAdmin() {
+        assertThatThrownBy(() -> service.verificarEscrituraPlan(admin, JUGADOR_ID))
+                .isInstanceOf(AccesoDenegadoException.class);
+    }
+
+    @Test
     void escrituraPlanDaNoEncontradoConIdInexistente() {
         assertThatThrownBy(() -> service.verificarEscrituraPlan(entrenador, INEXISTENTE_ID))
                 .isInstanceOf(RecursoNoEncontradoException.class);
@@ -173,6 +209,12 @@ class AccesoJugadorServiceTest {
     @Test
     void escrituraPropiaNiegaAUnEntrenadorAjeno() {
         assertThatThrownBy(() -> service.verificarEscrituraPropia(otroEntrenador, JUGADOR_ID))
+                .isInstanceOf(AccesoDenegadoException.class);
+    }
+
+    @Test
+    void escrituraPropiaNiegaAlAdmin() {
+        assertThatThrownBy(() -> service.verificarEscrituraPropia(admin, JUGADOR_ID))
                 .isInstanceOf(AccesoDenegadoException.class);
     }
 

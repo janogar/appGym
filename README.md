@@ -118,6 +118,18 @@ ADMIN_EMAIL=admin@ejemplo.com ADMIN_PASSWORD='una-clave-segura' JWT_SECRET='un-s
 - Si falta alguna de las dos variables, no se crea ningún ADMIN: la app arranca igual y deja un aviso en el log.
 - El registro público (`POST /api/registro`) crea solo jugadores: no hay forma de registrarse como ADMIN ni como ENTRENADOR.
 
+### Alta de entrenadores
+
+Los entrenadores los da de alta el ADMIN, con su access token, en `POST /api/entrenadores`. Manda nombre, apellido, email y una contraseña temporal de al menos 10 caracteres, que le pasa al entrenador por fuera de la app:
+
+```bash
+curl -s -X POST http://localhost:8080/api/entrenadores -H 'Authorization: Bearer <accessToken del ADMIN>' -H 'Content-Type: application/json' -d '{"nombre": "Carla", "apellido": "Gómez", "email": "carla@ejemplo.com", "password": "temporal-1234"}'
+```
+
+Responde 201 con el usuario creado (sin la contraseña). El entrenador queda activo y marcado para cambiar la contraseña (`debeCambiarPassword`); ya puede hacer login y generar códigos de invitación. Un email repetido da 409, datos incompletos o una contraseña corta dan 400, y cualquier otro rol recibe 403.
+
+El ADMIN también lee los datos de cualquier jugador (`GET /api/jugadores/{id}` y el plan, RM, resultados y progreso que cuelgan de esa ruta), pero no los edita: editar el plan o cargar resultados o RM le da 403.
+
 ## Tests
 
 ```bash

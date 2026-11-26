@@ -7,6 +7,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.entrenamiento.app_entrenamiento.dto.CrearEntrenadorRequest;
 import com.entrenamiento.app_entrenamiento.dto.CrearJugadorRequest;
 import com.entrenamiento.app_entrenamiento.dto.RegistroRequest;
 import com.entrenamiento.app_entrenamiento.dto.UsuarioResponse;
@@ -107,6 +108,34 @@ public class UsuarioService {
         entrenamientoService.crearEntrenamientosParaJugador(jugador);
 
         return UsuarioMapper.aResponse(jugador);
+    }
+
+    // Alta de un entrenador por el ADMIN (decisión 56). La contraseña es
+    // temporal: el entrenador queda con debeCambiarPassword=true (sección 5).
+    @Transactional
+    public UsuarioResponse crearEntrenador(UsuarioAutenticado autenticado, CrearEntrenadorRequest request) {
+        if (autenticado.rol() != Rol.ADMIN) {
+            throw new AccesoDenegadoException("Solo un administrador puede hacer esto");
+        }
+
+        String nombre = limpiar(request.nombre());
+        String apellido = limpiar(request.apellido());
+        String email = limpiar(request.email()).toLowerCase();
+        String password = request.password() == null ? "" : request.password();
+
+        if (nombre.isBlank() || apellido.isBlank() || email.isBlank() || password.isBlank()) {
+            throw new DatosInvalidosException("Completa todos los campos.");
+        }
+        validarEmail(email);
+        validarPassword(password);
+        validarEmailLibre(email);
+
+        Usuario entrenador = new Usuario(nombre, email, passwordEncoder.encode(password), Rol.ENTRENADOR, true);
+        entrenador.setApellido(apellido);
+        entrenador.setDebeCambiarPassword(true);
+        usuarioRepository.save(entrenador);
+
+        return UsuarioMapper.aResponse(entrenador);
     }
 
     // Jugadores del entrenador autenticado, ordenados por nombre.

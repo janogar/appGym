@@ -2,6 +2,18 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-26 — T18. ADMIN: lectura y alta de entrenadores
+
+- **Objetivo:** que el ADMIN lea los datos de cualquier jugador sin verificar propiedad y sin escribir (decisión 13), y que dé de alta entrenadores con contraseña temporal (decisión 56, sección 5).
+- **Resultado:**
+  - `AccesoJugadorService.verificarLectura` deja pasar al ADMIN después de cargar al jugador (el 404 se mantiene); las verificaciones de escritura no cambian y le dan 403.
+  - `UsuarioService.crearEntrenador`, `dto/CrearEntrenadorRequest` y `POST /api/entrenadores` en `UsuarioController`: ENTRENADOR activo con nombre, apellido, email y contraseña temporal (≥ 10) con `debeCambiarPassword=true`; 201 con `UsuarioResponse`, 400, 409 y 403 de otro rol. Documentado en Swagger.
+  - Elegido por el usuario al empezar: ruta `POST /api/entrenadores` con el `UsuarioResponse` actual; la contraseña temporal la elige el ADMIN en el request; sin listados nuevos para el ADMIN.
+  - README (alta de entrenadores y lectura del ADMIN) y `PROJECT_MAP.md` actualizados.
+- **Verificaciones:** `./mvnw test` con 317 en verde (294 + 6 de `AccesoJugadorServiceTest` + 6 de `UsuarioServiceTest` + 6 de `UsuarioControllerTest` + 5 de `AdminAccesoControllerTest`). El entrenador creado hace login y genera un código en un test de API. No se probó a mano con la app levantada.
+- **Decisiones:** 63 (ruta y respuesta del alta de entrenadores, contraseña temporal elegida por el ADMIN, sin listados nuevos), aprobada por el usuario.
+- **Pendientes:** ninguno de T18. Visto de paso: las descripciones de Swagger de los endpoints de lectura siguen diciendo "el propio jugador o su entrenador" (no mencionan al ADMIN); `DatosDePrueba` crea emails sin punto en el dominio (`…@test`), que la validación de email rechaza. Siguiente: T19.
+
 ## 2026-11-26 — T17. Códigos de invitación y registro
 
 - **Objetivo:** cerrar el registro libre: código de invitación de un entrenador, siempre JUGADOR, apellido y contraseña ≥ 10 (decisiones 7 y 16).

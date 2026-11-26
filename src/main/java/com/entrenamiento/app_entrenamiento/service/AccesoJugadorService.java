@@ -22,9 +22,14 @@ public class AccesoJugadorService {
         this.usuarioRepository = usuarioRepository;
     }
 
-    // Lectura (plan, resultados, RM, progreso): el propio jugador o su entrenador.
+    // Lectura (plan, resultados, RM, progreso): el propio jugador, su entrenador
+    // o el ADMIN, que lee sin verificar propiedad (decisión 13). El ADMIN no
+    // escribe: las otras dos verificaciones le siguen dando 403.
     public void verificarLectura(UsuarioAutenticado usuario, int jugadorId) {
         Usuario jugador = cargarJugador(jugadorId);
+        if (usuario.rol() == Rol.ADMIN) {
+            return;
+        }
         if (!esElPropioJugador(usuario, jugadorId) && !esSuEntrenador(usuario, jugador)) {
             throw denegado();
         }

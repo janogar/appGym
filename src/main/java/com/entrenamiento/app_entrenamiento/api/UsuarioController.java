@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.entrenamiento.app_entrenamiento.dto.CrearEntrenadorRequest;
 import com.entrenamiento.app_entrenamiento.dto.CrearJugadorRequest;
 import com.entrenamiento.app_entrenamiento.dto.RegistroRequest;
 import com.entrenamiento.app_entrenamiento.dto.UsuarioResponse;
@@ -74,6 +75,23 @@ public class UsuarioController {
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @RequestBody CrearJugadorRequest request) {
         return usuarioService.crearJugador(principal.usuarioAutenticado(), request);
+    }
+
+    @PostMapping("/entrenadores")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Dar de alta un entrenador (solo ADMIN)",
+            description = "Crea un ENTRENADOR activo con nombre, apellido, email y una contraseña temporal "
+                    + "de al menos 10 caracteres que elige el ADMIN. El entrenador queda con "
+                    + "debeCambiarPassword=true.")
+    @ApiResponse(responseCode = "201", description = "Entrenador creado")
+    @ApiResponse(responseCode = "400", description = "Faltan campos, email inválido o contraseña corta")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = "El usuario no es ADMIN")
+    @ApiResponse(responseCode = "409", description = "Ya existe un usuario con ese email")
+    public UsuarioResponse crearEntrenador(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @RequestBody CrearEntrenadorRequest request) {
+        return usuarioService.crearEntrenador(principal.usuarioAutenticado(), request);
     }
 
     @GetMapping("/jugadores/{id}")

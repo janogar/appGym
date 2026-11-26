@@ -2,15 +2,15 @@
 
 En qué punto está el proyecto. Se actualiza al cerrar cada tarea, en el mismo commit.
 
-**Última actualización:** 2026-11-26, después de T17.
+**Última actualización:** 2026-11-26, después de T18.
 
 ## Resumen
 
 - **Paso actual:** 4, seguridad. Paso 3 terminado con T13. Tareas del paso 4: T14–T22 (decisiones 56 a 58).
-- **Tarea actual:** T18, ADMIN: lectura y alta de entrenadores (ver `NEXT_ACTION.md`).
+- **Tarea actual:** T19, contraseñas (ver `NEXT_ACTION.md`).
 - **Rama de trabajo:** `desarrollo`. No se mergea a `main` hasta cerrar el paso 4 (decisión 42).
-- **Tests:** 294 en verde con `./mvnw test` (Testcontainers, necesita Docker).
-- **La app hoy:** API REST sobre PostgreSQL, sin interfaz (decisión 48): access token JWT (`Bearer`, 15 minutos, `POST /api/auth/login`) y refresh token de 7 días con rotación (`POST /api/auth/refresh` y `/logout`, T16) en una cadena `STATELESS`, solo `/api/**` y Swagger; HTTP Basic se quitó en T15. Tiene `GET /api/yo`, el registro con código de invitación (T17: crea solo jugadores) y los códigos del entrenador, los jugadores (T4), el catálogo de ejercicios (T5), la lectura del plan (T6), su edición (T7), la configuración de ejercicios (T8), los resultados y RM (T9) y el progreso (T11). Thymeleaf se eliminó en T13. Desde T14, el rol ADMIN existe y el primer ADMIN se crea desde `ADMIN_EMAIL` y `ADMIN_PASSWORD`; no hay usuarios con contraseña fija.
+- **Tests:** 317 en verde con `./mvnw test` (Testcontainers, necesita Docker).
+- **La app hoy:** API REST sobre PostgreSQL, sin interfaz (decisión 48): access token JWT (`Bearer`, 15 minutos, `POST /api/auth/login`) y refresh token de 7 días con rotación (`POST /api/auth/refresh` y `/logout`, T16) en una cadena `STATELESS`, solo `/api/**` y Swagger; HTTP Basic se quitó en T15. Tiene `GET /api/yo`, el registro con código de invitación (T17: crea solo jugadores) y los códigos del entrenador, los jugadores (T4), el catálogo de ejercicios (T5), la lectura del plan (T6), su edición (T7), la configuración de ejercicios (T8), los resultados y RM (T9) y el progreso (T11). Thymeleaf se eliminó en T13. Desde T14, el rol ADMIN existe y el primer ADMIN se crea desde `ADMIN_EMAIL` y `ADMIN_PASSWORD`; no hay usuarios con contraseña fija. Desde T18, el ADMIN lee los datos de cualquier jugador (no los edita) y da de alta entrenadores (`POST /api/entrenadores`).
 
 ## Hoja de ruta
 
@@ -164,9 +164,10 @@ Riesgo: B = bajo, M = medio, A = alto. Alcance según la decisión 56: del rol A
   - Resuelve los bloqueantes del registro como ENTRENADOR y de la decisión 7.
   - Hecho: V5, `CodigoInvitacion`, `CodigoInvitacionRepository` (marca el uso con un `UPDATE` condicional: un código no registra a dos personas), `CodigoInvitacionService`, `CodigoInvitacionMapper` y `api/CodigoInvitacionController` (`POST` y `GET /api/codigos-invitacion`, `POST …/{id}/revocar`). Código de 10 caracteres en claro, sin caracteres ambiguos. El registro crea el JUGADOR con sus 5 días y usa el código en la misma transacción; código inexistente, vencido, usado o revocado da 400 con un solo mensaje. Contraseña mínima 10 también en `POST /api/jugadores`. `UsuarioResponse` suma `apellido`. Fuera de la lista, aprobado en el plan: `CodigoInvitacionMapper` (decisión 39). 14 unitarios y 7 tests de API nuevos; registro reescrito en `UsuarioServiceTest` y `UsuarioControllerTest`; `OpenApiTest` con 29 operaciones.
 
-- [ ] **T18. ADMIN: lectura y alta de entrenadores** (M)
+- [x] **T18. ADMIN: lectura y alta de entrenadores** (M)
   - `AccesoJugadorService` deja leer al ADMIN sin verificar propiedad y le niega la escritura (decisión 13).
   - El ADMIN da de alta entrenadores con contraseña temporal y `debeCambiarPassword=true`.
+  - Hecho: `verificarLectura` deja pasar al ADMIN (404 igual con un id inexistente o que no es de un JUGADOR); `verificarEscrituraPlan` y `verificarEscrituraPropia` le siguen dando 403. `UsuarioService.crearEntrenador`, `CrearEntrenadorRequest` y `POST /api/entrenadores` en `api/UsuarioController`: solo ADMIN (403 al resto), nombre, apellido, email y una contraseña temporal de 10 como mínimo que elige el ADMIN; 201 con `UsuarioResponse`, 400 y 409. Sin listados nuevos. 12 unitarios y 11 tests de API nuevos (`AdminAccesoControllerTest` y alta en `UsuarioControllerTest`); `OpenApiTest` con 30 operaciones.
 
 ### Contraseñas, bloqueos y auditoría
 

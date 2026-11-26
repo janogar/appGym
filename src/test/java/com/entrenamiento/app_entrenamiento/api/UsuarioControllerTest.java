@@ -17,6 +17,8 @@ import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.jayway.jsonpath.JsonPath;
+
 import com.entrenamiento.app_entrenamiento.model.CodigoInvitacion;
 import com.entrenamiento.app_entrenamiento.model.Entrenamiento;
 import com.entrenamiento.app_entrenamiento.model.Rol;
@@ -358,5 +360,109 @@ class UsuarioControllerTest extends ApiTest {
 
         mvc.perform(get("/api/jugadores/999999").with(conCredenciales(entrenador)))
                 .andExpect(status().isNotFound());
+    }
+
+    // ---------- POST /api/entrenadores (solo ADMIN) ----------
+
+    private Usuario admin() {
+        return usuarios.save(new Usuario("Admin", "admin-usuarios@test", "x", Rol.ADMIN, true));
+    }
+
+    private static String entrenadorNuevo(String nombre, String apellido, String email, String password) {
+        return """
+                {"nombre":"%s","apellido":"%s","email":"%s","password":"%s"}
+                """.formatted(nombre, apellido, email, password);
+    }
+
+    @Test
+    void elAdminCreaUnEntrenadorConContrasenaTemporal() throws Exception {
+        mvc.perform(post("/api/entrenadores").with(conCredenciales(admin()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(entrenadorNuevo(" Carla ", " Gómez ", " CARLA@Entrenador.test ", "temporal-123")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.nombre").value("Carla"))
+                .andExpect(jsonPath("$.apellido").value("Gómez"))
+                .andExpect(jsonPath("$.email").value("carla@entrenador.test"))
+                .andExpect(jsonPath("$.rol").value("ENTRENADOR"))
+                .andExpect(jsonPath("$.password").doesNotExist());
+
+        Usuario creado = usuarios.findByEmail("carla@entrenador.test").orElseThrow();
+        assertThat(creado.getRol()).isEqualTo(Rol.ENTRENADOR);
+        assertThat(creado.isActivo()).isTrue();
+        assertThat(creado.isDebeCambiarPassword()).isTrue();
+        assertThat(passwordEncoder.matches("temporal-123", creado.getPasswordHash())).isTrue();
+        assertThat(diasDe(creado)).isEmpty();
+    }
+
+    @Test
+    void elEntrenadorCreadoHaceLoginYGeneraCodigos() throws Exception {
+        mvc.perform(post("/api/entrenadores").with(conCredenciales(admin()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(entrenadorNuevo("Carla", "Gómez", "carla.login@entrenador.test", "temporal-123")))
+                .andExpect(status().isCreated());
+
+        String login = mvc.perform(post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"carla.login@entrenador.test\",\"password\":\"temporal-123\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String token = JsonPath.read(login, "$.accessToken");
+
+        mvc.perform(post("/api/codigos-invitacion").with(conToken(token)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.estado").value("PENDIENTE"));
+    }
+
+    @Test
+    void altaDeEntrenadorConDatosInvalidosDa400SinCrearlo() throws Exception {
+        Usuario admin = admin();
+        String[][] casos = {
+                { entrenadorNuevo("Carla", "", "invalido1@entrenador.test", "temporal-123"), "Completa todos los campos." },
+                { entrenadorNuevo("Carla", "Gómez", "sin-arroba", "temporal-123"), "Introduce un email válido." },
+                { entrenadorNuevo("Carla", "Gómez", "invalido3@entrenador.test", "123456789"),
+                        "La contraseña debe tener al menos 10 caracteres." },
+        };
+        for (String[] caso : casos) {
+            mvc.perform(post("/api/entrenadores").with(conCredenciales(admin))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(caso[0]))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.detail").value(caso[1]));
+        }
+        assertThat(usuarios.findByEmail("invalido1@entrenador.test")).isEmpty();
+        assertThat(usuarios.findByEmail("invalido3@entrenador.test")).isEmpty();
+    }
+
+    @Test
+    void altaDeEntrenadorConEmailRepetidoDa409() throws Exception {
+        usuarios.save(new Usuario("Existente", "repetido@entrenador.test", "x", Rol.JUGADOR, true));
+
+        mvc.perform(post("/api/entrenadores").with(conCredenciales(admin()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(entrenadorNuevo("Carla", "Gómez", "REPETIDO@Entrenador.test", "temporal-123")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409));
+    }
+
+    @Test
+    void altaDeEntrenadorDeEntrenadorOJugadorDa403() throws Exception {
+        Usuario entrenador = datos.entrenador();
+        for (Usuario otro : new Usuario[] { entrenador, datos.jugadorDe(entrenador) }) {
+            mvc.perform(post("/api/entrenadores").with(conCredenciales(otro))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(entrenadorNuevo("Carla", "Gómez", "prohibido@entrenador.test", "temporal-123")))
+                    .andExpect(status().isForbidden());
+        }
+        assertThat(usuarios.findByEmail("prohibido@entrenador.test")).isEmpty();
+    }
+
+    @Test
+    void altaDeEntrenadorSinCredencialesDa401() throws Exception {
+        mvc.perform(post("/api/entrenadores")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(entrenadorNuevo("Carla", "Gómez", "anonimo@entrenador.test", "temporal-123")))
+                .andExpect(status().isUnauthorized());
     }
 }

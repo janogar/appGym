@@ -24,6 +24,7 @@ import org.mockito.quality.Strictness;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.entrenamiento.app_entrenamiento.dto.CrearEntrenadorRequest;
 import com.entrenamiento.app_entrenamiento.dto.CrearJugadorRequest;
 import com.entrenamiento.app_entrenamiento.dto.RegistroRequest;
 import com.entrenamiento.app_entrenamiento.dto.UsuarioResponse;
@@ -64,6 +65,7 @@ class UsuarioServiceTest {
 
     private final UsuarioAutenticado entrenador = new UsuarioAutenticado(ENTRENADOR_ID, Rol.ENTRENADOR);
     private final UsuarioAutenticado jugador = new UsuarioAutenticado(JUGADOR_ID, Rol.JUGADOR);
+    private final UsuarioAutenticado admin = new UsuarioAutenticado(50, Rol.ADMIN);
     private Usuario entrenadorEntidad;
     private CodigoInvitacion codigo;
 
@@ -265,6 +267,90 @@ class UsuarioServiceTest {
         assertThat(u.getEntrenador()).isSameAs(entrenadorEntidad);
         verify(entrenamientoService).crearEntrenamientosParaJugador(u);
         assertThat(r.rol()).isEqualTo(Rol.JUGADOR);
+    }
+
+    // ---------- crearEntrenador ----------
+
+    private static CrearEntrenadorRequest nuevoEntrenador(String nombre, String apellido, String email, String password) {
+        return new CrearEntrenadorRequest(nombre, apellido, email, password);
+    }
+
+    @Test
+    void crearEntrenadorExigeRolAdmin() {
+        for (UsuarioAutenticado otro : List.of(entrenador, jugador)) {
+            assertThatThrownBy(() -> service.crearEntrenador(otro,
+                    nuevoEntrenador("Ana", "Pérez", "a@b.com", "1234567890")))
+                    .as(otro.rol().name())
+                    .isInstanceOf(AccesoDenegadoException.class);
+        }
+        verify(usuarioRepository, never()).save(any());
+    }
+
+    @Test
+    void crearEntrenadorRechazaCualquierCampoVacioONulo() {
+        List<CrearEntrenadorRequest> incompletos = List.of(
+                nuevoEntrenador(" ", "Pérez", "a@b.com", "1234567890"),
+                nuevoEntrenador(null, "Pérez", "a@b.com", "1234567890"),
+                nuevoEntrenador("Ana", " ", "a@b.com", "1234567890"),
+                nuevoEntrenador("Ana", null, "a@b.com", "1234567890"),
+                nuevoEntrenador("Ana", "Pérez", "", "1234567890"),
+                nuevoEntrenador("Ana", "Pérez", "a@b.com", " "),
+                nuevoEntrenador("Ana", "Pérez", "a@b.com", null));
+
+        for (CrearEntrenadorRequest request : incompletos) {
+            assertThatThrownBy(() -> service.crearEntrenador(admin, request))
+                    .as(request.toString())
+                    .isInstanceOf(DatosInvalidosException.class)
+                    .hasMessage("Completa todos los campos.");
+        }
+        verify(usuarioRepository, never()).save(any());
+    }
+
+    @Test
+    void crearEntrenadorRechazaEmailInvalido() {
+        assertThatThrownBy(() -> service.crearEntrenador(admin, nuevoEntrenador("Ana", "Pérez", "sin-arroba", "1234567890")))
+                .isInstanceOf(DatosInvalidosException.class)
+                .hasMessage("Introduce un email válido.");
+        verify(usuarioRepository, never()).save(any());
+    }
+
+    @Test
+    void crearEntrenadorRechazaContrasenaDeNueveCaracteres() {
+        assertThatThrownBy(() -> service.crearEntrenador(admin, nuevoEntrenador("Ana", "Pérez", "a@b.com", "123456789")))
+                .isInstanceOf(DatosInvalidosException.class)
+                .hasMessage("La contraseña debe tener al menos 10 caracteres.");
+        verify(usuarioRepository, never()).save(any());
+    }
+
+    @Test
+    void crearEntrenadorRechazaEmailDuplicadoSinDistinguirMayusculas() {
+        when(usuarioRepository.existsByEmailIgnoreCase("a@b.com")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.crearEntrenador(admin, nuevoEntrenador("Ana", "Pérez", " A@B.COM ", "1234567890")))
+                .isInstanceOf(ConflictoException.class)
+                .hasMessage("Ya existe un usuario con ese email.");
+        verify(usuarioRepository, never()).save(any());
+    }
+
+    @Test
+    void crearEntrenadorLoDejaActivoConContrasenaTemporal() {
+        UsuarioResponse r = service.crearEntrenador(admin,
+                nuevoEntrenador(" Ana ", " Pérez ", " ANA@B.com ", "1234567890"));
+
+        ArgumentCaptor<Usuario> guardado = ArgumentCaptor.forClass(Usuario.class);
+        verify(usuarioRepository).save(guardado.capture());
+        Usuario u = guardado.getValue();
+        assertThat(u.getNombre()).isEqualTo("Ana");
+        assertThat(u.getApellido()).isEqualTo("Pérez");
+        assertThat(u.getEmail()).isEqualTo("ana@b.com");
+        assertThat(u.getPasswordHash()).isEqualTo("hash(1234567890)");
+        assertThat(u.getRol()).isEqualTo(Rol.ENTRENADOR);
+        assertThat(u.isActivo()).isTrue();
+        assertThat(u.isDebeCambiarPassword()).isTrue();
+        assertThat(u.getEntrenador()).isNull();
+        verify(entrenamientoService, never()).crearEntrenamientosParaJugador(any());
+        assertThat(r.rol()).isEqualTo(Rol.ENTRENADOR);
+        assertThat(r.apellido()).isEqualTo("Pérez");
     }
 
     // ---------- listarJugadores ----------
