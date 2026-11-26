@@ -2,15 +2,15 @@
 
 En qué punto está el proyecto. Se actualiza al cerrar cada tarea, en el mismo commit.
 
-**Última actualización:** 2026-11-26, después de T18.
+**Última actualización:** 2026-11-27, después de T19.
 
 ## Resumen
 
 - **Paso actual:** 4, seguridad. Paso 3 terminado con T13. Tareas del paso 4: T14–T22 (decisiones 56 a 58).
-- **Tarea actual:** T19, contraseñas (ver `NEXT_ACTION.md`).
+- **Tarea actual:** T20, bloqueos (ver `NEXT_ACTION.md`).
 - **Rama de trabajo:** `desarrollo`. No se mergea a `main` hasta cerrar el paso 4 (decisión 42).
-- **Tests:** 317 en verde con `./mvnw test` (Testcontainers, necesita Docker).
-- **La app hoy:** API REST sobre PostgreSQL, sin interfaz (decisión 48): access token JWT (`Bearer`, 15 minutos, `POST /api/auth/login`) y refresh token de 7 días con rotación (`POST /api/auth/refresh` y `/logout`, T16) en una cadena `STATELESS`, solo `/api/**` y Swagger; HTTP Basic se quitó en T15. Tiene `GET /api/yo`, el registro con código de invitación (T17: crea solo jugadores) y los códigos del entrenador, los jugadores (T4), el catálogo de ejercicios (T5), la lectura del plan (T6), su edición (T7), la configuración de ejercicios (T8), los resultados y RM (T9) y el progreso (T11). Thymeleaf se eliminó en T13. Desde T14, el rol ADMIN existe y el primer ADMIN se crea desde `ADMIN_EMAIL` y `ADMIN_PASSWORD`; no hay usuarios con contraseña fija. Desde T18, el ADMIN lee los datos de cualquier jugador (no los edita) y da de alta entrenadores (`POST /api/entrenadores`).
+- **Tests:** 335 en verde con `./mvnw test` (Testcontainers, necesita Docker).
+- **La app hoy:** API REST sobre PostgreSQL, sin interfaz (decisión 48): access token JWT (`Bearer`, 15 minutos, `POST /api/auth/login`) y refresh token de 7 días con rotación (`POST /api/auth/refresh` y `/logout`, T16) en una cadena `STATELESS`, solo `/api/**` y Swagger; HTTP Basic se quitó en T15. Tiene `GET /api/yo`, el registro con código de invitación (T17: crea solo jugadores) y los códigos del entrenador, los jugadores (T4), el catálogo de ejercicios (T5), la lectura del plan (T6), su edición (T7), la configuración de ejercicios (T8), los resultados y RM (T9) y el progreso (T11). Thymeleaf se eliminó en T13. Desde T14, el rol ADMIN existe y el primer ADMIN se crea desde `ADMIN_EMAIL` y `ADMIN_PASSWORD`; no hay usuarios con contraseña fija. Desde T18, el ADMIN lee los datos de cualquier jugador (no los edita) y da de alta entrenadores (`POST /api/entrenadores`). Desde T19, cada usuario cambia su contraseña (`POST /api/yo/password`), el ADMIN la resetea (`POST /api/usuarios/{id}/reset-password`) y con `debeCambiarPassword=true` todo `/api/**` da 403 salvo el cambio y el logout.
 
 ## Hoja de ruta
 
@@ -171,10 +171,11 @@ Riesgo: B = bajo, M = medio, A = alto. Alcance según la decisión 56: del rol A
 
 ### Contraseñas, bloqueos y auditoría
 
-- [ ] **T19. Contraseñas** (M)
+- [x] **T19. Contraseñas** (M)
   - Cambio de contraseña propio: actual más nueva ≥ 10.
   - Con `debeCambiarPassword=true`, todo da 403 salvo cambiar la contraseña y el logout (decisión 15).
   - El ADMIN resetea una contraseña con una temporal; el reset revoca los refresh tokens del usuario (sección 5).
+  - Hecho: `debeCambiarPassword` viaja como claim del access token (login y refresh); `JwtAUsuarioPrincipal` lo vuelve la authority `PASSWORD_PENDIENTE` y `SecurityConfig` da 403 a todo `/api/**` salvo `POST /api/yo/password` (el logout es público). `PasswordService`: `POST /api/yo/password` revoca todos los refresh tokens y devuelve 200 con un par nuevo sin el claim (400 con la actual incorrecta o la nueva corta); `POST /api/usuarios/{id}/reset-password` (solo ADMIN) asigna la temporal que elige el ADMIN, deja `debeCambiarPassword=true` y revoca los refresh tokens (204, 400, 403, 404). Fuera de la lista, aprobado: `OpenApiConfig` documenta el 403. 8 unitarios y 9 tests de API nuevos; `UsuarioControllerTest` ajustado; `OpenApiTest` con 32 operaciones.
 
 - [ ] **T20. Bloqueos** (M)
   - V6: columnas de intentos fallidos y bloqueo.

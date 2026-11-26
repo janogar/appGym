@@ -2,6 +2,19 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-27 — T19. Contraseñas
+
+- **Objetivo:** cambio de contraseña propio, hacer cumplir `debeCambiarPassword` (decisión 15) y reset de contraseña del ADMIN (decisión 56, sección 5).
+- **Resultado:**
+  - `debeCambiarPassword` va como claim del access token: `LoginService` lo emite en el login y en el refresh (`RefreshTokenService.Rotacion` lleva el flag), `JwtAUsuarioPrincipal` lo convierte en la authority `PASSWORD_PENDIENTE` y `SecurityConfig` da 403 a todo `/api/**` con ella salvo `POST /api/yo/password`; el logout ya era público.
+  - `service/PasswordService` (`cambiar` y `resetear`), `dto/CambiarPasswordRequest` y `dto/ResetPasswordRequest`. `POST /api/yo/password` en `YoController`: actual más nueva ≥ 10, revoca todos los refresh tokens y devuelve 200 con un par nuevo sin el claim (`LoginService.nuevaSesion`); 400 si la actual no coincide o la nueva es corta. `POST /api/usuarios/{id}/reset-password` en `UsuarioController`: solo ADMIN, temporal elegida por el ADMIN (≥ 10), `debeCambiarPassword=true`, revoca los refresh tokens (`RefreshTokenService.revocarTodos`); 204, 400, 403 y 404.
+  - Elegido por el usuario al empezar: claim en el token, el cambio devuelve un par nuevo y revoca los demás refresh tokens, la temporal del reset la elige el ADMIN.
+  - Fuera de la lista, aprobado en el plan: `config/OpenApiConfig` documenta el 403 por `debeCambiarPassword` en la descripción de la API. `UsuarioService.validarPassword` pasó a package-private para reusarlo.
+  - `UsuarioControllerTest`: el entrenador creado ahora recibe 403 al generar un código hasta cambiar la contraseña. README (cambio, primer login, reset) y `PROJECT_MAP.md` actualizados.
+- **Verificaciones:** `./mvnw test` con 335 en verde (317 + 8 de `PasswordServiceTest` + 9 de `PasswordControllerTest` + 1 de `OpenApiTest`, que pasa a 32 operaciones). No se probó a mano con la app levantada.
+- **Decisiones:** 64 (claim de `debeCambiarPassword`, rutas y respuestas del cambio y del reset), aprobada por el usuario.
+- **Pendientes:** ninguno de T19. Visto de paso: el 403 por `debeCambiarPassword` usa el `detail` genérico de `RespuestaProblemaJson` y no dice que falta cambiar la contraseña; el ADMIN puede resetear su propia contraseña o la de otro ADMIN; el login hace un `findById` extra para leer el flag porque `UsuarioPrincipal` no lo trae. Siguiente: T20.
+
 ## 2026-11-26 — T18. ADMIN: lectura y alta de entrenadores
 
 - **Objetivo:** que el ADMIN lea los datos de cualquier jugador sin verificar propiedad y sin escribir (decisión 13), y que dé de alta entrenadores con contraseña temporal (decisión 56, sección 5).

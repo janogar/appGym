@@ -85,6 +85,18 @@ Para cerrar sesión, `POST /api/auth/logout` (público) revoca el refresh token 
 curl -s -X POST http://localhost:8080/api/auth/logout -H 'Content-Type: application/json' -d '{"refreshToken": "q3Zx..."}'
 ```
 
+### Cambio de contraseña
+
+Cada usuario cambia su contraseña en `POST /api/yo/password` con su access token, mandando la actual y la nueva (al menos 10 caracteres):
+
+```bash
+curl -s -X POST http://localhost:8080/api/yo/password -H 'Authorization: Bearer <accessToken>' -H 'Content-Type: application/json' -d '{"passwordActual": "temporal-1234", "passwordNueva": "mi-clave-definitiva"}'
+```
+
+Responde 200 con un access token y un refresh token nuevos, en el mismo formato que el login: hay que seguir con esos. Todos los refresh tokens anteriores del usuario dejan de servir. Con la contraseña actual incorrecta o una nueva corta da 400 y no cambia nada.
+
+Un usuario marcado para cambiar la contraseña (`debeCambiarPassword`) puede hacer login y renovar el token, pero mientras no la cambie solo le responden `POST /api/yo/password` y el logout: el resto de `/api/**` da 403. Es el caso del primer ADMIN, de un entrenador recién dado de alta y de un usuario al que el ADMIN le reseteó la contraseña. El primer paso de cada uno es, entonces, el login con la contraseña temporal y el cambio con el `accessToken` que devuelve.
+
 ### Registro con código de invitación
 
 El registro no es libre: hace falta un código de invitación de un entrenador. El entrenador lo genera con su token (`POST /api/codigos-invitacion`), ve los suyos con `GET /api/codigos-invitacion` y puede revocar uno pendiente con `POST /api/codigos-invitacion/{id}/revocar`. Cada código tiene 10 caracteres, sirve una sola vez y vence a los 7 días.
@@ -114,7 +126,7 @@ ADMIN_EMAIL=admin@ejemplo.com ADMIN_PASSWORD='una-clave-segura' JWT_SECRET='un-s
 ```
 
 - Se crea solo si no existe ningún ADMIN. Si ya hay uno, no se toca nada (ni su contraseña), aunque las variables cambien.
-- Queda activo y marcado para cambiar la contraseña (`debeCambiarPassword`).
+- Queda activo y marcado para cambiar la contraseña (`debeCambiarPassword`): después del primer login, lo primero es cambiarla en `POST /api/yo/password` (ver "Cambio de contraseña"); hasta entonces el resto de la API le da 403.
 - Si falta alguna de las dos variables, no se crea ningún ADMIN: la app arranca igual y deja un aviso en el log.
 - El registro público (`POST /api/registro`) crea solo jugadores: no hay forma de registrarse como ADMIN ni como ENTRENADOR.
 
@@ -126,7 +138,17 @@ Los entrenadores los da de alta el ADMIN, con su access token, en `POST /api/ent
 curl -s -X POST http://localhost:8080/api/entrenadores -H 'Authorization: Bearer <accessToken del ADMIN>' -H 'Content-Type: application/json' -d '{"nombre": "Carla", "apellido": "Gómez", "email": "carla@ejemplo.com", "password": "temporal-1234"}'
 ```
 
-Responde 201 con el usuario creado (sin la contraseña). El entrenador queda activo y marcado para cambiar la contraseña (`debeCambiarPassword`); ya puede hacer login y generar códigos de invitación. Un email repetido da 409, datos incompletos o una contraseña corta dan 400, y cualquier otro rol recibe 403.
+Responde 201 con el usuario creado (sin la contraseña). El entrenador queda activo y marcado para cambiar la contraseña (`debeCambiarPassword`): hace login con la temporal, la cambia en `POST /api/yo/password` y, con el access token nuevo, ya puede generar códigos de invitación. Un email repetido da 409, datos incompletos o una contraseña corta dan 400, y cualquier otro rol recibe 403.
+
+### Reset de contraseña
+
+No hay recuperación por email. Si un usuario olvida su contraseña, el ADMIN le asigna una temporal (al menos 10 caracteres) en `POST /api/usuarios/{id}/reset-password` y se la pasa por fuera de la app:
+
+```bash
+curl -s -X POST http://localhost:8080/api/usuarios/7/reset-password -H 'Authorization: Bearer <accessToken del ADMIN>' -H 'Content-Type: application/json' -d '{"password": "temporal-5678"}'
+```
+
+Responde 204. El usuario queda marcado para cambiar la contraseña y se revocan todos sus refresh tokens; un access token que ya tuviera sigue valiendo hasta que vence (15 minutos como máximo). El ADMIN nunca ve la contraseña guardada. Un usuario inexistente da 404, una contraseña corta 400 y cualquier otro rol recibe 403.
 
 El ADMIN también lee los datos de cualquier jugador (`GET /api/jugadores/{id}` y el plan, RM, resultados y progreso que cuelgan de esa ruta), pero no los edita: editar el plan o cargar resultados o RM le da 403.
 

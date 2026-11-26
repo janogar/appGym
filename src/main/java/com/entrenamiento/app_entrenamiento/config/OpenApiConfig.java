@@ -29,7 +29,10 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .info(new Info()
                         .title("App de entrenamiento")
-                        .description("API REST de la app de entrenamiento")
+                        .description("API REST de la app de entrenamiento. Un usuario con debeCambiarPassword=true "
+                                + "(primer ADMIN, entrenador nuevo o contraseña reseteada) recibe 403 en todo "
+                                + "/api/** salvo POST /api/yo/password y POST /api/auth/logout, hasta cambiar "
+                                + "la contraseña.")
                         .version("0.0.1"))
                 .components(new Components()
                         .addSecuritySchemes(ESQUEMA_BEARER, new SecurityScheme()

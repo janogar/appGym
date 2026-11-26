@@ -25,6 +25,16 @@ class OpenApiTest extends ApiTest {
                 .andExpect(jsonPath("$.components.securitySchemes.basic").doesNotExist());
     }
 
+    // El 403 por debeCambiarPassword=true rige para toda la API (decisión 15).
+    @Test
+    void laDescripcionDocumentaEl403PorDebeCambiarPassword() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.info.description").value(org.hamcrest.Matchers.allOf(
+                        org.hamcrest.Matchers.containsString("debeCambiarPassword"),
+                        org.hamcrest.Matchers.containsString("403"),
+                        org.hamcrest.Matchers.containsString("POST /api/yo/password"))));
+    }
+
     // Cada operación de /api/** tiene resumen, un código de éxito y sus errores
     // como ProblemDetail; 401 en todas salvo el registro y el logout. Login,
     // refresh y logout son públicos (sin requisito de seguridad).
@@ -69,7 +79,7 @@ class OpenApiTest extends ApiTest {
             }
         }
 
-        assertThat(operaciones).isEqualTo(30);
+        assertThat(operaciones).isEqualTo(32);
     }
 
     @Test

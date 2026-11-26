@@ -172,7 +172,7 @@ public class UsuarioService {
         }
     }
 
-    private static void validarPassword(String password) {
+    static void validarPassword(String password) {
         if (password.length() < PASSWORD_MINIMA) {
             throw new DatosInvalidosException("La contraseña debe tener al menos " + PASSWORD_MINIMA + " caracteres.");
         }

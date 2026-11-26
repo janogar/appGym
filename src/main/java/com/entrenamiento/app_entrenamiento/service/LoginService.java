@@ -17,13 +17,17 @@ import org.springframework.stereotype.Service;
 import com.entrenamiento.app_entrenamiento.dto.LoginRequest;
 import com.entrenamiento.app_entrenamiento.dto.LoginResponse;
 import com.entrenamiento.app_entrenamiento.model.Rol;
+import com.entrenamiento.app_entrenamiento.model.Usuario;
+import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
 import com.entrenamiento.app_entrenamiento.security.JwtAUsuarioPrincipal;
 import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
 import com.entrenamiento.app_entrenamiento.security.UsuarioPrincipal;
 
 // Login con email y contraseña: devuelve un access token JWT de 15 minutos
 // (sección 3, decisión 57) con el id del usuario (sub) y su rol, y un refresh
-// token de 7 días (decisión 8). Renovación con rotación y logout.
+// token de 7 días (decisión 8). Renovación con rotación y logout. Si el
+// usuario debe cambiar la contraseña, el access token lo dice en un claim
+// (decisión 15).
 @Service
 public class LoginService {
 
@@ -33,14 +37,17 @@ public class LoginService {
     private final AuthenticationManager authenticationManager;
     private final JwtEncoder jwtEncoder;
     private final RefreshTokenService refreshTokenService;
+    private final UsuarioRepository usuarioRepository;
 
     public LoginService(
             AuthenticationManager authenticationManager,
             JwtEncoder jwtEncoder,
-            RefreshTokenService refreshTokenService) {
+            RefreshTokenService refreshTokenService,
+            UsuarioRepository usuarioRepository) {
         this.authenticationManager = authenticationManager;
         this.jwtEncoder = jwtEncoder;
         this.refreshTokenService = refreshTokenService;
+        this.usuarioRepository = usuarioRepository;
     }
 
     // Credenciales incorrectas, usuario inexistente o inactivo lanzan
@@ -50,32 +57,50 @@ public class LoginService {
                 UsernamePasswordAuthenticationToken.unauthenticated(request.email(), request.password()))
                 .getPrincipal();
         UsuarioAutenticado usuario = principal.usuarioAutenticado();
-        return respuesta(usuario.id(), usuario.rol(), refreshTokenService.emitir(usuario.id()));
+        boolean debeCambiarPassword = usuarioRepository.findById(usuario.id())
+                .map(Usuario::isDebeCambiarPassword)
+                .orElse(false);
+        return respuesta(usuario.id(), usuario.rol(), debeCambiarPassword, refreshTokenService.emitir(usuario.id()));
     }
 
     // Rota el refresh token y devuelve un par nuevo. Vacío si el token no sirve
     // (inexistente, vencido, revocado o de un usuario inactivo).
     public Optional<LoginResponse> renovar(String refreshToken) {
         return refreshTokenService.rotar(refreshToken)
-                .map(rotacion -> respuesta(rotacion.usuarioId(), rotacion.rol(), rotacion.refreshToken()));
+                .map(rotacion -> respuesta(rotacion.usuarioId(), rotacion.rol(),
+                        rotacion.debeCambiarPassword(), rotacion.refreshToken()));
+    }
+
+    // Par nuevo después de cambiar la contraseña: ya sin el claim.
+    public LoginResponse nuevaSesion(int usuarioId, Rol rol) {
+        return respuesta(usuarioId, rol, false, refreshTokenService.emitir(usuarioId));
     }
 
     public void logout(String refreshToken) {
         refreshTokenService.revocar(refreshToken);
     }
 
-    private LoginResponse respuesta(int usuarioId, Rol rol, String refreshToken) {
-        return new LoginResponse(emitirToken(usuarioId, rol), TIPO, DURACION_ACCESO.toSeconds(), refreshToken);
+    private LoginResponse respuesta(int usuarioId, Rol rol, boolean debeCambiarPassword, String refreshToken) {
+        return new LoginResponse(emitirToken(usuarioId, rol, debeCambiarPassword), TIPO,
+                DURACION_ACCESO.toSeconds(), refreshToken);
     }
 
     public String emitirToken(int usuarioId, Rol rol) {
+        return emitirToken(usuarioId, rol, false);
+    }
+
+    // El claim debeCambiarPassword va solo cuando es true.
+    public String emitirToken(int usuarioId, Rol rol, boolean debeCambiarPassword) {
         Instant ahora = Instant.now();
-        JwtClaimsSet claims = JwtClaimsSet.builder()
+        JwtClaimsSet.Builder builder = JwtClaimsSet.builder()
                 .subject(String.valueOf(usuarioId))
                 .claim(JwtAUsuarioPrincipal.CLAIM_ROL, rol.name())
                 .issuedAt(ahora)
-                .expiresAt(ahora.plus(DURACION_ACCESO))
-                .build();
+                .expiresAt(ahora.plus(DURACION_ACCESO));
+        if (debeCambiarPassword) {
+            builder.claim(JwtAUsuarioPrincipal.CLAIM_DEBE_CAMBIAR_PASSWORD, true);
+        }
+        JwtClaimsSet claims = builder.build();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         return jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
     }

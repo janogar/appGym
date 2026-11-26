@@ -14,9 +14,13 @@ import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.authorization.AuthenticatedAuthorizationManager;
+import org.springframework.security.authorization.AuthorityAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManagers;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -78,6 +82,8 @@ public class SecurityConfig {
     // Una sola cadena: access token JWT (Bearer), sin estado, sin CSRF ni login
     // por formulario (decisiones 1 y 57). Solo se atienden /api/** y Swagger; el
     // resto da 401 sin credenciales y 404 con credenciales, nunca un redirect.
+    // Con debeCambiarPassword=true en el token, solo el cambio de contraseña
+    // (y el logout, que es público) responde; el resto da 403 (decisión 15).
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
@@ -95,8 +101,13 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/swagger-ui.html")
                         .permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/yo/password")
+                        .authenticated()
                         .anyRequest()
-                        .authenticated())
+                        .access(AuthorizationManagers.allOf(
+                                AuthenticatedAuthorizationManager.authenticated(),
+                                AuthorizationManagers.not(AuthorityAuthorizationManager.hasAuthority(
+                                        JwtAUsuarioPrincipal.PASSWORD_PENDIENTE)))))
                 .sessionManagement(sesion -> sesion
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .csrf(csrf -> csrf.disable())

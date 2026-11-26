@@ -15,8 +15,10 @@ import org.springframework.web.bind.annotation.RestController;
 import com.entrenamiento.app_entrenamiento.dto.CrearEntrenadorRequest;
 import com.entrenamiento.app_entrenamiento.dto.CrearJugadorRequest;
 import com.entrenamiento.app_entrenamiento.dto.RegistroRequest;
+import com.entrenamiento.app_entrenamiento.dto.ResetPasswordRequest;
 import com.entrenamiento.app_entrenamiento.dto.UsuarioResponse;
 import com.entrenamiento.app_entrenamiento.security.UsuarioPrincipal;
+import com.entrenamiento.app_entrenamiento.service.PasswordService;
 import com.entrenamiento.app_entrenamiento.service.UsuarioService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -30,9 +32,11 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 public class UsuarioController {
 
     private final UsuarioService usuarioService;
+    private final PasswordService passwordService;
 
-    public UsuarioController(UsuarioService usuarioService) {
+    public UsuarioController(UsuarioService usuarioService, PasswordService passwordService) {
         this.usuarioService = usuarioService;
+        this.passwordService = passwordService;
     }
 
     // Público (ver SecurityConfig).
@@ -92,6 +96,24 @@ public class UsuarioController {
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @RequestBody CrearEntrenadorRequest request) {
         return usuarioService.crearEntrenador(principal.usuarioAutenticado(), request);
+    }
+
+    @PostMapping("/usuarios/{id}/reset-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Resetear la contraseña de un usuario (solo ADMIN)",
+            description = "Asigna una contraseña temporal de al menos 10 caracteres que elige el ADMIN. "
+                    + "El usuario queda con debeCambiarPassword=true y se revocan todos sus refresh tokens. "
+                    + "El ADMIN nunca ve la contraseña guardada.")
+    @ApiResponse(responseCode = "204", description = "Contraseña reseteada")
+    @ApiResponse(responseCode = "400", description = "Contraseña temporal corta")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = "El usuario no es ADMIN")
+    @ApiResponse(responseCode = "404", description = "Usuario inexistente")
+    public void resetearPassword(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @RequestBody ResetPasswordRequest request) {
+        passwordService.resetear(principal.usuarioAutenticado(), id, request);
     }
 
     @GetMapping("/jugadores/{id}")

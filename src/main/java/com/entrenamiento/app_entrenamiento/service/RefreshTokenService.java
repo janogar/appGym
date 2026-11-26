@@ -38,8 +38,9 @@ public class RefreshTokenService {
         this.usuarios = usuarios;
     }
 
-    // Resultado de una rotación: el usuario y su refresh token nuevo.
-    public record Rotacion(int usuarioId, Rol rol, String refreshToken) {
+    // Resultado de una rotación: el usuario, si debe cambiar la contraseña y
+    // su refresh token nuevo.
+    public record Rotacion(int usuarioId, Rol rol, boolean debeCambiarPassword, String refreshToken) {
     }
 
     // Crea un token para el usuario y devuelve su valor en claro (no se guarda).
@@ -69,6 +70,7 @@ public class RefreshTokenService {
         Usuario usuario = token.getUsuario();
         int usuarioId = usuario.getId();
         Rol rol = usuario.getRol();
+        boolean debeCambiarPassword = usuario.isDebeCambiarPassword();
         Instant ahora = Instant.now();
 
         if (token.isRevocado()) {
@@ -83,7 +85,7 @@ public class RefreshTokenService {
             refreshTokens.revocarTodosDelUsuario(usuarioId, ahora);
             return Optional.empty();
         }
-        return Optional.of(new Rotacion(usuarioId, rol, emitir(usuarioId)));
+        return Optional.of(new Rotacion(usuarioId, rol, debeCambiarPassword, emitir(usuarioId)));
     }
 
     // Logout: revoca el token si está activo; si no existe o ya no sirve, no hace nada.
@@ -93,6 +95,11 @@ public class RefreshTokenService {
         }
         refreshTokens.findByTokenHash(hash(valor))
                 .ifPresent(token -> refreshTokens.revocarSiActivo(token.getId(), Instant.now()));
+    }
+
+    // Revoca todos los tokens activos del usuario (cambio y reset de contraseña).
+    public void revocarTodos(int usuarioId) {
+        refreshTokens.revocarTodosDelUsuario(usuarioId, Instant.now());
     }
 
     // SHA-256 en hex (64 caracteres). Determinístico, para buscar por hash.

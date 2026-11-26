@@ -409,7 +409,18 @@ class UsuarioControllerTest extends ApiTest {
                 .andReturn().getResponse().getContentAsString();
         String token = JsonPath.read(login, "$.accessToken");
 
+        // Con debeCambiarPassword=true, antes tiene que cambiar la contraseña (decisión 15).
         mvc.perform(post("/api/codigos-invitacion").with(conToken(token)))
+                .andExpect(status().isForbidden());
+
+        String cambio = mvc.perform(post("/api/yo/password").with(conToken(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"passwordActual\":\"temporal-123\",\"passwordNueva\":\"definitiva-123\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String tokenNuevo = JsonPath.read(cambio, "$.accessToken");
+
+        mvc.perform(post("/api/codigos-invitacion").with(conToken(tokenNuevo)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.estado").value("PENDIENTE"));
     }
