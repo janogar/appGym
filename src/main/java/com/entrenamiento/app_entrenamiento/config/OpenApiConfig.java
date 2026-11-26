@@ -15,11 +15,12 @@ import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 
-// Documentación OpenAPI. Durante el paso 3 la API usa HTTP Basic (decisión 38).
+// Documentación OpenAPI. La API usa un access token JWT (Bearer); en Swagger UI
+// se pega en "Authorize" el accessToken de POST /api/auth/login.
 @Configuration
 public class OpenApiConfig {
 
-    public static final String ESQUEMA_BASIC = "basic";
+    public static final String ESQUEMA_BEARER = "bearer";
 
     private static final String PROBLEM_JSON = "application/problem+json";
 
@@ -31,10 +32,11 @@ public class OpenApiConfig {
                         .description("API REST de la app de entrenamiento")
                         .version("0.0.1"))
                 .components(new Components()
-                        .addSecuritySchemes(ESQUEMA_BASIC, new SecurityScheme()
+                        .addSecuritySchemes(ESQUEMA_BEARER, new SecurityScheme()
                                 .type(SecurityScheme.Type.HTTP)
-                                .scheme("basic")))
-                .addSecurityItem(new SecurityRequirement().addList(ESQUEMA_BASIC));
+                                .scheme("bearer")
+                                .bearerFormat("JWT")))
+                .addSecurityItem(new SecurityRequirement().addList(ESQUEMA_BEARER));
     }
 
     // Los errores de /api/** son ProblemDetail (decisión 40). Los controllers

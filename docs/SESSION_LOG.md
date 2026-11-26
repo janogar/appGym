@@ -2,6 +2,20 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-26 — T15. Login con JWT de acceso
+
+- **Objetivo:** reemplazar HTTP Basic por un access token JWT de 15 minutos (decisiones 1 y 57, sección 3).
+- **Resultado (`d002c52`):**
+  - `spring-boot-starter-oauth2-resource-server`. `SecurityConfig` con `JwtEncoder`/`JwtDecoder` HS256 desde `JWT_SECRET` (`app.jwt.secret`; sin él, o con menos de 32 bytes, la app no arranca), un `AuthenticationManager` sobre `UsuarioDetailsService` para el login y `oauth2ResourceServer().jwt()` en lugar de `httpBasic`.
+  - `POST /api/auth/login` (`AuthController`, `LoginService`, `LoginRequest`, `LoginResponse`) devuelve `{accessToken, tipo: "Bearer", expiraEn: 900}`, con `expiraEn` en segundos (elegido por el usuario). El token lleva `sub` = id y `rol`. Contraseña incorrecta, email inexistente o usuario inactivo dan el mismo 401 ("Email o contraseña incorrectos").
+  - `security/JwtAUsuarioPrincipal` arma el `UsuarioPrincipal` desde el token sin ir a la base (`UsuarioPrincipal.desdeToken`); los controllers no cambiaron.
+  - Swagger pasa al esquema `bearer` (JWT) y el login figura como público.
+  - Tests: `ApiTest.conCredenciales` emite un token real (Bearer) y suma `conToken`. `AuthControllerTest` nuevo (9 tests). `YoControllerTest` pierde los casos de Basic y `OpenApiTest` pasa a `bearer` con 24 operaciones. Fuera de la lista, aprobado: `src/test/resources/config/application.properties` con el secreto de los tests, que se carga además del principal.
+  - README (`JWT_SECRET`, cómo pedir el token y "Authorize") y `PROJECT_MAP.md` actualizados.
+- **Verificaciones:** `./mvnw test` con 261 en verde (254 + 9 de `AuthControllerTest` − 2 de `YoControllerTest`). `./mvnw spring-boot:run` sin `JWT_SECRET` no arranca ("JWT_SECRET falta o es demasiado corto…"). "Authorize" de Swagger no se probó a mano en el navegador.
+- **Decisiones:** 60 (respuesta del login y principal desde el token), aprobada por el usuario.
+- **Pendientes:** ninguno de T15. Visto de paso: `ApiTest.como(...)` sin uso; la descripción del 401 de `YoController` todavía menciona "usuario inactivo"; el ejemplo de `DB_PORT=5434` del README arranca sin `JWT_SECRET`. Siguiente: T16.
+
 ## 2026-11-26 — T14. Rol ADMIN y primer ADMIN
 
 - **Objetivo:** sacar las contraseñas fijas y crear el primer ADMIN desde variables de entorno (decisión 6), con la migración V3 para el rol.

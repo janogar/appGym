@@ -1,6 +1,6 @@
 # App de Entrenamiento
 
-API REST en Spring Boot + Java + PostgreSQL (Flyway), con autenticación HTTP Basic. Por ahora no tiene interfaz: se usa desde Swagger UI o cualquier cliente HTTP.
+API REST en Spring Boot + Java + PostgreSQL (Flyway), con autenticación por access token JWT (`Authorization: Bearer`). Por ahora no tiene interfaz: se usa desde Swagger UI o cualquier cliente HTTP.
 
 Documentación del proyecto en `docs/`: `DECISIONS.md`, `PROJECT_MAP.md`, `CURRENT_STATE.md` y `NEXT_ACTION.md`.
 
@@ -33,8 +33,15 @@ El esquema lo crea Flyway al arrancar la aplicación (`src/main/resources/db/mig
 | `DB_PORT` | compose (puerto del host) | `5433` |
 | `ADMIN_EMAIL` | aplicación (primer ADMIN) | sin valor |
 | `ADMIN_PASSWORD` | aplicación (primer ADMIN) | sin valor |
+| `JWT_SECRET` | aplicación (firma del access token, HS256) | sin valor: **obligatoria**, al menos 32 bytes |
 
 Los valores por defecto sirven solo para desarrollo local. En cualquier otro entorno hay que definirlas.
+
+`JWT_SECRET` no tiene valor por defecto: sin ella, o con menos de 32 bytes, la aplicación no arranca. Cada entorno usa su propio secreto, que nunca va al repositorio. Para generar uno:
+
+```bash
+openssl rand -base64 48
+```
 
 El compose publica PostgreSQL en el puerto **5433** del host (y no en el 5432) para no chocar con un PostgreSQL instalado en la máquina. Con los valores por defecto no hace falta definir ninguna variable. Para usar otro puerto:
 
@@ -47,17 +54,33 @@ DB_URL=jdbc:postgresql://localhost:5434/entrenamiento ./mvnw spring-boot:run
 
 ```bash
 docker compose up -d
-./mvnw spring-boot:run
+JWT_SECRET='un-secreto-de-al-menos-32-bytes' ./mvnw spring-boot:run
 ```
 
-La API queda en `http://localhost:8080/api/...`. La documentación interactiva (Swagger UI) está en `http://localhost:8080/swagger-ui/index.html`: el botón "Authorize" pide email y contraseña (HTTP Basic). Cualquier ruta fuera de `/api/**` y de Swagger responde 401 (o 404 con credenciales).
+La API queda en `http://localhost:8080/api/...`. Cualquier ruta fuera de `/api/**` y de Swagger responde 401 (o 404 con credenciales).
+
+### Autenticación
+
+`POST /api/auth/login` (público) recibe email y contraseña y devuelve un access token JWT que dura 15 minutos:
+
+```bash
+curl -s -X POST http://localhost:8080/api/auth/login -H 'Content-Type: application/json' -d '{"email": "admin@ejemplo.com", "password": "una-clave-segura"}'
+```
+
+```json
+{"accessToken": "eyJ...", "tipo": "Bearer", "expiraEn": 900}
+```
+
+`expiraEn` está en segundos. El resto de `/api/**` (salvo `POST /api/registro`) pide el token en el header `Authorization: Bearer <accessToken>`; sin token, o con uno vencido o mal firmado, responde 401. HTTP Basic ya no se acepta. Cuando el token vence hay que volver a hacer login.
+
+La documentación interactiva (Swagger UI) está en `http://localhost:8080/swagger-ui/index.html`. Para probar endpoints protegidos: ejecutar `POST /api/auth/login` desde Swagger, copiar el `accessToken`, apretar "Authorize" y pegarlo (sin el prefijo `Bearer`).
 
 ## Usuarios iniciales
 
 La base arranca sin usuarios y el código no trae credenciales. El primer ADMIN se crea al arrancar a partir de `ADMIN_EMAIL` y `ADMIN_PASSWORD`:
 
 ```bash
-ADMIN_EMAIL=admin@ejemplo.com ADMIN_PASSWORD='una-clave-segura' ./mvnw spring-boot:run
+ADMIN_EMAIL=admin@ejemplo.com ADMIN_PASSWORD='una-clave-segura' JWT_SECRET='un-secreto-de-al-menos-32-bytes' ./mvnw spring-boot:run
 ```
 
 - Se crea solo si no existe ningún ADMIN. Si ya hay uno, no se toca nada (ni su contraseña), aunque las variables cambien.
@@ -71,4 +94,4 @@ ADMIN_EMAIL=admin@ejemplo.com ADMIN_PASSWORD='una-clave-segura' ./mvnw spring-bo
 ./mvnw test
 ```
 
-Los tests de integración usan Testcontainers: levantan su propio PostgreSQL temporal, por lo que necesitan Docker en ejecución pero no usan ni modifican la base local.
+Los tests de integración usan Testcontainers: levantan su propio PostgreSQL temporal, por lo que necesitan Docker en ejecución pero no usan ni modifican la base local. Usan su propio secreto JWT (`src/test/resources/config/application.properties`), así que no hace falta definir `JWT_SECRET`.

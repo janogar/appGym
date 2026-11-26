@@ -2,46 +2,47 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T15. Login con JWT de acceso (A)
+## T16. Refresh token y logout (A)
 
-Segunda tarea del paso 4 (lista en `CURRENT_STATE.md`, "Paso 4: tareas"). Reemplaza HTTP Basic por un access token JWT (decisiones 1 y 57, sección 3). Es de riesgo alto porque cambia la autenticación de todos los tests de API.
+Tercera tarea del paso 4 (lista en `CURRENT_STATE.md`, "Paso 4: tareas"). Agrega el refresh token guardado en la base, con rotación y revocación (decisión 8, sección 3), sobre el login de T15. Es de riesgo alto porque toca el login y la detección de reutilización.
 
 ### Qué hacer
 
-1. **Dependencia.** `spring-boot-starter-oauth2-resource-server` en `pom.xml`. Sin jjwt y sin filtro propio (decisión 57).
-2. **Firma y validación.** `JwtEncoder` y `JwtDecoder` de Nimbus con HS256 y el secreto de la variable `JWT_SECRET`, leída por una propiedad en `application.properties`. Sin `JWT_SECRET`, o con uno demasiado corto para HS256, la app no arranca. Nunca un secreto en el código; los tests usan uno propio de test.
-3. **`POST /api/auth/login`** (público). Recibe `{email, password}` y devuelve `{accessToken, tipo: "Bearer", expiraEn}`, con 15 minutos de vida (sección 3). El token lleva el id del usuario (`sub`) y el rol. Credenciales incorrectas o usuario inactivo dan 401 en `ProblemDetail`, sin decir cuál de las dos falló.
-4. **Cadena de seguridad.** `SecurityConfig` valida `Bearer` con `oauth2ResourceServer().jwt()` y deja de usar `httpBasic` (decisión 1). Sigue `STATELESS`, solo `/api/**` y Swagger; 401 y 403 en JSON como hoy (`RespuestaProblemaJson`).
-5. **Principal.** Los controllers siguen recibiendo el usuario autenticado con id y rol: el `Jwt` se convierte al principal que usan hoy (`UsuarioPrincipal` o `UsuarioAutenticado`), sin ir a la base en cada request. Los controllers no cambian más allá de eso.
-6. **Tests.** `support/ApiTest` pasa a Bearer (el helper `conCredenciales` emite un token o hace login). Tests nuevos del login: 200 con token válido, 401 con contraseña incorrecta, con usuario inactivo y con token vencido, mal firmado o sin `Bearer`. `YoControllerTest` y `SeguridadRutasTest` se ajustan a Bearer.
-7. **Swagger.** `OpenApiConfig` pasa del esquema `basic` al `bearer` (JWT); el login figura como público. `OpenApiTest` se ajusta.
-8. **Documentación.** README: cómo obtener el token, cómo usarlo en Swagger ("Authorize") y la variable `JWT_SECRET`. `PROJECT_MAP.md`: endpoint de login, dependencia y tests.
+1. **Migración V4.** `V4__refresh_token.sql`: tabla de refresh tokens con el usuario (FK), el **hash** del token (nunca el valor en claro), creación, vencimiento y revocación. Índice por hash.
+2. **Entidad y repositorio.** `model/RefreshToken` y `repository/RefreshTokenRepository`. `ddl-auto=validate` tiene que aceptar el mapeo.
+3. **Emisión en el login.** `POST /api/auth/login` devuelve además un `refreshToken` opaco y aleatorio, que dura 7 días (decisión 8). Se guarda solo su hash. `LoginResponse` suma el campo; lo demás no cambia.
+4. **`POST /api/auth/refresh`** (público). Recibe `{refreshToken}`. Si es válido, lo revoca y devuelve un par nuevo (access token y refresh token): rotación. Si se presenta uno ya usado, revoca **todos** los refresh tokens del usuario y da 401 (decisión 8). Vencido, inexistente o de un usuario inactivo: 401 en `ProblemDetail` (sección 3).
+5. **`POST /api/auth/logout`.** Recibe `{refreshToken}` y lo revoca (decisión 8). Con `debeCambiarPassword=true` el logout tiene que seguir permitido (decisión 15, aunque esa regla se aplica en T19). Si pide además el access token, se decide al empezar la tarea.
+6. **Seguridad y Swagger.** `SecurityConfig` deja públicas las rutas que correspondan. Swagger documenta los dos endpoints con sus códigos; `OpenApiTest` ajusta la cantidad de operaciones y las rutas sin 401.
+7. **Tests.** De API: login devuelve refresh token; refresh rota (el viejo deja de servir y el nuevo sí); reutilizar uno usado revoca todos los del usuario; vencido, inexistente o de usuario inactivo da 401; logout revoca. Unitarios del service si hay lógica que lo justifique.
+8. **Documentación.** README (cómo renovar y cerrar sesión) y `PROJECT_MAP.md` (migración, endpoints, paquetes y tests).
 
 ### Archivos
 
-- `pom.xml`, `src/main/resources/application.properties`
-- `config/SecurityConfig.java`, `config/OpenApiConfig.java`
-- `security/` (conversión del `Jwt` al principal; `UsuarioPrincipal`, `UsuarioAutenticado`)
-- `api/AuthController.java` (nuevo), un service de login en `service/` (nuevo) y sus records en `dto/`
-- `service/UsuarioDetailsService.java`, si el login lo reutiliza para validar la contraseña
-- `src/test/java/.../support/ApiTest.java`, `support/ApiTestInfraestructuraTest.java`, `api/YoControllerTest.java`, `config/SeguridadRutasTest.java`, `config/OpenApiTest.java` y el test nuevo del login
+- `src/main/resources/db/migration/V4__refresh_token.sql` (nuevo)
+- `model/RefreshToken.java`, `repository/RefreshTokenRepository.java` (nuevos)
+- `service/LoginService.java` o un service nuevo de refresh tokens en `service/`
+- `api/AuthController.java`, `dto/LoginResponse.java` y los records nuevos en `dto/`
+- `config/SecurityConfig.java`
+- `src/test/java/.../api/AuthControllerTest.java`, `config/OpenApiTest.java` y los tests nuevos
 - `README.md`, `docs/PROJECT_MAP.md`
 
 ### Terminado cuando
 
-- `POST /api/auth/login` devuelve un access token de 15 minutos firmado con `JWT_SECRET`.
-- `/api/**` acepta `Authorization: Bearer <token>` y rechaza HTTP Basic con 401.
-- Un token vencido, mal firmado o sin `Bearer` da 401 en `ProblemDetail`.
-- Swagger UI permite autorizarse con el token.
+- El login devuelve un refresh token de 7 días y en la base solo queda su hash.
+- `POST /api/auth/refresh` rota el token; reutilizar uno ya usado revoca todos los del usuario.
+- Un refresh token vencido, revocado, inexistente o de un usuario inactivo da 401 en `ProblemDetail`.
+- `POST /api/auth/logout` revoca el refresh token.
 - `./mvnw test` en verde.
 
 ### Fuera de alcance
 
-- Refresh token y logout (T16).
 - Registro con códigos de invitación (T17); permisos del ADMIN (T18).
-- Hacer cumplir `debeCambiarPassword` (T19); bloqueos e intentos fallidos (T20); auditoría de logins fallidos (T21).
+- Hacer cumplir `debeCambiarPassword` y revocar tokens en el reset de contraseña (T19); bloqueos e intentos fallidos (T20); auditoría (T21).
+- Borrar los tokens al borrar una cuenta (decisión 17, paso 5).
 - Mergear a `main` (decisión 42).
 
 ### Verificación pendiente
 
 - `docker` no está en el PATH del shell de Claude Code: usar `PATH="$PATH:/Applications/Docker.app/Contents/Resources/bin"`.
+- "Authorize" de Swagger UI con el token de T15: lo cubre `OpenApiTest` (esquema `bearer`), pero no se probó a mano en el navegador.

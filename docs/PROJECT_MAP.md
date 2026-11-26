@@ -7,8 +7,9 @@ Dónde está cada cosa y cómo se conecta. Describe el código; las reglas que l
 - Java 21, Spring Boot 4, Maven (wrapper `./mvnw`).
 - PostgreSQL 18 (Docker Compose, puerto 5433 del host) + Flyway. Hibernate solo valida (`ddl-auto=validate`).
 - Tests: JUnit 5, Mockito, Testcontainers (PostgreSQL), JaCoCo.
-- API REST sin interfaz web (Thymeleaf y `formLogin` eliminados en T13). Seguridad: una sola cadena `STATELESS` con HTTP Basic, sin CSRF (decisión 38).
+- API REST sin interfaz web (Thymeleaf y `formLogin` eliminados en T13). Seguridad: una sola cadena `STATELESS` con access token JWT (`Bearer`), sin CSRF (decisiones 1 y 57; HTTP Basic eliminado en T15).
 - Ya agregados en el paso 3: springdoc-openapi 3.2.1 (Swagger UI), Bean Validation y ArchUnit 1.4.1 (tests).
+- Paso 4: `spring-boot-starter-oauth2-resource-server` (T15): firma y validación del access token con Nimbus (HS256). Sin jjwt ni filtro propio.
 
 ## Estructura del repo
 
@@ -16,7 +17,8 @@ Dónde está cada cosa y cómo se conecta. Describe el código; las reglas que l
 |---|---|
 | `docs/` | `DECISIONS.md`, `PROJECT_MAP.md`, `CURRENT_STATE.md`, `NEXT_ACTION.md` |
 | `src/main/java/com/entrenamiento/app_entrenamiento/` | Código de la aplicación (paquetes abajo) |
-| `src/main/resources/application.properties` | Conexión a la base por variables `DB_URL`, `DB_USER`, `DB_PASSWORD`; primer ADMIN por `ADMIN_EMAIL`, `ADMIN_PASSWORD` (`app.admin.*`) |
+| `src/main/resources/application.properties` | Conexión a la base por variables `DB_URL`, `DB_USER`, `DB_PASSWORD`; primer ADMIN por `ADMIN_EMAIL`, `ADMIN_PASSWORD` (`app.admin.*`); secreto JWT por `JWT_SECRET` (`app.jwt.secret`, obligatorio) |
+| `src/test/resources/config/application.properties` | Secreto JWT de los tests (`app.jwt.secret`); se carga además del principal |
 | `src/main/resources/db/migration/` | Migraciones Flyway (`V1__esquema_inicial.sql`, `V2__fk_resultado_serie_ejercicio_entrenamiento.sql`, `V3__rol_admin.sql`) |
 | `src/main/resources/ejercicios.csv`, `entrenamientos.csv` | Datos que carga `DatosIniciales` |
 | `src/test/java/.../` | Tests (ver abajo) |
@@ -32,17 +34,17 @@ Base: `com.entrenamiento.app_entrenamiento`.
 
 | Paquete | Contenido | Estado |
 |---|---|---|
-| `config` | `SecurityConfig` (una cadena `STATELESS`, HTTP Basic; solo `/api/**` y Swagger), `OpenApiConfig` | Existe |
+| `config` | `SecurityConfig` (una cadena `STATELESS` con `oauth2ResourceServer().jwt()`; solo `/api/**` y Swagger; `JwtEncoder`/`JwtDecoder` HS256 desde `JWT_SECRET`, sin él no arranca; `AuthenticationManager` del login), `OpenApiConfig` (esquema `bearer` JWT) | Existe |
 | `model` | Entidades JPA (ver abajo) | Existe |
 | `repository` | Repositorios Spring Data | Existe |
-| `service` | `EntrenamientoService`, `ResultadoSerieService`, `SemanaEntrenamientoService`, `UsuarioDetailsService` (devuelve `UsuarioPrincipal`), `UsuarioService` (registro, jugadores), `EjercicioService` (catálogo), `AccesoJugadorService` (propiedad, decisión 41), `PlanService` (lectura del plan), `EdicionPlanService` (edición del plan, configuración de ejercicios y semanas), `ResultadoService` (registro de resultados), `RegistroRMService` (lectura y carga de RM), `ProgresoService` (resumen del día, historial y estadísticas) | Existe; crece en el paso 3 |
+| `service` | `EntrenamientoService`, `ResultadoSerieService`, `SemanaEntrenamientoService`, `UsuarioDetailsService` (devuelve `UsuarioPrincipal`; lo usa el login), `LoginService` (login y emisión del access token de 15 min con `sub` = id y `rol`), `UsuarioService` (registro, jugadores), `EjercicioService` (catálogo), `AccesoJugadorService` (propiedad, decisión 41), `PlanService` (lectura del plan), `EdicionPlanService` (edición del plan, configuración de ejercicios y semanas), `ResultadoService` (registro de resultados), `RegistroRMService` (lectura y carga de RM), `ProgresoService` (resumen del día, historial y estadísticas) | Existe; crece en el paso 3 |
 | `util` | `CalculadoraEntrenamiento` (kilos, redondeo) | Existe |
 | `init` | `DatosIniciales` (ejercicios del CSV), `PrimerAdmin` (primer ADMIN desde `ADMIN_EMAIL` y `ADMIN_PASSWORD`, con `debeCambiarPassword`; sin ellas no lo crea; decisión 6) | Existe (T14) |
-| `api` | `@RestController` nuevos (`YoController`, `UsuarioController`, `EjercicioController`, `DiaController`, `SemanaController`, `ResultadoController`, `RMController`, `ProgresoController`) y `ApiExceptionHandler` (solo para este paquete) | Existe (T2) |
-| `dto` | Records de request y response (`UsuarioResponse`, `RegistroRequest`, `CrearJugadorRequest`, `EjercicioResponse`, `CrearEjercicioRequest`, `DiaResumenResponse`, `DiaDetalleResponse`, `EjercicioDelDiaResponse`, `BloqueResponse`, `SerieResponse`, `RenombrarDiaRequest`, `AgregarEjercicioRequest`, `MoverEjercicioRequest`, `SemanaResponse`, `ConfiguracionEjercicioRequest`, `ResultadoSerieRequest`, `ResultadoSerieResponse`, `CargarRMRequest`, `RegistroRMResponse`, `RMEjercicioResponse`, `ResumenDiaResponse`, `EstadisticasJugadorResponse`, `ResultadoHistorialResponse`, `HistorialEjercicioResponse`) | Existe (T2, T4, T5, T6, T7, T8, T9, T11) |
+| `api` | `@RestController` nuevos (`AuthController`, `YoController`, `UsuarioController`, `EjercicioController`, `DiaController`, `SemanaController`, `ResultadoController`, `RMController`, `ProgresoController`) y `ApiExceptionHandler` (solo para este paquete) | Existe (T2) |
+| `dto` | Records de request y response (`LoginRequest`, `LoginResponse`, `UsuarioResponse`, `RegistroRequest`, `CrearJugadorRequest`, `EjercicioResponse`, `CrearEjercicioRequest`, `DiaResumenResponse`, `DiaDetalleResponse`, `EjercicioDelDiaResponse`, `BloqueResponse`, `SerieResponse`, `RenombrarDiaRequest`, `AgregarEjercicioRequest`, `MoverEjercicioRequest`, `SemanaResponse`, `ConfiguracionEjercicioRequest`, `ResultadoSerieRequest`, `ResultadoSerieResponse`, `CargarRMRequest`, `RegistroRMResponse`, `RMEjercicioResponse`, `ResumenDiaResponse`, `EstadisticasJugadorResponse`, `ResultadoHistorialResponse`, `HistorialEjercicioResponse`) | Existe (T2, T4, T5, T6, T7, T8, T9, T11, T15) |
 | `service.mapper` | Mappers manuales entidad → DTO (decisión 39): `UsuarioMapper`, `EjercicioMapper`, `DiaMapper` (kilos con RM vigente), `SemanaMapper`, `ResultadoMapper`, `RegistroRMMapper` (RM vigente e historial por ejercicio), `ProgresoMapper` (resultados del historial, con el ejercicio del día en NULL) | Existe (T2, T5, T6, T7, T9, T11) |
 | `service.excepcion` | Excepciones de dominio (decisión 40): `DatosInvalidos`, `AccesoDenegado`, `RecursoNoEncontrado`, `Conflicto` | Existe (T2) |
-| `security` | `UsuarioAutenticado`, `UsuarioPrincipal` (principal con id), `RespuestaProblemaJson` (401/403 de `/api/**` en `ProblemDetail`) | Existe (T2) |
+| `security` | `UsuarioAutenticado`, `UsuarioPrincipal` (principal con id), `JwtAUsuarioPrincipal` (convierte el `Jwt` validado en `UsuarioPrincipal`, sin ir a la base), `RespuestaProblemaJson` (401/403 de `/api/**` en `ProblemDetail`) | Existe (T2, T15) |
 
 Dependencias permitidas: `api → service → repository`. `api` no depende de `repository` ni de clases `@Entity` (lo verifica ArchUnit desde T2).
 
@@ -68,6 +70,7 @@ La columna "Reemplaza a" es histórica: nombra la ruta web (borrada en T13) que 
 
 | Método y ruta | Acceso | Reemplaza a | Tarea |
 |---|---|---|---|
+| `POST /api/auth/login` | Público | `formLogin` (borrado en T13) | T15 ✅ |
 | `GET /api/yo` | Autenticado | Datos de `WebModelAdvice` | T2 ✅ |
 | `POST /api/registro` | Público | `POST /registro` | T4 ✅ |
 | `GET /api/jugadores` | ENTRENADOR | `GET /jugadores` | T4 ✅ |
@@ -91,7 +94,7 @@ La columna "Reemplaza a" es histórica: nombra la ruta web (borrada en T13) que 
 | `GET /api/jugadores/{id}/estadisticas` | Lectura | `GET /jugadores/{id}/estadisticas` | T11 ✅ |
 | `GET /api/jugadores/{id}/ejercicios/{ejercicioId}/historial` | Lectura | `GET /ejercicios/{id}/historial` | T11 ✅ |
 
-Rutas públicas además de `/api/registro`: `/v3/api-docs/**` y `/swagger-ui/**`. Cualquier otra ruta fuera de `/api/**` da 401 sin credenciales y 404 con credenciales, sin redirect. En producción Swagger se apaga por propiedad (`springdoc.api-docs.enabled=false`, `springdoc.swagger-ui.enabled=false`).
+Rutas públicas además de `/api/registro` y `/api/auth/login`: `/v3/api-docs/**` y `/swagger-ui/**`. Cualquier otra ruta fuera de `/api/**` da 401 sin credenciales y 404 con credenciales, sin redirect. En producción Swagger se apaga por propiedad (`springdoc.api-docs.enabled=false`, `springdoc.swagger-ui.enabled=false`).
 
 En Swagger cada endpoint tiene resumen, sus códigos de respuesta y los errores como `ProblemDetail` (`OpenApiConfig.erroresComoProblemDetail`). Los requests de configuración, resultado y mover llevan un ejemplo (T12).
 
@@ -100,16 +103,17 @@ En Swagger cada endpoint tiene resumen, sus códigos de respuesta y los errores 
 | Ruta | Qué es |
 |---|---|
 | `support/PostgresTestcontainersConfig` | PostgreSQL temporal para los tests de integración |
-| `support/ApiTest` | Base para tests de API: MockMvc, Testcontainers, `@Transactional`; helpers `como(usuario)` (era para la web; hoy sin uso) y `conCredenciales(usuario)` (HTTP Basic real) |
+| `support/ApiTest` | Base para tests de API: MockMvc, Testcontainers, `@Transactional`; helpers `como(usuario)` (era para la web; hoy sin uso) y `conCredenciales(usuario)` (access token real emitido por `LoginService`, `Authorization: Bearer`) y `conToken(token)` |
 | `support/DatosDePrueba` | Crea entrenador, jugador, ejercicio y día con ejercicio |
-| `config/SeguridadRutasTest` | Sin interfaz web: rutas fuera de `/api/**` dan 401 sin `Location` (sin redirect a `/login`), 404 con credenciales, `POST /logout` no existe y Swagger UI es público |
-| `config/OpenApiTest` | `GET /v3/api-docs` público y con el esquema `basic`; cada operación de `/api/**` con resumen, código de éxito, 401 (salvo el registro) y errores como `ProblemDetail`; los GET sin 400 ni 409 |
+| `config/SeguridadRutasTest` | Sin interfaz web: rutas fuera de `/api/**` dan 401 sin `Location` (sin redirect a `/login`), 404 con token, `POST /logout` no existe y Swagger UI es público |
+| `config/OpenApiTest` | `GET /v3/api-docs` público y con el esquema `bearer` (JWT), sin `basic`; cada operación de `/api/**` con resumen, código de éxito, 401 (salvo el registro y el login, que es público) y errores como `ProblemDetail`; los GET sin 400 ni 409 |
 | `ArquitecturaTest` | ArchUnit: `api` no depende de `repository` ni de clases `@Entity` |
 | `api/UsuarioControllerTest` | Registro (201, 400 también con rol `ADMIN`, 409, ENTRENADOR aceptado hasta el paso 4), listado por nombre, alta de jugador con sus 5 días y lectura con 403 y 404 |
 | `service/UsuarioServiceTest` | Unitarios Mockito de cada rama de validación de `registrar` y `crearJugador`, y del 403 de `listarJugadores` |
 | `api/EjercicioControllerTest` | Catálogo: listado y detalle sin `foto` ni `video`, 401, 404; alta con 201, 400, 409 sin distinguir mayúsculas y 403 de un jugador |
 | `service/EjercicioServiceTest` | Unitarios Mockito de listar, obtener (404) y cada rama de `crear` (trim, 400, 409, 403) |
-| `api/YoControllerTest` | `GET /api/yo`: 401 sin credenciales, con contraseña incorrecta o usuario inactivo; 200 autenticado |
+| `api/AuthControllerTest` | Login: 200 con token de 15 min (`sub` = id, `rol`, `expiraEn` 900) que sirve en `/api/yo`; 401 con el mismo `detail` para contraseña incorrecta, email inexistente y usuario inactivo. `/api/yo` da 401 `ProblemDetail` con token vencido, mal firmado, sin prefijo `Bearer` y con HTTP Basic válido |
+| `api/YoControllerTest` | `GET /api/yo`: 401 sin credenciales; 200 con Bearer |
 | `api/DiaControllerTest` | Lectura del plan: jugador propio y su entrenador 200 con kilos y `completada`, 403 de entrenador ajeno y de otro jugador, 404 de día inexistente, lista ordenada y creación idempotente de los 5 días |
 | `api/EdicionPlanControllerTest` | Edición del plan: renombrar con trim y 400, agregar 201 y 404, quitar 204 y 404 de un ejercicio de otro jugador, mover con bordes y 400, nueva semana 201 numerada, 403 del JUGADOR y de un entrenador ajeno |
 | `api/ConfiguracionEjercicioControllerTest` | Configuración de ejercicio: 200 con el día actualizado y persistido, 400 (más de 5 bloques o series, modo desconocido, % fuera de 0–115, negativos, serie en 0, campo de otro modo), 403 del JUGADOR y de un entrenador ajeno, 404 de día inexistente y de un ejercicio de otro jugador |

@@ -12,19 +12,22 @@ import org.junit.jupiter.api.Test;
 import com.entrenamiento.app_entrenamiento.support.ApiTest;
 import com.jayway.jsonpath.JsonPath;
 
-// La documentación OpenAPI es pública y declara el esquema de seguridad basic.
+// La documentación OpenAPI es pública y declara el esquema de seguridad bearer (JWT).
 class OpenApiTest extends ApiTest {
 
     @Test
-    void apiDocsRespondeSinCredencialesYDeclaraEsquemaBasic() throws Exception {
+    void apiDocsRespondeSinCredencialesYDeclaraEsquemaBearer() throws Exception {
         mvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.components.securitySchemes.basic.type").value("http"))
-                .andExpect(jsonPath("$.components.securitySchemes.basic.scheme").value("basic"));
+                .andExpect(jsonPath("$.components.securitySchemes.bearer.type").value("http"))
+                .andExpect(jsonPath("$.components.securitySchemes.bearer.scheme").value("bearer"))
+                .andExpect(jsonPath("$.components.securitySchemes.bearer.bearerFormat").value("JWT"))
+                .andExpect(jsonPath("$.components.securitySchemes.basic").doesNotExist());
     }
 
     // Cada operación de /api/** tiene resumen, un código de éxito y sus errores
-    // como ProblemDetail; 401 en todas salvo el registro, que es público.
+    // como ProblemDetail; 401 en todas salvo el registro y el login, que son
+    // públicos (sin requisito de seguridad).
     @Test
     void cadaEndpointDeLaApiTieneResumenYSusCodigos() throws Exception {
         String json = mvc.perform(get("/v3/api-docs"))
@@ -53,6 +56,8 @@ class OpenApiTest extends ApiTest {
                 });
                 if (ruta.getKey().equals("/api/registro")) {
                     assertThat(respuestas).as(nombre).doesNotContainKey("401");
+                } else if (ruta.getKey().equals("/api/auth/login")) {
+                    assertThat(operacion.getValue().get("security")).as(nombre).asList().isEmpty();
                 } else {
                     assertThat(respuestas).as(nombre).containsKey("401");
                 }
@@ -63,7 +68,7 @@ class OpenApiTest extends ApiTest {
             }
         }
 
-        assertThat(operaciones).isEqualTo(23);
+        assertThat(operaciones).isEqualTo(24);
     }
 
     @Test

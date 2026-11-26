@@ -6,14 +6,29 @@ import com.entrenamiento.app_entrenamiento.service.*;
 import com.entrenamiento.app_entrenamiento.init.*;
 import com.entrenamiento.app_entrenamiento.util.*;
 
+import java.nio.charset.StandardCharsets;
+
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.ProviderManager;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 
+import com.entrenamiento.app_entrenamiento.security.JwtAUsuarioPrincipal;
 import com.entrenamiento.app_entrenamiento.security.RespuestaProblemaJson;
 
 @Configuration
@@ -24,9 +39,45 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
-    // Una sola cadena: HTTP Basic, sin estado, sin CSRF ni login por
-    // formulario (decisión 38). Solo se atienden /api/** y Swagger; el resto
-    // da 401 sin credenciales y 404 con credenciales, nunca un redirect.
+    // HS256 pide una clave de al menos 256 bits.
+    private static final int BYTES_MINIMOS_SECRETO = 32;
+
+    // Clave del access token, desde JWT_SECRET (decisión 57). Sin secreto,
+    // o con uno corto, la app no arranca.
+    @Bean
+    public SecretKey claveJwt(@Value("${app.jwt.secret:}") String secreto) {
+        byte[] bytes = secreto.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length < BYTES_MINIMOS_SECRETO) {
+            throw new IllegalStateException("JWT_SECRET falta o es demasiado corto: HS256 necesita al menos "
+                    + BYTES_MINIMOS_SECRETO + " bytes");
+        }
+        return new SecretKeySpec(bytes, "HmacSHA256");
+    }
+
+    @Bean
+    public JwtEncoder jwtEncoder(SecretKey claveJwt) {
+        return NimbusJwtEncoder.withSecretKey(claveJwt).algorithm(MacAlgorithm.HS256).build();
+    }
+
+    @Bean
+    public JwtDecoder jwtDecoder(SecretKey claveJwt) {
+        return NimbusJwtDecoder.withSecretKey(claveJwt).macAlgorithm(MacAlgorithm.HS256).build();
+    }
+
+    // Lo usa el login para validar email y contraseña con UsuarioDetailsService
+    // (un usuario inactivo también falla).
+    @Bean
+    public AuthenticationManager authenticationManager(
+            UsuarioDetailsService usuarioDetailsService,
+            PasswordEncoder passwordEncoder) {
+        DaoAuthenticationProvider proveedor = new DaoAuthenticationProvider(usuarioDetailsService);
+        proveedor.setPasswordEncoder(passwordEncoder);
+        return new ProviderManager(proveedor);
+    }
+
+    // Una sola cadena: access token JWT (Bearer), sin estado, sin CSRF ni login
+    // por formulario (decisiones 1 y 57). Solo se atienden /api/** y Swagger; el
+    // resto da 401 sin credenciales y 404 con credenciales, nunca un redirect.
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
@@ -36,6 +87,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(autorizacion -> autorizacion
                         .requestMatchers(
                                 "/api/registro",
+                                "/api/auth/login",
                                 "/error",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
@@ -47,8 +99,10 @@ public class SecurityConfig {
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .csrf(csrf -> csrf.disable())
                 .logout(logout -> logout.disable())
-                .httpBasic(basic -> basic
-                        .authenticationEntryPoint(problema.noAutenticado()))
+                .oauth2ResourceServer(recurso -> recurso
+                        .authenticationEntryPoint(problema.noAutenticado())
+                        .accessDeniedHandler(problema.accesoDenegado())
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(new JwtAUsuarioPrincipal())))
                 // 401/403 en JSON (ProblemDetail).
                 .exceptionHandling(errores -> errores
                         .authenticationEntryPoint(problema.noAutenticado())
