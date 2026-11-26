@@ -2,15 +2,15 @@
 
 En qué punto está el proyecto. Se actualiza al cerrar cada tarea, en el mismo commit.
 
-**Última actualización:** 2026-11-27, después de T20.
+**Última actualización:** 2026-11-27, después de T21.
 
 ## Resumen
 
 - **Paso actual:** 4, seguridad. Paso 3 terminado con T13. Tareas del paso 4: T14–T22 (decisiones 56 a 58).
-- **Tarea actual:** T21, auditoría (ver `NEXT_ACTION.md`).
+- **Tarea actual:** T22, despliegue y merge a `main` (ver `NEXT_ACTION.md`).
 - **Rama de trabajo:** `desarrollo`. No se mergea a `main` hasta cerrar el paso 4 (decisión 42).
-- **Tests:** 359 en verde con `./mvnw test` (Testcontainers, necesita Docker).
-- **La app hoy:** API REST sobre PostgreSQL, sin interfaz (decisión 48): access token JWT (`Bearer`, 15 minutos, `POST /api/auth/login`) y refresh token de 7 días con rotación (`POST /api/auth/refresh` y `/logout`, T16) en una cadena `STATELESS`, solo `/api/**` y Swagger; HTTP Basic se quitó en T15. Tiene `GET /api/yo`, el registro con código de invitación (T17: crea solo jugadores) y los códigos del entrenador, los jugadores (T4), el catálogo de ejercicios (T5), la lectura del plan (T6), su edición (T7), la configuración de ejercicios (T8), los resultados y RM (T9) y el progreso (T11). Thymeleaf se eliminó en T13. Desde T14, el rol ADMIN existe y el primer ADMIN se crea desde `ADMIN_EMAIL` y `ADMIN_PASSWORD`; no hay usuarios con contraseña fija. Desde T18, el ADMIN lee los datos de cualquier jugador (no los edita) y da de alta entrenadores (`POST /api/entrenadores`). Desde T19, cada usuario cambia su contraseña (`POST /api/yo/password`), el ADMIN la resetea (`POST /api/usuarios/{id}/reset-password`) y con `debeCambiarPassword=true` todo `/api/**` da 403 salvo el cambio y el logout. Desde T20, 5 logins fallidos seguidos bloquean 15 minutos y el ADMIN bloquea y desbloquea usuarios; un bloqueado no loguea ni renueva tokens.
+- **Tests:** 373 en verde con `./mvnw test` (Testcontainers, necesita Docker).
+- **La app hoy:** API REST sobre PostgreSQL, sin interfaz (decisión 48): access token JWT (`Bearer`, 15 minutos, `POST /api/auth/login`) y refresh token de 7 días con rotación (`POST /api/auth/refresh` y `/logout`, T16) en una cadena `STATELESS`, solo `/api/**` y Swagger; HTTP Basic se quitó en T15. Tiene `GET /api/yo`, el registro con código de invitación (T17: crea solo jugadores) y los códigos del entrenador, los jugadores (T4), el catálogo de ejercicios (T5), la lectura del plan (T6), su edición (T7), la configuración de ejercicios (T8), los resultados y RM (T9) y el progreso (T11). Thymeleaf se eliminó en T13. Desde T14, el rol ADMIN existe y el primer ADMIN se crea desde `ADMIN_EMAIL` y `ADMIN_PASSWORD`; no hay usuarios con contraseña fija. Desde T18, el ADMIN lee los datos de cualquier jugador (no los edita) y da de alta entrenadores (`POST /api/entrenadores`). Desde T19, cada usuario cambia su contraseña (`POST /api/yo/password`), el ADMIN la resetea (`POST /api/usuarios/{id}/reset-password`) y con `debeCambiarPassword=true` todo `/api/**` da 403 salvo el cambio y el logout. Desde T20, 5 logins fallidos seguidos bloquean 15 minutos y el ADMIN bloquea y desbloquea usuarios; un bloqueado no loguea ni renueva tokens. Desde T21, los logins fallidos, los bloqueos y desbloqueos, los resets de contraseña y las altas de RM quedan en la auditoría, que lee solo el ADMIN (`GET /api/auditoria`).
 
 ## Hoja de ruta
 
@@ -183,10 +183,11 @@ Riesgo: B = bajo, M = medio, A = alto. Alcance según la decisión 56: del rol A
   - Los usuarios bloqueados o inactivos no loguean ni renuevan tokens (sección 3).
   - Hecho: V6 (`intentos_fallidos`, `bloqueado_hasta`, `bloqueo_manual`) y `Usuario.estaBloqueado`. `UsuarioDetailsService` marca al bloqueado como `accountNonLocked=false`: el login falla con `LockedException` antes de comparar la contraseña y da el mismo 401. `BloqueoService`: una contraseña incorrecta de un usuario existente suma (un email inexistente o un intento mientras está bloqueado no); al 5.º fallo bloquea 15 minutos y el contador vuelve a 0; un login correcto lo reinicia. `POST /api/usuarios/{id}/bloquear` y `/desbloquear` (solo ADMIN, 204, idempotentes; bloquear revoca los refresh tokens y da 400 sobre sí mismo; desbloquear levanta también el automático). `RefreshTokenService.rotar` rechaza al bloqueado. Fuera de la lista, aprobado: la descripción del 401 de `AuthController`. 12 unitarios y 12 tests de API nuevos; `OpenApiTest` con 34 operaciones.
 
-- [ ] **T21. Auditoría** (M)
+- [x] **T21. Auditoría** (M)
   - V7: tabla de auditoría con quién, qué, sobre quién y cuándo.
   - Registra los eventos de funciones que ya existen (decisión 58): logins fallidos, bloqueos y desbloqueos, resets de contraseña y altas de RM.
   - `GET /api/auditoria`, solo ADMIN (decisión 17).
+  - Hecho: V7 (`evento_auditoria` con actor nullable y afectado como FK a `usuario`, tipo con `CHECK`, fecha y detalle), `EventoAuditoria`, `TipoEventoAuditoria`, `EventoAuditoriaRepository`, `AuditoriaService`, `AuditoriaMapper` y `api/AuditoriaController` (`GET /api/auditoria`, lista completa del más nuevo al más viejo; 403 a otro rol). `BloqueoService` audita cada login fallido (sin actor), el bloqueo automático, el manual y el desbloqueo; `PasswordService` el reset; `RegistroRMService` y `ResultadoService` las altas de RM (detalle con ejercicio y peso). El evento va en la transacción de la acción; el del login fallido no se pierde porque `registrarFallo` hace commit antes del 401. Un email inexistente no se audita. Reglas en la decisión 66. 5 unitarios y 9 tests de API nuevos; 4 tests de services ajustados; `OpenApiTest` con 35 operaciones.
 
 ### Cierre
 

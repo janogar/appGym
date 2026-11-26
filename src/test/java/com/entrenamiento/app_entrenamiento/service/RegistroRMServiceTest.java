@@ -32,6 +32,7 @@ import com.entrenamiento.app_entrenamiento.dto.RegistroRMResponse;
 import com.entrenamiento.app_entrenamiento.model.Ejercicio;
 import com.entrenamiento.app_entrenamiento.model.RegistroRM;
 import com.entrenamiento.app_entrenamiento.model.Rol;
+import com.entrenamiento.app_entrenamiento.model.TipoEventoAuditoria;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
 import com.entrenamiento.app_entrenamiento.repository.EjercicioRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
@@ -58,6 +59,9 @@ class RegistroRMServiceTest {
 
     @Mock
     private UsuarioRepository usuarioRepository;
+
+    @Mock
+    private AuditoriaService auditoriaService;
 
     @InjectMocks
     private RegistroRMService service;
@@ -93,6 +97,7 @@ class RegistroRMServiceTest {
     void pesoMenorOIgualACeroDa400SinGuardar(double peso) {
         assertThatThrownBy(() -> cargar(peso, null)).isInstanceOf(DatosInvalidosException.class);
         verify(registroRMRepository, never()).save(any());
+        verifyNoInteractions(auditoriaService);
     }
 
     @Test
@@ -100,6 +105,7 @@ class RegistroRMServiceTest {
         assertThatThrownBy(() -> cargar(100.0, LocalDate.now().plusDays(1)))
                 .isInstanceOf(DatosInvalidosException.class);
         verify(registroRMRepository, never()).save(any());
+        verifyNoInteractions(auditoriaService);
     }
 
     @Test
@@ -110,6 +116,14 @@ class RegistroRMServiceTest {
         assertThat(respuesta.peso()).isEqualTo(100);
         assertThat(respuesta.ejercicioId()).isEqualTo(5);
         assertThat(respuesta.ejercicioNombre()).isEqualTo("Sentadilla");
+    }
+
+    @Test
+    void cadaAltaQuedaEnLaAuditoriaConElJugadorElEjercicioYElPeso() {
+        cargar(100.0, null);
+
+        verify(auditoriaService).registrar(
+                TipoEventoAuditoria.ALTA_RM, JUGADOR_ID, JUGADOR_ID, "Ejercicio 5, 100.0 kg (carga)");
     }
 
     @Test
@@ -130,6 +144,7 @@ class RegistroRMServiceTest {
                 new CargarRMRequest(999, 100.0, null)))
                 .isInstanceOf(RecursoNoEncontradoException.class);
         verify(registroRMRepository, never()).save(any());
+        verifyNoInteractions(auditoriaService);
     }
 
     @Test
@@ -138,7 +153,7 @@ class RegistroRMServiceTest {
                 .when(accesoJugadorService).verificarEscrituraPropia(jugadorAutenticado, JUGADOR_ID);
 
         assertThatThrownBy(() -> cargar(100.0, null)).isInstanceOf(AccesoDenegadoException.class);
-        verifyNoInteractions(registroRMRepository, ejercicioRepository, usuarioRepository);
+        verifyNoInteractions(registroRMRepository, ejercicioRepository, usuarioRepository, auditoriaService);
     }
 
     // ---------- listar ----------

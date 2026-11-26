@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.entrenamiento.app_entrenamiento.dto.CambiarPasswordRequest;
 import com.entrenamiento.app_entrenamiento.dto.ResetPasswordRequest;
 import com.entrenamiento.app_entrenamiento.model.Rol;
+import com.entrenamiento.app_entrenamiento.model.TipoEventoAuditoria;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
 import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
 import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
@@ -15,7 +16,8 @@ import com.entrenamiento.app_entrenamiento.service.excepcion.DatosInvalidosExcep
 import com.entrenamiento.app_entrenamiento.service.excepcion.RecursoNoEncontradoException;
 
 // Cambio de la contraseña propia y reset del ADMIN (sección 5, decisiones 15 y 56).
-// Los dos revocan todos los refresh tokens del usuario.
+// Los dos revocan todos los refresh tokens del usuario. El reset queda en la
+// auditoría (decisión 58).
 @Service
 @Transactional
 public class PasswordService {
@@ -23,14 +25,17 @@ public class PasswordService {
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
     private final RefreshTokenService refreshTokenService;
+    private final AuditoriaService auditoriaService;
 
     public PasswordService(
             UsuarioRepository usuarioRepository,
             PasswordEncoder passwordEncoder,
-            RefreshTokenService refreshTokenService) {
+            RefreshTokenService refreshTokenService,
+            AuditoriaService auditoriaService) {
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
         this.refreshTokenService = refreshTokenService;
+        this.auditoriaService = auditoriaService;
     }
 
     // Con la actual correcta y una nueva de al menos 10, guarda la nueva y
@@ -65,6 +70,7 @@ public class PasswordService {
         usuario.setDebeCambiarPassword(true);
         usuarioRepository.save(usuario);
         refreshTokenService.revocarTodos(usuario.getId());
+        auditoriaService.registrar(TipoEventoAuditoria.RESET_PASSWORD, autenticado.id(), usuario.getId(), null);
     }
 
     private Usuario cargar(int usuarioId) {

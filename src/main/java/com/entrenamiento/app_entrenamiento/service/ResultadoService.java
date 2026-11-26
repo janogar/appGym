@@ -14,6 +14,7 @@ import com.entrenamiento.app_entrenamiento.model.Entrenamiento;
 import com.entrenamiento.app_entrenamiento.model.RegistroRM;
 import com.entrenamiento.app_entrenamiento.model.ResultadoSerie;
 import com.entrenamiento.app_entrenamiento.model.SemanaEntrenamiento;
+import com.entrenamiento.app_entrenamiento.model.TipoEventoAuditoria;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
 import com.entrenamiento.app_entrenamiento.repository.EntrenamientoRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
@@ -39,6 +40,7 @@ public class ResultadoService {
     private final ResultadoSerieRepository resultadoSerieRepository;
     private final RegistroRMRepository registroRMRepository;
     private final UsuarioRepository usuarioRepository;
+    private final AuditoriaService auditoriaService;
 
     public ResultadoService(
             AccesoJugadorService accesoJugadorService,
@@ -46,7 +48,8 @@ public class ResultadoService {
             EntrenamientoRepository entrenamientoRepository,
             ResultadoSerieRepository resultadoSerieRepository,
             RegistroRMRepository registroRMRepository,
-            UsuarioRepository usuarioRepository) {
+            UsuarioRepository usuarioRepository,
+            AuditoriaService auditoriaService) {
 
         this.accesoJugadorService = accesoJugadorService;
         this.semanaEntrenamientoService = semanaEntrenamientoService;
@@ -54,10 +57,12 @@ public class ResultadoService {
         this.resultadoSerieRepository = resultadoSerieRepository;
         this.registroRMRepository = registroRMRepository;
         this.usuarioRepository = usuarioRepository;
+        this.auditoriaService = auditoriaService;
     }
 
     // Guarda el resultado en la semana activa (la crea si no hay). Una serie ya
-    // registrada esa semana da 409. Si el peso supera el RM vigente, el RM sube.
+    // registrada esa semana da 409. Si el peso supera el RM vigente, el RM sube
+// y el alta queda en la auditoría (decisión 58).
     public ResultadoSerieResponse registrar(
             UsuarioAutenticado autenticado, int jugadorId, int dia, ResultadoSerieRequest request) {
 
@@ -108,6 +113,8 @@ public class ResultadoService {
             RegistroRM nuevo = new RegistroRM(ejercicio, peso, hoy);
             nuevo.setJugador(jugador);
             registroRMRepository.save(nuevo);
+            auditoriaService.registrar(TipoEventoAuditoria.ALTA_RM, autenticado.id(), jugadorId,
+                    RegistroRMService.detalleAltaRM(ejercicio.getId(), peso, "resultado"));
         }
         return ResultadoMapper.aResponse(resultado, rmActualizado);
     }

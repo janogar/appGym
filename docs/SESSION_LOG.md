@@ -2,6 +2,19 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-27 — T21. Auditoría
+
+- **Objetivo:** tabla de auditoría y registro de los eventos de las funciones que ya existen (decisión 58), con lectura solo del ADMIN (decisión 17).
+- **Resultado:**
+  - `V7__auditoria.sql` (`evento_auditoria`: `tipo` con `CHECK`, `actor_id` FK nullable, `afectado_id` FK, `fecha`, `detalle`; índice por `fecha`), `EventoAuditoria`, `TipoEventoAuditoria` y `EventoAuditoriaRepository`.
+  - `service/AuditoriaService` (`registrar` y `listar`, solo ADMIN), `AuditoriaMapper`, `EventoAuditoriaResponse` y `api/AuditoriaController` (`GET /api/auditoria`, 200, 401, 403).
+  - Eventos: `BloqueoService` (`LOGIN_FALLIDO` sin actor, `BLOQUEO_AUTOMATICO` al 5.º, `BLOQUEO_MANUAL`, `DESBLOQUEO`), `PasswordService` (`RESET_PASSWORD`), `RegistroRMService` y `ResultadoService` (`ALTA_RM` con ejercicio y peso; en el resultado, solo si el RM sube). `LoginService` no cambió.
+  - Elegido por el usuario al empezar: actor y afectado como FK a `usuario`, el email inexistente no se audita, lista completa sin paginación. En el plan: tipo con `CHECK` + enum, el evento en la transacción de la acción.
+  - README (auditoría) y `PROJECT_MAP.md` actualizados.
+- **Verificaciones:** `./mvnw test` con 373 en verde (359 + 4 de `AuditoriaServiceTest` + 9 de `AuditoriaControllerTest` + 1 en `RegistroRMServiceTest`; `OpenApiTest` con 35 operaciones). Flyway aplicó V7 y `ddl-auto=validate` aceptó el mapeo. No se probó a mano con la app levantada.
+- **Decisiones:** 66 (auditoría), aprobada por el usuario.
+- **Pendientes:** ninguno de T21. Visto de paso: un login con contraseña incorrecta sobre un usuario ya bloqueado no se audita (falla con `LockedException` antes de comparar la contraseña, igual que no cuenta para el bloqueo). Con FK a `usuario`, el borrado de cuentas del paso 5 tendrá que resolver las referencias de la auditoría al anonimizarla. Siguiente: T22.
+
 ## 2026-11-27 — T20. Bloqueos
 
 - **Objetivo:** bloqueo automático por logins fallidos y bloqueo manual del ADMIN (decisión 9); un usuario bloqueado no loguea ni renueva tokens (sección 3).

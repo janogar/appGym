@@ -4,8 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Duration;
@@ -23,6 +27,7 @@ import org.mockito.quality.Strictness;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.entrenamiento.app_entrenamiento.model.Rol;
+import com.entrenamiento.app_entrenamiento.model.TipoEventoAuditoria;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
 import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
 import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
@@ -43,6 +48,9 @@ class BloqueoServiceTest {
 
     @Mock
     private RefreshTokenService refreshTokenService;
+
+    @Mock
+    private AuditoriaService auditoriaService;
 
     @InjectMocks
     private BloqueoService service;
@@ -86,6 +94,10 @@ class BloqueoServiceTest {
 
         assertThat(usuario.getBloqueadoHasta()).isNull();
         assertThat(usuario.estaBloqueado(Instant.now())).isFalse();
+        verify(auditoriaService, times(BloqueoService.INTENTOS_MAXIMOS - 1))
+                .registrar(TipoEventoAuditoria.LOGIN_FALLIDO, null, USUARIO_ID, null);
+        verify(auditoriaService, never())
+                .registrar(eq(TipoEventoAuditoria.BLOQUEO_AUTOMATICO), any(), anyInt(), any());
     }
 
     @Test
@@ -100,15 +112,18 @@ class BloqueoServiceTest {
                 .isBetween(antes.plus(Duration.ofMinutes(15)), Instant.now().plus(Duration.ofMinutes(15)));
         assertThat(usuario.estaBloqueado(Instant.now())).isTrue();
         verify(usuarioRepository).save(usuario);
+        verify(auditoriaService).registrar(TipoEventoAuditoria.LOGIN_FALLIDO, null, USUARIO_ID, null);
+        verify(auditoriaService).registrar(TipoEventoAuditoria.BLOQUEO_AUTOMATICO, null, USUARIO_ID, null);
     }
 
     @Test
-    void unEmailInexistenteNoCuenta() {
+    void unEmailInexistenteNoCuentaNiSeAudita() {
         when(usuarioRepository.findByEmail("nadie@test")).thenReturn(Optional.empty());
 
         service.registrarFallo("nadie@test");
 
         verify(usuarioRepository, never()).save(any());
+        verifyNoInteractions(auditoriaService);
     }
 
     // ---------- registrarExito ----------
@@ -142,6 +157,7 @@ class BloqueoServiceTest {
         assertThat(usuario.estaBloqueado(Instant.now())).isTrue();
         verify(usuarioRepository).save(usuario);
         verify(refreshTokenService).revocarTodos(USUARIO_ID);
+        verify(auditoriaService).registrar(TipoEventoAuditoria.BLOQUEO_MANUAL, ADMIN_ID, USUARIO_ID, null);
     }
 
     @Test
@@ -154,6 +170,7 @@ class BloqueoServiceTest {
 
         assertThat(usuario.isBloqueoManual()).isFalse();
         verify(refreshTokenService, never()).revocarTodos(anyInt());
+        verifyNoInteractions(auditoriaService);
     }
 
     @Test
@@ -162,6 +179,7 @@ class BloqueoServiceTest {
 
         assertThatThrownBy(() -> service.bloquear(admin, 99))
                 .isInstanceOf(RecursoNoEncontradoException.class);
+        verifyNoInteractions(auditoriaService);
     }
 
     @Test
@@ -176,6 +194,7 @@ class BloqueoServiceTest {
 
         assertThat(elAdmin.isBloqueoManual()).isFalse();
         verify(refreshTokenService, never()).revocarTodos(anyInt());
+        verifyNoInteractions(auditoriaService);
     }
 
     // ---------- desbloquear ----------
@@ -193,6 +212,7 @@ class BloqueoServiceTest {
         assertThat(usuario.getIntentosFallidos()).isZero();
         assertThat(usuario.estaBloqueado(Instant.now())).isFalse();
         verify(usuarioRepository).save(usuario);
+        verify(auditoriaService).registrar(TipoEventoAuditoria.DESBLOQUEO, ADMIN_ID, USUARIO_ID, null);
     }
 
     @Test
@@ -208,5 +228,6 @@ class BloqueoServiceTest {
         when(usuarioRepository.findById(99)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.desbloquear(admin, 99))
                 .isInstanceOf(RecursoNoEncontradoException.class);
+        verifyNoInteractions(auditoriaService);
     }
 }

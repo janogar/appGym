@@ -1,0 +1,12 @@
+package com.entrenamiento.app_entrenamiento.model;
+
+// Eventos auditados en el paso 4 (decisión 58). Los demás se agregan con la
+// función que los produce; cada uno nuevo va también al CHECK de la tabla.
+public enum TipoEventoAuditoria {
+    LOGIN_FALLIDO,
+    BLOQUEO_AUTOMATICO,
+    BLOQUEO_MANUAL,
+    DESBLOQUEO,
+    RESET_PASSWORD,
+    ALTA_RM
+}

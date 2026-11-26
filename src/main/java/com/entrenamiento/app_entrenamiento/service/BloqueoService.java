@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.entrenamiento.app_entrenamiento.model.Rol;
+import com.entrenamiento.app_entrenamiento.model.TipoEventoAuditoria;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
 import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
 import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
@@ -16,7 +17,8 @@ import com.entrenamiento.app_entrenamiento.service.excepcion.RecursoNoEncontrado
 
 // Bloqueos (decisión 9). Automático: 15 minutos tras 5 logins fallidos
 // seguidos, se levanta solo. Manual: lo pone y lo levanta solo el ADMIN.
-// Bloqueado es distinto de desactivado.
+// Bloqueado es distinto de desactivado. Cada fallo, bloqueo y desbloqueo queda
+// en la auditoría (decisión 58).
 @Service
 @Transactional
 public class BloqueoService {
@@ -26,21 +28,29 @@ public class BloqueoService {
 
     private final UsuarioRepository usuarioRepository;
     private final RefreshTokenService refreshTokenService;
+    private final AuditoriaService auditoriaService;
 
-    public BloqueoService(UsuarioRepository usuarioRepository, RefreshTokenService refreshTokenService) {
+    public BloqueoService(
+            UsuarioRepository usuarioRepository,
+            RefreshTokenService refreshTokenService,
+            AuditoriaService auditoriaService) {
         this.usuarioRepository = usuarioRepository;
         this.refreshTokenService = refreshTokenService;
+        this.auditoriaService = auditoriaService;
     }
 
     // Contraseña incorrecta de un usuario existente. Un email inexistente no
     // cuenta. Al quinto fallo seguido queda bloqueado 15 minutos y el contador
-    // vuelve a 0: al vencer tiene otros 5 intentos.
+    // vuelve a 0: al vencer tiene otros 5 intentos. Este método hace commit
+    // antes de que el login responda 401, así el evento de auditoría no se pierde.
     public void registrarFallo(String email) {
         usuarioRepository.findByEmail(email).ifPresent(usuario -> {
+            auditoriaService.registrar(TipoEventoAuditoria.LOGIN_FALLIDO, null, usuario.getId(), null);
             int intentos = usuario.getIntentosFallidos() + 1;
             if (intentos >= INTENTOS_MAXIMOS) {
                 usuario.setBloqueadoHasta(Instant.now().plus(DURACION_BLOQUEO));
                 intentos = 0;
+                auditoriaService.registrar(TipoEventoAuditoria.BLOQUEO_AUTOMATICO, null, usuario.getId(), null);
             }
             usuario.setIntentosFallidos(intentos);
             usuarioRepository.save(usuario);
@@ -68,6 +78,7 @@ public class BloqueoService {
         usuario.setBloqueoManual(true);
         usuarioRepository.save(usuario);
         refreshTokenService.revocarTodos(usuario.getId());
+        auditoriaService.registrar(TipoEventoAuditoria.BLOQUEO_MANUAL, autenticado.id(), usuario.getId(), null);
     }
 
     // Solo ADMIN. Levanta el bloqueo manual y el automático vigente.
@@ -77,6 +88,7 @@ public class BloqueoService {
         usuario.setBloqueadoHasta(null);
         usuario.setIntentosFallidos(0);
         usuarioRepository.save(usuario);
+        auditoriaService.registrar(TipoEventoAuditoria.DESBLOQUEO, autenticado.id(), usuario.getId(), null);
     }
 
     private Usuario cargarComoAdmin(UsuarioAutenticado autenticado, int usuarioId) {

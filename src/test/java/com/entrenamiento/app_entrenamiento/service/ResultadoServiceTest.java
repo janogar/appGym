@@ -35,6 +35,7 @@ import com.entrenamiento.app_entrenamiento.model.RegistroRM;
 import com.entrenamiento.app_entrenamiento.model.ResultadoSerie;
 import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.SemanaEntrenamiento;
+import com.entrenamiento.app_entrenamiento.model.TipoEventoAuditoria;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
 import com.entrenamiento.app_entrenamiento.repository.EntrenamientoRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
@@ -76,6 +77,9 @@ class ResultadoServiceTest {
 
     @Mock
     private UsuarioRepository usuarioRepository;
+
+    @Mock
+    private AuditoriaService auditoriaService;
 
     @InjectMocks
     private ResultadoService service;
@@ -155,7 +159,7 @@ class ResultadoServiceTest {
                 .isInstanceOf(AccesoDenegadoException.class);
 
         verifyNoInteractions(entrenamientoRepository, resultadoSerieRepository, registroRMRepository,
-                usuarioRepository, semanaEntrenamientoService);
+                usuarioRepository, semanaEntrenamientoService, auditoriaService);
     }
 
     // ---------- 404 ----------
@@ -223,6 +227,7 @@ class ResultadoServiceTest {
         assertThatThrownBy(() -> registrar(request(1, 2, 80, 5))).isInstanceOf(ConflictoException.class);
         verify(resultadoSerieRepository, never()).save(any());
         verify(registroRMRepository, never()).save(any());
+        verifyNoInteractions(auditoriaService);
     }
 
     // ---------- guardado ----------
@@ -279,6 +284,8 @@ class ResultadoServiceTest {
         assertThat(nuevo.getValue().getFecha()).isEqualTo(LocalDate.now());
         assertThat(nuevo.getValue().getEjercicio()).isSameAs(ejercicio);
         assertThat(nuevo.getValue().getJugador().getId()).isEqualTo(JUGADOR_ID);
+        verify(auditoriaService).registrar(
+                TipoEventoAuditoria.ALTA_RM, JUGADOR_ID, JUGADOR_ID, "Ejercicio 5, 105.0 kg (resultado)");
     }
 
     @Test
@@ -294,6 +301,7 @@ class ResultadoServiceTest {
         assertThat(registrar(request(1, 1, 100, 5)).rmActualizado()).isFalse();
         assertThat(registrar(request(1, 2, 90, 5)).rmActualizado()).isFalse();
         verify(registroRMRepository, never()).save(any());
+        verifyNoInteractions(auditoriaService);
     }
 
     @Test
@@ -306,6 +314,7 @@ class ResultadoServiceTest {
         when(registroRMRepository.findByJugadorIdAndEjercicioId(JUGADOR_ID, EJERCICIO_ID)).thenReturn(List.of());
         assertThat(registrar(request(1, 2, 0, 5)).rmActualizado()).isFalse();
         verify(registroRMRepository, never()).save(any());
+        verifyNoInteractions(auditoriaService);
     }
 
     @Test

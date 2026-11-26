@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.Optional;
@@ -24,6 +25,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.entrenamiento.app_entrenamiento.dto.CambiarPasswordRequest;
 import com.entrenamiento.app_entrenamiento.dto.ResetPasswordRequest;
 import com.entrenamiento.app_entrenamiento.model.Rol;
+import com.entrenamiento.app_entrenamiento.model.TipoEventoAuditoria;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
 import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
 import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
@@ -46,6 +48,9 @@ class PasswordServiceTest {
 
     @Mock
     private RefreshTokenService refreshTokenService;
+
+    @Mock
+    private AuditoriaService auditoriaService;
 
     @InjectMocks
     private PasswordService service;
@@ -75,6 +80,7 @@ class PasswordServiceTest {
         assertThat(usuario.isDebeCambiarPassword()).isFalse();
         verify(usuarioRepository).save(usuario);
         verify(refreshTokenService).revocarTodos(USUARIO_ID);
+        verifyNoInteractions(auditoriaService);
     }
 
     @Test
@@ -122,6 +128,7 @@ class PasswordServiceTest {
         assertThat(usuario.isDebeCambiarPassword()).isTrue();
         verify(usuarioRepository).save(usuario);
         verify(refreshTokenService).revocarTodos(USUARIO_ID);
+        verify(auditoriaService).registrar(TipoEventoAuditoria.RESET_PASSWORD, ADMIN_ID, USUARIO_ID, null);
     }
 
     @Test
@@ -136,6 +143,7 @@ class PasswordServiceTest {
         assertThat(usuario.getPasswordHash()).isEqualTo("hash-viejo");
         verify(usuarioRepository, never()).save(any());
         verify(refreshTokenService, never()).revocarTodos(anyInt());
+        verifyNoInteractions(auditoriaService);
     }
 
     @Test
@@ -146,6 +154,7 @@ class PasswordServiceTest {
                 .isInstanceOf(RecursoNoEncontradoException.class);
 
         verify(refreshTokenService, never()).revocarTodos(anyInt());
+        verifyNoInteractions(auditoriaService);
     }
 
     @Test
@@ -157,5 +166,6 @@ class PasswordServiceTest {
         assertThat(usuario.isDebeCambiarPassword()).isFalse();
         verify(usuarioRepository, never()).save(any());
         verify(refreshTokenService, never()).revocarTodos(anyInt());
+        verifyNoInteractions(auditoriaService);
     }
 }

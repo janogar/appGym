@@ -11,6 +11,7 @@ import com.entrenamiento.app_entrenamiento.dto.RMEjercicioResponse;
 import com.entrenamiento.app_entrenamiento.dto.RegistroRMResponse;
 import com.entrenamiento.app_entrenamiento.model.Ejercicio;
 import com.entrenamiento.app_entrenamiento.model.RegistroRM;
+import com.entrenamiento.app_entrenamiento.model.TipoEventoAuditoria;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
 import com.entrenamiento.app_entrenamiento.repository.EjercicioRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
@@ -21,7 +22,8 @@ import com.entrenamiento.app_entrenamiento.service.excepcion.RecursoNoEncontrado
 import com.entrenamiento.app_entrenamiento.service.mapper.RegistroRMMapper;
 
 // RM del jugador: lectura (jugador o su entrenador) y carga (el propio jugador),
-// decisión 41. El RM vigente sigue la decisión 28.
+// decisión 41. El RM vigente sigue la decisión 28. Cada alta queda en la
+// auditoría (decisión 58).
 @Service
 @Transactional(readOnly = true)
 public class RegistroRMService {
@@ -30,17 +32,25 @@ public class RegistroRMService {
     private final RegistroRMRepository registroRMRepository;
     private final EjercicioRepository ejercicioRepository;
     private final UsuarioRepository usuarioRepository;
+    private final AuditoriaService auditoriaService;
 
     public RegistroRMService(
             AccesoJugadorService accesoJugadorService,
             RegistroRMRepository registroRMRepository,
             EjercicioRepository ejercicioRepository,
-            UsuarioRepository usuarioRepository) {
+            UsuarioRepository usuarioRepository,
+            AuditoriaService auditoriaService) {
 
         this.accesoJugadorService = accesoJugadorService;
         this.registroRMRepository = registroRMRepository;
         this.ejercicioRepository = ejercicioRepository;
         this.usuarioRepository = usuarioRepository;
+        this.auditoriaService = auditoriaService;
+    }
+
+    // Detalle del evento ALTA_RM: ejercicio y peso, y de dónde salió.
+    static String detalleAltaRM(int ejercicioId, double peso, String origen) {
+        return "Ejercicio " + ejercicioId + ", " + peso + " kg (" + origen + ")";
     }
 
     public List<RMEjercicioResponse> listar(UsuarioAutenticado autenticado, int jugadorId) {
@@ -67,6 +77,9 @@ public class RegistroRMService {
 
         RegistroRM registro = new RegistroRM(ejercicio, request.peso(), fecha);
         registro.setJugador(jugador);
-        return RegistroRMMapper.aResponse(registroRMRepository.save(registro));
+        RegistroRM guardado = registroRMRepository.save(registro);
+        auditoriaService.registrar(TipoEventoAuditoria.ALTA_RM, autenticado.id(), jugadorId,
+                detalleAltaRM(ejercicio.getId(), request.peso(), "carga"));
+        return RegistroRMMapper.aResponse(guardado);
     }
 }

@@ -170,6 +170,23 @@ curl -s -X POST http://localhost:8080/api/usuarios/7/desbloquear -H 'Authorizati
 
 El ADMIN también lee los datos de cualquier jugador (`GET /api/jugadores/{id}` y el plan, RM, resultados y progreso que cuelgan de esa ruta), pero no los edita: editar el plan o cargar resultados o RM le da 403.
 
+### Auditoría
+
+Quedan registrados, con quién, qué, sobre quién y cuándo (UTC):
+
+- cada login fallido por contraseña incorrecta de un usuario existente (un email que no existe no se registra);
+- el bloqueo automático, el bloqueo manual y el desbloqueo;
+- el reset de contraseña;
+- cada alta de RM, cargada por el jugador o creada al registrar un resultado que supera el RM vigente (el detalle dice el ejercicio y el peso).
+
+En los eventos que produce el sistema (login fallido y bloqueo automático) el actor queda vacío. Una acción rechazada (403, 400, 404) no deja registro.
+
+```bash
+curl -s http://localhost:8080/api/auditoria -H 'Authorization: Bearer <accessToken del ADMIN>'
+```
+
+Devuelve la lista completa, del evento más nuevo al más viejo. Solo la lee el ADMIN: cualquier otro rol recibe 403.
+
 ## Tests
 
 ```bash
