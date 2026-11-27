@@ -10,12 +10,14 @@ import java.util.Map;
 import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoListaResponse;
 import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoResponse;
 import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoResumenResponse;
+import com.entrenamiento.app_entrenamiento.dto.ResultadoPlanResponse;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignado;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoDia;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoEjercicio;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoSemana;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoSerie;
 import com.entrenamiento.app_entrenamiento.model.RegistroRM;
+import com.entrenamiento.app_entrenamiento.model.ResultadoSeriePlan;
 import com.entrenamiento.app_entrenamiento.util.CalculadoraEntrenamiento;
 
 // Mapeo manual PlanAsignado -> DTO (decisión 39). Solo lo usan los services.
@@ -50,13 +52,20 @@ public final class PlanAsignadoMapper {
                 plan.getSemanas().size());
     }
 
-    // Plan completo con los kilos de cada serie. registros son los RM del
-    // jugador; hoy sale del Clock de app.zona-horaria.
-    public static PlanAsignadoResponse aResponse(PlanAsignado plan, List<RegistroRM> registros, LocalDate hoy) {
+    // Plan completo con los kilos de cada serie y su resultado. registros son
+    // los RM del jugador; resultados, los de las series del plan (T30); hoy
+    // sale del Clock de app.zona-horaria.
+    public static PlanAsignadoResponse aResponse(
+            PlanAsignado plan, List<RegistroRM> registros, List<ResultadoSeriePlan> resultados, LocalDate hoy) {
+
         Map<Integer, List<RegistroRM>> rmPorEjercicio = new HashMap<>();
         for (RegistroRM registro : registros) {
             rmPorEjercicio.computeIfAbsent(registro.getEjercicio().getId(), id -> new ArrayList<>())
                     .add(registro);
+        }
+        Map<Integer, ResultadoSeriePlan> resultadoPorSerie = new HashMap<>();
+        for (ResultadoSeriePlan resultado : resultados) {
+            resultadoPorSerie.put(resultado.getSerie().getId(), resultado);
         }
         return new PlanAsignadoResponse(
                 plan.getId(),
@@ -66,7 +75,25 @@ public final class PlanAsignadoMapper {
                 plan.getFechaInicio(),
                 plan.isActivo(),
                 plan.getAsignadoEn(),
-                plan.getSemanas().stream().map(semana -> semana(semana, rmPorEjercicio, hoy)).toList());
+                plan.getSemanas().stream()
+                        .map(semana -> semana(semana, rmPorEjercicio, resultadoPorSerie, hoy))
+                        .toList());
+    }
+
+    // Resultado de una serie (T30). rmActualizado: si esta carga subió el RM.
+    public static ResultadoPlanResponse aResultado(ResultadoSeriePlan resultado, boolean rmActualizado) {
+        return new ResultadoPlanResponse(
+                resultado.getId(),
+                resultado.getSerie().getId(),
+                resultado.getEjercicio().getId(),
+                resultado.getFecha(),
+                resultado.getRegistradoEn(),
+                resultado.getPeso(),
+                resultado.getRepeticiones(),
+                resultado.getRepeticionesParte2(),
+                resultado.getDuracionSegundos(),
+                resultado.getAlturaSaltoCm(),
+                rmActualizado);
     }
 
     // RM según la fecha del día (decisión 29): un día pasado usa el RM vigente
@@ -101,16 +128,22 @@ public final class PlanAsignadoMapper {
     }
 
     private static PlanAsignadoResponse.Semana semana(
-            PlanAsignadoSemana semana, Map<Integer, List<RegistroRM>> rmPorEjercicio, LocalDate hoy) {
+            PlanAsignadoSemana semana,
+            Map<Integer, List<RegistroRM>> rmPorEjercicio,
+            Map<Integer, ResultadoSeriePlan> resultadoPorSerie,
+            LocalDate hoy) {
 
         return new PlanAsignadoResponse.Semana(
                 semana.getId(),
                 semana.getNumero(),
-                semana.getDias().stream().map(dia -> dia(dia, rmPorEjercicio, hoy)).toList());
+                semana.getDias().stream().map(dia -> dia(dia, rmPorEjercicio, resultadoPorSerie, hoy)).toList());
     }
 
     private static PlanAsignadoResponse.Dia dia(
-            PlanAsignadoDia dia, Map<Integer, List<RegistroRM>> rmPorEjercicio, LocalDate hoy) {
+            PlanAsignadoDia dia,
+            Map<Integer, List<RegistroRM>> rmPorEjercicio,
+            Map<Integer, ResultadoSeriePlan> resultadoPorSerie,
+            LocalDate hoy) {
 
         return new PlanAsignadoResponse.Dia(
                 dia.getId(),
@@ -119,7 +152,7 @@ public final class PlanAsignadoMapper {
                 dia.getFechaOriginal(),
                 dia.getFechaActual(),
                 dia.getEjercicios().stream()
-                        .map(delDia -> ejercicio(delDia, dia.getFechaActual(), rmPorEjercicio, hoy))
+                        .map(delDia -> ejercicio(delDia, dia.getFechaActual(), rmPorEjercicio, resultadoPorSerie, hoy))
                         .toList());
     }
 
@@ -127,6 +160,7 @@ public final class PlanAsignadoMapper {
             PlanAsignadoEjercicio delDia,
             LocalDate fechaDia,
             Map<Integer, List<RegistroRM>> rmPorEjercicio,
+            Map<Integer, ResultadoSeriePlan> resultadoPorSerie,
             LocalDate hoy) {
 
         return new PlanAsignadoResponse.Ejercicio(
@@ -135,13 +169,16 @@ public final class PlanAsignadoMapper {
                 delDia.getEjercicio().getId(),
                 delDia.getEjercicio().getNombre(),
                 delDia.getObservacion(),
-                delDia.getSeries().stream().map(serie -> serie(serie, fechaDia, rmPorEjercicio, hoy)).toList());
+                delDia.getSeries().stream()
+                        .map(serie -> serie(serie, fechaDia, rmPorEjercicio, resultadoPorSerie.get(serie.getId()), hoy))
+                        .toList());
     }
 
     private static PlanAsignadoResponse.Serie serie(
             PlanAsignadoSerie serie,
             LocalDate fechaDia,
             Map<Integer, List<RegistroRM>> rmPorEjercicio,
+            ResultadoSeriePlan resultado,
             LocalDate hoy) {
 
         Double rmBase = serie.getEjercicioBase() == null
@@ -157,6 +194,20 @@ public final class PlanAsignadoMapper {
                 serie.getPorcentajeRm(),
                 serie.getEjercicioBase() == null ? null : serie.getEjercicioBase().getId(),
                 serie.getEjercicioBase() == null ? null : serie.getEjercicioBase().getNombre(),
-                kilos(serie, rmBase));
+                kilos(serie, rmBase),
+                resultado != null,
+                resultado == null ? null : resultado(resultado));
+    }
+
+    private static PlanAsignadoResponse.Resultado resultado(ResultadoSeriePlan resultado) {
+        return new PlanAsignadoResponse.Resultado(
+                resultado.getId(),
+                resultado.getFecha(),
+                resultado.getRegistradoEn(),
+                resultado.getPeso(),
+                resultado.getRepeticiones(),
+                resultado.getRepeticionesParte2(),
+                resultado.getDuracionSegundos(),
+                resultado.getAlturaSaltoCm());
     }
 }

@@ -12,6 +12,7 @@ import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoResponse;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignado;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
+import com.entrenamiento.app_entrenamiento.repository.ResultadoSeriePlanRepository;
 import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
 import com.entrenamiento.app_entrenamiento.service.excepcion.RecursoNoEncontradoException;
 import com.entrenamiento.app_entrenamiento.service.mapper.PlanAsignadoMapper;
@@ -19,24 +20,28 @@ import com.entrenamiento.app_entrenamiento.service.mapper.PlanAsignadoMapper;
 // Lectura de los planes asignados de un jugador (T28): los leen el jugador,
 // su entrenador y el ADMIN (decisiones 13 y 41). El plan completo lleva la
 // fecha de cada día y los kilos de cada serie con el RM según la fecha
-// (decisión 29); "hoy" sale del Clock de app.zona-horaria.
+// (decisión 29) y si cada serie está hecha (33, T30); "hoy" sale del Clock
+// de app.zona-horaria.
 @Service
 @Transactional
 public class PlanAsignadoService {
 
     private final PlanAsignadoRepository planes;
     private final RegistroRMRepository registrosRM;
+    private final ResultadoSeriePlanRepository resultados;
     private final AccesoJugadorService acceso;
     private final Clock clock;
 
     public PlanAsignadoService(
             PlanAsignadoRepository planes,
             RegistroRMRepository registrosRM,
+            ResultadoSeriePlanRepository resultados,
             AccesoJugadorService acceso,
             Clock clock) {
 
         this.planes = planes;
         this.registrosRM = registrosRM;
+        this.resultados = resultados;
         this.acceso = acceso;
         this.clock = clock;
     }
@@ -66,7 +71,8 @@ public class PlanAsignadoService {
         return respuesta(delJugador(jugadorId, planId));
     }
 
-    // También lo usa EdicionPlanAsignadoService.
+    // También lo usan EdicionPlanAsignadoService, MovimientoDiaService y
+    // ResultadoPlanService.
     PlanAsignado delJugador(int jugadorId, int planId) {
         return planes.findById(planId)
                 .filter(plan -> plan.getJugador().getId() == jugadorId)
@@ -75,6 +81,9 @@ public class PlanAsignadoService {
 
     PlanAsignadoResponse respuesta(PlanAsignado plan) {
         return PlanAsignadoMapper.aResponse(
-                plan, registrosRM.findByJugadorId(plan.getJugador().getId()), LocalDate.now(clock));
+                plan,
+                registrosRM.findByJugadorId(plan.getJugador().getId()),
+                resultados.findByPlanId(plan.getId()),
+                LocalDate.now(clock));
     }
 }

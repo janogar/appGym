@@ -17,12 +17,13 @@ import com.entrenamiento.app_entrenamiento.model.PlanAsignadoDia;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoEjercicio;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoSerie;
 import com.entrenamiento.app_entrenamiento.model.RegistroRM;
+import com.entrenamiento.app_entrenamiento.model.ResultadoSeriePlan;
 import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.TipoCarga;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
 
-// Kilos de cada serie según su tipo de carga y RM según la fecha del día
-// (decisiones 28, 29 y 30), sin base.
+// Kilos de cada serie según su tipo de carga, RM según la fecha del día
+// (decisiones 28, 29 y 30) y serie hecha (33), sin base.
 class PlanAsignadoMapperTest {
 
     private static final LocalDate HOY = LocalDate.of(2026, 12, 15);
@@ -161,7 +162,7 @@ class PlanAsignadoMapperTest {
                 rm(1, prensa, 100, LocalDate.of(2026, 12, 1)),
                 rm(2, prensa, 120, LocalDate.of(2026, 12, 10)));
 
-        PlanAsignadoResponse respuesta = PlanAsignadoMapper.aResponse(plan, registros, HOY);
+        PlanAsignadoResponse respuesta = PlanAsignadoMapper.aResponse(plan, registros, List.of(), HOY);
 
         assertThat(respuesta.id()).isEqualTo(5);
         assertThat(respuesta.jugadorId()).isEqualTo(20);
@@ -185,5 +186,31 @@ class PlanAsignadoMapperTest {
         PlanAsignadoResponse.Dia futuro = respuesta.semanas().get(1).dias().get(0);
         assertThat(futuro.ejercicios().get(0).series()).extracting(PlanAsignadoResponse.Serie::kilos)
                 .containsExactly(90.0, null, 40.0, null);
+    }
+
+    // Serie hecha (decisión 33, T30)
+
+    @Test
+    void unaSerieConResultadoEstaHechaYLlevaSuResultado() {
+        Usuario jugador = new Usuario("J", "j@test", "hash", Rol.JUGADOR, true);
+        ReflectionTestUtils.setField(jugador, "id", 20);
+        PlanAsignado plan = delDia.getDia().getSemana().getPlan();
+        ReflectionTestUtils.setField(plan, "jugador", jugador);
+        PlanAsignadoSerie hecha = enPorcentaje(75);
+        PlanAsignadoSerie pendiente = enPorcentaje(80);
+        ReflectionTestUtils.setField(hecha, "id", 1);
+        ReflectionTestUtils.setField(pendiente, "id", 2);
+        Instant cargado = Instant.parse("2026-12-15T15:00:00Z");
+        ResultadoSeriePlan resultado = new ResultadoSeriePlan(hecha, jugador, sentadilla, HOY, cargado);
+        ReflectionTestUtils.setField(resultado, "id", 7);
+        resultado.cargar(80, 5, null, null, 42.5);
+
+        PlanAsignadoResponse respuesta = PlanAsignadoMapper.aResponse(plan, List.of(), List.of(resultado), HOY);
+
+        List<PlanAsignadoResponse.Serie> series = respuesta.semanas().get(0).dias().get(0).ejercicios().get(0).series();
+        assertThat(series).extracting(PlanAsignadoResponse.Serie::hecha).containsExactly(true, false);
+        assertThat(series.get(0).resultado()).isEqualTo(
+                new PlanAsignadoResponse.Resultado(7, HOY, cargado, 80, 5, null, null, 42.5));
+        assertThat(series.get(1).resultado()).isNull();
     }
 }

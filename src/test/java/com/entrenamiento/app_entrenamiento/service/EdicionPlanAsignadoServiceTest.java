@@ -39,6 +39,7 @@ import com.entrenamiento.app_entrenamiento.model.Usuario;
 import com.entrenamiento.app_entrenamiento.repository.EjercicioRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
+import com.entrenamiento.app_entrenamiento.repository.ResultadoSeriePlanRepository;
 import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
 import com.entrenamiento.app_entrenamiento.service.excepcion.AccesoDenegadoException;
 import com.entrenamiento.app_entrenamiento.service.excepcion.ConflictoException;
@@ -79,6 +80,9 @@ class EdicionPlanAsignadoServiceTest {
     private RegistroRMRepository registrosRM;
 
     @Mock
+    private ResultadoSeriePlanRepository resultados;
+
+    @Mock
     private AccesoJugadorService acceso;
 
     private EdicionPlanAsignadoService service;
@@ -96,7 +100,7 @@ class EdicionPlanAsignadoServiceTest {
     @BeforeEach
     void preparar() {
         service = new EdicionPlanAsignadoService(planes, ejercicios,
-                new PlanAsignadoService(planes, registrosRM, acceso, RELOJ), acceso);
+                new PlanAsignadoService(planes, registrosRM, resultados, acceso, RELOJ), acceso);
         sentadilla = new Ejercicio(SENTADILLA_ID, "Sentadilla", "P");
         prensa = new Ejercicio(PRENSA_ID, "Prensa", "P");
         plan = plan(PLAN_ID, JUGADOR_ID, true, 0);

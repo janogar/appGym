@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-27 — T30. Resultados sobre el plan nuevo
+
+- **Objetivo:** que el jugador registre el resultado de cada serie del plan asignado, con las reglas de las decisiones 32 y 68, y que un día con resultados ya no lo mueva.
+- **Resultado:** acordado con el usuario antes de codificar: tabla nueva `resultado_serie_plan` con `UNIQUE` y `ON DELETE SET NULL` sobre la serie, y jugador y ejercicio guardados; `POST`, `PUT` y `DELETE …/planes/{planId}/series/{serieId}/resultado` con el resultado y `rmActualizado`; día futuro según la `fechaActual`; 7 días desde la carga (400 después); plan inactivo 409; el RM sube solo con 1 repetición sin parte 2 y nunca baja; la lectura del plan lleva `hecha` y `resultado` (decisión 75, aprobada). `V13__resultados_plan.sql`; `ResultadoSeriePlan` y `ResultadoSeriePlanRepository`; `ResultadoPlanService` y `ResultadoPlanController` (nuevos); `MovimientoDiaService` con el chequeo de resultados; `PlanAsignadoService`, `PlanAsignadoMapper` y `PlanAsignadoResponse` con la serie hecha; DTO `ResultadoPlanRequest` y `ResultadoPlanResponse`. Tests: `ResultadoPlanServiceTest` (17), `ResultadoPlanControllerTest` (14), `MigracionResultadosPlanTest` (4) y un caso más en `MovimientoDiaServiceTest` y `PlanAsignadoMapperTest`; `OpenApiTest` pasa a 78 operaciones. `PROJECT_MAP.md`, `CURRENT_STATE.md` y `DECISIONS.md` (75) actualizados. `NEXT_ACTION.md` describe T31.
+- **Verificaciones:** `./mvnw test` con 611 en verde (574 + 37). El primer intento falló un test de API propio (el resultado quedaba en la sesión de Hibernate al quitar la serie en la misma transacción del test); se corrigió el test, no el código.
+- **Pendientes:** T31. Sigue pendiente revisar el servidor después del push a `main`. Visto de paso: la tabla "Estructura del repo" de `PROJECT_MAP.md` lista las migraciones solo hasta V10; el comentario de `PlanAsignadoMapper.rmSegunFecha` dice que todavía no hay resultados, y la decisión 29 no dice qué RM usa un día pasado con resultados; el entrenador puede mover un día con resultados, también a una fecha futura (74), y el resultado conserva la fecha original; `ApiExceptionHandler` no traduce `DataIntegrityViolationException` (fuera del caso de T30, daría 500).
+
 ## 2026-11-27 — T29. Mover días
 
 - **Objetivo:** que el jugador y su entrenador cambien la `fechaActual` de un día del plan asignado, con las reglas de las decisiones 23 y 24.

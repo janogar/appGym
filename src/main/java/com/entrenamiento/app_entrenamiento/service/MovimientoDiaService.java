@@ -10,6 +10,7 @@ import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoResponse;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignado;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoDia;
 import com.entrenamiento.app_entrenamiento.model.Rol;
+import com.entrenamiento.app_entrenamiento.repository.ResultadoSeriePlanRepository;
 import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
 import com.entrenamiento.app_entrenamiento.service.excepcion.ConflictoException;
 import com.entrenamiento.app_entrenamiento.service.excepcion.DatosInvalidosException;
@@ -30,11 +31,18 @@ public class MovimientoDiaService {
 
     private final PlanAsignadoService planService;
     private final AccesoJugadorService acceso;
+    private final ResultadoSeriePlanRepository resultados;
     private final Clock clock;
 
-    public MovimientoDiaService(PlanAsignadoService planService, AccesoJugadorService acceso, Clock clock) {
+    public MovimientoDiaService(
+            PlanAsignadoService planService,
+            AccesoJugadorService acceso,
+            ResultadoSeriePlanRepository resultados,
+            Clock clock) {
+
         this.planService = planService;
         this.acceso = acceso;
+        this.resultados = resultados;
         this.clock = clock;
     }
 
@@ -70,14 +78,9 @@ public class MovimientoDiaService {
         if (fecha.isBefore(hoy)) {
             throw new DatosInvalidosException("No se puede mover un día a una fecha pasada.");
         }
-        if (tieneResultados(dia)) {
+        if (resultados.existsByDiaId(dia.getId())) {
             throw new DatosInvalidosException("El día tiene resultados: no se puede mover.");
         }
-    }
-
-    // Todavía no hay resultados sobre el plan nuevo: T30 completa este chequeo.
-    private boolean tieneResultados(PlanAsignadoDia dia) {
-        return false;
     }
 
     private static PlanAsignadoDia dia(PlanAsignado plan, int diaId) {

@@ -12,7 +12,8 @@ import com.entrenamiento.app_entrenamiento.model.TipoCarga;
 // ejercicioBaseId solo va en PORCENTAJE_RM. kilos son los de la serie:
 // PORCENTAJE_RM, el % del RM del ejercicio base según la fecha del día
 // (decisión 29), redondeado (decisión 30), o null sin RM; KILOS_FIJOS, los
-// kilos; SIN_CARGA, null.
+// kilos; SIN_CARGA, null. hecha es true si la serie tiene un resultado
+// registrado (decisión 33), que va en resultado (null si no lo tiene).
 public record PlanAsignadoResponse(
         int id,
         int jugadorId,
@@ -54,6 +55,19 @@ public record PlanAsignadoResponse(
             Double porcentaje,
             Integer ejercicioBaseId,
             String ejercicioBaseNombre,
-            Double kilos) {
+            Double kilos,
+            boolean hecha,
+            Resultado resultado) {
+    }
+
+    public record Resultado(
+            int id,
+            LocalDate fecha,
+            Instant registradoEn,
+            double peso,
+            int repeticiones,
+            Integer repeticionesParte2,
+            Integer duracionSegundos,
+            Double alturaSaltoCm) {
     }
 }

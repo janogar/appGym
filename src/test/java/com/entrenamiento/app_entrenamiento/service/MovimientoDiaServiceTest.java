@@ -32,6 +32,7 @@ import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
+import com.entrenamiento.app_entrenamiento.repository.ResultadoSeriePlanRepository;
 import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
 import com.entrenamiento.app_entrenamiento.service.excepcion.AccesoDenegadoException;
 import com.entrenamiento.app_entrenamiento.service.excepcion.ConflictoException;
@@ -68,6 +69,9 @@ class MovimientoDiaServiceTest {
     private RegistroRMRepository registrosRM;
 
     @Mock
+    private ResultadoSeriePlanRepository resultados;
+
+    @Mock
     private AccesoJugadorService acceso;
 
     private MovimientoDiaService service;
@@ -82,7 +86,8 @@ class MovimientoDiaServiceTest {
 
     @BeforeEach
     void preparar() {
-        service = new MovimientoDiaService(new PlanAsignadoService(planes, registrosRM, acceso, RELOJ), acceso, RELOJ);
+        service = new MovimientoDiaService(
+                new PlanAsignadoService(planes, registrosRM, resultados, acceso, RELOJ), acceso, resultados, RELOJ);
         plan = plan(PLAN_ID, JUGADOR_ID, true, 0);
         PlanAsignado inactivo = plan(PLAN_INACTIVO_ID, JUGADOR_ID, false, 100);
         PlanAsignado ajeno = plan(PLAN_AJENO_ID, 21, true, 200);
@@ -178,6 +183,19 @@ class MovimientoDiaServiceTest {
         assertThatThrownBy(() -> service.mover(jugador, JUGADOR_ID, PLAN_ID, DIA_PASADO, HOY.plusDays(1)))
                 .isInstanceOf(DatosInvalidosException.class);
         assertThat(dia(DIA_PASADO).getFechaActual()).isEqualTo(INICIO);
+    }
+
+    @Test
+    void elJugadorNoMueveUnDiaConResultadosYElEntrenadorSi() {
+        when(resultados.existsByDiaId(DIA_HOY)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.mover(jugador, JUGADOR_ID, PLAN_ID, DIA_HOY, HOY.plusDays(1)))
+                .isInstanceOf(DatosInvalidosException.class)
+                .hasMessageContaining("resultados");
+        assertThat(dia(DIA_HOY).getFechaActual()).isEqualTo(HOY);
+
+        service.mover(entrenador, JUGADOR_ID, PLAN_ID, DIA_HOY, HOY.plusDays(1));
+        assertThat(dia(DIA_HOY).getFechaActual()).isEqualTo(HOY.plusDays(1));
     }
 
     // Entrenador y la regla de la decisión 24

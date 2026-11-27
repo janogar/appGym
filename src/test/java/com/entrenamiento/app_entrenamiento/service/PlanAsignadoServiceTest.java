@@ -35,6 +35,7 @@ import com.entrenamiento.app_entrenamiento.model.TipoCarga;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
+import com.entrenamiento.app_entrenamiento.repository.ResultadoSeriePlanRepository;
 import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
 import com.entrenamiento.app_entrenamiento.service.excepcion.AccesoDenegadoException;
 import com.entrenamiento.app_entrenamiento.service.excepcion.RecursoNoEncontradoException;
@@ -59,6 +60,9 @@ class PlanAsignadoServiceTest {
     private RegistroRMRepository registrosRM;
 
     @Mock
+    private ResultadoSeriePlanRepository resultados;
+
+    @Mock
     private AccesoJugadorService acceso;
 
     private PlanAsignadoService service;
@@ -72,7 +76,7 @@ class PlanAsignadoServiceTest {
 
     @BeforeEach
     void preparar() {
-        service = new PlanAsignadoService(planes, registrosRM, acceso, RELOJ);
+        service = new PlanAsignadoService(planes, registrosRM, resultados, acceso, RELOJ);
         sentadilla = new Ejercicio(10, "Sentadilla", "P");
         plan = plan(PLAN_ID, JUGADOR_ID, true, "2026-12-01T10:00:00Z");
         inactivo = plan(PLAN_INACTIVO_ID, JUGADOR_ID, false, "2026-11-01T10:00:00Z");
@@ -144,7 +148,7 @@ class PlanAsignadoServiceTest {
     @Test
     void hoySaleDelRelojConfigurado() {
         Clock tarde = Clock.fixed(Instant.parse("2026-12-09T02:30:00Z"), ZONA);
-        service = new PlanAsignadoService(planes, registrosRM, acceso, tarde);
+        service = new PlanAsignadoService(planes, registrosRM, resultados, acceso, tarde);
 
         PlanAsignadoResponse respuesta = service.activo(jugador, JUGADOR_ID);
 
