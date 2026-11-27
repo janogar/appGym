@@ -1,0 +1,86 @@
+package com.entrenamiento.app_entrenamiento.model;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
+
+// Ejercicio del día de un plan asignado, en el orden indicado (1, 2, …).
+@Entity
+public class PlanAsignadoEjercicio {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private int id;
+
+    @ManyToOne(optional = false)
+    private PlanAsignadoDia dia;
+
+    @ManyToOne(optional = false)
+    private Ejercicio ejercicio;
+
+    private int orden;
+
+    private String observacion;
+
+    @OneToMany(mappedBy = "ejercicioDia", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("orden")
+    private List<PlanAsignadoSerie> series = new ArrayList<>();
+
+    public PlanAsignadoEjercicio() {
+    }
+
+    PlanAsignadoEjercicio(PlanAsignadoDia dia, Ejercicio ejercicio, int orden, String observacion) {
+        this.dia = dia;
+        this.ejercicio = ejercicio;
+        this.orden = orden;
+        this.observacion = observacion;
+    }
+
+    public int getId() {
+        return id;
+    }
+
+    public PlanAsignadoDia getDia() {
+        return dia;
+    }
+
+    public Ejercicio getEjercicio() {
+        return ejercicio;
+    }
+
+    public int getOrden() {
+        return orden;
+    }
+
+    public String getObservacion() {
+        return observacion;
+    }
+
+    public List<PlanAsignadoSerie> getSeries() {
+        return series;
+    }
+
+    public PlanAsignadoSerie agregarSerie(
+            int orden,
+            TipoCarga tipoCarga,
+            Integer repeticiones,
+            Integer repeticionesParte2,
+            Integer segundos,
+            Double porcentajeRm,
+            Double kilos,
+            Ejercicio ejercicioBase) {
+
+        PlanAsignadoSerie serie = new PlanAsignadoSerie(this, orden, tipoCarga, repeticiones, repeticionesParte2,
+                segundos, porcentajeRm, kilos, ejercicioBase);
+        series.add(serie);
+        return serie;
+    }
+}

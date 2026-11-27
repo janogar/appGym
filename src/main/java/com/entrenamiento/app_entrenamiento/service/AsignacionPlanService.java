@@ -1,0 +1,92 @@
+package com.entrenamiento.app_entrenamiento.service;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.entrenamiento.app_entrenamiento.dto.AsignarPlantillaRequest;
+import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoResumenResponse;
+import com.entrenamiento.app_entrenamiento.model.PlanAsignado;
+import com.entrenamiento.app_entrenamiento.model.Plantilla;
+import com.entrenamiento.app_entrenamiento.model.Rol;
+import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
+import com.entrenamiento.app_entrenamiento.repository.PlantillaRepository;
+import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
+import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
+import com.entrenamiento.app_entrenamiento.service.excepcion.AccesoDenegadoException;
+import com.entrenamiento.app_entrenamiento.service.excepcion.DatosInvalidosException;
+import com.entrenamiento.app_entrenamiento.service.excepcion.RecursoNoEncontradoException;
+import com.entrenamiento.app_entrenamiento.service.mapper.PlanAsignadoMapper;
+
+// Asignación de una plantilla a jugadores (sección 5, decisiones 25 y 26).
+// Asigna solo el entrenador dueño de la plantilla y solo a sus jugadores
+// (decisión 41); el ADMIN no asigna (decisión 13). Cada jugador recibe una
+// copia independiente, activa; su plan activo anterior se desactiva. Todo o
+// nada: si un jugador falla, no se asigna a ninguno.
+@Service
+@Transactional
+public class AsignacionPlanService {
+
+    private final PlantillaRepository plantillas;
+    private final PlanAsignadoRepository planes;
+    private final UsuarioRepository usuarios;
+    private final AccesoJugadorService acceso;
+
+    public AsignacionPlanService(
+            PlantillaRepository plantillas,
+            PlanAsignadoRepository planes,
+            UsuarioRepository usuarios,
+            AccesoJugadorService acceso) {
+
+        this.plantillas = plantillas;
+        this.planes = planes;
+        this.usuarios = usuarios;
+        this.acceso = acceso;
+    }
+
+    // Devuelve los planes creados, en el orden de jugadorIds.
+    public List<PlanAsignadoResumenResponse> asignar(
+            UsuarioAutenticado autenticado,
+            int plantillaId,
+            AsignarPlantillaRequest request) {
+
+        if (autenticado.rol() != Rol.ENTRENADOR) {
+            throw new AccesoDenegadoException("Solo un entrenador puede asignar plantillas");
+        }
+        Plantilla plantilla = plantillas.findById(plantillaId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Plantilla no encontrada"));
+        if (plantilla.getEntrenador().getId() != autenticado.id()) {
+            throw new AccesoDenegadoException("No tenés acceso a esta plantilla");
+        }
+        List<Integer> jugadorIds = request.jugadorIds();
+        if (new HashSet<>(jugadorIds).size() != jugadorIds.size()) {
+            throw new DatosInvalidosException("Un jugador está repetido en la asignación.");
+        }
+
+        // Primero se verifican todos: si uno falla, no se toca nada.
+        for (int jugadorId : jugadorIds) {
+            acceso.verificarEscrituraPlan(autenticado, jugadorId);
+        }
+
+        // El índice único parcial de plan activo no se puede diferir y
+        // Hibernate inserta antes de actualizar: las bajas van a la base antes
+        // de insertar los planes nuevos.
+        for (int jugadorId : jugadorIds) {
+            planes.findByJugadorIdAndActivoTrue(jugadorId).ifPresent(PlanAsignado::desactivar);
+        }
+        planes.flush();
+
+        Instant ahora = Instant.now();
+        List<PlanAsignadoResumenResponse> asignados = new ArrayList<>();
+        for (int jugadorId : jugadorIds) {
+            PlanAsignado plan = PlanAsignado.desde(
+                    plantilla, usuarios.getReferenceById(jugadorId), request.fechaInicio(), ahora);
+            asignados.add(PlanAsignadoMapper.aResumen(planes.save(plan)));
+        }
+        return asignados;
+    }
+}

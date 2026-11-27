@@ -15,15 +15,18 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.entrenamiento.app_entrenamiento.dto.AsignarPlantillaRequest;
 import com.entrenamiento.app_entrenamiento.dto.CrearPlantillaRequest;
 import com.entrenamiento.app_entrenamiento.dto.MoverDiaPlantillaRequest;
 import com.entrenamiento.app_entrenamiento.dto.MoverPosicionRequest;
 import com.entrenamiento.app_entrenamiento.dto.ObservacionEjercicioPlantillaRequest;
+import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoResumenResponse;
 import com.entrenamiento.app_entrenamiento.dto.PlantillaResponse;
 import com.entrenamiento.app_entrenamiento.dto.PlantillaResumenResponse;
 import com.entrenamiento.app_entrenamiento.dto.RenombrarDiaPlantillaRequest;
 import com.entrenamiento.app_entrenamiento.dto.RenombrarPlantillaRequest;
 import com.entrenamiento.app_entrenamiento.security.UsuarioPrincipal;
+import com.entrenamiento.app_entrenamiento.service.AsignacionPlanService;
 import com.entrenamiento.app_entrenamiento.service.EdicionPlantillaService;
 import com.entrenamiento.app_entrenamiento.service.PlantillaService;
 
@@ -48,10 +51,16 @@ public class PlantillaController {
 
     private final PlantillaService plantillaService;
     private final EdicionPlantillaService edicion;
+    private final AsignacionPlanService asignacion;
 
-    public PlantillaController(PlantillaService plantillaService, EdicionPlantillaService edicion) {
+    public PlantillaController(
+            PlantillaService plantillaService,
+            EdicionPlantillaService edicion,
+            AsignacionPlanService asignacion) {
+
         this.plantillaService = plantillaService;
         this.edicion = edicion;
+        this.asignacion = asignacion;
     }
 
     @PostMapping
@@ -373,5 +382,31 @@ public class PlantillaController {
             @PathVariable int serieId,
             @Valid @RequestBody CrearPlantillaRequest.Serie request) {
         return edicion.reemplazarSerie(principal.usuarioAutenticado(), id, serieId, request);
+    }
+
+    // Asignación (T27): asigna solo su entrenador, y solo a sus jugadores.
+
+    @PostMapping("/{id}/asignaciones")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Asignar la plantilla a uno o varios jugadores",
+            description = "Cada jugador recibe una copia independiente, activa, desde fechaInicio (puede ser "
+                    + "pasada); su plan activo anterior se desactiva. Todo o nada: si un jugador falla, no se "
+                    + "asigna a ninguno.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(
+                    mediaType = "application/json",
+                    schema = @Schema(implementation = AsignarPlantillaRequest.class),
+                    examples = @ExampleObject(name = "Dos jugadores",
+                            value = "{\"jugadorIds\": [4, 7], \"fechaInicio\": \"2026-12-07\"}"))))
+    @ApiResponse(responseCode = "201", description = "Los planes creados, uno por jugador en el orden del pedido")
+    @ApiResponse(responseCode = "400", description = "Sin jugadores, jugador repetido o sin fecha de inicio")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = "Plantilla o jugador de otro entrenador, o el usuario es "
+            + "ADMIN o JUGADOR")
+    @ApiResponse(responseCode = "404", description = "Plantilla o jugador inexistente")
+    public List<PlanAsignadoResumenResponse> asignar(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @Valid @RequestBody AsignarPlantillaRequest request) {
+        return asignacion.asignar(principal.usuarioAutenticado(), id, request);
     }
 }

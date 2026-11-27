@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-27 — T27. Asignar plantilla (`PlanAsignado`)
+
+- **Objetivo:** que el entrenador asigne una plantilla a uno o varios de sus jugadores con una fecha de inicio, con una copia independiente para cada uno.
+- **Resultado:** acordado con el usuario antes de codificar: `POST /api/plantillas/{id}/asignaciones` con `{jugadorIds, fechaInicio}` y 201 con un resumen por plan; asignar reemplaza el plan activo anterior (queda inactivo); todo o nada; `fechaInicio` puede ser pasada; cada día ya guarda `fechaOriginal` y `fechaActual` (decisión 72, aprobada). `V11__planes_asignados.sql` (tablas paralelas a V9, `UNIQUE` diferidos como V10, índice único parcial `ux_plan_asignado_activo`, `plantilla_id` con `ON DELETE SET NULL`); entidades `PlanAsignado*` con `PlanAsignado.desde(...)`; `PlanAsignadoRepository`; `AsignacionPlanService` (verifica todos los jugadores antes de escribir y hace `flush` de la baja del plan anterior antes de insertar, porque el índice parcial no se puede diferir); `PlanAsignadoMapper`; DTO `AsignarPlantillaRequest` y `PlanAsignadoResumenResponse`; endpoint en `PlantillaController`. Tests: `AsignacionPlanServiceTest`, `AsignacionPlanControllerTest` y `MigracionPlanesAsignadosTest`; `OpenApiTest` pasa a 56 operaciones. `PROJECT_MAP.md` actualizado. `NEXT_ACTION.md` describe T28.
+- **Verificaciones:** `./mvnw test` con 489 en verde (462 + 27).
+- **Pendientes:** T28. Sigue pendiente revisar el servidor después del push a `main`. Visto de paso: nada.
+
 ## 2026-11-27 — T26. Edición de plantillas
 
 - **Objetivo:** que el entrenador agregue, quite y mueva semanas, días, ejercicios y series de su plantilla, y la borre.
