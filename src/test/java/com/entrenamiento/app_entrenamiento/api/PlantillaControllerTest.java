@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
 
 import com.entrenamiento.app_entrenamiento.model.Ejercicio;
 import com.entrenamiento.app_entrenamiento.model.Rol;
@@ -304,6 +306,132 @@ class PlantillaControllerTest extends ApiTest {
         mvc.perform(get(RUTA)).andExpect(status().isUnauthorized());
         mvc.perform(get(RUTA + "/1")).andExpect(status().isUnauthorized());
         mvc.perform(post(RUTA).contentType(MediaType.APPLICATION_JSON).content(conSerie("")))
+                .andExpect(status().isUnauthorized());
+    }
+
+    // ---------- Plantillas de un entrenador dado de baja (decisión 83) ----------
+
+    private void cambiarEntrenador(Usuario dueno, String accion) throws Exception {
+        mvc.perform(post("/api/entrenadores/" + dueno.getId() + "/" + accion).with(conCredenciales(admin)))
+                .andExpect(status().isOk());
+    }
+
+    private ResultActions transferir(Usuario como, int id, String cuerpo)
+            throws Exception {
+        return mvc.perform(post(RUTA + "/" + id + "/transferir").with(conCredenciales(como))
+                .contentType(MediaType.APPLICATION_JSON).content(cuerpo));
+    }
+
+    private static String destino(Usuario entrenador) {
+        return "{\"entrenadorId\": " + entrenador.getId() + "}";
+    }
+
+    // dueno no tiene jugadores, así que se puede dar de baja.
+    @Test
+    void lasPlantillasDeUnEntrenadorDadoDeBajaQuedanInactivasYVuelvenAlReactivarlo() throws Exception {
+        Usuario dueno = datos.entrenador();
+        int id = crear(dueno, conSerie("{\"tipoCarga\": \"SIN_CARGA\", \"segundos\": 30}"));
+        mvc.perform(get(RUTA + "/" + id).with(conCredenciales(admin))).andExpect(jsonPath("$.activa").value(true));
+
+        cambiarEntrenador(dueno, "desactivar");
+        mvc.perform(get(RUTA + "/" + id).with(conCredenciales(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.activa").value(false));
+
+        cambiarEntrenador(dueno, "reactivar");
+        mvc.perform(get(RUTA + "/" + id).with(conCredenciales(admin))).andExpect(jsonPath("$.activa").value(true));
+    }
+
+    @Test
+    void elAdminPasaUnaPlantillaInactivaAOtroEntrenadorQueLaUsaComoPropia() throws Exception {
+        Usuario dueno = datos.entrenador();
+        int id = crear(dueno, conSerie("{\"tipoCarga\": \"SIN_CARGA\", \"segundos\": 30}"));
+        cambiarEntrenador(dueno, "desactivar");
+
+        transferir(admin, id, destino(otroEntrenador))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.entrenadorId").value(otroEntrenador.getId()))
+                .andExpect(jsonPath("$.activa").value(true))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].ejercicioId").value(sentadilla.getId()));
+        em.flush();
+        em.clear();
+
+        // El nuevo la lista, la lee, la edita y la asigna a su jugador.
+        mvc.perform(get(RUTA).with(conCredenciales(otroEntrenador)))
+                .andExpect(jsonPath("$[?(@.id == " + id + ")]").isNotEmpty());
+        mvc.perform(get(RUTA + "/" + id).with(conCredenciales(otroEntrenador))).andExpect(status().isOk());
+        mvc.perform(patch(RUTA + "/" + id)
+                        .with(conCredenciales(otroEntrenador))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\": \"Heredada\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nombre").value("Heredada"));
+        Usuario suJugador = datos.jugadorDe(otroEntrenador);
+        mvc.perform(post(RUTA + "/" + id + "/asignaciones").with(conCredenciales(otroEntrenador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"jugadorIds\": [" + suJugador.getId() + "], \"fechaInicio\": \"2026-11-02\"}"))
+                .andExpect(status().isCreated());
+        // El anterior, reactivado, ya no la ve.
+        cambiarEntrenador(dueno, "reactivar");
+        mvc.perform(get(RUTA + "/" + id).with(conCredenciales(dueno))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void pasarUnaPlantillaNoCambiaLosPlanesYaAsignados() throws Exception {
+        Usuario dueno = datos.entrenador();
+        Usuario delDueno = datos.jugadorDe(dueno);
+        int id = crear(dueno, conSerie("{\"tipoCarga\": \"SIN_CARGA\", \"segundos\": 30}"));
+        String planes = mvc.perform(post(RUTA + "/" + id + "/asignaciones").with(conCredenciales(dueno))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"jugadorIds\": [" + delDueno.getId() + "], \"fechaInicio\": \"2026-11-02\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        int plan = JsonPath.read(planes, "$[0].id");
+        mvc.perform(post("/api/jugadores/" + delDueno.getId() + "/desactivar").with(conCredenciales(dueno)))
+                .andExpect(status().isOk());
+        cambiarEntrenador(dueno, "desactivar");
+
+        transferir(admin, id, destino(otroEntrenador)).andExpect(status().isOk());
+
+        mvc.perform(get("/api/jugadores/" + delDueno.getId() + "/planes/" + plan).with(conCredenciales(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.jugadorId").value(delDueno.getId()))
+                .andExpect(jsonPath("$.plantillaId").value(id))
+                .andExpect(jsonPath("$.nombre").value("P"));
+    }
+
+    @Test
+    void pasarUnaPlantillaRechazadaNoCambiaNada() throws Exception {
+        Usuario dueno = datos.entrenador();
+        Usuario dadoDeBaja = datos.entrenador();
+        int activa = crear(entrenador, conSerie("{\"tipoCarga\": \"SIN_CARGA\", \"segundos\": 30}"));
+        int inactiva = crear(dueno, conSerie("{\"tipoCarga\": \"SIN_CARGA\", \"segundos\": 30}"));
+        cambiarEntrenador(dueno, "desactivar");
+        cambiarEntrenador(dadoDeBaja, "desactivar");
+
+        // Otro rol: 403.
+        for (Usuario como : new Usuario[] { entrenador, otroEntrenador, jugador }) {
+            transferir(como, inactiva, destino(otroEntrenador))
+                    .andExpect(status().isForbidden())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+        }
+        // 400: sin entrenadorId o al mismo.
+        transferir(admin, inactiva, "{}").andExpect(status().isBadRequest());
+        transferir(admin, inactiva, destino(dueno)).andExpect(status().isBadRequest());
+        // 404: plantilla o destino inexistente, o destino que no es entrenador.
+        transferir(admin, 999_999, destino(otroEntrenador)).andExpect(status().isNotFound());
+        transferir(admin, inactiva, "{\"entrenadorId\": 999999}").andExpect(status().isNotFound());
+        transferir(admin, inactiva, destino(jugador)).andExpect(status().isNotFound());
+        transferir(admin, inactiva, destino(admin)).andExpect(status().isNotFound());
+        // 409: su entrenador sigue activo, o el destino está dado de baja.
+        transferir(admin, activa, destino(otroEntrenador))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+        transferir(admin, inactiva, destino(dadoDeBaja)).andExpect(status().isConflict());
+
+        assertThat(plantillas.findById(activa).orElseThrow().getEntrenador().getId()).isEqualTo(entrenador.getId());
+        assertThat(plantillas.findById(inactiva).orElseThrow().getEntrenador().getId()).isEqualTo(dueno.getId());
+        mvc.perform(post(RUTA + "/1/transferir").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isUnauthorized());
     }
 }

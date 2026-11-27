@@ -2,49 +2,54 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T38. Baja de entrenador y reasignación de jugadores (A)
+## T39. Borrado programado y retención de la auditoría (A)
 
-Segunda tarea de "Usuarios y administración" del paso 5 (lista en `CURRENT_STATE.md`, "Paso 5: tareas"). El ADMIN da de baja entrenadores y reasigna jugadores (sección 4). Un entrenador con jugadores activos no se puede desactivar: antes el ADMIN reasigna sus jugadores, con su historial; sus códigos pendientes se revocan, sus ejercicios quedan en el catálogo y sus plantillas quedan inactivas, y el ADMIN puede pasarlas a otro entrenador (decisión 11, única excepción a la lectura de plantillas del ADMIN, decisión 26). Un jugador cambia de entrenador solo por reasignación del ADMIN; se conserva el historial y el entrenador anterior deja de verlo (decisión 12). La baja es una desactivación (`activo=false`, `fechaDesactivacion`, sección 5) y queda en la auditoría (sección 5). La desactivación de jugadores ya existe (T37, decisión 82).
+Tercera tarea de "Usuarios y administración" del paso 5 (lista en `CURRENT_STATE.md`, "Paso 5: tareas"). Un `@Scheduled` diario, con la zona de T24, borra las cuentas desactivadas hace más de un año con sus datos, tokens y códigos; anonimiza su auditoría y borra la de más de 2 años (sección 5, decisión 17). La desactivación de jugadores (T37, decisión 82) y la baja de entrenadores (T38, decisión 83) guardan `fechaDesactivacion`; los jugadores desactivados de un entrenador dado de baja quedan con él, y `REASIGNACION_JUGADOR` lleva en el detalle ids y nombres de los dos entrenadores (`BajaEntrenadorService.detalle`: "De entrenador 2 (Ana Pérez) a entrenador 3 (Luis)").
 
-### Acordado con el usuario (2026-11-28, en el cierre de T37)
+### Acordado con el usuario (2026-11-28, con /acordar)
 
-1. **Reasignar:** `POST /api/jugadores/{id}/reasignar` con `{entrenadorId}`, 200 con el jugador; solo el ADMIN (los demás, 403). Jugador inexistente o que no es jugador, 404; sin `entrenadorId` o con su entrenador actual, 400; destino inexistente o que no es entrenador, 404; destino dado de baja, 409. Un jugador desactivado también se reasigna (sigue desactivado). Planes, resultados, RM y comentarios siguen con el jugador: el nuevo entrenador los lee y escribe y el anterior recibe 403 (el acceso sale de `jugador.entrenador`; no se migran datos).
-2. **Baja de entrenador:** `POST /api/entrenadores/{id}/desactivar` y `…/reactivar`, solo el ADMIN, 200 con el entrenador, idempotentes (repetir no cambia nada ni deja evento). Id inexistente o que no es de un entrenador, 404; con jugadores activos, 409. Los jugadores desactivados no impiden la baja y quedan con él (el ADMIN los lee y puede reasignarlos). Al desactivar: `fechaDesactivacion`, se revocan sus refresh tokens y sus códigos pendientes (no usados ni revocados). Al reactivar, los códigos revocados no vuelven.
-3. **Plantillas inactivas, sin columna:** una plantilla está inactiva si su entrenador está dado de baja; `PlantillaResponse` suma `activa`. Si el entrenador se reactiva, sus plantillas vuelven solas.
-4. **Pasar una plantilla:** `POST /api/plantillas/{id}/transferir` con `{entrenadorId}`, solo el ADMIN, 200 con la plantilla. 409 si su entrenador sigue activo o si el destino está dado de baja; 404 de plantilla o destino inexistente o de un destino que no es entrenador. Los planes ya asignados desde ella no cambian.
-5. **Auditoría:** `DESACTIVACION_ENTRENADOR` y `REACTIVACION_ENTRENADOR` (actor el ADMIN, afectado el entrenador, sin detalle) y `REASIGNACION_JUGADOR` (afectado el jugador; detalle con ids y nombres de los dos entrenadores). El pase de plantillas no se audita. Una acción rechazada o repetida no deja evento.
-6. **V20:** suma esos 3 tipos al `CHECK` de la auditoría (17 tipos); sin columnas nuevas.
-7. **`UsuarioResponse`** suma `entrenadorId` (null en quien no es jugador).
-8. **Decisión 83 (aprobada; entra a `DECISIONS.md` al cerrar T38):**
-   > **83. Baja de entrenador y reasignación.** `POST /api/jugadores/{id}/reasignar` con `{entrenadorId}` (solo ADMIN, 200 con el jugador) cambia su entrenador; el historial sigue con el jugador, el nuevo lo lee y escribe y el anterior recibe 403; un jugador desactivado también se reasigna. `POST /api/entrenadores/{id}/desactivar` y `…/reactivar` (solo ADMIN, 200, idempotentes) dan de baja y reactivan; con jugadores activos, 409; los desactivados quedan con él. La baja guarda `fechaDesactivacion` y revoca sus refresh tokens y sus códigos pendientes. Una plantilla está inactiva si su entrenador está dado de baja (`PlantillaResponse.activa`); `POST /api/plantillas/{id}/transferir` con `{entrenadorId}` (solo ADMIN) la pasa a un entrenador activo si la suya está inactiva (409 si no), sin tocar los planes ya asignados. 404 de ids inexistentes o de otro rol; 400 sin `entrenadorId` o con el mismo; 409 con destino dado de baja. Auditoría (V20): `DESACTIVACION_ENTRENADOR`, `REACTIVACION_ENTRENADOR` y `REASIGNACION_JUGADOR`, este con los dos entrenadores en el detalle. `UsuarioResponse` suma `entrenadorId`. Aprobada en T38.
+Se propuso sobre lo que deja T38 según su acuerdo (V20, baja de entrenador y `REASIGNACION_JUGADOR` con los nombres de los dos entrenadores en el detalle).
+
+1. **Cuándo corre:** `@Scheduled` con cron configurable `app.borrado.cron`, por defecto todos los días a las 04:00, en la zona de `app.zona-horaria` (T24); `@EnableScheduling`. Sin endpoint para correrlo a mano. En los tests el cron queda apagado (`-`) y se prueba llamando al service con un `Clock` fijo.
+2. **Qué cuentas:** `activo=false` y `fechaDesactivacion` anterior a ahora menos 1 año (instante, con el `Clock`). Una cuenta desactivada sin `fechaDesactivacion` (anterior a V19) no se borra. Los ADMIN no se borran (no se desactivan). La reactivación sigue valiendo hasta que el borrado corra: no hay 409 nuevo.
+3. **Entrenador con jugadores asignados** (los desactivados que T38 deja con él): no se borra en esa corrida; se borra en una posterior, cuando ya no le quede ninguno (borrados o reasignados).
+4. **Qué se borra**, en una transacción por cuenta (una que falla no frena a las demás) y con borrados explícitos en el service, sin `ON DELETE CASCADE` nuevos:
+   - Jugador: planes asignados con semanas, días, ejercicios y series (los comentarios caen por cascada), resultados, RM, refresh tokens y el código de invitación que usó.
+   - Entrenador: plantillas (los planes que salieron de ellas quedan con `plantilla_id` null), todos sus códigos (usados o no) y refresh tokens. Sus ejercicios quedan en el catálogo (`creado_por_id` pasa a null, V17).
+5. **Anonimizar la auditoría:** V21 vuelve nullable `afectado_id`; al borrar la cuenta, sus eventos quedan con `actor_id` y `afectado_id` null, y conservan tipo, fecha y detalle. `EventoAuditoriaResponse.afectadoId` pasa a `Integer`. Los `REASIGNACION_JUGADOR` que nombran al entrenador borrado se reescriben sin nombres, solo con los ids, según el formato de detalle que deje T38.
+6. **Retención:** la misma corrida borra los eventos con `fecha` anterior a ahora menos 2 años.
+7. **Auditoría del borrado:** un evento `BORRADO_CUENTA` por cuenta: actor null (el sistema), afectado null (ya anonimizado) y el rol en el detalle. La purga de eventos viejos no se audita.
+8. **V21:** `afectado_id` nullable y `BORRADO_CUENTA` en el `CHECK` (18 tipos).
+9. **Terminado cuando:** con un `Clock` fijo, un jugador y un entrenador desactivados hace más de un año se borran con todo lo del punto 4; uno de menos de un año, uno sin `fechaDesactivacion` y un entrenador con jugadores no se tocan; sus eventos quedan anonimizados y la reasignación sin nombres; los eventos de más de 2 años se borran. Tests unitarios y de integración del service, de migración de V21 y de la configuración del cron; `./mvnw test` en verde.
+10. **Decisión 84 (aprobada; entra a `DECISIONS.md` al cerrar T39):**
+    > **84. Borrado programado y retención de la auditoría.** Una tarea `@Scheduled` diaria (`app.borrado.cron`, por defecto a las 04:00 en `app.zona-horaria`; sin endpoint) borra las cuentas con `activo=false` y `fechaDesactivacion` de hace más de 1 año según el `Clock` (sin fecha, no se borran), una transacción por cuenta. Del jugador borra planes asignados, resultados, RM, refresh tokens y el código que usó; del entrenador, plantillas, códigos y refresh tokens, y sus ejercicios quedan en el catálogo. Un entrenador con jugadores asignados no se borra hasta que no le quede ninguno. Sus eventos de auditoría quedan con actor y afectado en null (V21 vuelve nullable `afectado_id`) y los `REASIGNACION_JUGADOR` que lo nombran pierden los nombres. Cada borrado deja `BORRADO_CUENTA` (sistema, con el rol en el detalle). La misma corrida borra los eventos de más de 2 años. Aprobada en T39.
 
 ### Qué hacer
 
-1. Implementar lo acordado en un service nuevo (o `DesactivacionJugadorService`), `CodigoInvitacionService`, `PlantillaService`, `UsuarioController` y `PlantillaController`.
-2. Tests unitarios y de API de cada caso acordado, de migración de `V20`, de auditoría y el conteo de operaciones de `OpenApiTest`.
+1. Implementar lo acordado en un service nuevo de borrado programado, con la tarea `@Scheduled` y su configuración.
+2. Tests unitarios y de integración del service, de migración de `V21`, de la configuración del cron y de la auditoría anonimizada.
 
 ### Archivos
 
-- `model/Usuario`, `model/TipoEventoAuditoria`, `dto/UsuarioResponse` y `service/mapper/UsuarioMapper` (`entrenadorId`), `dto/PlantillaResponse` y su mapper (`activa`)
-- `service/DesactivacionJugadorService` o un service nuevo, `service/CodigoInvitacionService`, `service/PlantillaService`, `service/RefreshTokenService` si hace falta, `api/UsuarioController`, `api/PlantillaController`
-- Repositorios que hagan falta (`UsuarioRepository`, `PlantillaRepository`, `CodigoInvitacionRepository`)
-- Migración `V20__…` y su test de migración
-- Tests: los del service, `api/UsuarioControllerTest`, `api/PlantillaControllerTest`, `api/CodigoInvitacionControllerTest`, `api/AuthControllerTest` (login del entrenador dado de baja), `api/AuditoriaControllerTest`, `config/OpenApiTest`
-- `docs/PROJECT_MAP.md` (endpoints, migraciones y tests)
+- Un service nuevo de borrado (y la clase con `@Scheduled`/`@EnableScheduling`, en `config` o junto al service), `src/main/resources/application.properties` (`app.borrado.cron`) y `src/test/resources/config/application.properties` (cron apagado)
+- `model/EventoAuditoria` y `model/TipoEventoAuditoria` (`BORRADO_CUENTA`), `dto/EventoAuditoriaResponse` (`afectadoId` como `Integer`) y `service/mapper/AuditoriaMapper`
+- Repositorios que hagan falta (`UsuarioRepository`, `PlanAsignadoRepository`, `ResultadoSeriePlanRepository`, `RegistroRMRepository`, `RefreshTokenRepository`, `CodigoInvitacionRepository`, `PlantillaRepository`, `EjercicioRepository`, `EventoAuditoriaRepository`)
+- Migración `V21__…` y su test de migración
+- Tests: los del service, `api/AuditoriaControllerTest` si cambia la respuesta, `service/AuditoriaServiceTest`
+- `docs/PROJECT_MAP.md` (migraciones, configuración y tests)
 
 ### Terminado cuando
 
-- El ADMIN reasigna un jugador a otro entrenador: el nuevo lo lee y lo escribe con todo su historial, y el anterior recibe 403.
-- Un entrenador con jugadores activos no se da de baja; sin ellos, la baja lo desactiva, revoca sus códigos pendientes y sus refresh tokens, y deja sus plantillas inactivas.
-- El ADMIN pasa una plantilla de un entrenador dado de baja a otro entrenador, que la usa como propia.
-- Los demás roles reciben 403 sin cambios, y lo acordado queda en la auditoría.
+- Con un `Clock` fijo, un jugador y un entrenador desactivados hace más de un año se borran con todo lo del punto 4 del acuerdo.
+- Uno desactivado hace menos de un año, uno sin `fechaDesactivacion` y un entrenador con jugadores asignados no se tocan.
+- Los eventos de las cuentas borradas quedan anonimizados, la reasignación sin nombres, cada borrado deja `BORRADO_CUENTA` y los eventos de más de 2 años se borran.
 - `./mvnw test` está en verde.
-- `PROJECT_MAP.md` y `CURRENT_STATE.md` reflejan los endpoints, la migración y la decisión nueva.
+- `PROJECT_MAP.md` y `CURRENT_STATE.md` reflejan la migración, la configuración y la decisión nueva.
 
 ### Fuera de alcance
 
-- El borrado programado de cuentas desactivadas hace más de un año y la retención de la auditoría: T39.
-- Desactivar administradores.
+- Un endpoint para correr el borrado a mano.
+- Desactivar o borrar administradores.
 - Merge a `main` (decisión 42): T40.
 
 ### Verificación pendiente
@@ -53,6 +58,6 @@ Segunda tarea de "Usuarios y administración" del paso 5 (lista en `CURRENT_STAT
 - `docker` no está en el PATH del shell de Claude Code: usar `PATH="$PATH:/Applications/Docker.app/Contents/Resources/bin"`.
 - **Clases compiladas por el editor (T25).** El editor puede recompilar clases en `target/` con un classpath incompleto; `./mvnw test` las toma como al día y falla con "Unresolved compilation problems". Si pasa, correr `./mvnw clean test`. Después de borrar clases (T33) también conviene `./mvnw clean test`, para que no queden clases ni reportes viejos en `target/`.
 - "Authorize" de Swagger UI con el token de T15: lo cubre `OpenApiTest` (esquema `bearer`), pero no se probó a mano en el navegador.
-- Refresh y logout de T16, códigos de invitación y registro de T17, alta de entrenadores y lectura del ADMIN de T18, cambio y reset de contraseña de T19, bloqueos de T20, auditoría de T21, plantillas de T25, edición de plantillas de T26, asignación de T27, lectura y edición del plan asignado de T28, mover días de T29, resultados del plan de T30, progreso del plan de T31, comentarios por día de T32, el alta de un jugador sin plan de T33, la edición y el borrado de RM de T34, el ciclo de vida de los ejercicios de T35, la unificación de T36 y la desactivación y reactivación de jugadores de T37, desde Swagger o `curl` con la app levantada: los cubren los tests de API, pero no se probaron a mano.
+- Refresh y logout de T16, códigos de invitación y registro de T17, alta de entrenadores y lectura del ADMIN de T18, cambio y reset de contraseña de T19, bloqueos de T20, auditoría de T21, plantillas de T25, edición de plantillas de T26, asignación de T27, lectura y edición del plan asignado de T28, mover días de T29, resultados del plan de T30, progreso del plan de T31, comentarios por día de T32, el alta de un jugador sin plan de T33, la edición y el borrado de RM de T34, el ciclo de vida de los ejercicios de T35, la unificación de T36, la desactivación y reactivación de jugadores de T37 y la baja de entrenador, la reasignación y el pase de plantillas de T38, desde Swagger o `curl` con la app levantada: los cubren los tests de API, pero no se probaron a mano.
 - **Tests de API y zona horaria (T24).** Los tests del alta y la lectura de `RMControllerTest` comparan con `LocalDate.now()` (los de edición y borrado de T34 usan el `Clock`) en la zona de la máquina, y la app usa `app.zona-horaria` (Buenos Aires por defecto). En una máquina fuera de Argentina (por ejemplo, un runner en UTC), entre las 21:00 y las 24:00 hora argentina puede fallar. También pasa en la Mac de desarrollo cuando está en CET, entre las 00:00 y las 04:00 (visto en T37): correr con `-DargLine="-Duser.timezone=America/Argentina/Buenos_Aires"`. Los tests del plan asignado toman "hoy" del `Clock` de la app y no tienen este problema.
 - **V15 en el servidor (T33).** Si el servidor ya arrancó con V1–V14, V15 borra las tablas viejas con lo que tengan (decisión 48: nadie depende de esos datos).

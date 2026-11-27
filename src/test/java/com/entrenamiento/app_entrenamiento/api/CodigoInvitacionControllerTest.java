@@ -154,4 +154,44 @@ class CodigoInvitacionControllerTest extends ApiTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409));
     }
+
+    // ---------- Baja de entrenador (decisión 83) ----------
+
+    // Sus códigos pendientes quedan revocados y no registran a nadie; un usado
+    // queda usado y los de otro entrenador no cambian. Al reactivarlo, no vuelven.
+    @Test
+    void laBajaDelEntrenadorRevocaSusCodigosPendientesYNoVuelvenAlReactivarlo() throws Exception {
+        Usuario entrenador = datos.entrenador();
+        Usuario otroEntrenador = datos.entrenador();
+        Usuario admin = admin();
+        Instant ahora = Instant.now();
+        codigoDe(entrenador, "BAJAPEND02", ahora);
+        CodigoInvitacion usado = codigoDe(entrenador, "BAJAUSAD02", ahora.minusSeconds(60));
+        ReflectionTestUtils.setField(usado, "usadoEn", ahora.minusSeconds(30));
+        codigos.save(usado);
+        CodigoInvitacion ajeno = codigoDe(otroEntrenador, "BAJAAJEN02", ahora);
+
+        mvc.perform(post("/api/entrenadores/" + entrenador.getId() + "/desactivar").with(conCredenciales(admin)))
+                .andExpect(status().isOk());
+
+        mvc.perform(post("/api/registro").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nombre":"Ana","apellido":"Pérez","email":"ana@baja.test","password":"1234567890",
+                                 "codigo":"BAJAPEND02"}
+                                """))
+                .andExpect(status().isBadRequest());
+        assertThat(usuarios.findByEmail("ana@baja.test")).isEmpty();
+        assertThat(codigos.findById(ajeno.getId()).orElseThrow().isRevocado()).isFalse();
+
+        mvc.perform(post("/api/entrenadores/" + entrenador.getId() + "/reactivar").with(conCredenciales(admin)))
+                .andExpect(status().isOk());
+        mvc.perform(get(RUTA).with(conCredenciales(entrenador)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].codigo").value("BAJAPEND02"))
+                .andExpect(jsonPath("$[0].estado").value("REVOCADO"))
+                .andExpect(jsonPath("$[1].codigo").value("BAJAUSAD02"))
+                .andExpect(jsonPath("$[1].estado").value("USADO"))
+                .andExpect(jsonPath("$[1].revocadoEn").doesNotExist());
+    }
 }

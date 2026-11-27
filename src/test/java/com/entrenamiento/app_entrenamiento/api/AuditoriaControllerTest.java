@@ -344,6 +344,61 @@ class AuditoriaControllerTest extends ApiTest {
         assertThat(eventos).allSatisfy(evento -> assertThat(evento.get("detalle")).isNull());
     }
 
+    // Baja de entrenador y reasignación (decisión 83): la baja y la reactivación
+    // quedan con el ADMIN y el entrenador, sin detalle; la reasignación, con el
+    // jugador y los dos entrenadores en el detalle. El pase de plantillas no se
+    // audita. Una acción rechazada o repetida no deja evento.
+    @Test
+    void laBajaDeEntrenadorYLaReasignacionQuedanYLasRechazadasORepetidasNo() throws Exception {
+        Usuario nuevo = datos.entrenador();
+        nuevo.setApellido("Gómez");
+        usuarios.save(nuevo);
+        String rutaEntrenador = "/api/entrenadores/" + entrenador.getId();
+        String reasignar = "/api/jugadores/" + jugador.getId() + "/reasignar";
+        String plantilla = mvc.perform(post("/api/plantillas").with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\": \"P\", \"semanas\": []}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+
+        // Rechazadas: no dejan evento.
+        mvc.perform(post(rutaEntrenador + "/desactivar").with(conCredenciales(admin)))
+                .andExpect(status().isConflict());
+        mvc.perform(post(rutaEntrenador + "/desactivar").with(conCredenciales(entrenador)))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(reasignar).with(conCredenciales(entrenador))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"entrenadorId\": " + nuevo.getId() + "}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(reasignar).with(conCredenciales(admin))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"entrenadorId\": " + entrenador.getId() + "}"))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(post(reasignar).with(conCredenciales(admin))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"entrenadorId\": " + nuevo.getId() + "}"))
+                .andExpect(status().isOk());
+        mvc.perform(post(rutaEntrenador + "/desactivar").with(conCredenciales(admin))).andExpect(status().isOk());
+        // Ya dado de baja: sin evento.
+        mvc.perform(post(rutaEntrenador + "/desactivar").with(conCredenciales(admin))).andExpect(status().isOk());
+        // El pase de plantillas no se audita.
+        mvc.perform(post("/api/plantillas/" + JsonPath.read(plantilla, "$.id") + "/transferir")
+                .with(conCredenciales(admin))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"entrenadorId\": " + nuevo.getId() + "}"))
+                .andExpect(status().isOk());
+        mvc.perform(post(rutaEntrenador + "/reactivar").with(conCredenciales(admin))).andExpect(status().isOk());
+        // Ya activo: sin evento.
+        mvc.perform(post(rutaEntrenador + "/reactivar").with(conCredenciales(admin))).andExpect(status().isOk());
+
+        List<Map<String, Object>> eventos = eventos(admin, entrenador, nuevo, jugador);
+        assertThat(eventos).hasSize(3);
+        assertEvento(eventos.get(0), "REACTIVACION_ENTRENADOR", admin, entrenador);
+        assertEvento(eventos.get(1), "DESACTIVACION_ENTRENADOR", admin, entrenador);
+        assertEvento(eventos.get(2), "REASIGNACION_JUGADOR", admin, jugador);
+        assertThat(eventos.get(0).get("detalle")).isNull();
+        assertThat(eventos.get(1).get("detalle")).isNull();
+        assertThat(eventos.get(2).get("detalle")).isEqualTo("De entrenador " + entrenador.getId() + " ("
+                + entrenador.getNombre() + ") a entrenador " + nuevo.getId() + " (" + nuevo.getNombre() + " Gómez)");
+    }
+
     // Unificación de ejercicios (decisión 81): un solo evento, sin una
     // desactivación aparte; el afectado es el propio ADMIN y el detalle lleva
     // ids y nombres de los dos ejercicios. Una unificación rechazada no deja evento.

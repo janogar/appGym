@@ -23,6 +23,9 @@ public interface UsuarioRepository
         Rol rol,
         int entrenadorId);
 
+    // Baja de entrenador (decisión 83): ¿le quedan jugadores activos?
+    boolean existsByRolAndEntrenadorIdAndActivoTrue(Rol rol, int entrenadorId);
+
     Optional<Usuario> findByIdAndRolAndEntrenadorId(
         int id,
         Rol rol,

@@ -80,6 +80,12 @@ public class CodigoInvitacionService {
         return CodigoInvitacionMapper.aResponse(codigo, ahora);
     }
 
+    // Baja de entrenador (decisión 83): sus códigos pendientes quedan revocados
+    // y no vuelven si se reactiva.
+    public void revocarPendientes(int entrenadorId, Instant ahora) {
+        codigos.revocarPendientes(entrenadorId, ahora);
+    }
+
     // Para el registro: el código vigente con ese texto (sin espacios
     // alrededor y sin distinguir mayúsculas). Inexistente, vencido, usado o
     // revocado dan el mismo 400.

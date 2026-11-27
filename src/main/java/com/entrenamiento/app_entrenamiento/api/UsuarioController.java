@@ -14,10 +14,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.entrenamiento.app_entrenamiento.dto.CrearEntrenadorRequest;
 import com.entrenamiento.app_entrenamiento.dto.CrearJugadorRequest;
+import com.entrenamiento.app_entrenamiento.dto.EntrenadorDestinoRequest;
 import com.entrenamiento.app_entrenamiento.dto.RegistroRequest;
 import com.entrenamiento.app_entrenamiento.dto.ResetPasswordRequest;
 import com.entrenamiento.app_entrenamiento.dto.UsuarioResponse;
 import com.entrenamiento.app_entrenamiento.security.UsuarioPrincipal;
+import com.entrenamiento.app_entrenamiento.service.BajaEntrenadorService;
 import com.entrenamiento.app_entrenamiento.service.BloqueoService;
 import com.entrenamiento.app_entrenamiento.service.DesactivacionJugadorService;
 import com.entrenamiento.app_entrenamiento.service.PasswordService;
@@ -37,16 +39,19 @@ public class UsuarioController {
     private final PasswordService passwordService;
     private final BloqueoService bloqueoService;
     private final DesactivacionJugadorService desactivacionJugadorService;
+    private final BajaEntrenadorService bajaEntrenadorService;
 
     public UsuarioController(
             UsuarioService usuarioService,
             PasswordService passwordService,
             BloqueoService bloqueoService,
-            DesactivacionJugadorService desactivacionJugadorService) {
+            DesactivacionJugadorService desactivacionJugadorService,
+            BajaEntrenadorService bajaEntrenadorService) {
         this.usuarioService = usuarioService;
         this.passwordService = passwordService;
         this.bloqueoService = bloqueoService;
         this.desactivacionJugadorService = desactivacionJugadorService;
+        this.bajaEntrenadorService = bajaEntrenadorService;
     }
 
     // Público (ver SecurityConfig).
@@ -202,5 +207,57 @@ public class UsuarioController {
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int id) {
         return desactivacionJugadorService.reactivar(principal.usuarioAutenticado(), id);
+    }
+
+    @PostMapping("/jugadores/{id}/reasignar")
+    @Operation(summary = "Reasignar un jugador a otro entrenador (solo ADMIN)",
+            description = "Cambia su entrenador; su historial (planes, resultados, RM y comentarios) sigue con él. "
+                    + "El nuevo entrenador lo lee y lo escribe; el anterior deja de verlo (403). Un jugador "
+                    + "desactivado también se reasigna y sigue desactivado.")
+    @ApiResponse(responseCode = "200", description = "El jugador, con su nuevo entrenadorId")
+    @ApiResponse(responseCode = "400", description = "Falta entrenadorId o es su entrenador actual")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = "El usuario no es ADMIN")
+    @ApiResponse(responseCode = "404", description = "Jugador o entrenador inexistente, o de otro rol")
+    @ApiResponse(responseCode = "409", description = "El entrenador de destino está dado de baja")
+    public UsuarioResponse reasignarJugador(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @RequestBody EntrenadorDestinoRequest request) {
+        return bajaEntrenadorService.reasignar(principal.usuarioAutenticado(), id, request);
+    }
+
+    @PostMapping("/entrenadores/{id}/desactivar")
+    @Operation(summary = "Dar de baja un entrenador (solo ADMIN)",
+            description = "Solo sin jugadores activos: antes hay que reasignarlos. Los desactivados quedan con "
+                    + "él. La cuenta queda con activo=false y la fecha de desactivación: no puede hacer login "
+                    + "ni renovar el token, y se revocan sus refresh tokens y sus códigos de invitación "
+                    + "pendientes. Sus plantillas quedan inactivas (el ADMIN las puede pasar a otro entrenador) "
+                    + "y sus ejercicios, en el catálogo. Si ya estaba dado de baja, responde igual y no cambia "
+                    + "nada.")
+    @ApiResponse(responseCode = "200", description = "El entrenador dado de baja")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = "El usuario no es ADMIN")
+    @ApiResponse(responseCode = "404", description = "Entrenador inexistente")
+    @ApiResponse(responseCode = "409", description = "El entrenador tiene jugadores activos")
+    public UsuarioResponse desactivarEntrenador(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id) {
+        return bajaEntrenadorService.desactivar(principal.usuarioAutenticado(), id);
+    }
+
+    @PostMapping("/entrenadores/{id}/reactivar")
+    @Operation(summary = "Reactivar un entrenador (solo ADMIN)",
+            description = "La cuenta vuelve a activo=true y sus plantillas vuelven a estar activas; los "
+                    + "códigos revocados en la baja no vuelven. Si ya estaba activo, responde igual y no cambia "
+                    + "nada.")
+    @ApiResponse(responseCode = "200", description = "El entrenador reactivado")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = "El usuario no es ADMIN")
+    @ApiResponse(responseCode = "404", description = "Entrenador inexistente")
+    public UsuarioResponse reactivarEntrenador(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id) {
+        return bajaEntrenadorService.reactivar(principal.usuarioAutenticado(), id);
     }
 }

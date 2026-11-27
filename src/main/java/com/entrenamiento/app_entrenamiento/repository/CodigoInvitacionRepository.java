@@ -23,6 +23,14 @@ public interface CodigoInvitacionRepository
 
     Optional<CodigoInvitacion> findByIdAndEntrenadorId(int id, int entrenadorId);
 
+    // Baja de entrenador (decisión 83): revoca sus códigos pendientes (no usados
+    // ni revocados). Devuelve cuántos revocó.
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            UPDATE CodigoInvitacion c SET c.revocadoEn = :ahora
+            WHERE c.entrenador.id = :entrenadorId AND c.usadoEn IS NULL AND c.revocadoEn IS NULL""")
+    int revocarPendientes(@Param("entrenadorId") int entrenadorId, @Param("ahora") Instant ahora);
+
     // Marca el código como usado solo si sigue vigente. Devuelve 0 si otro
     // registro lo usó primero, o si venció o se revocó entre la lectura y este
     // update: así un código no registra a dos personas.

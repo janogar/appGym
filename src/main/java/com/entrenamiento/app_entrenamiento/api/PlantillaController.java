@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.entrenamiento.app_entrenamiento.dto.AsignarPlantillaRequest;
 import com.entrenamiento.app_entrenamiento.dto.CrearPlantillaRequest;
+import com.entrenamiento.app_entrenamiento.dto.EntrenadorDestinoRequest;
 import com.entrenamiento.app_entrenamiento.dto.MoverDiaPlantillaRequest;
 import com.entrenamiento.app_entrenamiento.dto.MoverPosicionRequest;
 import com.entrenamiento.app_entrenamiento.dto.ObservacionEjercicioPlantillaRequest;
@@ -39,7 +40,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
 // Plantillas del entrenador (sección 5, decisión 26): las crea, lee, edita y
-// borra su entrenador; el ADMIN las lee (decisión 13); un jugador no las ve.
+// borra su entrenador; el ADMIN las lee (decisión 13) y pasa a otro entrenador
+// las de uno dado de baja (decisión 83); un jugador no las ve.
 @RestController
 @RequestMapping("/api/plantillas")
 @Tag(name = "Plantillas", description = "Plantillas privadas de cada entrenador; el ADMIN las lee")
@@ -122,6 +124,25 @@ public class PlantillaController {
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int id) {
         return plantillaService.obtener(principal.usuarioAutenticado(), id);
+    }
+
+    @PostMapping("/{id}/transferir")
+    @Operation(summary = "Pasar a otro entrenador la plantilla de uno dado de baja (solo ADMIN)",
+            description = "Única escritura del ADMIN sobre plantillas (decisiones 11 y 83). La plantilla debe "
+                    + "estar inactiva (su entrenador dado de baja) y el destino, activo; queda como propia del "
+                    + "destino. Los planes ya asignados desde ella no cambian.")
+    @ApiResponse(responseCode = "200", description = "La plantilla completa, ya del nuevo entrenador")
+    @ApiResponse(responseCode = "400", description = "Falta entrenadorId o es su entrenador actual")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = "El usuario no es ADMIN")
+    @ApiResponse(responseCode = "404", description = "Plantilla o entrenador inexistente, o el destino no es "
+            + "ENTRENADOR")
+    @ApiResponse(responseCode = "409", description = "Su entrenador sigue activo o el destino está dado de baja")
+    public PlantillaResponse transferir(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @RequestBody EntrenadorDestinoRequest request) {
+        return plantillaService.transferir(principal.usuarioAutenticado(), id, request);
     }
 
     // Edición (T26). Escribe solo su entrenador; otro entrenador, el ADMIN y un

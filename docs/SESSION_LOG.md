@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-28 — T38. Baja de entrenador y reasignación de jugadores
+
+- **Objetivo:** que el ADMIN reasigne jugadores con su historial, dé de baja entrenadores sin jugadores activos y pase sus plantillas a otro (decisiones 11 y 12).
+- **Resultado:** implementado lo acordado en el cierre de T37 (decisión 83, ya aprobada), en modo noche de `/encadenar`: `POST /api/jugadores/{id}/reasignar`, `POST /api/entrenadores/{id}/desactivar` y `…/reactivar` en `UsuarioController` y el service nuevo `BajaEntrenadorService`; `POST /api/plantillas/{id}/transferir` en `PlantillaService`; revocación de códigos pendientes en `CodigoInvitacionService`; `UsuarioResponse.entrenadorId`, `PlantillaResponse.activa` y el DTO `EntrenadorDestinoRequest`; `V20__baja_entrenador.sql` con los 3 tipos de auditoría. Tests: `BajaEntrenadorServiceTest` y `MigracionBajaEntrenadorTest` (nuevos), `PlantillaServiceTest`, `UsuarioControllerTest`, `PlantillaControllerTest`, `CodigoInvitacionControllerTest`, `AuthControllerTest` y `AuditoriaControllerTest`; `OpenApiTest` pasa a 83 operaciones. `PROJECT_MAP.md`, `CURRENT_STATE.md` y `DECISIONS.md` (83) actualizados. `NEXT_ACTION.md` describe T39, con el acuerdo de `ACUERDOS.md`.
+- **Verificaciones:** `./mvnw clean test` con 663 en verde (631 + 32), con `-Duser.timezone=America/Argentina/Buenos_Aires` (la Mac en CET después de las 00:00; zona horaria de T24). Cada criterio de "Terminado cuando" cubierto por tests de API.
+- **Pendientes:** jugador reactivado con su entrenador dado de baja; el listado de plantillas sin `activa`; el entrenador dado de baja escribe hasta que vence su access token (los tres en "Sin paso asignado").
+
 ## 2026-11-28 — T37. Desactivar y reactivar jugadores
 
 - **Objetivo:** que su entrenador o el ADMIN desactiven y reactiven a un jugador, que queda en modo lectura (decisiones 10 y 14).

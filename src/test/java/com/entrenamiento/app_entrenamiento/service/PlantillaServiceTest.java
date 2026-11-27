@@ -25,6 +25,7 @@ import org.mockito.quality.Strictness;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.entrenamiento.app_entrenamiento.dto.CrearPlantillaRequest;
+import com.entrenamiento.app_entrenamiento.dto.EntrenadorDestinoRequest;
 import com.entrenamiento.app_entrenamiento.dto.PlantillaResponse;
 import com.entrenamiento.app_entrenamiento.dto.PlantillaResumenResponse;
 import com.entrenamiento.app_entrenamiento.model.Ejercicio;
@@ -284,5 +285,82 @@ class PlantillaServiceTest {
         ArgumentCaptor<Plantilla> guardada = ArgumentCaptor.forClass(Plantilla.class);
         verify(plantillas).save(guardada.capture());
         assertThat(guardada.getValue().getEntrenador()).isSameAs(entrenadorEntidad);
+    }
+
+    // ---------- Pasar una plantilla (decisión 83) ----------
+
+    private Usuario otroEntrenadorEntidad;
+
+    // Plantilla de un entrenador dado de baja; el otro entrenador está activo.
+    private Plantilla plantillaDeUnDadoDeBaja() {
+        otroEntrenadorEntidad = new Usuario("Otro", "o@test", "hash", Rol.ENTRENADOR, true);
+        ReflectionTestUtils.setField(otroEntrenadorEntidad, "id", OTRO_ENTRENADOR_ID);
+        when(usuarios.findById(OTRO_ENTRENADOR_ID)).thenReturn(Optional.of(otroEntrenadorEntidad));
+        when(usuarios.findById(ENTRENADOR_ID)).thenReturn(Optional.of(entrenadorEntidad));
+        entrenadorEntidad.desactivar(Instant.now());
+        Plantilla plantilla = new Plantilla(entrenadorEntidad, "Base", Instant.now());
+        ReflectionTestUtils.setField(plantilla, "id", PLANTILLA_ID);
+        when(plantillas.findById(PLANTILLA_ID)).thenReturn(Optional.of(plantilla));
+        return plantilla;
+    }
+
+    @Test
+    void elAdminPasaLaPlantillaDeUnDadoDeBajaAOtroEntrenadorActivo() {
+        Plantilla plantilla = plantillaDeUnDadoDeBaja();
+        assertThat(plantilla.isActiva()).isFalse();
+
+        PlantillaResponse respuesta = service.transferir(admin, PLANTILLA_ID,
+                new EntrenadorDestinoRequest(OTRO_ENTRENADOR_ID));
+
+        assertThat(respuesta.entrenadorId()).isEqualTo(OTRO_ENTRENADOR_ID);
+        assertThat(respuesta.activa()).isTrue();
+        assertThat(plantilla.getEntrenador()).isSameAs(otroEntrenadorEntidad);
+        verify(plantillas).save(plantilla);
+    }
+
+    @Test
+    void pasarUnaPlantillaActivaOAUnDestinoDadoDeBajaDa409() {
+        Plantilla plantilla = plantillaDeUnDadoDeBaja();
+        otroEntrenadorEntidad.desactivar(Instant.now());
+        assertThatThrownBy(() -> service.transferir(admin, PLANTILLA_ID,
+                new EntrenadorDestinoRequest(OTRO_ENTRENADOR_ID))).isInstanceOf(ConflictoException.class);
+
+        entrenadorEntidad.reactivar();
+        otroEntrenadorEntidad.reactivar();
+        assertThatThrownBy(() -> service.transferir(admin, PLANTILLA_ID,
+                new EntrenadorDestinoRequest(OTRO_ENTRENADOR_ID))).isInstanceOf(ConflictoException.class);
+
+        assertThat(plantilla.getEntrenador()).isSameAs(entrenadorEntidad);
+        verify(plantillas, never()).save(any());
+    }
+
+    @Test
+    void pasarSinEntrenadorIdOAlMismoDa400YConIdsInexistentesODeOtroRol404() {
+        Plantilla plantilla = plantillaDeUnDadoDeBaja();
+        Usuario jugadorEntidad = new Usuario("J", "j@test", "hash", Rol.JUGADOR, true);
+        when(usuarios.findById(4)).thenReturn(Optional.of(jugadorEntidad));
+
+        assertThatThrownBy(() -> service.transferir(admin, PLANTILLA_ID, new EntrenadorDestinoRequest(null)))
+                .isInstanceOf(DatosInvalidosException.class);
+        assertThatThrownBy(() -> service.transferir(admin, PLANTILLA_ID, new EntrenadorDestinoRequest(ENTRENADOR_ID)))
+                .isInstanceOf(DatosInvalidosException.class);
+        assertThatThrownBy(() -> service.transferir(admin, 999, new EntrenadorDestinoRequest(OTRO_ENTRENADOR_ID)))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+        for (int destino : new int[] { 999, 4 }) {
+            assertThatThrownBy(() -> service.transferir(admin, PLANTILLA_ID, new EntrenadorDestinoRequest(destino)))
+                    .isInstanceOf(RecursoNoEncontradoException.class);
+        }
+        assertThat(plantilla.getEntrenador()).isSameAs(entrenadorEntidad);
+        verify(plantillas, never()).save(any());
+    }
+
+    @Test
+    void soloElAdminPasaPlantillas() {
+        Plantilla plantilla = plantillaDeUnDadoDeBaja();
+        for (UsuarioAutenticado otro : new UsuarioAutenticado[] { entrenador, otroEntrenador, jugador }) {
+            assertThatThrownBy(() -> service.transferir(otro, PLANTILLA_ID,
+                    new EntrenadorDestinoRequest(OTRO_ENTRENADOR_ID))).isInstanceOf(AccesoDenegadoException.class);
+        }
+        assertThat(plantilla.getEntrenador()).isSameAs(entrenadorEntidad);
     }
 }

@@ -38,7 +38,8 @@ public class Usuario {
 
     private boolean activo;
 
-    // Baja de un jugador (sección 5, decisión 82): null mientras está activo.
+    // Baja de un jugador o un entrenador (sección 5, decisiones 82 y 83): null
+    // mientras está activo.
     private Instant fechaDesactivacion;
 
     private boolean debeCambiarPassword;

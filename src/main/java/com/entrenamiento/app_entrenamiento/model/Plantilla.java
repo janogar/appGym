@@ -51,6 +51,17 @@ public class Plantilla {
         return entrenador;
     }
 
+    // Inactiva mientras su entrenador está dado de baja (decisión 83); si se
+    // reactiva, vuelve sola.
+    public boolean isActiva() {
+        return entrenador.isActivo();
+    }
+
+    // El ADMIN la pasa a otro entrenador (decisiones 11 y 83).
+    public void transferir(Usuario entrenador) {
+        this.entrenador = entrenador;
+    }
+
     public String getNombre() {
         return nombre;
     }

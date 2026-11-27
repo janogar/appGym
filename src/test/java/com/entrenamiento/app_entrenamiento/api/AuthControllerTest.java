@@ -272,6 +272,28 @@ class AuthControllerTest extends ApiTest {
         refresh(nuevo).andExpect(status().isOk());
     }
 
+    // Un entrenador que el ADMIN da de baja (decisión 83) no hace login, sus
+    // refresh tokens quedan revocados y no renueva. Reactivado, vuelve a entrar.
+    @Test
+    void unEntrenadorDadoDeBajaNoHaceLoginNiRenuevaHastaReactivarlo() throws Exception {
+        Usuario entrenador = datos.entrenador();
+        Usuario admin = usuarios.save(new Usuario("Admin", "admin-auth-baja@test", "x", Rol.ADMIN, true));
+        String valor = refreshTokenDelLogin(entrenador);
+
+        mvc.perform(post("/api/entrenadores/" + entrenador.getId() + "/desactivar").with(conCredenciales(admin)))
+                .andExpect(status().isOk());
+
+        assertThat(refreshTokens.findByUsuarioId(entrenador.getId())).allMatch(RefreshToken::isRevocado);
+        esperar401EnJson(login(entrenador.getEmail(), DatosDePrueba.PASSWORD)
+                .andExpect(jsonPath("$.detail").value(DETALLE_LOGIN_FALLIDO)));
+        esperar401EnJson(refresh(valor));
+
+        mvc.perform(post("/api/entrenadores/" + entrenador.getId() + "/reactivar").with(conCredenciales(admin)))
+                .andExpect(status().isOk());
+        String nuevo = refreshTokenDelLogin(entrenador);
+        refresh(nuevo).andExpect(status().isOk());
+    }
+
     @Test
     void logoutRevocaElRefreshToken() throws Exception {
         String valor = refreshTokenDelLogin(datos.entrenador());

@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.entrenamiento.app_entrenamiento.dto.CrearPlantillaRequest;
+import com.entrenamiento.app_entrenamiento.dto.EntrenadorDestinoRequest;
 import com.entrenamiento.app_entrenamiento.dto.PlantillaResponse;
 import com.entrenamiento.app_entrenamiento.dto.PlantillaResumenResponse;
 import com.entrenamiento.app_entrenamiento.model.Ejercicio;
@@ -31,7 +32,8 @@ import com.entrenamiento.app_entrenamiento.service.excepcion.RecursoNoEncontrado
 import com.entrenamiento.app_entrenamiento.service.mapper.PlantillaMapper;
 
 // Plantillas del entrenador (sección 5). Son privadas de su entrenador; el
-// ADMIN las lee pero no las escribe (decisiones 13 y 26); un jugador no las ve.
+// ADMIN las lee pero no las escribe (decisiones 13 y 26), salvo pasar a otro
+// entrenador las de uno dado de baja (decisión 83); un jugador no las ve.
 @Service
 @Transactional
 public class PlantillaService {
@@ -104,6 +106,27 @@ public class PlantillaService {
             throw sinAcceso();
         }
         return PlantillaMapper.aResponse(plantilla);
+    }
+
+    // El ADMIN pasa la plantilla de un entrenador dado de baja a otro activo
+    // (decisiones 11 y 83), que la usa como propia. Los planes ya asignados desde
+    // ella no cambian. Su entrenador sigue activo o el destino está dado de baja,
+    // 409; sin entrenadorId o con el mismo, 400. No se audita.
+    public PlantillaResponse transferir(UsuarioAutenticado autenticado, int id, EntrenadorDestinoRequest request) {
+        BajaEntrenadorService.verificarAdmin(autenticado);
+        Plantilla plantilla = plantillas.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Plantilla no encontrada"));
+        if (request == null || request.entrenadorId() == null) {
+            throw new DatosInvalidosException("Falta entrenadorId.");
+        }
+        if (plantilla.isActiva()) {
+            throw new ConflictoException("Su entrenador sigue activo: solo se pasan plantillas inactivas.");
+        }
+        if (plantilla.getEntrenador().getId() == request.entrenadorId()) {
+            throw new DatosInvalidosException("La plantilla ya es de ese entrenador.");
+        }
+        plantilla.transferir(BajaEntrenadorService.destino(usuarios, request.entrenadorId()));
+        return PlantillaMapper.aResponse(plantillas.save(plantilla));
     }
 
     // También lo usa EdicionPlantillaService: los ejercicios van después de los
