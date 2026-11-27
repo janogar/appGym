@@ -41,6 +41,7 @@ Escribí igual las 3 a 5 líneas en tu salida (quedan en el log) y seguí sin es
 - **Documentos:** igual que en la skill cierre. En `SESSION_LOG.md`, la entrada dice "Sesión autónoma" en el objetivo y, cuando corresponde, "acordado con el usuario por pendiente" en el resultado.
 - **`DECISIONS.md`:** solo lo que aprobó la respuesta del usuario.
 - **Commit:** sin pedir confirmación. Un solo commit con el código y los documentos (decisión 43). Agregá los archivos por nombre o con `git add -A src docs README.md pom.xml`; nunca agregues nada de `scripts/auto/`. Para borrar archivos usá `git rm`. Mensaje como los anteriores: `feat: <qué se hizo> (T<n>)`.
+- **Comandos:** ya estás en la raíz del proyecto. Corré cada comando desde ahí, sin `cd` ni `git -C`, y sin encadenar con `;` (los permisos no los reconocen y se rechazan).
 - **Nunca** `git push`, `git merge`, `git checkout`, `git reset`, `git rebase` ni cambiar de rama.
 
 ## Formato de PENDIENTE.md

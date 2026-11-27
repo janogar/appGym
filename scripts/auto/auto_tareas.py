@@ -23,6 +23,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import urllib.request
 from datetime import datetime
 from pathlib import Path
@@ -202,37 +203,90 @@ def armar_prompt(tarea: str, respuesta: Optional[str], pendiente_archivado: Opti
     return prompt
 
 
+def describir_herramienta(nombre: str, entrada: dict) -> str:
+    """Una línea legible por cada herramienta que usa la sesión."""
+    raiz = str(RAIZ) + "/"
+    ruta = str(entrada.get("file_path") or entrada.get("path") or "").replace(raiz, "")
+    if nombre == "Bash":
+        comando = str(entrada.get("command", "")).replace('"' + str(RAIZ) + '"', ".").replace(raiz, "")
+        return "$ " + comando.replace("\n", " ")[:160]
+    if nombre in ("Read", "Edit", "Write", "MultiEdit"):
+        return f"{nombre} {ruta}"
+    if nombre in ("Grep", "Glob"):
+        return f"{nombre} {entrada.get('pattern', '')} {ruta}".strip()
+    return nombre
+
+
 def correr_claude(prompt: str, tarea: str, args: argparse.Namespace) -> dict:
     cmd = [
         args.claude_bin, "-p",
         "--model", args.modelo,
         "--permission-mode", "acceptEdits",
         "--max-turns", str(args.max_turnos),
-        "--output-format", "json",
+        "--output-format", "stream-json", "--verbose",
         "--allowedTools", ",".join(HERRAMIENTAS_PERMITIDAS),
         "--disallowedTools", ",".join(HERRAMIENTAS_PROHIBIDAS),
     ]
     if args.max_usd:
         cmd += ["--max-budget-usd", str(args.max_usd)]
     LOGS.mkdir(parents=True, exist_ok=True)
-    archivo_log = LOGS / f"{tarea}-{datetime.now():%Y%m%d-%H%M%S}.json"
+    sello = f"{tarea}-{datetime.now():%Y%m%d-%H%M%S}"
+    archivo_log = LOGS / f"{sello}.jsonl"
+    en_vivo = LOGS / "en-vivo.log"
+
     try:
-        # El prompt va por stdin: así no choca con las listas de herramientas.
-        r = subprocess.run(cmd, cwd=RAIZ, input=prompt, capture_output=True, text=True,
-                           timeout=args.timeout_min * 60, env=entorno())
-    except subprocess.TimeoutExpired:
-        return {"is_error": True, "result": f"Se pasó de {args.timeout_min} minutos", "_log": archivo_log}
+        proc = subprocess.Popen(cmd, cwd=RAIZ, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True, env=entorno())
     except FileNotFoundError:
         return {"is_error": True, "result": f"No encontré '{args.claude_bin}' en el PATH", "_log": archivo_log}
+    # El prompt va por stdin: así no choca con las listas de herramientas.
+    proc.stdin.write(prompt)
+    proc.stdin.close()
 
-    archivo_log.write_text(r.stdout + ("\n--- stderr ---\n" + r.stderr if r.stderr else ""),
-                           encoding="utf-8")
-    try:
-        datos = json.loads(r.stdout)
-    except json.JSONDecodeError:
-        datos = {"is_error": r.returncode != 0, "result": r.stdout[-2000:] or r.stderr[-2000:]}
-    datos["_log"] = archivo_log
-    return datos
+    vencido = threading.Event()
+    def cortar() -> None:
+        vencido.set()
+        proc.kill()
+    reloj = threading.Timer(args.timeout_min * 60, cortar)
+    reloj.start()
+
+    resultado: dict = {}
+    with open(archivo_log, "w", encoding="utf-8") as crudo, open(en_vivo, "w", encoding="utf-8") as vivo:
+        def mostrar(texto: str) -> None:
+            linea = f"[{datetime.now():%H:%M:%S}] {texto}"
+            print("    " + linea, flush=True)
+            vivo.write(linea + "\n")
+            vivo.flush()
+
+        mostrar(f"Sesión {tarea} ({args.modelo}). Log completo: {archivo_log.name}")
+        for linea in proc.stdout:
+            crudo.write(linea)
+            crudo.flush()
+            try:
+                evento = json.loads(linea)
+            except json.JSONDecodeError:
+                continue
+            if evento.get("type") == "assistant":
+                for bloque in evento.get("message", {}).get("content", []):
+                    if bloque.get("type") == "tool_use":
+                        mostrar(describir_herramienta(bloque.get("name", "?"), bloque.get("input") or {}))
+                    elif bloque.get("type") == "text" and bloque.get("text", "").strip():
+                        mostrar("Claude: " + " ".join(bloque["text"].split())[:300])
+            elif evento.get("type") == "result":
+                resultado = evento
+        proc.wait()
+        reloj.cancel()
+        error = proc.stderr.read()
+        if error:
+            crudo.write("\n--- stderr ---\n" + error)
+        mostrar("Sesión terminada.")
+
+    if vencido.is_set():
+        return {"is_error": True, "result": f"Se pasó de {args.timeout_min} minutos", "_log": archivo_log}
+    if not resultado:
+        resultado = {"is_error": True, "result": (error or "la sesión no devolvió resultado")[-2000:]}
+    resultado["_log"] = archivo_log
+    return resultado
 
 
 def correr_tests() -> Tuple[bool, str]:

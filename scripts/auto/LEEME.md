@@ -33,9 +33,19 @@ python3 scripts/auto/auto_tareas.py --responder "todo lo recomendado" --max-tare
 
 En la Mac también aparece una notificación del sistema.
 
+## Ver qué está haciendo
+
+Mientras corre, la terminal muestra una línea por paso: cada archivo que lee o edita, cada comando y lo que va diciendo Claude. Desde otra terminal:
+
+```bash
+tail -f scripts/auto/logs/en-vivo.log     # los mismos pasos
+git status --short                        # qué archivos cambió hasta ahora
+git diff --stat                           # cuánto cambió cada uno
+```
+
 ## Logs
 
-`scripts/auto/logs/`: `auto.log` (resumen), un `.json` por sesión con todo lo que respondió Claude y su costo, y los pendientes ya respondidos. No se commitean.
+`scripts/auto/logs/`: `auto.log` (resumen), `en-vivo.log` (los pasos de la última sesión), un `.jsonl` por sesión con todo lo que hizo Claude y su costo, y los pendientes ya respondidos. No se commitean.
 
 ## Otras opciones
 
