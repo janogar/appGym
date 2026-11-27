@@ -7,6 +7,6 @@ Antes de cualquier otra tarea, leé los cuatro documentos de `docs/`:
 - `docs/CURRENT_STATE.md`: paso y tarea actual, problemas conocidos.
 - `docs/NEXT_ACTION.md`: la próxima tarea y su criterio de terminado.
 
-`docs/SESSION_LOG.md` es el registro de sesiones. No hace falta leerlo entero; sirve para ver qué pasó en las últimas.
+`docs/SESSION_LOG.md` es el registro de sesiones. No hace falta leerlo entero; sirve para ver qué pasó en las últimas. `docs/HISTORIAL.md` guarda lo terminado (tareas de pasos cerrados, problemas resueltos) y `docs/ACUERDOS.md` lo acordado por adelantado con `/acordar`; no hace falta leerlos salvo que la tarea lo pida.
 
-Al terminar una sesión, el usuario corre `/cierre` (`.claude/skills/cierre/SKILL.md`). Ese cierre actualiza `NEXT_ACTION.md` y `SESSION_LOG.md`, y también `CURRENT_STATE.md` o `PROJECT_MAP.md` cuando corresponde. Una decisión nueva va al final de `DECISIONS.md` con el número siguiente, solo si el usuario la aprueba.
+Al terminar una sesión, el usuario corre `/cierre` (`.claude/skills/cierre/SKILL.md`). Ese cierre actualiza `NEXT_ACTION.md` y `SESSION_LOG.md`, y también `CURRENT_STATE.md` o `PROJECT_MAP.md` cuando corresponde. Una decisión nueva va al final de `DECISIONS.md` con el número siguiente, solo si el usuario la aprueba (en la conversación o en una sección "Acordado con el usuario"). Para adelantar acuerdos de varias tareas antes de un `/encadenar noche`, el usuario corre `/acordar`.

@@ -28,7 +28,7 @@ La palabra "cerrar" en el argumento no es parte del id de la tarea: ver el paso 
 - Si necesitás un archivo que no está listado (por ejemplo, para ver cómo se usa una clase), buscalo con un `grep` puntual por el nombre de la clase o método. Nada de recorridos amplios del repo.
 - No abras `_viejos/`, `target/` ni las plantillas de `templates/`, salvo que la tarea lo pida.
 
-## 2. Confirmar antes de tocar nada
+## 2. Plan antes de tocar nada
 
 Antes de editar, escribí en 3 a 5 líneas:
 
@@ -36,7 +36,10 @@ Antes de editar, escribí en 3 a 5 líneas:
 - qué archivos vas a crear o modificar;
 - cómo vas a comprobar que está terminada.
 
-Si algo de NEXT_ACTION es ambiguo o contradice el código, preguntá ahora. No lo resuelvas por tu cuenta.
+Es informativo: **no esperes respuesta** y seguí, salvo en estos casos, en que preguntás y esperás:
+
+- NEXT_ACTION pide "proponer al usuario y acordar" y no tiene una sección "Acordado con el usuario" que lo cubra;
+- algo de NEXT_ACTION es ambiguo o contradice el código, o un acuerdo de "Acordado con el usuario" ya no encaja con el código actual (por ejemplo, porque se acordó antes de que la tarea anterior estuviera hecha). No lo resuelvas por tu cuenta.
 
 ## 3. Reglas mientras trabajás
 
@@ -56,4 +59,4 @@ Si algo de NEXT_ACTION es ambiguo o contradice el código, preguntá ahora. No l
    - cada criterio de terminado: cumplido o no;
    - "Visto de paso": la lista de lo que anotaste, sin proponer arreglarlo. Omitila si está vacía.
 3. Si el argumento **no** incluye la palabra "cerrar": no commitees y no actualices los documentos de `docs/`. Eso lo hace `/cierre`; decíselo al usuario en una línea.
-4. Si el argumento incluye "cerrar" (por ejemplo `/tarea T1 cerrar`): después del reporte, leé `.claude/skills/cierre/SKILL.md` y seguí sus pasos al pie de la letra. Eso incluye pedir la aprobación del usuario antes de tocar los documentos y su confirmación antes de commitear. Los tests que ya corriste en el punto 1 valen para la verificación del cierre si después no cambió nada.
+4. Si el argumento incluye "cerrar" (por ejemplo `/tarea T1 cerrar`): después del reporte, leé `.claude/skills/cierre/SKILL.md` y seguí sus pasos al pie de la letra. Eso incluye la pregunta única de aprobación (trabajo, decisión nueva y commit) antes de tocar los documentos. Los tests que ya corriste en el punto 1 valen para la verificación del cierre si después no cambió nada.

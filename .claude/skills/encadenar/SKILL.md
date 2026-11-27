@@ -11,8 +11,8 @@ Esta sesión **coordina**: no escribe código, no edita documentos de `docs/` y 
 
 ## Modo
 
-- **`manual`** (si el argumento no dice `noche`): el usuario está mirando. La sesión de la tarea le pregunta en su chat todo lo que haya que acordar o aprobar, y vos le preguntás antes de abrir cada tarea siguiente.
-- **`noche`**: no hay nadie mirando. La sesión de la tarea no espera respuestas: cuando haga falta el usuario, deja la propuesta escrita y frena. Vos abrís la tarea siguiente solo si la anterior quedó commiteada y todos los controles dieron bien. Ninguna decisión se toma sin el usuario: eso no cambia en este modo.
+- **`manual`** (si el argumento no dice `noche`): el usuario está mirando. La sesión de la tarea le pregunta en su chat todo lo que haya que acordar o aprobar, y vos le preguntás antes de abrir cada tarea siguiente. Para una sola tarea es igual de bueno que el usuario abra una sesión con `/tarea T<n> cerrar`: decíselo en una línea si pidió máximo 1.
+- **`noche`**: no hay nadie mirando. La sesión de la tarea no espera respuestas: cuando haga falta el usuario, deja la propuesta escrita y frena. Vos abrís la tarea siguiente solo si la anterior quedó commiteada y todos los controles dieron bien. Ninguna decisión se toma sin el usuario: eso no cambia en este modo. Para que la cadena no frene en cada tarea, los acuerdos se adelantan antes con `/acordar` (`.claude/skills/acordar/SKILL.md`).
 
 Un número en el argumento es la cantidad máxima de tareas de esta corrida. Sin número: 1 en `manual`, 5 en `noche`.
 
@@ -26,6 +26,7 @@ Comprobá, y si algo falla, decíselo al usuario y no abras nada:
 - El árbol está limpio (`git status --short` vacío).
 - No hay otra sesión de tarea de esta coordinación todavía trabajando o esperando al usuario.
 - `docs/NEXT_ACTION.md` tiene una tarea (`## T<n>. <título>`).
+- **Solo en `noche`:** si la tarea tiene el paso "proponer al usuario y acordar" y `NEXT_ACTION.md` no tiene una sección "Acordado con el usuario", no abras la sesión: solo escribiría la propuesta y frenaría. Frená la cadena y decile al usuario que corra `/acordar` para esa tarea (y las siguientes).
 
 Anotá el `HEAD` actual (`git rev-parse --short HEAD`) y el id de la tarea.
 
@@ -43,7 +44,7 @@ En `manual`, agregá:
 
 En `noche`, agregá:
 
-> Modo noche: no hay nadie mirando y nadie va a responder hasta mañana. Cada vez que las skills o `NEXT_ACTION.md` digan preguntar, pedir permiso, acordar o esperar una aprobación, no decidas vos ni sigas: escribí en este chat la propuesta completa (preguntas numeradas con opciones y la recomendada marcada, qué vas a crear, borrar o cambiar, y la decisión nueva con su número y su texto si hace falta una), para que el usuario la apruebe con una sola respuesta. No toques código antes de ese acuerdo; si ya habías cambiado algo, no lo deshagas ni lo commitees y contá qué quedó hecho. Terminá con la línea `ESPERA RESPUESTA`. Si no hace falta preguntar nada, hacé la tarea entera: en el cierre, la aprobación del paso 1 la reemplazan `./mvnw test` en verde y cada criterio de "Terminado cuando" cumplido, y commiteá sin pedir confirmación, en un solo commit con el código y los documentos. `DECISIONS.md` solo cambia con una decisión que el usuario haya aprobado. Una sección "Acordado con el usuario" en `NEXT_ACTION.md` vale como acuerdo para lo que cubre: seguí sin preguntar eso. En el cierre, saltá el "acuerdo adelantado de la tarea siguiente" y dejá ese paso como estaba.
+> Modo noche: no hay nadie mirando y nadie va a responder hasta mañana. Cada vez que las skills o `NEXT_ACTION.md` digan preguntar, pedir permiso, acordar o esperar una aprobación, no decidas vos ni sigas: escribí en este chat la propuesta completa (preguntas numeradas con opciones y la recomendada marcada, qué vas a crear, borrar o cambiar, y la decisión nueva con su número y su texto si hace falta una), para que el usuario la apruebe con una sola respuesta. No toques código antes de ese acuerdo; si ya habías cambiado algo, no lo deshagas ni lo commitees y contá qué quedó hecho. Terminá con la línea `ESPERA RESPUESTA`. Si no hace falta preguntar nada, hacé la tarea entera: en el cierre, la aprobación del paso 2 la reemplazan `./mvnw test` en verde y cada criterio de "Terminado cuando" cumplido, y commiteá sin pedir confirmación, en un solo commit con el código y los documentos. `DECISIONS.md` solo cambia con una decisión que el usuario haya aprobado (por ejemplo, la que trae la sección "Acordado con el usuario"). Una sección "Acordado con el usuario" en `NEXT_ACTION.md` vale como acuerdo para lo que cubre: seguí sin preguntar eso. En el cierre, saltá el "acuerdo adelantado de la tarea siguiente" y dejá ese paso como estaba.
 
 `background`: que es un proyecto Spring Boot con un flujo de tareas documentado en `docs/`, que esta sesión la abrió `/encadenar` en modo manual o noche, y que al terminar otra sesión revisa el commit.
 
@@ -59,7 +60,7 @@ La sesión de tarea termina un turno también cuando le pregunta algo al usuario
   2. `docs/NEXT_ACTION.md` pasó a otra tarea.
   3. `git show --stat HEAD`: qué archivos cambió.
 
-No corras los tests: ya los corrió la sesión de la tarea en `/tarea` y `/cierre`. Tomá el resultado del mensaje del commit o de la entrada nueva de `docs/SESSION_LOG.md`.
+No corras los tests: ya los corrió la sesión de la tarea en `/tarea` y `/cierre`. Tomá el resultado del mensaje del commit o de la entrada nueva de `docs/SESSION_LOG.md` (leé solo sus primeras líneas).
 
 Reportale al usuario en pocas líneas: tarea, commit, archivos, tests según la sesión y cada control (bien o mal). Si algo falló, decí qué y frená la cadena en los dos modos.
 
@@ -68,6 +69,6 @@ Reportale al usuario en pocas líneas: tarea, commit, archivos, tests según la 
 - **`manual`:** si todo está bien, preguntá si arrancás la siguiente tarea (nombrala). Sin un sí explícito no abras otra sesión.
 - **`noche`:** si todo está bien y no llegaste al máximo, volvé al paso 1 con la tarea siguiente, sin preguntar. Si llegaste al máximo, frená.
 
-Al frenar, en cualquier modo, dejá un resumen: tareas hechas con su commit, la que quedó esperando (con link) y qué tiene que hacer el usuario.
+Al frenar, en cualquier modo, dejá un resumen: tareas hechas con su commit, la que quedó esperando (con link) o sin acordar, y qué tiene que hacer el usuario.
 
 Nunca pushees: eso lo hace el usuario cuando revisa.

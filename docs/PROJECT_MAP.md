@@ -15,7 +15,8 @@ Dónde está cada cosa y cómo se conecta. Describe el código; las reglas que l
 
 | Ruta | Qué es |
 |---|---|
-| `docs/` | `DECISIONS.md`, `PROJECT_MAP.md`, `CURRENT_STATE.md`, `NEXT_ACTION.md` |
+| `docs/` | `DECISIONS.md`, `PROJECT_MAP.md`, `CURRENT_STATE.md`, `NEXT_ACTION.md`; además `SESSION_LOG.md` (registro de sesiones), `ACUERDOS.md` (acuerdos adelantados con `/acordar`) y `HISTORIAL.md` (tareas de pasos terminados y problemas resueltos) |
+| `.claude/skills/` | Flujo de trabajo: `tarea`, `cierre`, `encadenar` y `acordar` |
 | `src/main/java/com/entrenamiento/app_entrenamiento/` | Código de la aplicación (paquetes abajo) |
 | `src/main/resources/application.properties` | Conexión a la base por variables `DB_URL`, `DB_USER`, `DB_PASSWORD`; primer ADMIN por `ADMIN_EMAIL`, `ADMIN_PASSWORD` (`app.admin.*`); secreto JWT por `JWT_SECRET` (`app.jwt.secret`, obligatorio); zona de las fechas de "hoy" por `ZONA_HORARIA` (`app.zona-horaria`, por defecto `America/Argentina/Buenos_Aires`) |
 | `src/test/resources/config/application.properties` | Secreto JWT de los tests (`app.jwt.secret`); se carga además del principal |
