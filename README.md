@@ -109,7 +109,7 @@ curl -s -X POST http://localhost:8080/api/codigos-invitacion -H 'Authorization: 
 {"id": 1, "codigo": "K7QM2XHP9R", "estado": "PENDIENTE", "creadoEn": "...", "venceEn": "...", "usadoEn": null, "usadoPorId": null, "revocadoEn": null}
 ```
 
-Con ese código, el jugador se registra en `POST /api/registro` (público) con nombre, apellido, email, contraseña (al menos 10 caracteres) y código. Queda como JUGADOR del entrenador que generó el código, con sus 5 días de entrenamiento, y el código pasa a usado. El rol no se elige: el registro no crea entrenadores ni administradores. Un código inexistente, vencido, usado o revocado da 400.
+Con ese código, el jugador se registra en `POST /api/registro` (público) con nombre, apellido, email, contraseña (al menos 10 caracteres) y código. Queda como JUGADOR del entrenador que generó el código, sin plan hasta que su entrenador le asigne uno, y el código pasa a usado. El rol no se elige: el registro no crea entrenadores ni administradores. Un código inexistente, vencido, usado o revocado da 400.
 
 ```bash
 curl -s -X POST http://localhost:8080/api/registro -H 'Content-Type: application/json' -d '{"nombre": "Ana", "apellido": "Pérez", "email": "ana@ejemplo.com", "password": "una-clave-larga", "codigo": "K7QM2XHP9R"}'
@@ -191,7 +191,7 @@ Devuelve la lista completa, del evento más nuevo al más viejo. Solo la lee el 
 
 Cada push a `main` despliega: `.github/workflows/deploy.yml` corre en el runner del servidor (`self-hosted`) y ejecuta `./actualizar.sh` en `/DATA/AppData/app-entrenamiento`. `actualizar.sh` no está en el repositorio. Es quien arranca la aplicación, así que tiene que definir las variables de abajo, con los valores del servidor y nunca los de desarrollo.
 
-El servidor necesita Java 21 y un PostgreSQL al que llegue `DB_URL`. La base arranca vacía: al primer arranque, Flyway aplica las migraciones V1–V7 y Hibernate solo valida el esquema (`ddl-auto=validate`). Los datos de la versión anterior (SQLite) no se migran (decisiones 2 y 48).
+El servidor necesita Java 21 y un PostgreSQL al que llegue `DB_URL`. La base arranca vacía: al primer arranque, Flyway aplica las migraciones (V1–V15; V15 borra las tablas del modelo viejo de días) y Hibernate solo valida el esquema (`ddl-auto=validate`). Los datos de la versión anterior (SQLite) no se migran (decisiones 2 y 48).
 
 | Variable | Obligatoria | Si falta |
 |---|---|---|

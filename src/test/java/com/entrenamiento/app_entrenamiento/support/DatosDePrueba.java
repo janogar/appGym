@@ -6,12 +6,9 @@ import org.springframework.boot.test.context.TestComponent;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.entrenamiento.app_entrenamiento.model.Ejercicio;
-import com.entrenamiento.app_entrenamiento.model.EjercicioEntrenamiento;
-import com.entrenamiento.app_entrenamiento.model.Entrenamiento;
 import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
 import com.entrenamiento.app_entrenamiento.repository.EjercicioRepository;
-import com.entrenamiento.app_entrenamiento.repository.EntrenamientoRepository;
 import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
 
 // Crea datos para tests de integración directamente con los repositories,
@@ -27,18 +24,15 @@ public class DatosDePrueba {
 
     private final UsuarioRepository usuarios;
     private final EjercicioRepository ejercicios;
-    private final EntrenamientoRepository entrenamientos;
     private final PasswordEncoder passwordEncoder;
 
     public DatosDePrueba(
             UsuarioRepository usuarios,
             EjercicioRepository ejercicios,
-            EntrenamientoRepository entrenamientos,
             PasswordEncoder passwordEncoder) {
 
         this.usuarios = usuarios;
         this.ejercicios = ejercicios;
-        this.entrenamientos = entrenamientos;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -55,16 +49,6 @@ public class DatosDePrueba {
     // Ejercicio del catálogo. Tipo "P" = con porcentaje del RM.
     public Ejercicio ejercicio(String tipo) {
         return ejercicios.save(new Ejercicio("Ejercicio " + siguiente(), tipo));
-    }
-
-    // Día del plan del jugador con los ejercicios indicados, en ese orden.
-    public Entrenamiento diaConEjercicios(Usuario jugador, int dia, Ejercicio... delDia) {
-        Entrenamiento entrenamiento = new Entrenamiento(dia, "Día " + dia);
-        entrenamiento.setJugador(jugador);
-        for (Ejercicio ejercicio : delDia) {
-            entrenamiento.agregarEjercicio(new EjercicioEntrenamiento(ejercicio));
-        }
-        return entrenamientos.save(entrenamiento);
     }
 
     private Usuario usuario(Rol rol, Usuario entrenador) {

@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-27 — T33. Retirar el modelo viejo
+
+- **Objetivo:** Sesión autónoma. Borrar el modelo viejo de días (entidades, tablas, endpoints y tests), sin migrar datos (decisiones 48, 49 y 69).
+- **Resultado:** acordado con el usuario por pendiente (todo lo recomendado, decisión 78 aprobada). Borrados: `Entrenamiento`, `EjercicioEntrenamiento`, `BloqueCarga`, `SemanaEntrenamiento`, `ResultadoSerie`, sus 3 repositorios, `EntrenamientoService`, `SemanaEntrenamientoService`, `ResultadoSerieService`, `PlanService`, `EdicionPlanService`, `ResultadoService`, `ProgresoService`, `DiaMapper`, `SemanaMapper`, `ResultadoMapper`, `ProgresoMapper`, `DiaController`, `SemanaController`, `ResultadoController`, `ProgresoController` (13 operaciones), 16 DTO, `entrenamientos.csv`, y `calcularPeso` y `formatearPorcentaje` de `CalculadoraEntrenamiento`. `V15__borrar_modelo_viejo.sql` borra las 10 tablas de V1 y V2 en el orden de las FK. `UsuarioService` ya no crea días: el jugador nace sin plan. Tests: borrados los 10 que solo probaban el modelo viejo (incluido `MigracionFkResultadoSerieTest`); `AuditoriaControllerTest` (alta de RM por un resultado de 1 repetición sobre el plan asignado), `AdminAccesoControllerTest` (lectura y 403 sobre el plan asignado, también comentar) y `EliminarEjercicioConHistorialTest` (quitar un ejercicio del plan deja su resultado en el historial) reescritos; `UsuarioControllerTest` comprueba que el jugador nace sin plan; `UsuarioServiceTest`, `DatosDePrueba`, `ApiTestInfraestructuraTest` y `CalculadoraEntrenamientoTest` sin lo viejo; `MigracionBorrarModeloViejoTest` (2) nuevo; `OpenApiTest` pasa a 70 operaciones. Con el permiso del pendiente: comentario de `EjercicioService`. `PROJECT_MAP.md`, `CURRENT_STATE.md` (4 problemas conocidos pasan a resueltos), `README.md` y `DECISIONS.md` (78) actualizados. `NEXT_ACTION.md` describe T34.
+- **Verificaciones:** `./mvnw clean test` con 532 en verde (658 antes; la baja son los tests del modelo viejo). `grep` del criterio acordado sobre `src/` vacío.
+- **Pendientes:** T34. Sigue pendiente revisar el servidor después del push a `main`. Visto de paso: el comentario de cabecera de `ProgresoPlanService` todavía dice que `ProgresoService` sigue hasta T33; `AppEntrenamientoApplication` y `CalculadoraEntrenamiento` importan paquetes enteros sin usarlos (`model.*`, `repository.*`, …).
+
 ## 2026-11-27 — T32. Comentarios por día
 
 - **Objetivo:** que el jugador escriba un comentario por día de su plan asignado, lo edite con fecha de edición y que su entrenador lo lea (decisión 36).

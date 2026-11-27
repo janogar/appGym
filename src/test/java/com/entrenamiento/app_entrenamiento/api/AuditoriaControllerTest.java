@@ -3,11 +3,12 @@ package com.entrenamiento.app_entrenamiento.api;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -19,13 +20,14 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.entrenamiento.app_entrenamiento.model.Ejercicio;
-import com.entrenamiento.app_entrenamiento.model.Entrenamiento;
 import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
 import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
 import com.entrenamiento.app_entrenamiento.service.BloqueoService;
 import com.entrenamiento.app_entrenamiento.support.ApiTest;
 import com.jayway.jsonpath.JsonPath;
+
+import jakarta.persistence.EntityManager;
 
 // Auditoría (decisiones 17 y 58): logins fallidos, bloqueos, desbloqueos,
 // resets de contraseña y altas de RM quedan registrados con quién, qué, sobre
@@ -34,6 +36,12 @@ class AuditoriaControllerTest extends ApiTest {
 
     @Autowired
     UsuarioRepository usuarios;
+
+    @Autowired
+    EntityManager em;
+
+    @Autowired
+    Clock clock;
 
     private Usuario admin;
     private Usuario entrenador;
@@ -80,6 +88,49 @@ class AuditoriaControllerTest extends ApiTest {
         assertThat(evento.get("actorId")).isEqualTo(actor == null ? null : actor.getId());
         assertThat(evento.get("afectadoId")).isEqualTo(afectado.getId());
         assertThat(Instant.parse((String) evento.get("fecha"))).isBetween(inicio, Instant.now());
+    }
+
+    // Plan de una semana que empieza hoy, con un día y un ejercicio con una
+    // serie de kilos fijos por cada cantidad de repeticiones. Devuelve su id.
+    private int asignarPlanDeHoy(Ejercicio ejercicio, int... repeticiones) throws Exception {
+        List<String> series = new java.util.ArrayList<>();
+        for (int r : repeticiones) {
+            series.add("{\"tipoCarga\": \"KILOS_FIJOS\", \"kilos\": 100, \"repeticiones\": " + r + "}");
+        }
+        String plantilla = mvc.perform(post("/api/plantillas").with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\": \"Fuerza\", \"semanas\": [{\"dias\": [{\"numero\": 1, "
+                                + "\"ejercicios\": [{\"ejercicioId\": " + ejercicio.getId()
+                                + ", \"series\": [" + String.join(", ", series) + "]}]}]}]}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        int plantillaId = JsonPath.read(plantilla, "$.id");
+        String asignados = mvc.perform(post("/api/plantillas/" + plantillaId + "/asignaciones")
+                        .with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"jugadorIds\": [" + jugador.getId() + "], \"fechaInicio\": \""
+                                + LocalDate.now(clock) + "\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        bajarALaBase();
+        return JsonPath.read(asignados, "$[0].id");
+    }
+
+    private void registrarResultado(int plan, int serie, double peso, int repeticiones) throws Exception {
+        mvc.perform(post("/api/jugadores/" + jugador.getId() + "/planes/" + plan + "/series/" + serie + "/resultado")
+                .with(conCredenciales(jugador))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"peso\": " + peso + ", \"repeticiones\": " + repeticiones + "}"))
+                .andExpect(status().isCreated());
+    }
+
+    // Escribe en la base y comprueba los UNIQUE diferidos (el test nunca
+    // confirma su transacción); lo que se lee después sale de la base.
+    private void bajarALaBase() {
+        em.flush();
+        em.createNativeQuery("SET CONSTRAINTS ALL IMMEDIATE").executeUpdate();
+        em.createNativeQuery("SET CONSTRAINTS ALL DEFERRED").executeUpdate();
+        em.clear();
     }
 
     // ---------- Eventos ----------
@@ -147,17 +198,18 @@ class AuditoriaControllerTest extends ApiTest {
         assertThat(eventos(jugador)).isEmpty();
     }
 
+    // Alta por carga y alta por un resultado de 1 repetición sobre el plan
+    // asignado (decisiones 68 y 75). Un resultado que no supera el RM y uno de
+    // más repeticiones no dejan alta.
     @Test
     void lasAltasDeRMQuedanConElJugadorElEjercicioYElPeso() throws Exception {
         Ejercicio sentadilla = datos.ejercicio("P");
-        Entrenamiento dia1 = datos.diaConEjercicios(jugador, 1, sentadilla);
-        int idDelDia = dia1.getEjercicios().get(0).getId();
-        mvc.perform(put("/api/jugadores/" + jugador.getId() + "/dias/1/ejercicios/" + idDelDia + "/configuracion")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"bloques\": [{\"modo\": \"REPETICIONES\", \"porcentaje\": 80, "
-                        + "\"series\": [{\"repeticiones\": 5}, {\"repeticiones\": 5}]}]}")
-                .with(conCredenciales(entrenador)))
-                .andExpect(status().isOk());
+        int plan = asignarPlanDeHoy(sentadilla, 1, 8, 1);
+        String json = mvc.perform(get("/api/jugadores/" + jugador.getId() + "/planes/" + plan)
+                        .with(conCredenciales(entrenador)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        List<Integer> series = JsonPath.read(json, "$.semanas[0].dias[0].ejercicios[0].series[*].id");
 
         mvc.perform(post("/api/jugadores/" + jugador.getId() + "/rm")
                 .with(conCredenciales(jugador))
@@ -165,19 +217,11 @@ class AuditoriaControllerTest extends ApiTest {
                 .content("{\"ejercicioId\": " + sentadilla.getId() + ", \"peso\": 100}"))
                 .andExpect(status().isCreated());
         // No supera el RM: no hay alta.
-        mvc.perform(post("/api/jugadores/" + jugador.getId() + "/dias/1/resultados")
-                .with(conCredenciales(jugador))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"ejercicioDelDiaId\": " + idDelDia
-                        + ", \"bloque\": 1, \"serie\": 1, \"peso\": 90, \"repeticiones\": 5}"))
-                .andExpect(status().isCreated());
-        // Lo supera: el RM sube y queda el alta.
-        mvc.perform(post("/api/jugadores/" + jugador.getId() + "/dias/1/resultados")
-                .with(conCredenciales(jugador))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"ejercicioDelDiaId\": " + idDelDia
-                        + ", \"bloque\": 1, \"serie\": 2, \"peso\": 110, \"repeticiones\": 3}"))
-                .andExpect(status().isCreated());
+        registrarResultado(plan, series.get(0), 90, 1);
+        // Lo supera, pero con más de 1 repetición: no hay alta.
+        registrarResultado(plan, series.get(1), 120, 8);
+        // Lo supera con 1 repetición: el RM sube y queda el alta.
+        registrarResultado(plan, series.get(2), 110, 1);
 
         List<Map<String, Object>> eventos = eventos(jugador);
         assertThat(eventos).hasSize(2);

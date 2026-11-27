@@ -32,20 +32,17 @@ public class UsuarioService {
 
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
-    private final EntrenamientoService entrenamientoService;
     private final AccesoJugadorService accesoJugadorService;
     private final CodigoInvitacionService codigoInvitacionService;
 
     public UsuarioService(
             UsuarioRepository usuarioRepository,
             PasswordEncoder passwordEncoder,
-            EntrenamientoService entrenamientoService,
             AccesoJugadorService accesoJugadorService,
             CodigoInvitacionService codigoInvitacionService) {
 
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
-        this.entrenamientoService = entrenamientoService;
         this.accesoJugadorService = accesoJugadorService;
         this.codigoInvitacionService = codigoInvitacionService;
     }
@@ -57,9 +54,10 @@ public class UsuarioService {
     }
 
     // Registro público con código de invitación (decisiones 7 y 16). Crea
-    // siempre un JUGADOR del entrenador del código, con sus cinco días, y
-    // marca el código como usado. Todo va en la misma transacción: si el
-    // código ya no sirve al marcarlo, no queda el jugador.
+    // siempre un JUGADOR del entrenador del código, sin plan hasta que su
+    // entrenador le asigne uno (decisión 78), y marca el código como usado.
+    // Todo va en la misma transacción: si el código ya no sirve al marcarlo,
+    // no queda el jugador.
     @Transactional
     public UsuarioResponse registrar(RegistroRequest request) {
         String nombre = limpiar(request.nombre());
@@ -81,14 +79,13 @@ public class UsuarioService {
         jugador.setApellido(apellido);
         jugador.setEntrenador(codigo.getEntrenador());
         guardarNuevo(jugador);
-        entrenamientoService.crearEntrenamientosParaJugador(jugador);
         codigoInvitacionService.marcarUsado(codigo, jugador);
 
         return UsuarioMapper.aResponse(jugador);
     }
 
-    // Alta de un jugador por su entrenador. El alta y los cinco días van en
-    // la misma transacción: si falla la creación de los días, no queda el jugador.
+    // Alta de un jugador por su entrenador. El jugador nace sin plan hasta
+    // que su entrenador le asigne uno (decisión 78).
     @Transactional
     public UsuarioResponse crearJugador(UsuarioAutenticado autenticado, CrearJugadorRequest request) {
         Usuario entrenador = cargarEntrenador(autenticado);
@@ -106,7 +103,6 @@ public class UsuarioService {
         Usuario jugador = new Usuario(nombre, email, passwordEncoder.encode(password), Rol.JUGADOR, true);
         jugador.setEntrenador(entrenador);
         guardarNuevo(jugador);
-        entrenamientoService.crearEntrenamientosParaJugador(jugador);
 
         return UsuarioMapper.aResponse(jugador);
     }

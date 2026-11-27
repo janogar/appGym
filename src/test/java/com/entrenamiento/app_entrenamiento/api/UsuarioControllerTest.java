@@ -9,7 +9,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,11 +19,10 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.jayway.jsonpath.JsonPath;
 
 import com.entrenamiento.app_entrenamiento.model.CodigoInvitacion;
-import com.entrenamiento.app_entrenamiento.model.Entrenamiento;
 import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
 import com.entrenamiento.app_entrenamiento.repository.CodigoInvitacionRepository;
-import com.entrenamiento.app_entrenamiento.repository.EntrenamientoRepository;
+import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
 import com.entrenamiento.app_entrenamiento.support.ApiTest;
 import com.entrenamiento.app_entrenamiento.support.DatosDePrueba;
@@ -35,7 +33,7 @@ class UsuarioControllerTest extends ApiTest {
     UsuarioRepository usuarios;
 
     @Autowired
-    EntrenamientoRepository entrenamientos;
+    PlanAsignadoRepository planes;
 
     @Autowired
     CodigoInvitacionRepository codigos;
@@ -65,11 +63,12 @@ class UsuarioControllerTest extends ApiTest {
         assertThat(usuarios.findByEmail(email)).isEmpty();
     }
 
-    private List<Integer> diasDe(Usuario jugador) {
-        return entrenamientos.findAll().stream()
-                .filter(e -> e.getJugador() != null && e.getJugador().getId() == jugador.getId())
-                .map(Entrenamiento::getDia)
-                .toList();
+    // Un usuario recién creado nace sin plan (decisión 78): no tiene ninguno
+    // asignado y GET /plan da 404 para su entrenador.
+    private void naceSinPlan(Usuario usuario, Usuario lector) throws Exception {
+        assertThat(planes.findByJugadorIdOrderByAsignadoEnDescIdDesc(usuario.getId())).isEmpty();
+        mvc.perform(get("/api/jugadores/" + usuario.getId() + "/plan").with(conCredenciales(lector)))
+                .andExpect(status().isNotFound());
     }
 
     private static String nuevoJugador(String nombre, String email, String password) {
@@ -110,7 +109,7 @@ class UsuarioControllerTest extends ApiTest {
         assertThat(creado.getApellido()).isEqualTo("Pérez");
         assertThat(creado.getEntrenador().getId()).isEqualTo(entrenador.getId());
         assertThat(passwordEncoder.matches("1234567890", creado.getPasswordHash())).isTrue();
-        assertThat(diasDe(creado)).containsExactlyInAnyOrder(1, 2, 3, 4, 5);
+        naceSinPlan(creado, entrenador);
 
         CodigoInvitacion usado = codigos.findById(codigo.getId()).orElseThrow();
         assertThat(usado.isUsado()).isTrue();
@@ -249,7 +248,7 @@ class UsuarioControllerTest extends ApiTest {
     // ---------- POST /api/jugadores ----------
 
     @Test
-    void crearJugadorDa201LoAsignaAlEntrenadorYCreaLosCincoDias() throws Exception {
+    void crearJugadorDa201LoAsignaAlEntrenadorSinPlan() throws Exception {
         Usuario entrenador = datos.entrenador();
 
         mvc.perform(post("/api/jugadores").with(conCredenciales(entrenador))
@@ -262,10 +261,7 @@ class UsuarioControllerTest extends ApiTest {
 
         Usuario creado = usuarios.findByEmail("nuevo@jugador.test").orElseThrow();
         assertThat(creado.getEntrenador().getId()).isEqualTo(entrenador.getId());
-        assertThat(entrenamientos.findAll().stream()
-                .filter(e -> e.getJugador() != null && e.getJugador().getId() == creado.getId())
-                .map(Entrenamiento::getDia))
-                .containsExactlyInAnyOrder(1, 2, 3, 4, 5);
+        naceSinPlan(creado, entrenador);
 
         mvc.perform(post("/api/jugadores").with(conCredenciales(entrenador))
                 .contentType(MediaType.APPLICATION_JSON)
@@ -392,7 +388,7 @@ class UsuarioControllerTest extends ApiTest {
         assertThat(creado.isActivo()).isTrue();
         assertThat(creado.isDebeCambiarPassword()).isTrue();
         assertThat(passwordEncoder.matches("temporal-123", creado.getPasswordHash())).isTrue();
-        assertThat(diasDe(creado)).isEmpty();
+        assertThat(planes.findByJugadorIdOrderByAsignadoEnDescIdDesc(creado.getId())).isEmpty();
     }
 
     @Test

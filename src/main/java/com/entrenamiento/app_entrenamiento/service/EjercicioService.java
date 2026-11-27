@@ -17,8 +17,7 @@ import com.entrenamiento.app_entrenamiento.service.excepcion.DatosInvalidosExcep
 import com.entrenamiento.app_entrenamiento.service.excepcion.RecursoNoEncontradoException;
 import com.entrenamiento.app_entrenamiento.service.mapper.EjercicioMapper;
 
-// Catálogo de ejercicios. Sacado de EntrenamientoService (obtenerEjercicios,
-// obtenerEjercicio, guardarEjercicio), que sigue sirviendo a la web hasta T13.
+// Catálogo de ejercicios.
 @Service
 @Transactional(readOnly = true)
 public class EjercicioService {

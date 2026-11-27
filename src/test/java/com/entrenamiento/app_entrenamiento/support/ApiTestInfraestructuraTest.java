@@ -9,8 +9,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-import com.entrenamiento.app_entrenamiento.model.Ejercicio;
-import com.entrenamiento.app_entrenamiento.model.Entrenamiento;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
 
 // Verifica que la infraestructura de tests funciona: datos de prueba,
@@ -28,19 +26,6 @@ class ApiTestInfraestructuraTest extends ApiTest {
         assertThat(jugador.getEntrenador().getId()).isEqualTo(entrenador.getId());
         assertThat(passwordEncoder.matches(DatosDePrueba.PASSWORD, jugador.getPasswordHash())).isTrue();
         assertThat(jugador.getEmail()).isNotEqualTo(entrenador.getEmail());
-    }
-
-    @Test
-    void creaDiaConEjerciciosEnOrden() {
-        Usuario jugador = datos.jugadorDe(datos.entrenador());
-        Ejercicio primero = datos.ejercicio("P");
-        Ejercicio segundo = datos.ejercicio("R");
-
-        Entrenamiento dia = datos.diaConEjercicios(jugador, 1, primero, segundo);
-
-        assertThat(dia.getEjercicios())
-                .extracting(e -> e.getEjercicio().getId())
-                .containsExactly(primero.getId(), segundo.getId());
     }
 
     @Test

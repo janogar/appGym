@@ -1,72 +1,93 @@
 package com.entrenamiento.app_entrenamiento;
 
-import org.springframework.context.annotation.Import;
-import com.entrenamiento.app_entrenamiento.support.PostgresTestcontainersConfig;
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.util.List;
+import java.time.Clock;
+import java.time.LocalDate;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.http.MediaType;
 
 import com.entrenamiento.app_entrenamiento.model.Ejercicio;
-import com.entrenamiento.app_entrenamiento.model.ResultadoSerie;
-import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
-import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
-import com.entrenamiento.app_entrenamiento.service.EntrenamientoService;
-import com.entrenamiento.app_entrenamiento.service.ResultadoSerieService;
+import com.entrenamiento.app_entrenamiento.support.ApiTest;
+import com.jayway.jsonpath.JsonPath;
 
-/** H-05: ¿se puede seguir leyendo el historial tras quitar un ejercicio del plan? */
-@SpringBootTest
-@Import(PostgresTestcontainersConfig.class)
-class EliminarEjercicioConHistorialTest {
+import jakarta.persistence.EntityManager;
 
-    @Autowired EntrenamientoService entrenamientoService;
-    @Autowired ResultadoSerieService resultadoSerieService;
-    @Autowired UsuarioRepository usuarios;
-    @Autowired JdbcTemplate jdbc;
+/**
+ * H-05 sobre el plan asignado: si el entrenador quita del día un ejercicio con
+ * resultados, sus resultados siguen en el historial del jugador, sin serie ni
+ * plan (decisión 75).
+ */
+class EliminarEjercicioConHistorialTest extends ApiTest {
+
+    @Autowired EntityManager em;
+    @Autowired Clock clock;
 
     @Test
-    void historialSigueLegibleTrasEliminarEjercicioDelPlan() {
-        Usuario alumno = usuarios.save(new Usuario("h05", "h05@test", "x", Rol.JUGADOR, true));
-        Ejercicio ej = new Ejercicio("H05-ejercicio", "P");
-        entrenamientoService.guardarEjercicio(ej);
+    void historialSigueLegibleTrasQuitarElEjercicioDelPlan() throws Exception {
+        Usuario entrenador = datos.entrenador();
+        Usuario jugador = datos.jugadorDe(entrenador);
+        Ejercicio ejercicio = datos.ejercicio("P");
+        String base = "/api/jugadores/" + jugador.getId();
 
-        entrenamientoService.crearEntrenamientosParaJugador(alumno);
-        entrenamientoService.agregarEjercicioAlDia(alumno, 1, ej.getId());
-        int eeId = entrenamientoService.obtenerEntrenamiento(alumno, 1)
-                .getEjercicios().get(0).getId();
+        String plantilla = mvc.perform(post("/api/plantillas").with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\": \"H05\", \"semanas\": [{\"dias\": [{\"numero\": 1, "
+                                + "\"ejercicios\": [{\"ejercicioId\": " + ejercicio.getId() + ", \"series\": "
+                                + "[{\"tipoCarga\": \"KILOS_FIJOS\", \"kilos\": 50, \"repeticiones\": 5}]}]}]}]}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String asignados = mvc.perform(post("/api/plantillas/" + JsonPath.read(plantilla, "$.id") + "/asignaciones")
+                        .with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"jugadorIds\": [" + jugador.getId() + "], \"fechaInicio\": \""
+                                + LocalDate.now(clock) + "\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        bajarALaBase();
+        int plan = JsonPath.read(asignados, "$[0].id");
+        String json = mvc.perform(get(base + "/planes/" + plan).with(conCredenciales(jugador)))
+                .andReturn().getResponse().getContentAsString();
+        int delDia = JsonPath.read(json, "$.semanas[0].dias[0].ejercicios[0].id");
+        int serie = JsonPath.read(json, "$.semanas[0].dias[0].ejercicios[0].series[0].id");
 
-        entrenamientoService.guardarResultadoSerie(alumno, eeId, 1, 1, 1, 50, 5, 0, 0, null);
-        assertThat(resultadoSerieService.obtenerTodas(alumno)).hasSize(1);
+        mvc.perform(post(base + "/planes/" + plan + "/series/" + serie + "/resultado")
+                        .with(conCredenciales(jugador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"peso\": 50, \"repeticiones\": 5}"))
+                .andExpect(status().isCreated());
+        bajarALaBase();
 
-        entrenamientoService.eliminarEjercicioDelDia(alumno, 1, eeId);
+        mvc.perform(delete(base + "/planes/" + plan + "/ejercicios/" + delDia).with(conCredenciales(entrenador)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios").isEmpty());
+        bajarALaBase();
 
-        assertThat(entrenamientoService.obtenerEntrenamiento(alumno, 1).getEjercicios()).isEmpty();
-
-        List<ResultadoSerie> historial = resultadoSerieService.obtenerTodas(alumno);
-        assertThat(historial).hasSize(1);
-        // La FK (ON DELETE SET NULL) deja el resultado sin referencia al ejercicio del día.
-        assertThat(historial.get(0).getEjercicioEntrenamiento()).isNull();
-        assertThat(historial.get(0).getEjercicio().getId()).isEqualTo(ej.getId());
         // El resultado conserva su snapshot aunque el ejercicio del plan ya no exista.
-        assertThat(historial.get(0).getPeso()).isEqualTo(50.0);
-        assertThat(historial.get(0).getRepeticiones()).isEqualTo(5);
+        mvc.perform(get(base + "/progreso/ejercicios/" + ejercicio.getId()).with(conCredenciales(jugador)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cantidadSeries").value(1))
+                .andExpect(jsonPath("$.resultados[0].serieId").value(nullValue()))
+                .andExpect(jsonPath("$.resultados[0].planId").value(nullValue()))
+                .andExpect(jsonPath("$.resultados[*].peso").value(contains(50.0)))
+                .andExpect(jsonPath("$.resultados[*].repeticiones").value(contains(5)));
     }
 
-    @Test
-    void resultadoConEjercicioDelDiaInexistenteSeRechaza() {
-        // Insert directo: el servicio ya lo rechaza antes, así que esto prueba la FK de la base.
-        assertThatThrownBy(() -> jdbc.update("""
-                INSERT INTO resultado_serie (ejercicio_entrenamiento_id, dia, numero_bloque,
-                    numero_serie, peso, repeticiones, repeticiones_parte2, segundos, rm)
-                VALUES (-1, 1, 1, 1, 50, 5, 0, 0, 0)
-                """))
-                .isInstanceOf(DataIntegrityViolationException.class);
+    // Escribe en la base y comprueba los UNIQUE diferidos (el test nunca
+    // confirma su transacción); lo que se lee después sale de la base.
+    private void bajarALaBase() {
+        em.flush();
+        em.createNativeQuery("SET CONSTRAINTS ALL IMMEDIATE").executeUpdate();
+        em.createNativeQuery("SET CONSTRAINTS ALL DEFERRED").executeUpdate();
+        em.clear();
     }
 }

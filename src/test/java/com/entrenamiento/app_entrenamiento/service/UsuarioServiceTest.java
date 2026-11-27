@@ -53,9 +53,6 @@ class UsuarioServiceTest {
     private PasswordEncoder passwordEncoder;
 
     @Mock
-    private EntrenamientoService entrenamientoService;
-
-    @Mock
     private AccesoJugadorService accesoJugadorService;
 
     @Mock
@@ -157,7 +154,6 @@ class UsuarioServiceTest {
                 .isInstanceOf(DatosInvalidosException.class)
                 .hasMessage("El código de invitación no es válido.");
         verify(usuarioRepository, never()).saveAndFlush(any());
-        verify(entrenamientoService, never()).crearEntrenamientosParaJugador(any());
         verify(codigoInvitacionService, never()).marcarUsado(any(), any());
     }
 
@@ -173,7 +169,7 @@ class UsuarioServiceTest {
     }
 
     @Test
-    void registrarCreaUnJugadorDelEntrenadorDelCodigoConSusDiasYUsaElCodigo() {
+    void registrarCreaUnJugadorDelEntrenadorDelCodigoYUsaElCodigo() {
         UsuarioResponse r = service.registrar(
                 registro("  Ana María ", " Pérez ", "  ANA@Mail.COM ", "1234567890", " ABCDEFGH23 "));
 
@@ -187,7 +183,6 @@ class UsuarioServiceTest {
         assertThat(u.getRol()).isEqualTo(Rol.JUGADOR);
         assertThat(u.isActivo()).isTrue();
         assertThat(u.getEntrenador()).isSameAs(entrenadorEntidad);
-        verify(entrenamientoService).crearEntrenamientosParaJugador(u);
         verify(codigoInvitacionService).marcarUsado(codigo, u);
         assertThat(r.nombre()).isEqualTo("Ana María");
         assertThat(r.apellido()).isEqualTo("Pérez");
@@ -208,7 +203,6 @@ class UsuarioServiceTest {
         assertThatThrownBy(() -> service.registrar(registro("a@b.com", "1234567890")))
                 .isInstanceOf(ConflictoException.class)
                 .hasMessage("Ya existe un usuario con ese email.");
-        verify(entrenamientoService, never()).crearEntrenamientosParaJugador(any());
         verify(codigoInvitacionService, never()).marcarUsado(any(), any());
     }
 
@@ -268,21 +262,19 @@ class UsuarioServiceTest {
                 .isInstanceOf(ConflictoException.class)
                 .hasMessage("Ya existe un usuario con ese email.");
         verify(usuarioRepository, never()).saveAndFlush(any());
-        verify(entrenamientoService, never()).crearEntrenamientosParaJugador(any());
     }
 
     @Test
-    void crearJugadorDa409SiChocaElIndiceUnicoYNoCreaLosDias() {
+    void crearJugadorDa409SiChocaElIndiceUnico() {
         indiceUnicoRechazaElAlta();
 
         assertThatThrownBy(() -> service.crearJugador(entrenador, nuevoJugador("Ana", "a@b.com", "1234567890")))
                 .isInstanceOf(ConflictoException.class)
                 .hasMessage("Ya existe un usuario con ese email.");
-        verify(entrenamientoService, never()).crearEntrenamientosParaJugador(any());
     }
 
     @Test
-    void crearJugadorLoDejaConSuEntrenadorYCreaLosDias() {
+    void crearJugadorLoDejaConSuEntrenador() {
         UsuarioResponse r = service.crearJugador(entrenador, nuevoJugador(" Ana ", " ANA@B.com ", "1234567890"));
 
         ArgumentCaptor<Usuario> guardado = ArgumentCaptor.forClass(Usuario.class);
@@ -294,7 +286,6 @@ class UsuarioServiceTest {
         assertThat(u.getRol()).isEqualTo(Rol.JUGADOR);
         assertThat(u.isActivo()).isTrue();
         assertThat(u.getEntrenador()).isSameAs(entrenadorEntidad);
-        verify(entrenamientoService).crearEntrenamientosParaJugador(u);
         assertThat(r.rol()).isEqualTo(Rol.JUGADOR);
     }
 
@@ -386,7 +377,6 @@ class UsuarioServiceTest {
         assertThat(u.isActivo()).isTrue();
         assertThat(u.isDebeCambiarPassword()).isTrue();
         assertThat(u.getEntrenador()).isNull();
-        verify(entrenamientoService, never()).crearEntrenamientosParaJugador(any());
         assertThat(r.rol()).isEqualTo(Rol.ENTRENADOR);
         assertThat(r.apellido()).isEqualTo("Pérez");
     }
