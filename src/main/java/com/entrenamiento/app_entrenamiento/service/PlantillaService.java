@@ -105,31 +105,42 @@ public class PlantillaService {
         return PlantillaMapper.aResponse(plantilla);
     }
 
-    private void agregarEjercicios(
+    // También lo usa EdicionPlantillaService: los ejercicios van después de los
+    // que ya tiene el día.
+    void agregarEjercicios(
             PlantillaDia dia,
             List<CrearPlantillaRequest.Ejercicio> ejerciciosRequest,
             Map<Integer, Ejercicio> cargados) {
 
-        int orden = 1;
+        int orden = dia.getEjercicios().size() + 1;
         for (CrearPlantillaRequest.Ejercicio ejercicioRequest : ejerciciosRequest) {
             Ejercicio ejercicio = ejercicio(ejercicioRequest.ejercicioId(), cargados);
             PlantillaEjercicio delDia = dia.agregarEjercicio(ejercicio, orden++, limpiar(ejercicioRequest.observacion()));
-            int ordenSerie = 1;
             for (CrearPlantillaRequest.Serie serie : ejercicioRequest.series()) {
-                validar(serie);
-                Ejercicio base = null;
-                if (serie.tipoCarga() == TipoCarga.PORCENTAJE_RM) {
-                    // Por defecto, el mismo ejercicio (decisión 27).
-                    base = serie.ejercicioBaseId() == null ? ejercicio : ejercicio(serie.ejercicioBaseId(), cargados);
-                }
-                delDia.agregarSerie(ordenSerie++, serie.tipoCarga(), serie.repeticiones(), serie.repeticionesParte2(),
-                        serie.segundos(), serie.porcentaje(), serie.kilos(), base);
+                agregarSerie(delDia, serie, cargados);
             }
         }
     }
 
+    // Agrega la serie al final del ejercicio, después de validarla.
+    void agregarSerie(PlantillaEjercicio delDia, CrearPlantillaRequest.Serie serie, Map<Integer, Ejercicio> cargados) {
+        validar(serie);
+        delDia.agregarSerie(delDia.getSeries().size() + 1, serie.tipoCarga(), serie.repeticiones(),
+                serie.repeticionesParte2(), serie.segundos(), serie.porcentaje(), serie.kilos(),
+                base(delDia, serie, cargados));
+    }
+
+    // Ejercicio del que toma el RM una serie en %: por defecto, el mismo
+    // ejercicio (decisión 27). En los otros tipos de carga, null.
+    Ejercicio base(PlantillaEjercicio delDia, CrearPlantillaRequest.Serie serie, Map<Integer, Ejercicio> cargados) {
+        if (serie.tipoCarga() != TipoCarga.PORCENTAJE_RM) {
+            return null;
+        }
+        return serie.ejercicioBaseId() == null ? delDia.getEjercicio() : ejercicio(serie.ejercicioBaseId(), cargados);
+    }
+
     // Reglas entre campos de una serie; los rangos los valida Bean Validation.
-    private static void validar(CrearPlantillaRequest.Serie serie) {
+    static void validar(CrearPlantillaRequest.Serie serie) {
         if ((serie.repeticiones() == null) == (serie.segundos() == null)) {
             throw new DatosInvalidosException("Cada serie lleva repeticiones o segundos, uno de los dos.");
         }
@@ -163,7 +174,7 @@ public class PlantillaService {
         }
     }
 
-    private Ejercicio ejercicio(int id, Map<Integer, Ejercicio> cargados) {
+    Ejercicio ejercicio(int id, Map<Integer, Ejercicio> cargados) {
         Ejercicio ejercicio = cargados.get(id);
         if (ejercicio == null) {
             ejercicio = ejercicios.findById(id)
@@ -174,7 +185,7 @@ public class PlantillaService {
     }
 
     // Sin espacios alrededor; vacío = null.
-    private static String limpiar(String texto) {
+    static String limpiar(String texto) {
         if (texto == null || texto.isBlank()) {
             return null;
         }

@@ -68,4 +68,27 @@ public class Plantilla {
         semanas.add(semana);
         return semana;
     }
+
+    public void renombrar(String nombre) {
+        this.nombre = nombre;
+    }
+
+    // Las semanas que quedan se renumeran 1, 2, … sin huecos.
+    public void quitarSemana(PlantillaSemana semana) {
+        semanas.remove(semana);
+        renumerarSemanas();
+    }
+
+    // posicion va de 1 a la cantidad de semanas; el service la valida.
+    public void moverSemana(PlantillaSemana semana, int posicion) {
+        semanas.remove(semana);
+        semanas.add(posicion - 1, semana);
+        renumerarSemanas();
+    }
+
+    private void renumerarSemanas() {
+        for (int i = 0; i < semanas.size(); i++) {
+            semanas.get(i).numerar(i + 1);
+        }
+    }
 }

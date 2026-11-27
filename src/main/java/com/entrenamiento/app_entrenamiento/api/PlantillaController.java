@@ -4,18 +4,27 @@ import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.entrenamiento.app_entrenamiento.dto.CrearPlantillaRequest;
+import com.entrenamiento.app_entrenamiento.dto.MoverDiaPlantillaRequest;
+import com.entrenamiento.app_entrenamiento.dto.MoverPosicionRequest;
+import com.entrenamiento.app_entrenamiento.dto.ObservacionEjercicioPlantillaRequest;
 import com.entrenamiento.app_entrenamiento.dto.PlantillaResponse;
 import com.entrenamiento.app_entrenamiento.dto.PlantillaResumenResponse;
+import com.entrenamiento.app_entrenamiento.dto.RenombrarDiaPlantillaRequest;
+import com.entrenamiento.app_entrenamiento.dto.RenombrarPlantillaRequest;
 import com.entrenamiento.app_entrenamiento.security.UsuarioPrincipal;
+import com.entrenamiento.app_entrenamiento.service.EdicionPlantillaService;
 import com.entrenamiento.app_entrenamiento.service.PlantillaService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -26,17 +35,23 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
-// Plantillas del entrenador (sección 5, decisión 26): las crea y lee su
-// entrenador; el ADMIN las lee (decisión 13); un jugador no las ve.
+// Plantillas del entrenador (sección 5, decisión 26): las crea, lee, edita y
+// borra su entrenador; el ADMIN las lee (decisión 13); un jugador no las ve.
 @RestController
 @RequestMapping("/api/plantillas")
 @Tag(name = "Plantillas", description = "Plantillas privadas de cada entrenador; el ADMIN las lee")
 public class PlantillaController {
 
-    private final PlantillaService plantillaService;
+    private static final String COMPLETA = "La plantilla completa, después del cambio";
+    private static final String PROHIBIDO = "Plantilla de otro entrenador, o el usuario es ADMIN o JUGADOR";
+    private static final String POSICION = "Posición fuera de 1 a la cantidad de partes";
 
-    public PlantillaController(PlantillaService plantillaService) {
+    private final PlantillaService plantillaService;
+    private final EdicionPlantillaService edicion;
+
+    public PlantillaController(PlantillaService plantillaService, EdicionPlantillaService edicion) {
         this.plantillaService = plantillaService;
+        this.edicion = edicion;
     }
 
     @PostMapping
@@ -98,5 +113,265 @@ public class PlantillaController {
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int id) {
         return plantillaService.obtener(principal.usuarioAutenticado(), id);
+    }
+
+    // Edición (T26). Escribe solo su entrenador; otro entrenador, el ADMIN y un
+    // jugador reciben 403. Una parte inexistente o de otra plantilla, 404.
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Borrar una plantilla con todas sus partes",
+            description = "No afecta planes asignados.")
+    @ApiResponse(responseCode = "204", description = "Plantilla borrada")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Plantilla inexistente")
+    public void borrar(@AuthenticationPrincipal UsuarioPrincipal principal, @PathVariable int id) {
+        edicion.borrar(principal.usuarioAutenticado(), id);
+    }
+
+    @PatchMapping("/{id}")
+    @Operation(summary = "Renombrar una plantilla")
+    @ApiResponse(responseCode = "200", description = COMPLETA)
+    @ApiResponse(responseCode = "400", description = "Nombre vacío")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Plantilla inexistente")
+    public PlantillaResponse renombrar(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @Valid @RequestBody RenombrarPlantillaRequest request) {
+        return edicion.renombrar(principal.usuarioAutenticado(), id, request.nombre());
+    }
+
+    @PostMapping("/{id}/semanas")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Agregar una semana al final",
+            description = "Con sus días, ejercicios y series, con las mismas reglas que al crear la plantilla.")
+    @ApiResponse(responseCode = "201", description = COMPLETA)
+    @ApiResponse(responseCode = "400", description = "Datos inválidos, día repetido o campos que no corresponden "
+            + "al tipo de carga")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Plantilla, ejercicio o ejercicio base inexistente")
+    public PlantillaResponse agregarSemana(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @Valid @RequestBody CrearPlantillaRequest.Semana request) {
+        return edicion.agregarSemana(principal.usuarioAutenticado(), id, request);
+    }
+
+    @DeleteMapping("/{id}/semanas/{semanaId}")
+    @Operation(summary = "Quitar una semana", description = "Las demás se renumeran 1, 2, … sin huecos.")
+    @ApiResponse(responseCode = "200", description = COMPLETA)
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Plantilla o semana inexistente")
+    public PlantillaResponse quitarSemana(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @PathVariable int semanaId) {
+        return edicion.quitarSemana(principal.usuarioAutenticado(), id, semanaId);
+    }
+
+    @PostMapping("/{id}/semanas/{semanaId}/mover")
+    @Operation(summary = "Mover una semana a otra posición",
+            description = "posicion va de 1 a la cantidad de semanas; quedan renumeradas sin huecos.")
+    @ApiResponse(responseCode = "200", description = COMPLETA)
+    @ApiResponse(responseCode = "400", description = POSICION)
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Plantilla o semana inexistente")
+    public PlantillaResponse moverSemana(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @PathVariable int semanaId,
+            @Valid @RequestBody MoverPosicionRequest request) {
+        return edicion.moverSemana(principal.usuarioAutenticado(), id, semanaId, request.posicion());
+    }
+
+    @PostMapping("/{id}/semanas/{semanaId}/dias")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Agregar un día a una semana",
+            description = "Número de 1 a 7, libre en la semana; con sus ejercicios y series.")
+    @ApiResponse(responseCode = "201", description = COMPLETA)
+    @ApiResponse(responseCode = "400", description = "Datos inválidos, día ocupado o campos que no corresponden "
+            + "al tipo de carga")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Plantilla, semana, ejercicio o ejercicio base inexistente")
+    public PlantillaResponse agregarDia(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @PathVariable int semanaId,
+            @Valid @RequestBody CrearPlantillaRequest.Dia request) {
+        return edicion.agregarDia(principal.usuarioAutenticado(), id, semanaId, request);
+    }
+
+    @DeleteMapping("/{id}/dias/{diaId}")
+    @Operation(summary = "Quitar un día", description = "Los demás días conservan su número.")
+    @ApiResponse(responseCode = "200", description = COMPLETA)
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Plantilla o día inexistente")
+    public PlantillaResponse quitarDia(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @PathVariable int diaId) {
+        return edicion.quitarDia(principal.usuarioAutenticado(), id, diaId);
+    }
+
+    @PostMapping("/{id}/dias/{diaId}/mover")
+    @Operation(summary = "Cambiar el número de un día en su semana",
+            description = "numero de 1 a 7, libre en la semana.")
+    @ApiResponse(responseCode = "200", description = COMPLETA)
+    @ApiResponse(responseCode = "400", description = "Número fuera de 1 a 7 u ocupado en la semana")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Plantilla o día inexistente")
+    public PlantillaResponse moverDia(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @PathVariable int diaId,
+            @Valid @RequestBody MoverDiaPlantillaRequest request) {
+        return edicion.moverDia(principal.usuarioAutenticado(), id, diaId, request.numero());
+    }
+
+    @PatchMapping("/{id}/dias/{diaId}")
+    @Operation(summary = "Renombrar un día", description = "Un nombre vacío o null lo borra.")
+    @ApiResponse(responseCode = "200", description = COMPLETA)
+    @ApiResponse(responseCode = "400", description = "Cuerpo inválido")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Plantilla o día inexistente")
+    public PlantillaResponse renombrarDia(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @PathVariable int diaId,
+            @Valid @RequestBody RenombrarDiaPlantillaRequest request) {
+        return edicion.renombrarDia(principal.usuarioAutenticado(), id, diaId, request.nombre());
+    }
+
+    @PostMapping("/{id}/dias/{diaId}/ejercicios")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Agregar un ejercicio al final del día", description = "Con sus series.")
+    @ApiResponse(responseCode = "201", description = COMPLETA)
+    @ApiResponse(responseCode = "400", description = "Datos inválidos o campos que no corresponden al tipo de carga")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Plantilla, día, ejercicio o ejercicio base inexistente")
+    public PlantillaResponse agregarEjercicio(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @PathVariable int diaId,
+            @Valid @RequestBody CrearPlantillaRequest.Ejercicio request) {
+        return edicion.agregarEjercicio(principal.usuarioAutenticado(), id, diaId, request);
+    }
+
+    @DeleteMapping("/{id}/ejercicios/{ejercicioId}")
+    @Operation(summary = "Quitar un ejercicio del día", description = "Los demás se renumeran sin huecos.")
+    @ApiResponse(responseCode = "200", description = COMPLETA)
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Plantilla o ejercicio del día inexistente")
+    public PlantillaResponse quitarEjercicio(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @PathVariable int ejercicioId) {
+        return edicion.quitarEjercicio(principal.usuarioAutenticado(), id, ejercicioId);
+    }
+
+    @PostMapping("/{id}/ejercicios/{ejercicioId}/mover")
+    @Operation(summary = "Mover un ejercicio a otra posición del día",
+            description = "posicion va de 1 a la cantidad de ejercicios del día; quedan renumerados sin huecos.")
+    @ApiResponse(responseCode = "200", description = COMPLETA)
+    @ApiResponse(responseCode = "400", description = POSICION)
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Plantilla o ejercicio del día inexistente")
+    public PlantillaResponse moverEjercicio(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @PathVariable int ejercicioId,
+            @Valid @RequestBody MoverPosicionRequest request) {
+        return edicion.moverEjercicio(principal.usuarioAutenticado(), id, ejercicioId, request.posicion());
+    }
+
+    @PatchMapping("/{id}/ejercicios/{ejercicioId}")
+    @Operation(summary = "Cambiar la observación de un ejercicio del día",
+            description = "Una observación vacía o null la borra.")
+    @ApiResponse(responseCode = "200", description = COMPLETA)
+    @ApiResponse(responseCode = "400", description = "Cuerpo inválido")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Plantilla o ejercicio del día inexistente")
+    public PlantillaResponse cambiarObservacion(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @PathVariable int ejercicioId,
+            @Valid @RequestBody ObservacionEjercicioPlantillaRequest request) {
+        return edicion.cambiarObservacion(principal.usuarioAutenticado(), id, ejercicioId, request.observacion());
+    }
+
+    @PostMapping("/{id}/ejercicios/{ejercicioId}/series")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Agregar una serie al final del ejercicio",
+            description = "Con las mismas reglas por tipo de carga que al crear la plantilla.")
+    @ApiResponse(responseCode = "201", description = COMPLETA)
+    @ApiResponse(responseCode = "400", description = "Datos inválidos o campos que no corresponden al tipo de carga")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Plantilla, ejercicio del día o ejercicio base inexistente")
+    public PlantillaResponse agregarSerie(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @PathVariable int ejercicioId,
+            @Valid @RequestBody CrearPlantillaRequest.Serie request) {
+        return edicion.agregarSerie(principal.usuarioAutenticado(), id, ejercicioId, request);
+    }
+
+    @DeleteMapping("/{id}/series/{serieId}")
+    @Operation(summary = "Quitar una serie", description = "Las demás se renumeran sin huecos.")
+    @ApiResponse(responseCode = "200", description = COMPLETA)
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Plantilla o serie inexistente")
+    public PlantillaResponse quitarSerie(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @PathVariable int serieId) {
+        return edicion.quitarSerie(principal.usuarioAutenticado(), id, serieId);
+    }
+
+    @PostMapping("/{id}/series/{serieId}/mover")
+    @Operation(summary = "Mover una serie a otra posición del ejercicio",
+            description = "posicion va de 1 a la cantidad de series del ejercicio; quedan renumeradas sin huecos.")
+    @ApiResponse(responseCode = "200", description = COMPLETA)
+    @ApiResponse(responseCode = "400", description = POSICION)
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Plantilla o serie inexistente")
+    public PlantillaResponse moverSerie(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @PathVariable int serieId,
+            @Valid @RequestBody MoverPosicionRequest request) {
+        return edicion.moverSerie(principal.usuarioAutenticado(), id, serieId, request.posicion());
+    }
+
+    @PutMapping("/{id}/series/{serieId}")
+    @Operation(summary = "Reemplazar una serie",
+            description = "Carga y volumen con las reglas del alta; la serie conserva su orden.")
+    @ApiResponse(responseCode = "200", description = COMPLETA)
+    @ApiResponse(responseCode = "400", description = "Datos inválidos o campos que no corresponden al tipo de carga")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Plantilla, serie o ejercicio base inexistente")
+    public PlantillaResponse reemplazarSerie(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @PathVariable int serieId,
+            @Valid @RequestBody CrearPlantillaRequest.Serie request) {
+        return edicion.reemplazarSerie(principal.usuarioAutenticado(), id, serieId, request);
     }
 }

@@ -1,0 +1,268 @@
+package com.entrenamiento.app_entrenamiento.service;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.entrenamiento.app_entrenamiento.dto.CrearPlantillaRequest;
+import com.entrenamiento.app_entrenamiento.dto.PlantillaResponse;
+import com.entrenamiento.app_entrenamiento.model.Ejercicio;
+import com.entrenamiento.app_entrenamiento.model.Plantilla;
+import com.entrenamiento.app_entrenamiento.model.PlantillaDia;
+import com.entrenamiento.app_entrenamiento.model.PlantillaEjercicio;
+import com.entrenamiento.app_entrenamiento.model.PlantillaSemana;
+import com.entrenamiento.app_entrenamiento.model.PlantillaSerie;
+import com.entrenamiento.app_entrenamiento.model.Rol;
+import com.entrenamiento.app_entrenamiento.repository.PlantillaRepository;
+import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
+import com.entrenamiento.app_entrenamiento.service.excepcion.AccesoDenegadoException;
+import com.entrenamiento.app_entrenamiento.service.excepcion.DatosInvalidosException;
+import com.entrenamiento.app_entrenamiento.service.excepcion.RecursoNoEncontradoException;
+import com.entrenamiento.app_entrenamiento.service.mapper.PlantillaMapper;
+
+// Edición de plantillas (T26). Escribe solo su entrenador: otro entrenador, el
+// ADMIN y un jugador reciben 403 (decisiones 13 y 26). Una parte inexistente o
+// de otra plantilla, 404. Al quitar o mover, semanas, ejercicios y series se
+// renumeran sin huecos; los días conservan su número de 1 a 7 (decisión 22).
+// Los UNIQUE de orden se comprueban al confirmar (V10).
+@Service
+@Transactional
+public class EdicionPlantillaService {
+
+    private final PlantillaRepository plantillas;
+    private final PlantillaService plantillaService;
+
+    public EdicionPlantillaService(PlantillaRepository plantillas, PlantillaService plantillaService) {
+        this.plantillas = plantillas;
+        this.plantillaService = plantillaService;
+    }
+
+    // Borra la plantilla con todas sus partes (cascada). No afecta planes
+    // asignados (decisión 26).
+    public void borrar(UsuarioAutenticado autenticado, int id) {
+        plantillas.delete(propia(autenticado, id));
+    }
+
+    public PlantillaResponse renombrar(UsuarioAutenticado autenticado, int id, String nombre) {
+        Plantilla plantilla = propia(autenticado, id);
+        String limpio = PlantillaService.limpiar(nombre);
+        if (limpio == null) {
+            throw new DatosInvalidosException("La plantilla necesita un nombre.");
+        }
+        plantilla.renombrar(limpio);
+        return PlantillaMapper.aResponse(plantilla);
+    }
+
+    // Semanas
+
+    public PlantillaResponse agregarSemana(UsuarioAutenticado autenticado, int id, CrearPlantillaRequest.Semana request) {
+        Plantilla plantilla = propia(autenticado, id);
+        PlantillaSemana semana = plantilla.agregarSemana(plantilla.getSemanas().size() + 1);
+        Map<Integer, Ejercicio> cargados = new HashMap<>();
+        for (CrearPlantillaRequest.Dia dia : request.dias()) {
+            agregarDia(semana, dia, cargados);
+        }
+        return guardar(plantilla);
+    }
+
+    public PlantillaResponse quitarSemana(UsuarioAutenticado autenticado, int id, int semanaId) {
+        Plantilla plantilla = propia(autenticado, id);
+        plantilla.quitarSemana(semana(plantilla, semanaId));
+        return PlantillaMapper.aResponse(plantilla);
+    }
+
+    public PlantillaResponse moverSemana(UsuarioAutenticado autenticado, int id, int semanaId, int posicion) {
+        Plantilla plantilla = propia(autenticado, id);
+        PlantillaSemana semana = semana(plantilla, semanaId);
+        validarPosicion(posicion, plantilla.getSemanas());
+        plantilla.moverSemana(semana, posicion);
+        return PlantillaMapper.aResponse(plantilla);
+    }
+
+    // Días
+
+    public PlantillaResponse agregarDia(
+            UsuarioAutenticado autenticado, int id, int semanaId, CrearPlantillaRequest.Dia request) {
+
+        Plantilla plantilla = propia(autenticado, id);
+        agregarDia(semana(plantilla, semanaId), request, new HashMap<>());
+        return guardar(plantilla);
+    }
+
+    public PlantillaResponse quitarDia(UsuarioAutenticado autenticado, int id, int diaId) {
+        Plantilla plantilla = propia(autenticado, id);
+        PlantillaDia dia = dia(plantilla, diaId);
+        dia.getSemana().quitarDia(dia);
+        return PlantillaMapper.aResponse(plantilla);
+    }
+
+    public PlantillaResponse moverDia(UsuarioAutenticado autenticado, int id, int diaId, int numero) {
+        Plantilla plantilla = propia(autenticado, id);
+        PlantillaDia dia = dia(plantilla, diaId);
+        if (dia.getNumero() != numero) {
+            validarDiaLibre(dia.getSemana(), numero);
+            dia.getSemana().moverDia(dia, numero);
+        }
+        return PlantillaMapper.aResponse(plantilla);
+    }
+
+    public PlantillaResponse renombrarDia(UsuarioAutenticado autenticado, int id, int diaId, String nombre) {
+        Plantilla plantilla = propia(autenticado, id);
+        dia(plantilla, diaId).renombrar(PlantillaService.limpiar(nombre));
+        return PlantillaMapper.aResponse(plantilla);
+    }
+
+    // Ejercicios del día
+
+    public PlantillaResponse agregarEjercicio(
+            UsuarioAutenticado autenticado, int id, int diaId, CrearPlantillaRequest.Ejercicio request) {
+
+        Plantilla plantilla = propia(autenticado, id);
+        plantillaService.agregarEjercicios(dia(plantilla, diaId), List.of(request), new HashMap<>());
+        return guardar(plantilla);
+    }
+
+    public PlantillaResponse quitarEjercicio(UsuarioAutenticado autenticado, int id, int ejercicioId) {
+        Plantilla plantilla = propia(autenticado, id);
+        PlantillaEjercicio delDia = ejercicio(plantilla, ejercicioId);
+        delDia.getDia().quitarEjercicio(delDia);
+        return PlantillaMapper.aResponse(plantilla);
+    }
+
+    public PlantillaResponse moverEjercicio(UsuarioAutenticado autenticado, int id, int ejercicioId, int posicion) {
+        Plantilla plantilla = propia(autenticado, id);
+        PlantillaEjercicio delDia = ejercicio(plantilla, ejercicioId);
+        validarPosicion(posicion, delDia.getDia().getEjercicios());
+        delDia.getDia().moverEjercicio(delDia, posicion);
+        return PlantillaMapper.aResponse(plantilla);
+    }
+
+    public PlantillaResponse cambiarObservacion(
+            UsuarioAutenticado autenticado, int id, int ejercicioId, String observacion) {
+
+        Plantilla plantilla = propia(autenticado, id);
+        ejercicio(plantilla, ejercicioId).cambiarObservacion(PlantillaService.limpiar(observacion));
+        return PlantillaMapper.aResponse(plantilla);
+    }
+
+    // Series
+
+    public PlantillaResponse agregarSerie(
+            UsuarioAutenticado autenticado, int id, int ejercicioId, CrearPlantillaRequest.Serie request) {
+
+        Plantilla plantilla = propia(autenticado, id);
+        plantillaService.agregarSerie(ejercicio(plantilla, ejercicioId), request, new HashMap<>());
+        return guardar(plantilla);
+    }
+
+    public PlantillaResponse quitarSerie(UsuarioAutenticado autenticado, int id, int serieId) {
+        Plantilla plantilla = propia(autenticado, id);
+        PlantillaSerie serie = serie(plantilla, serieId);
+        serie.getEjercicioDia().quitarSerie(serie);
+        return PlantillaMapper.aResponse(plantilla);
+    }
+
+    public PlantillaResponse moverSerie(UsuarioAutenticado autenticado, int id, int serieId, int posicion) {
+        Plantilla plantilla = propia(autenticado, id);
+        PlantillaSerie serie = serie(plantilla, serieId);
+        validarPosicion(posicion, serie.getEjercicioDia().getSeries());
+        serie.getEjercicioDia().moverSerie(serie, posicion);
+        return PlantillaMapper.aResponse(plantilla);
+    }
+
+    // Reemplaza la carga y el volumen de la serie con las reglas del alta
+    // (decisión 70); conserva su orden.
+    public PlantillaResponse reemplazarSerie(
+            UsuarioAutenticado autenticado, int id, int serieId, CrearPlantillaRequest.Serie request) {
+
+        Plantilla plantilla = propia(autenticado, id);
+        PlantillaSerie serie = serie(plantilla, serieId);
+        PlantillaService.validar(request);
+        serie.reemplazar(request.tipoCarga(), request.repeticiones(), request.repeticionesParte2(),
+                request.segundos(), request.porcentaje(), request.kilos(),
+                plantillaService.base(serie.getEjercicioDia(), request, new HashMap<>()));
+        return PlantillaMapper.aResponse(plantilla);
+    }
+
+    // Acceso y búsqueda
+
+    // Solo un ENTRENADOR escribe; después, plantilla inexistente 404 y ajena 403.
+    private Plantilla propia(UsuarioAutenticado autenticado, int id) {
+        if (autenticado.rol() != Rol.ENTRENADOR) {
+            throw sinAcceso();
+        }
+        Plantilla plantilla = plantillas.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Plantilla no encontrada"));
+        if (plantilla.getEntrenador().getId() != autenticado.id()) {
+            throw sinAcceso();
+        }
+        return plantilla;
+    }
+
+    private static PlantillaSemana semana(Plantilla plantilla, int semanaId) {
+        return plantilla.getSemanas().stream()
+                .filter(semana -> semana.getId() == semanaId)
+                .findFirst()
+                .orElseThrow(() -> new RecursoNoEncontradoException("Semana no encontrada en la plantilla"));
+    }
+
+    private static PlantillaDia dia(Plantilla plantilla, int diaId) {
+        return plantilla.getSemanas().stream()
+                .flatMap(semana -> semana.getDias().stream())
+                .filter(dia -> dia.getId() == diaId)
+                .findFirst()
+                .orElseThrow(() -> new RecursoNoEncontradoException("Día no encontrado en la plantilla"));
+    }
+
+    private static PlantillaEjercicio ejercicio(Plantilla plantilla, int ejercicioId) {
+        return plantilla.getSemanas().stream()
+                .flatMap(semana -> semana.getDias().stream())
+                .flatMap(dia -> dia.getEjercicios().stream())
+                .filter(delDia -> delDia.getId() == ejercicioId)
+                .findFirst()
+                .orElseThrow(() -> new RecursoNoEncontradoException("Ejercicio no encontrado en la plantilla"));
+    }
+
+    private static PlantillaSerie serie(Plantilla plantilla, int serieId) {
+        return plantilla.getSemanas().stream()
+                .flatMap(semana -> semana.getDias().stream())
+                .flatMap(dia -> dia.getEjercicios().stream())
+                .flatMap(delDia -> delDia.getSeries().stream())
+                .filter(serie -> serie.getId() == serieId)
+                .findFirst()
+                .orElseThrow(() -> new RecursoNoEncontradoException("Serie no encontrada en la plantilla"));
+    }
+
+    private void agregarDia(PlantillaSemana semana, CrearPlantillaRequest.Dia request, Map<Integer, Ejercicio> cargados) {
+        validarDiaLibre(semana, request.numero());
+        PlantillaDia dia = semana.insertarDia(request.numero(), PlantillaService.limpiar(request.nombre()));
+        plantillaService.agregarEjercicios(dia, request.ejercicios(), cargados);
+    }
+
+    private static void validarDiaLibre(PlantillaSemana semana, int numero) {
+        if (semana.getDias().stream().anyMatch(dia -> dia.getNumero() == numero)) {
+            throw new DatosInvalidosException(
+                    "El día " + numero + " ya está en la semana " + semana.getNumero() + ".");
+        }
+    }
+
+    private static void validarPosicion(int posicion, List<?> partes) {
+        if (posicion > partes.size()) {
+            throw new DatosInvalidosException("La posición va de 1 a " + partes.size() + ".");
+        }
+    }
+
+    // Las partes nuevas necesitan su id en la respuesta: el flush las inserta
+    // en cascada desde la plantilla, que ya está en el contexto.
+    private PlantillaResponse guardar(Plantilla plantilla) {
+        plantillas.flush();
+        return PlantillaMapper.aResponse(plantilla);
+    }
+
+    private static AccesoDenegadoException sinAcceso() {
+        return new AccesoDenegadoException("No podés editar esta plantilla");
+    }
+}

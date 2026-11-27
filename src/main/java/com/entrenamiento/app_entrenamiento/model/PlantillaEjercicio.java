@@ -83,4 +83,31 @@ public class PlantillaEjercicio {
         series.add(serie);
         return serie;
     }
+
+    public void cambiarObservacion(String observacion) {
+        this.observacion = observacion;
+    }
+
+    // Las series que quedan se renumeran 1, 2, … sin huecos.
+    public void quitarSerie(PlantillaSerie serie) {
+        series.remove(serie);
+        renumerarSeries();
+    }
+
+    // posicion va de 1 a la cantidad de series; el service la valida.
+    public void moverSerie(PlantillaSerie serie, int posicion) {
+        series.remove(serie);
+        series.add(posicion - 1, serie);
+        renumerarSeries();
+    }
+
+    void ordenar(int orden) {
+        this.orden = orden;
+    }
+
+    private void renumerarSeries() {
+        for (int i = 0; i < series.size(); i++) {
+            series.get(i).ordenar(i + 1);
+        }
+    }
 }

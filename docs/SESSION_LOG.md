@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-27 — T26. Edición de plantillas
+
+- **Objetivo:** que el entrenador agregue, quite y mueva semanas, días, ejercicios y series de su plantilla, y la borre.
+- **Resultado:** acordado con el usuario antes de codificar: rutas por id directo de cada parte bajo `/api/plantillas/{id}`, respuesta con la plantilla completa, sumar modificaciones (renombrar la plantilla y un día, observación de un ejercicio, `PUT` de una serie) y `V10` con los `UNIQUE` de orden `DEFERRABLE INITIALLY DEFERRED` (decisión 71, aprobada). `V10__plantillas_orden_diferido.sql`; métodos de quitar, mover y renumerar en `Plantilla*`; DTO `RenombrarPlantillaRequest`, `RenombrarDiaPlantillaRequest`, `ObservacionEjercicioPlantillaRequest`, `MoverPosicionRequest` y `MoverDiaPlantillaRequest`; `EdicionPlantillaService` (nuevo) reutiliza los helpers de `PlantillaService`, que pasan a ser del paquete; 17 endpoints en `PlantillaController`. Tests: `EdicionPlantillaServiceTest`, `EdicionPlantillaControllerTest` (con `SET CONSTRAINTS ALL IMMEDIATE` para comprobar los diferidos dentro de la transacción del test) y `MigracionPlantillasOrdenDiferidoTest`; `OpenApiTest` pasa a 55 operaciones. `PROJECT_MAP.md` actualizado. `NEXT_ACTION.md` describe T27.
+- **Verificaciones:** `./mvnw test` con 462 en verde (414 + 48).
+- **Pendientes:** T27. Sigue pendiente revisar el servidor después del push a `main`. Visto de paso: una edición que falla a mitad de camino puede dejar cambios en la entidad en memoria (en la app los revierte el rollback del request; en los tests de API se limpia el contexto); con los `UNIQUE` diferidos, un duplicado por un bug saltaría recién al confirmar, y no se revisó qué código HTTP da `ApiExceptionHandler` en ese caso.
+
 ## 2026-11-27 — T25. Plantillas: esquema y lectura
 
 - **Objetivo:** crear las tablas y entidades del modelo nuevo de planes (`Plantilla > Semana > Día > EjercicioDelDía > Serie`) y los endpoints para que el entrenador cree y lea sus plantillas.

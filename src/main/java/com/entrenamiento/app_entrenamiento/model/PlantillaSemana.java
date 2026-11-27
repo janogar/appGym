@@ -1,6 +1,7 @@
 package com.entrenamiento.app_entrenamiento.model;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 import jakarta.persistence.CascadeType;
@@ -57,5 +58,32 @@ public class PlantillaSemana {
         PlantillaDia dia = new PlantillaDia(this, numero, nombre);
         dias.add(dia);
         return dia;
+    }
+
+    // Como agregarDia, pero lo deja en su lugar según el número (edición).
+    public PlantillaDia insertarDia(int numero, String nombre) {
+        PlantillaDia dia = agregarDia(numero, nombre);
+        ordenarDias();
+        return dia;
+    }
+
+    // Los demás días conservan su número (decisión 22).
+    public void quitarDia(PlantillaDia dia) {
+        dias.remove(dia);
+    }
+
+    // numero, de 1 a 7 y libre en la semana; el service lo valida.
+    public void moverDia(PlantillaDia dia, int numero) {
+        dia.numerar(numero);
+        ordenarDias();
+    }
+
+    void numerar(int numero) {
+        this.numero = numero;
+    }
+
+    // La lista queda como la ordena @OrderBy al leer desde la base.
+    private void ordenarDias() {
+        dias.sort(Comparator.comparingInt(PlantillaDia::getNumero));
     }
 }
