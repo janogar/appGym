@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-27 — T29. Mover días
+
+- **Objetivo:** que el jugador y su entrenador cambien la `fechaActual` de un día del plan asignado, con las reglas de las decisiones 23 y 24.
+- **Resultado:** acordado con el usuario antes de codificar: `POST /api/jugadores/{id}/planes/{planId}/dias/{diaId}/mover` con `{fecha}` y 200 con el plan completo; solo cambia la fecha (no el número); cualquier fecha destino; el entrenador fija el día y el jugador recibe 409 si lo intenta mover; al renumerar una semana, un día movido se corre como en T28; plan inactivo 409 (decisión 74, aprobada). `V12__plan_asignado_dia_movido.sql`; `PlanAsignadoDia.mover` y `movidoPorEntrenador`; `MovimientoDiaService` (nuevo; el jugador pasa por `verificarEscrituraPropia` y el resto por `verificarEscrituraPlan`, sin cambiar `AccesoJugadorService`; "hoy" del `Clock`; chequeo de "sin resultados" listo para T30); DTO `MoverDiaPlanRequest`; endpoint en `PlanAsignadoController`. Tests: `MovimientoDiaServiceTest` (14) y 8 nuevos en `PlanAsignadoControllerTest`; `OpenApiTest` pasa a 75 operaciones. `PROJECT_MAP.md` y `CURRENT_STATE.md` actualizados. `NEXT_ACTION.md` describe T30.
+- **Verificaciones:** `./mvnw test` con 574 en verde (552 + 22).
+- **Pendientes:** T30. Sigue pendiente revisar el servidor después del push a `main`. Visto de paso: `PlanAsignadoResponse` no expone `movidoPorEntrenador` (el jugador se entera del bloqueo recién con el 409); el comentario de `PlanAsignadoService.delJugador` no menciona que ahora también lo usa `MovimientoDiaService`; los comentarios de clase de `PlanAsignadoController` y `PlanAsignadoControllerTest` describen solo T28.
+
 ## 2026-11-27 — T28. Lectura y edición del plan asignado
 
 - **Objetivo:** que el jugador, su entrenador y el ADMIN lean el plan asignado con la fecha de cada día y los kilos de cada serie según el RM de esa fecha, y que el entrenador edite su contenido sin tocar la plantilla.

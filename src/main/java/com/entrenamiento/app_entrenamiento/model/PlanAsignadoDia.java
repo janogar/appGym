@@ -35,6 +35,10 @@ public class PlanAsignadoDia {
 
     private LocalDate fechaActual;
 
+    // true cuando el entrenador cambió fechaActual: el jugador ya no la mueve
+    // (decisión 24, V12).
+    private boolean movidoPorEntrenador;
+
     @OneToMany(mappedBy = "dia", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("orden")
     private List<PlanAsignadoEjercicio> ejercicios = new ArrayList<>();
@@ -72,6 +76,19 @@ public class PlanAsignadoDia {
 
     public LocalDate getFechaActual() {
         return fechaActual;
+    }
+
+    public boolean isMovidoPorEntrenador() {
+        return movidoPorEntrenador;
+    }
+
+    // Cambia solo fechaActual (decisión 23); fechaOriginal y el número quedan
+    // igual. Las reglas de quién y a qué fecha las aplica el service.
+    public void mover(LocalDate fecha, boolean porEntrenador) {
+        this.fechaActual = fecha;
+        if (porEntrenador) {
+            this.movidoPorEntrenador = true;
+        }
     }
 
     public List<PlanAsignadoEjercicio> getEjercicios() {

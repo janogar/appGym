@@ -570,4 +570,147 @@ class PlanAsignadoControllerTest extends ApiTest {
             mvc.perform(operacion).andExpect(status().isUnauthorized());
         }
     }
+
+    // Mover días (T29): el día 1 de la semana 1 es pasado, el de la semana 2
+    // es hoy y el de la semana 3, futuro.
+
+    private MockHttpServletRequestBuilder mover(int planId, int diaId, Object fecha) {
+        String cuerpo = fecha == null ? "{}" : "{\"fecha\": \"" + fecha + "\"}";
+        return conCuerpo(post(rutaJugador(jugador) + "/planes/" + planId + "/dias/" + diaId + "/mover"), cuerpo);
+    }
+
+    private int diaFuturo() throws Exception {
+        return JsonPath.read(foto(plan), "$.semanas[2].dias[0].id");
+    }
+
+    private PlanAsignadoDia diaDesdeLaBase(int diaId) {
+        return desdeLaBase().getSemanas().stream().flatMap(semana -> semana.getDias().stream())
+                .filter(dia -> dia.getId() == diaId).findFirst().orElseThrow();
+    }
+
+    @Test
+    void elJugadorMueveUnDiaSuyoAHoyOAUnaFechaFutura() throws Exception {
+        int futuro = diaFuturo();
+        editar(jugador, mover(plan, futuro, hoy))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.id").value(plan))
+                .andExpect(jsonPath("$.semanas[2].dias[0].fechaOriginal").value(hoy.plusDays(7).toString()))
+                .andExpect(jsonPath("$.semanas[2].dias[0].fechaActual").value(hoy.toString()));
+        editar(jugador, mover(plan, ids.d21(), hoy.plusDays(30))).andExpect(status().isOk());
+
+        PlanAsignadoDia movido = diaDesdeLaBase(futuro);
+        assertThat(movido.getFechaOriginal()).isEqualTo(hoy.plusDays(7));
+        assertThat(movido.getFechaActual()).isEqualTo(hoy);
+        assertThat(movido.getNumero()).isEqualTo(1);
+        assertThat(movido.isMovidoPorEntrenador()).isFalse();
+        PlanAsignadoDia deHoy = diaDesdeLaBase(ids.d21());
+        assertThat(deHoy.getFechaOriginal()).isEqualTo(hoy);
+        assertThat(deHoy.getFechaActual()).isEqualTo(hoy.plusDays(30));
+        leer(entrenador, "/plan")
+                .andExpect(jsonPath("$.semanas[1].dias[0].fechaActual").value(hoy.plusDays(30).toString()))
+                .andExpect(jsonPath("$.semanas[2].dias[0].fechaActual").value(hoy.toString()));
+    }
+
+    // El día de hoy tiene 75 % de la prensa: 90 kg con el RM actual de 120.
+    // Movido a hace 5 días, rige el RM de 100 de entonces: 75 kg.
+    @Test
+    void elEntrenadorMueveUnDiaYLaLecturaUsaElRmDeLaFechaNueva() throws Exception {
+        String series = "$.semanas[1].dias[0].ejercicios[0].series[0]";
+        editar(entrenador, mover(plan, ids.d21(), hoy.minusDays(5)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[1].dias[0].fechaActual").value(hoy.minusDays(5).toString()))
+                .andExpect(jsonPath(series + ".kilos").value(75.0));
+
+        PlanAsignadoDia movido = diaDesdeLaBase(ids.d21());
+        assertThat(movido.getFechaOriginal()).isEqualTo(hoy);
+        assertThat(movido.getFechaActual()).isEqualTo(hoy.minusDays(5));
+        assertThat(movido.isMovidoPorEntrenador()).isTrue();
+        leer(jugador, "/plan")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[1].dias[0].fechaOriginal").value(hoy.toString()))
+                .andExpect(jsonPath("$.semanas[1].dias[0].fechaActual").value(hoy.minusDays(5).toString()))
+                .andExpect(jsonPath(series + ".kilos").value(75.0));
+    }
+
+    @Test
+    void valeLaFechaDelEntrenadorYElJugadorYaNoMueveEseDia() throws Exception {
+        int futuro = diaFuturo();
+        editar(jugador, mover(plan, futuro, hoy.plusDays(3))).andExpect(status().isOk());
+        editar(entrenador, mover(plan, futuro, hoy.plusDays(10))).andExpect(status().isOk());
+
+        editar(jugador, mover(plan, futuro, hoy.plusDays(4)))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+
+        PlanAsignadoDia movido = diaDesdeLaBase(futuro);
+        assertThat(movido.getFechaActual()).isEqualTo(hoy.plusDays(10));
+        assertThat(movido.isMovidoPorEntrenador()).isTrue();
+        editar(entrenador, mover(plan, futuro, hoy.plusDays(7))).andExpect(status().isOk());
+        assertThat(diaDesdeLaBase(futuro).getFechaActual()).isEqualTo(hoy.plusDays(7));
+    }
+
+    @Test
+    void elJugadorRecibe400AlMoverAUnaFechaPasadaDesdeUnDiaPasadoOSinFecha() throws Exception {
+        int futuro = diaFuturo();
+        String foto = foto(plan);
+        for (MockHttpServletRequestBuilder pedido : List.of(
+                mover(plan, futuro, hoy.minusDays(1)),
+                mover(plan, ids.d11(), hoy.plusDays(1)),
+                mover(plan, futuro, null))) {
+            editar(jugador, pedido)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+        }
+        editar(entrenador, mover(plan, futuro, null)).andExpect(status().isBadRequest());
+        bajarALaBase();
+        assertThat(foto(plan)).isEqualTo(foto);
+    }
+
+    @Test
+    void elAdminOtroJugadorYUnEntrenadorAjenoReciben403AlMoverSinCambios() throws Exception {
+        int futuro = diaFuturo();
+        String foto = foto(plan);
+        for (Usuario usuario : List.of(admin, otroJugador, jugadorAjeno, otroEntrenador)) {
+            editar(usuario, mover(plan, futuro, hoy.plusDays(1)))
+                    .andExpect(status().isForbidden())
+                    .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+        }
+        bajarALaBase();
+        assertThat(foto(plan)).isEqualTo(foto);
+    }
+
+    @Test
+    void moverUnDiaDeUnPlanInactivoDa409() throws Exception {
+        int futuro = diaFuturo();
+        asignar(jugador);
+        String foto = foto(plan);
+
+        for (Usuario usuario : List.of(entrenador, jugador)) {
+            editar(usuario, mover(plan, futuro, hoy.plusDays(1))).andExpect(status().isConflict());
+        }
+        bajarALaBase();
+        assertThat(foto(plan)).isEqualTo(foto);
+    }
+
+    @Test
+    void moverUnDiaDeOtroPlanOInexistenteDa404() throws Exception {
+        Ids delOtro = idsDe(otroJugador, asignar(otroJugador));
+        int futuro = diaFuturo();
+        String foto = foto(plan);
+
+        editar(entrenador, mover(plan, delOtro.d21(), hoy.plusDays(1))).andExpect(status().isNotFound());
+        editar(jugador, mover(plan, 999999, hoy.plusDays(1))).andExpect(status().isNotFound());
+        editar(entrenador, mover(999999, futuro, hoy.plusDays(1))).andExpect(status().isNotFound());
+        editar(entrenador, conCuerpo(post("/api/jugadores/999999/planes/" + plan + "/dias/" + futuro + "/mover"),
+                "{\"fecha\": \"" + hoy + "\"}"))
+                .andExpect(status().isNotFound());
+        bajarALaBase();
+        assertThat(foto(plan)).isEqualTo(foto);
+    }
+
+    @Test
+    void sinCredencialesMoverDa401() throws Exception {
+        mvc.perform(mover(plan, ids.d21(), hoy)).andExpect(status().isUnauthorized());
+    }
 }

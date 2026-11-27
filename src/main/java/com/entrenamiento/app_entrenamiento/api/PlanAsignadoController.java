@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.entrenamiento.app_entrenamiento.dto.CrearPlantillaRequest;
+import com.entrenamiento.app_entrenamiento.dto.MoverDiaPlanRequest;
 import com.entrenamiento.app_entrenamiento.dto.MoverPosicionRequest;
 import com.entrenamiento.app_entrenamiento.dto.ObservacionEjercicioPlantillaRequest;
 import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoListaResponse;
@@ -24,6 +25,7 @@ import com.entrenamiento.app_entrenamiento.dto.RenombrarDiaPlantillaRequest;
 import com.entrenamiento.app_entrenamiento.dto.RenombrarPlantillaRequest;
 import com.entrenamiento.app_entrenamiento.security.UsuarioPrincipal;
 import com.entrenamiento.app_entrenamiento.service.EdicionPlanAsignadoService;
+import com.entrenamiento.app_entrenamiento.service.MovimientoDiaService;
 import com.entrenamiento.app_entrenamiento.service.PlanAsignadoService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -47,10 +49,13 @@ public class PlanAsignadoController {
 
     private final PlanAsignadoService planService;
     private final EdicionPlanAsignadoService edicion;
+    private final MovimientoDiaService movimiento;
 
-    public PlanAsignadoController(PlanAsignadoService planService, EdicionPlanAsignadoService edicion) {
+    public PlanAsignadoController(
+            PlanAsignadoService planService, EdicionPlanAsignadoService edicion, MovimientoDiaService movimiento) {
         this.planService = planService;
         this.edicion = edicion;
+        this.movimiento = movimiento;
     }
 
     // Lectura
@@ -221,6 +226,30 @@ public class PlanAsignadoController {
             @PathVariable int diaId,
             @RequestBody RenombrarDiaPlantillaRequest request) {
         return edicion.renombrarDia(principal.usuarioAutenticado(), jugadorId, planId, diaId, request.nombre());
+    }
+
+    // Mover un día (T29): lo hacen el propio jugador y su entrenador.
+    @PostMapping("/planes/{planId}/dias/{diaId}/mover")
+    @Operation(summary = "Mover un día a otra fecha",
+            description = "Cambia la fechaActual del día; fechaOriginal y el número no cambian. Cualquier fecha: "
+                    + "dos días pueden quedar en la misma y un día puede salir de su semana. El jugador mueve solo "
+                    + "días sin resultados, nunca a una fecha pasada ni desde un día pasado, y no un día que movió "
+                    + "el entrenador. El entrenador mueve a cualquier fecha y su fecha vale sobre la del jugador.")
+    @ApiResponse(responseCode = "200", description = COMPLETO)
+    @ApiResponse(responseCode = "400", description = "Sin fecha; o el jugador mueve a una fecha pasada, desde un "
+            + "día pasado o un día con resultados")
+    @ApiResponse(responseCode = "401", description = SIN_CREDENCIALES)
+    @ApiResponse(responseCode = "403", description = "Jugador de otro entrenador, otro jugador, o el usuario es ADMIN")
+    @ApiResponse(responseCode = "404", description = "Jugador, plan o día inexistente")
+    @ApiResponse(responseCode = "409", description = "El plan no está activo, o el jugador mueve un día que movió "
+            + "el entrenador")
+    public PlanAsignadoResponse moverDia(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int jugadorId,
+            @PathVariable int planId,
+            @PathVariable int diaId,
+            @Valid @RequestBody MoverDiaPlanRequest request) {
+        return movimiento.mover(principal.usuarioAutenticado(), jugadorId, planId, diaId, request.fecha());
     }
 
     @PostMapping("/planes/{planId}/dias/{diaId}/ejercicios")
