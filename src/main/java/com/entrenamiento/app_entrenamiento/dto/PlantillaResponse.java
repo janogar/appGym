@@ -1,0 +1,44 @@
+package com.entrenamiento.app_entrenamiento.dto;
+
+import java.time.Instant;
+import java.util.List;
+
+import com.entrenamiento.app_entrenamiento.model.TipoCarga;
+
+// Plantilla completa. En cada serie, los campos que no corresponden a su tipo
+// de carga son null; ejercicioBaseId solo va en PORCENTAJE_RM.
+public record PlantillaResponse(
+        int id,
+        String nombre,
+        int entrenadorId,
+        Instant creadaEn,
+        List<Semana> semanas) {
+
+    public record Semana(int id, int numero, List<Dia> dias) {
+    }
+
+    public record Dia(int id, int numero, String nombre, List<Ejercicio> ejercicios) {
+    }
+
+    public record Ejercicio(
+            int id,
+            int orden,
+            int ejercicioId,
+            String ejercicioNombre,
+            String observacion,
+            List<Serie> series) {
+    }
+
+    public record Serie(
+            int id,
+            int orden,
+            TipoCarga tipoCarga,
+            Integer repeticiones,
+            Integer repeticionesParte2,
+            Integer segundos,
+            Double porcentaje,
+            Double kilos,
+            Integer ejercicioBaseId,
+            String ejercicioBaseNombre) {
+    }
+}

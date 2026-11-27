@@ -1,0 +1,110 @@
+package com.entrenamiento.app_entrenamiento.model;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.ManyToOne;
+
+// Serie de un ejercicio del día de una plantilla. Según el tipo de carga:
+// PORCENTAJE_RM lleva porcentajeRm (en %) y ejercicioBase (decisión 27);
+// KILOS_FIJOS lleva kilos; SIN_CARGA, ninguno. Repeticiones o segundos, uno
+// solo; repeticionesParte2 solo con repeticiones. Los CHECK de V9 lo exigen.
+@Entity
+public class PlantillaSerie {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private int id;
+
+    @ManyToOne(optional = false)
+    private PlantillaEjercicio ejercicioDia;
+
+    private int orden;
+
+    @Enumerated(EnumType.STRING)
+    private TipoCarga tipoCarga;
+
+    private Integer repeticiones;
+
+    @Column(name = "repeticiones_parte2")
+    private Integer repeticionesParte2;
+
+    private Integer segundos;
+
+    @Column(name = "porcentaje_rm")
+    private Double porcentajeRm;
+
+    private Double kilos;
+
+    @ManyToOne
+    private Ejercicio ejercicioBase;
+
+    public PlantillaSerie() {
+    }
+
+    PlantillaSerie(
+            PlantillaEjercicio ejercicioDia,
+            int orden,
+            TipoCarga tipoCarga,
+            Integer repeticiones,
+            Integer repeticionesParte2,
+            Integer segundos,
+            Double porcentajeRm,
+            Double kilos,
+            Ejercicio ejercicioBase) {
+
+        this.ejercicioDia = ejercicioDia;
+        this.orden = orden;
+        this.tipoCarga = tipoCarga;
+        this.repeticiones = repeticiones;
+        this.repeticionesParte2 = repeticionesParte2;
+        this.segundos = segundos;
+        this.porcentajeRm = porcentajeRm;
+        this.kilos = kilos;
+        this.ejercicioBase = ejercicioBase;
+    }
+
+    public int getId() {
+        return id;
+    }
+
+    public PlantillaEjercicio getEjercicioDia() {
+        return ejercicioDia;
+    }
+
+    public int getOrden() {
+        return orden;
+    }
+
+    public TipoCarga getTipoCarga() {
+        return tipoCarga;
+    }
+
+    public Integer getRepeticiones() {
+        return repeticiones;
+    }
+
+    public Integer getRepeticionesParte2() {
+        return repeticionesParte2;
+    }
+
+    public Integer getSegundos() {
+        return segundos;
+    }
+
+    public Double getPorcentajeRm() {
+        return porcentajeRm;
+    }
+
+    public Double getKilos() {
+        return kilos;
+    }
+
+    public Ejercicio getEjercicioBase() {
+        return ejercicioBase;
+    }
+}

@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-27 — T25. Plantillas: esquema y lectura
+
+- **Objetivo:** crear las tablas y entidades del modelo nuevo de planes (`Plantilla > Semana > Día > EjercicioDelDía > Serie`) y los endpoints para que el entrenador cree y lea sus plantillas.
+- **Resultado:** acordado con el usuario antes de codificar: el ADMIN lista todas las plantillas; las series admiten `repeticionesParte2` opcional; un ejercicio o ejercicio base inexistente en el cuerpo da 404 (como RM); sin límite de series ni de ejercicios. `V9__plantillas.sql` (`plantilla`, `plantilla_semana`, `plantilla_dia`, `plantilla_ejercicio`, `plantilla_serie`, con `CHECK` del tipo de carga y sus campos, de repeticiones o segundos uno solo y de días de 1 a 7); entidades `Plantilla*` y `TipoCarga`; `PlantillaRepository`; DTO `CrearPlantillaRequest`, `PlantillaResponse` y `PlantillaResumenResponse`; `PlantillaMapper`; `PlantillaService`; `PlantillaController` con `POST` y `GET /api/plantillas` y `GET /api/plantillas/{id}`. La serie en % sin base guarda el mismo ejercicio (decisión 27). Tests: `MigracionPlantillasTest`, `PlantillaServiceTest`, `PlantillaControllerTest`; `OpenApiTest` pasa a 38 operaciones. `PROJECT_MAP.md` actualizado. `NEXT_ACTION.md` describe T26.
+- **Verificaciones:** `./mvnw test` (con `clean`) con 414 en verde (384 + 30).
+- **Pendientes:** T26. Sigue pendiente revisar el servidor después del push a `main`. Visto de paso: el porcentaje del modelo nuevo se guarda en % (75 = 75 %), no como fracción como en el modelo viejo; tenerlo en cuenta en T28. Una primera corrida falló por clases compiladas por el editor en `target/` (anotado en "Verificación pendiente").
+
 ## 2026-11-27 — T24. Zona horaria (decisión 5)
 
 - **Objetivo:** que las fechas de "hoy" salgan de una zona configurable (`app.zona-horaria`) y no de la zona del servidor.

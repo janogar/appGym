@@ -1,0 +1,53 @@
+package com.entrenamiento.app_entrenamiento.dto;
+
+import java.util.List;
+
+import com.entrenamiento.app_entrenamiento.model.TipoCarga;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+
+// Cuerpo de POST /api/plantillas: la plantilla completa. Las semanas se
+// numeran por su posición (1, 2, …); los días llevan su número de 1 a 7
+// (decisión 22), sin repetir en la semana; ejercicios y series toman el orden
+// de la lista. Las listas pueden estar vacías.
+// Cada serie usa los campos de su tipo de carga: PORCENTAJE_RM {porcentaje,
+// ejercicioBaseId?} (base null = el mismo ejercicio, decisión 27);
+// KILOS_FIJOS {kilos}; SIN_CARGA ninguno. Repeticiones o segundos, uno solo;
+// repeticionesParte2 solo con repeticiones.
+public record CrearPlantillaRequest(
+        @NotBlank String nombre,
+        @NotNull @Valid List<Semana> semanas) {
+
+    public record Semana(
+            @NotNull @Valid List<Dia> dias) {
+    }
+
+    public record Dia(
+            @NotNull @Min(1) @Max(7) Integer numero,
+            String nombre,
+            @NotNull @Valid List<Ejercicio> ejercicios) {
+    }
+
+    public record Ejercicio(
+            @NotNull Integer ejercicioId,
+            String observacion,
+            @NotNull @Valid List<Serie> series) {
+    }
+
+    public record Serie(
+            @NotNull TipoCarga tipoCarga,
+            @Positive Integer repeticiones,
+            @Positive Integer repeticionesParte2,
+            @Positive Integer segundos,
+            @DecimalMin(value = "0", inclusive = false) @DecimalMax("115") Double porcentaje,
+            @Positive Double kilos,
+            Integer ejercicioBaseId) {
+    }
+}

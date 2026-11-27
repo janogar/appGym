@@ -79,7 +79,7 @@ class OpenApiTest extends ApiTest {
             }
         }
 
-        assertThat(operaciones).isEqualTo(35);
+        assertThat(operaciones).isEqualTo(38);
     }
 
     @Test
