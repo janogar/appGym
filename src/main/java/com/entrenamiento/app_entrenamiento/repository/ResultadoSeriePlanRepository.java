@@ -21,6 +21,10 @@ public interface ResultadoSeriePlanRepository extends JpaRepository<ResultadoSer
     @Query("SELECT r FROM ResultadoSeriePlan r WHERE r.serie.ejercicioDia.dia.semana.plan.id = :planId")
     List<ResultadoSeriePlan> findByPlanId(@Param("planId") int planId);
 
+    // Todos los resultados del jugador en un ejercicio, también los que
+    // quedaron sin serie (T31), del más nuevo al más viejo.
+    List<ResultadoSeriePlan> findByJugadorIdAndEjercicioIdOrderByFechaDescIdDesc(int jugadorId, int ejercicioId);
+
     // Si alguna serie del día tiene resultado (el jugador ya no mueve el día).
     @Query("SELECT count(r) > 0 FROM ResultadoSeriePlan r WHERE r.serie.ejercicioDia.dia.id = :diaId")
     boolean existsByDiaId(@Param("diaId") int diaId);

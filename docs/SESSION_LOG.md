@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-27 — T31. Progreso sobre el modelo nuevo
+
+- **Objetivo:** calcular el progreso (cumplimiento, volumen por semana ISO y peso máximo) sobre el plan asignado y sus resultados.
+- **Resultado:** acordado con el usuario antes de codificar: `GET …/planes/{planId}/progreso` (también de un plan inactivo) con el cumplimiento de los días hasta hoy, con las `SIN_CARGA`, y por semana ISO el cumplimiento y el volumen sin las `SIN_CARGA`, con la semana según la `fecha` del resultado; `GET …/progreso/ejercicios/{ejercicioId}` con todos los resultados del jugador en el ejercicio (también los que quedaron sin serie) y el peso máximo; los resultados sin serie no cuentan en el plan; los endpoints de progreso viejos siguen hasta T33 (decisión 76, aprobada). `ProgresoPlanService`, `ProgresoPlanMapper` y `ProgresoPlanController` (nuevos); consulta por jugador y ejercicio en `ResultadoSeriePlanRepository`; DTO `ProgresoPlanResponse` y `HistorialEjercicioPlanResponse`. Tests: `ProgresoPlanMapperTest` (7), `ProgresoPlanServiceTest` (4) y `ProgresoPlanControllerTest` (8); `OpenApiTest` pasa a 80 operaciones. `PROJECT_MAP.md`, `CURRENT_STATE.md` (el resumen mixto viejo pasa a desaparecer en T33) y `DECISIONS.md` (76) actualizados. `NEXT_ACTION.md` describe T32.
+- **Verificaciones:** `./mvnw test` con 630 en verde (611 + 19).
+- **Pendientes:** T32. Sigue pendiente revisar el servidor después del push a `main`. Visto de paso: el comentario de `PlanAsignadoService.delJugador` no nombra a `ProgresoPlanService` entre quienes lo usan.
+
 ## 2026-11-27 — T30. Resultados sobre el plan nuevo
 
 - **Objetivo:** que el jugador registre el resultado de cada serie del plan asignado, con las reglas de las decisiones 32 y 68, y que un día con resultados ya no lo mueva.
