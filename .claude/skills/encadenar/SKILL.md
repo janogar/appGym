@@ -31,7 +31,7 @@ Anotá el `HEAD` actual (`git rev-parse --short HEAD`) y el id de la tarea.
 
 ## 2. Abrir la sesión de la tarea
 
-Usá `start_session` con `initiation: "user_asked"` (el usuario lo pidió al correr `/encadenar`), `context: "fresh"`, `use_worktree: false` (trabaja en esta misma carpeta y en `desarrollo`), `model: "claude-sonnet-5-5"` y título `T<n>. <título>`. En `noche`, además, `permission_mode: "acceptEdits"`.
+Usá `start_session` con `initiation: "user_asked"` (el usuario lo pidió al correr `/encadenar`), `context: "fresh"`, `use_worktree: false` (trabaja en esta misma carpeta y en `desarrollo`), `model: "claude-sonnet-5-5"` título `T<n>. <título>` y `permission_mode: "auto"` en los dos modos. Una sesión no puede abrir otra con más permisos que los suyos: si la app rechaza `auto` porque esta sesión no está en modo automático, abrila sin `permission_mode` (hereda el de esta) y decile al usuario en una línea que para la próxima arranque `/encadenar` con el modo automático elegido en la app.
 
 `prompt`, empezando siempre por esto (cambiá T<n>):
 
