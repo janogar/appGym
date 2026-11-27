@@ -1,13 +1,22 @@
 ---
 name: encadenar
-description: Coordina las tareas de docs/NEXT_ACTION.md, una por vez. Abre una sesión nueva por tarea, que sigue las skills tarea y cierre, revisa lo que dejó y pregunta antes de pasar a la siguiente.
+description: Coordina las tareas de docs/NEXT_ACTION.md, una por vez. Abre una sesión nueva por tarea, que sigue las skills tarea y cierre, y revisa lo que dejó. Modo manual (pregunta antes de cada tarea) o noche (sigue solo y frena donde haga falta el usuario).
 disable-model-invocation: true
-argument-hint: "[opcional: cantidad máxima de tareas, ej. 3]"
+argument-hint: "[manual | noche] [cantidad máxima de tareas, ej. 3]"
 ---
 
 # Encadenar tareas
 
-Esta sesión **coordina**: no escribe código, no edita documentos de `docs/` y no commitea. Cada tarea la hace una sesión aparte, que el usuario ve en la barra lateral y donde responde sus preguntas. Argumento del usuario: $ARGUMENTS
+Esta sesión **coordina**: no escribe código, no edita documentos de `docs/` y no commitea. Cada tarea la hace una sesión aparte, que el usuario ve en la barra lateral. Argumento del usuario: $ARGUMENTS
+
+## Modo
+
+- **`manual`** (si el argumento no dice `noche`): el usuario está mirando. La sesión de la tarea le pregunta en su chat todo lo que haya que acordar o aprobar, y vos le preguntás antes de abrir cada tarea siguiente.
+- **`noche`**: no hay nadie mirando. La sesión de la tarea no espera respuestas: cuando haga falta el usuario, deja la propuesta escrita y frena. Vos abrís la tarea siguiente solo si la anterior quedó commiteada y todos los controles dieron bien. Ninguna decisión se toma sin el usuario: eso no cambia en este modo.
+
+Un número en el argumento es la cantidad máxima de tareas de esta corrida. Sin número: 1 en `manual`, 5 en `noche`.
+
+Decí en una línea con qué modo y qué máximo arrancás. En `noche`, si tenés la herramienta para mantener la computadora despierta (`request_keep_awake`), pedila: si la Mac se duerme, la cadena se corta.
 
 ## 1. Antes de abrir una sesión
 
@@ -22,31 +31,42 @@ Anotá el `HEAD` actual (`git rev-parse --short HEAD`) y el id de la tarea.
 
 ## 2. Abrir la sesión de la tarea
 
-Usá `start_session` con `initiation: "user_asked"` (el usuario lo pidió al escribir `/encadenar` o al decir que sí a la siguiente), `context: "fresh"`, `use_worktree: false` (trabaja en esta misma carpeta y en `desarrollo`), `model: "claude-sonnet-5-5"` y título `T<n>. <título>`.
+Usá `start_session` con `initiation: "user_asked"` (el usuario lo pidió al correr `/encadenar`), `context: "fresh"`, `use_worktree: false` (trabaja en esta misma carpeta y en `desarrollo`), `model: "claude-sonnet-5-5"` y título `T<n>. <título>`. En `noche`, además, `permission_mode: "acceptEdits"`.
 
-`prompt` (cambiá T<n>):
+`prompt`, empezando siempre por esto (cambiá T<n>):
 
-> Trabajá la tarea T<n> de `docs/NEXT_ACTION.md`. Leé `.claude/skills/tarea/SKILL.md` y seguilo al pie de la letra con el argumento `T<n> cerrar`, como si el usuario hubiera escrito `/tarea T<n> cerrar`; al final eso te lleva a `.claude/skills/cierre/SKILL.md`. Todo lo que esas skills mandan preguntar, acordar o aprobar, preguntáselo al usuario en este chat y esperá su respuesta: él está mirando. No hagas push, merge, reset ni cambies de rama.
+> Trabajá la tarea T<n> de `docs/NEXT_ACTION.md`. Leé `.claude/skills/tarea/SKILL.md` y seguilo al pie de la letra con el argumento `T<n> cerrar`, como si el usuario hubiera escrito `/tarea T<n> cerrar`; al final eso te lleva a `.claude/skills/cierre/SKILL.md`. No hagas push, merge, reset ni cambies de rama.
 
-`background`: que es un proyecto Spring Boot con un flujo de tareas documentado en `docs/`, que esta sesión la abrió `/encadenar` y que al terminar otra sesión revisa el commit.
+En `manual`, agregá:
+
+> Todo lo que esas skills mandan preguntar, acordar o aprobar, preguntáselo al usuario en este chat y esperá su respuesta: está mirando.
+
+En `noche`, agregá:
+
+> Modo noche: no hay nadie mirando y nadie va a responder hasta mañana. Cada vez que las skills o `NEXT_ACTION.md` digan preguntar, pedir permiso, acordar o esperar una aprobación, no decidas vos ni sigas: escribí en este chat la propuesta completa (preguntas numeradas con opciones y la recomendada marcada, qué vas a crear, borrar o cambiar, y la decisión nueva con su número y su texto si hace falta una), para que el usuario la apruebe con una sola respuesta. No toques código antes de ese acuerdo; si ya habías cambiado algo, no lo deshagas ni lo commitees y contá qué quedó hecho. Terminá con la línea `ESPERA RESPUESTA`. Si no hace falta preguntar nada, hacé la tarea entera: en el cierre, la aprobación del paso 1 la reemplazan `./mvnw test` en verde y cada criterio de "Terminado cuando" cumplido, y commiteá sin pedir confirmación, en un solo commit con el código y los documentos. `DECISIONS.md` solo cambia con una decisión que el usuario haya aprobado. Una sección "Acordado con el usuario" en `NEXT_ACTION.md` vale como acuerdo para lo que cubre: seguí sin preguntar eso. En el cierre, saltá el "acuerdo adelantado de la tarea siguiente" y dejá ese paso como estaba.
+
+`background`: que es un proyecto Spring Boot con un flujo de tareas documentado en `docs/`, que esta sesión la abrió `/encadenar` en modo manual o noche, y que al terminar otra sesión revisa el commit.
 
 Decile al usuario en una línea qué sesión abriste, con su link, y terminá tu turno. **No esperes ni consultes su estado:** la app te despierta cuando la sesión termina un turno.
 
 ## 3. Cuando la sesión termina un turno
 
-La sesión de tarea termina un turno también cuando le hace una pregunta al usuario. Mirá `git rev-parse --short HEAD`:
+La sesión de tarea termina un turno también cuando le pregunta algo al usuario o deja una propuesta. Mirá `git rev-parse --short HEAD`:
 
-- **Sigue igual que antes:** la sesión está esperando al usuario o no terminó. Decí en una línea "T<n> espera tu respuesta en [la sesión](link)" y terminá el turno. No respondas por el usuario ni le mandes mensajes a la sesión.
+- **Sigue igual que antes:** la sesión está esperando al usuario o no terminó. Decí en una línea "T<n> espera tu respuesta en [la sesión](link)" y terminá el turno. En `noche`, la cadena frena acá: si tenés la herramienta de notificaciones al celular, avisá con una línea. No respondas por el usuario ni le mandes mensajes a la sesión.
 - **Hay commit nuevo:** revisá, sin tocar nada:
   1. `git status --short` está vacío.
   2. `docs/NEXT_ACTION.md` pasó a otra tarea.
   3. `git show --stat HEAD`: qué archivos cambió.
   4. `./mvnw test` en segundo plano. Anotá cuántos tests pasaron.
 
-Reportale al usuario en pocas líneas: tarea, commit, archivos, tests y cada control (bien o mal). Si algo falló, decí qué y no sigas.
+Reportale al usuario en pocas líneas: tarea, commit, archivos, tests y cada control (bien o mal). Si algo falló, decí qué y frená la cadena en los dos modos.
 
 ## 4. La siguiente
 
-Si todo está bien, preguntá si arrancás la siguiente tarea (nombrala). **Sin un sí explícito del usuario no abras otra sesión.** Si el argumento traía una cantidad máxima, no la pases.
+- **`manual`:** si todo está bien, preguntá si arrancás la siguiente tarea (nombrala). Sin un sí explícito no abras otra sesión.
+- **`noche`:** si todo está bien y no llegaste al máximo, volvé al paso 1 con la tarea siguiente, sin preguntar. Si llegaste al máximo, frená.
+
+Al frenar, en cualquier modo, dejá un resumen: tareas hechas con su commit, la que quedó esperando (con link) y qué tiene que hacer el usuario.
 
 Nunca pushees: eso lo hace el usuario cuando revisa.

@@ -30,6 +30,17 @@ Leé primero los archivos actuales; no los reescribas de memoria.
 - Si quedó a medias: dejá la misma tarea y agregá una sección "Avance" con lo hecho y lo que falta.
 - Si surgió algo pendiente que hay que verificar más tarde, agregalo en una sección "Verificación pendiente".
 
+#### Acuerdo adelantado de la tarea siguiente
+
+Si la tarea siguiente pide "proponer al usuario y acordar" antes de codificar, adelantá ese acuerdo ahora, que el usuario está presente:
+
+1. Leé solo lo que haga falta para proponer (los archivos que nombra la tarea y los puntos de `DECISIONS.md` que cita).
+2. Mostrale la propuesta: preguntas numeradas con opciones y la recomendada marcada, qué se crea, borra o cambia, y la decisión nueva con su número y su texto si hace falta una.
+3. Si la aprueba (aunque sea con cambios), reemplazá en `NEXT_ACTION.md` el paso "proponer y acordar" por una sección **"Acordado con el usuario (AAAA-MM-DD, en el cierre de T<n>)"** con lo que quedó decidido. Una decisión nueva aprobada se anota ahí con su número y su texto, y entra a `DECISIONS.md` al cerrar la tarea que la implementa, como siempre.
+4. Si no la aprueba, prefiere dejarlo para después o no hay nadie presente (por ejemplo, una sesión en modo noche de `/encadenar`), dejá el paso "proponer y acordar" como estaba.
+
+La sesión de la tarea siguiente toma esa sección como el acuerdo con el usuario y no vuelve a preguntar lo que ya está acordado. Lo que la sección no cubra se pregunta como siempre.
+
 ### `docs/SESSION_LOG.md` (siempre)
 
 Agregá una entrada **arriba de todo** (lo más nuevo primero), breve, con este formato:
