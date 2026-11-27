@@ -29,6 +29,7 @@ import org.mockito.quality.Strictness;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.entrenamiento.app_entrenamiento.dto.CargarRMRequest;
+import com.entrenamiento.app_entrenamiento.dto.EditarRMRequest;
 import com.entrenamiento.app_entrenamiento.dto.RMEjercicioResponse;
 import com.entrenamiento.app_entrenamiento.dto.RegistroRMResponse;
 import com.entrenamiento.app_entrenamiento.model.Ejercicio;
@@ -227,5 +228,96 @@ class RegistroRMServiceTest {
         assertThatThrownBy(() -> service.listar(jugadorAutenticado, JUGADOR_ID))
                 .isInstanceOf(AccesoDenegadoException.class);
         verifyNoInteractions(registroRMRepository);
+    }
+
+    // ---------- editar y borrar (T34, decisión 79) ----------
+
+    private RegistroRM existente;
+
+    private RegistroRM existente() {
+        existente = rm(7, sentadilla, 100, HOY.minusDays(10));
+        when(registroRMRepository.findByIdAndJugadorId(7, JUGADOR_ID)).thenReturn(Optional.of(existente));
+        when(registroRMRepository.findByIdAndJugadorId(8, JUGADOR_ID)).thenReturn(Optional.empty());
+        return existente;
+    }
+
+    private RegistroRMResponse editar(int rmId, Double peso, LocalDate fecha) {
+        return service.editar(jugadorAutenticado, JUGADOR_ID, rmId, new EditarRMRequest(peso, fecha));
+    }
+
+    @Test
+    void editarCambiaPesoYFechaSinPlazoYAudita() {
+        existente();
+
+        RegistroRMResponse respuesta = editar(7, 110.5, HOY);
+
+        assertThat(respuesta.id()).isEqualTo(7);
+        assertThat(respuesta.ejercicioId()).isEqualTo(5);
+        assertThat(respuesta.peso()).isEqualTo(110.5);
+        assertThat(respuesta.fecha()).isEqualTo(HOY);
+        assertThat(existente.getPeso()).isEqualTo(110.5);
+        assertThat(existente.getFecha()).isEqualTo(HOY);
+        verify(auditoriaService).registrar(TipoEventoAuditoria.EDICION_RM, JUGADOR_ID, JUGADOR_ID,
+                "Ejercicio 5, 100.0 kg del " + HOY.minusDays(10) + " → 110.5 kg del " + HOY);
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = { 0, -0.5 })
+    void editarConPesoMenorOIgualACeroDa400SinCambios(double peso) {
+        existente();
+
+        assertThatThrownBy(() -> editar(7, peso, HOY)).isInstanceOf(DatosInvalidosException.class);
+        assertThat(existente.getPeso()).isEqualTo(100);
+        verifyNoInteractions(auditoriaService);
+    }
+
+    @Test
+    void editarSinPesoSinFechaOConFechaFuturaDa400SinCambios() {
+        existente();
+
+        assertThatThrownBy(() -> editar(7, null, HOY)).isInstanceOf(DatosInvalidosException.class);
+        assertThatThrownBy(() -> editar(7, 110.0, null)).isInstanceOf(DatosInvalidosException.class);
+        assertThatThrownBy(() -> editar(7, 110.0, HOY.plusDays(1))).isInstanceOf(DatosInvalidosException.class);
+        assertThat(existente.getPeso()).isEqualTo(100);
+        assertThat(existente.getFecha()).isEqualTo(HOY.minusDays(10));
+        verifyNoInteractions(auditoriaService);
+    }
+
+    @Test
+    void unRMInexistenteODeOtroJugadorDa404AlEditarYBorrar() {
+        existente();
+
+        assertThatThrownBy(() -> editar(8, 110.0, HOY)).isInstanceOf(RecursoNoEncontradoException.class);
+        assertThatThrownBy(() -> service.borrar(jugadorAutenticado, JUGADOR_ID, 8))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+        verify(registroRMRepository, never()).delete(any());
+        verifyNoInteractions(auditoriaService);
+    }
+
+    @Test
+    void borrarBorraYAudita() {
+        existente();
+
+        service.borrar(jugadorAutenticado, JUGADOR_ID, 7);
+
+        verify(registroRMRepository).delete(existente);
+        verify(auditoriaService).registrar(TipoEventoAuditoria.BORRADO_RM, JUGADOR_ID, JUGADOR_ID,
+                "Ejercicio 5, 100.0 kg del " + HOY.minusDays(10));
+    }
+
+    @Test
+    void sinEscrituraPropiaNoEditaNiBorra() {
+        existente();
+        doThrow(new AccesoDenegadoException("no"))
+                .when(accesoJugadorService).verificarEscrituraPropia(jugadorAutenticado, JUGADOR_ID);
+
+        assertThatThrownBy(() -> editar(7, 110.0, HOY)).isInstanceOf(AccesoDenegadoException.class);
+        assertThatThrownBy(() -> service.borrar(jugadorAutenticado, JUGADOR_ID, 7))
+                .isInstanceOf(AccesoDenegadoException.class);
+        assertThat(existente.getPeso()).isEqualTo(100);
+        verify(registroRMRepository, never()).findByIdAndJugadorId(org.mockito.ArgumentMatchers.anyInt(),
+                org.mockito.ArgumentMatchers.anyInt());
+        verify(registroRMRepository, never()).delete(any());
+        verifyNoInteractions(auditoriaService);
     }
 }

@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.entrenamiento.app_entrenamiento.dto.CargarRMRequest;
+import com.entrenamiento.app_entrenamiento.dto.EditarRMRequest;
 import com.entrenamiento.app_entrenamiento.dto.RMEjercicioResponse;
 import com.entrenamiento.app_entrenamiento.dto.RegistroRMResponse;
 import com.entrenamiento.app_entrenamiento.model.Ejercicio;
@@ -22,9 +23,9 @@ import com.entrenamiento.app_entrenamiento.service.excepcion.DatosInvalidosExcep
 import com.entrenamiento.app_entrenamiento.service.excepcion.RecursoNoEncontradoException;
 import com.entrenamiento.app_entrenamiento.service.mapper.RegistroRMMapper;
 
-// RM del jugador: lectura (jugador o su entrenador) y carga (el propio jugador),
-// decisión 41. El RM vigente sigue la decisión 28. Cada alta queda en la
-// auditoría (decisión 58).
+// RM del jugador: lectura (jugador o su entrenador) y carga, edición y borrado
+// (el propio jugador), decisión 41. El RM vigente sigue la decisión 28. Cada
+// alta, edición y borrado queda en la auditoría (decisiones 58 y 79).
 @Service
 @Transactional(readOnly = true)
 public class RegistroRMService {
@@ -57,6 +58,18 @@ public class RegistroRMService {
         return "Ejercicio " + ejercicioId + ", " + peso + " kg (" + origen + ")";
     }
 
+    // Detalle del evento EDICION_RM: ejercicio, peso y fecha de antes y de después.
+    static String detalleEdicionRM(int ejercicioId, double pesoAntes, LocalDate fechaAntes,
+            double pesoDespues, LocalDate fechaDespues) {
+        return "Ejercicio " + ejercicioId + ", " + pesoAntes + " kg del " + fechaAntes
+                + " → " + pesoDespues + " kg del " + fechaDespues;
+    }
+
+    // Detalle del evento BORRADO_RM: ejercicio, peso y fecha.
+    static String detalleBorradoRM(int ejercicioId, double peso, LocalDate fecha) {
+        return "Ejercicio " + ejercicioId + ", " + peso + " kg del " + fecha;
+    }
+
     public List<RMEjercicioResponse> listar(UsuarioAutenticado autenticado, int jugadorId) {
         accesoJugadorService.verificarLectura(autenticado, jugadorId);
         return RegistroRMMapper.aListaPorEjercicio(registroRMRepository.findByJugadorId(jugadorId));
@@ -85,5 +98,44 @@ public class RegistroRMService {
         auditoriaService.registrar(TipoEventoAuditoria.ALTA_RM, autenticado.id(), jugadorId,
                 detalleAltaRM(ejercicio.getId(), request.peso(), "carga"));
         return RegistroRMMapper.aResponse(guardado);
+    }
+
+    // Edición sin plazo, también de un RM que subió por un resultado (decisión 79).
+    // Mismas reglas que el alta: peso > 0 y fecha no futura.
+    @Transactional
+    public RegistroRMResponse editar(UsuarioAutenticado autenticado, int jugadorId, int rmId,
+            EditarRMRequest request) {
+        accesoJugadorService.verificarEscrituraPropia(autenticado, jugadorId);
+        if (request.peso() == null || request.peso() <= 0) {
+            throw new DatosInvalidosException("El peso del RM tiene que ser mayor a 0");
+        }
+        if (request.fecha() == null) {
+            throw new DatosInvalidosException("La fecha del RM es obligatoria");
+        }
+        if (request.fecha().isAfter(LocalDate.now(clock))) {
+            throw new DatosInvalidosException("La fecha del RM no puede ser futura");
+        }
+        RegistroRM registro = buscar(jugadorId, rmId);
+        String detalle = detalleEdicionRM(registro.getEjercicio().getId(),
+                registro.getPeso(), registro.getFecha(), request.peso(), request.fecha());
+        registro.editar(request.peso(), request.fecha());
+        auditoriaService.registrar(TipoEventoAuditoria.EDICION_RM, autenticado.id(), jugadorId, detalle);
+        return RegistroRMMapper.aResponse(registro);
+    }
+
+    // Borrado sin plazo (decisión 79): el vigente pasa a ser el anterior.
+    @Transactional
+    public void borrar(UsuarioAutenticado autenticado, int jugadorId, int rmId) {
+        accesoJugadorService.verificarEscrituraPropia(autenticado, jugadorId);
+        RegistroRM registro = buscar(jugadorId, rmId);
+        registroRMRepository.delete(registro);
+        auditoriaService.registrar(TipoEventoAuditoria.BORRADO_RM, autenticado.id(), jugadorId,
+                detalleBorradoRM(registro.getEjercicio().getId(), registro.getPeso(), registro.getFecha()));
+    }
+
+    // Un RM inexistente o de otro jugador da 404.
+    private RegistroRM buscar(int jugadorId, int rmId) {
+        return registroRMRepository.findByIdAndJugadorId(rmId, jugadorId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("RM no encontrado"));
     }
 }

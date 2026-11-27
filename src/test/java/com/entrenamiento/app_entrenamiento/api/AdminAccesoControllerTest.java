@@ -1,9 +1,11 @@
 package com.entrenamiento.app_entrenamiento.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -30,7 +32,8 @@ import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManager;
 
 // El ADMIN lee los datos de cualquier jugador sin verificar propiedad, pero no
-// edita el plan asignado ni carga resultados, comentarios o RM (decisión 13).
+// edita el plan asignado ni carga resultados o comentarios, ni carga, edita o
+// borra RM (decisiones 13 y 79).
 class AdminAccesoControllerTest extends ApiTest {
 
     @Autowired
@@ -185,5 +188,25 @@ class AdminAccesoControllerTest extends ApiTest {
                 .andExpect(status().isForbidden());
 
         assertThat(registrosRM.count()).isEqualTo(antes);
+    }
+
+    @Test
+    void elAdminNoEditaNiBorraRM() throws Exception {
+        String json = mvc.perform(conCuerpo(post(base() + "/rm"),
+                        "{\"ejercicioId\": " + sentadilla.getId() + ", \"peso\": 100, \"fecha\": \"" + hoy + "\"}")
+                        .with(conCredenciales(jugador)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        bajarALaBase();
+        int rm = JsonPath.read(json, "$.id");
+
+        mvc.perform(conCuerpo(put(base() + "/rm/" + rm), "{\"peso\": 120, \"fecha\": \"" + hoy + "\"}")
+                        .with(conCredenciales(admin)))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete(base() + "/rm/" + rm).with(conCredenciales(admin)))
+                .andExpect(status().isForbidden());
+
+        bajarALaBase();
+        assertThat(registrosRM.findById(rm)).hasValueSatisfying(r -> assertThat(r.getPeso()).isEqualTo(100));
     }
 }

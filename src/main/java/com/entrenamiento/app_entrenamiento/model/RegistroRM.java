@@ -73,4 +73,11 @@ public class RegistroRM {
     public LocalDate getFecha() {
         return fecha;
     }
+
+
+    // Edición del jugador (decisión 79): el ejercicio no cambia.
+    public void editar(double peso, LocalDate fecha) {
+        this.peso = peso;
+        this.fecha = fecha;
+    }
 }

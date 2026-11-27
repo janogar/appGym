@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-27 — T34. Edición y borrado de RM
+
+- **Objetivo:** que el jugador edite y borre sus RM y que cada edición y borrado quede en la auditoría (decisiones 37 y 58).
+- **Resultado:** acordado con el usuario antes de codificar: `PUT /api/jugadores/{id}/rm/{rmId}` con `{peso, fecha}` obligatorios (200 con el registro; el ejercicio no cambia) y `DELETE` (204); 400 con las reglas del alta; solo el propio jugador (403 a su entrenador, al ADMIN y a otro jugador); 404 de un RM inexistente o de otro jugador; sin plazo; un RM que subió por un resultado se edita y se borra igual; `EDICION_RM` y `BORRADO_RM` con ejercicio, peso y fecha (decisión 79, aprobada). `RegistroRMService` y `RMController` con editar y borrar; `RegistroRM.editar`; `RegistroRMRepository.findByIdAndJugadorId`; DTO `EditarRMRequest`; `TipoEventoAuditoria` con los dos tipos; `V16__auditoria_edicion_borrado_rm.sql` rehace el `CHECK` `ck_evento_auditoria_tipo`. Tests: `RegistroRMServiceTest` (+7), `RMControllerTest` (+10, incluidos los kilos del plan con el RM editado o borrado y un RM subido por un resultado), `AuditoriaControllerTest` (+1), `AdminAccesoControllerTest` (+1) y `MigracionAuditoriaRMTest` (2, nuevo); `OpenApiTest` pasa a 72 operaciones. `PROJECT_MAP.md`, `CURRENT_STATE.md` y `DECISIONS.md` (79) actualizados. `NEXT_ACTION.md` describe T35.
+- **Verificaciones:** `./mvnw clean test` con 553 en verde (532 + 21).
+- **Pendientes:** T35. Sigue pendiente revisar el servidor después del push a `main`. Visto de paso: `.claude/settings.json` (una lista `allow` de permisos) y `.claude/skills/encadenar/SKILL.md` tenían cambios ajenos a la tarea que no entraron en el commit.
+
 ## 2026-11-27 — T33. Retirar el modelo viejo
 
 - **Objetivo:** Sesión autónoma. Borrar el modelo viejo de días (entidades, tablas, endpoints y tests), sin migrar datos (decisiones 48, 49 y 69).

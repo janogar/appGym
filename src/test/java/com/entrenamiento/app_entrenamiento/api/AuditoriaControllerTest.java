@@ -1,8 +1,10 @@
 package com.entrenamiento.app_entrenamiento.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -29,8 +31,8 @@ import com.jayway.jsonpath.JsonPath;
 
 import jakarta.persistence.EntityManager;
 
-// Auditoría (decisiones 17 y 58): logins fallidos, bloqueos, desbloqueos,
-// resets de contraseña y altas de RM quedan registrados con quién, qué, sobre
+// Auditoría (decisiones 17, 58 y 79): logins fallidos, bloqueos, desbloqueos,
+// resets de contraseña y altas, ediciones y borrados de RM quedan registrados con quién, qué, sobre
 // quién y cuándo. GET /api/auditoria lo lee solo el ADMIN.
 class AuditoriaControllerTest extends ApiTest {
 
@@ -231,6 +233,52 @@ class AuditoriaControllerTest extends ApiTest {
         assertEvento(eventos.get(1), "ALTA_RM", jugador, jugador);
         assertThat(eventos.get(1).get("detalle"))
                 .isEqualTo("Ejercicio " + sentadilla.getId() + ", 100.0 kg (carga)");
+    }
+
+    // Edición y borrado de RM (decisión 79): ejercicio, peso y fecha, sin
+    // emails ni nombres. Una edición o un borrado rechazado no deja evento.
+    @Test
+    void lasEdicionesYBorradosDeRMQuedanConElEjercicioElPesoYLaFecha() throws Exception {
+        Ejercicio sentadilla = datos.ejercicio("P");
+        LocalDate hoy = LocalDate.now(clock);
+        LocalDate antes = hoy.minusDays(4);
+        String json = mvc.perform(post("/api/jugadores/" + jugador.getId() + "/rm")
+                        .with(conCredenciales(jugador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ejercicioId\": " + sentadilla.getId() + ", \"peso\": 100, \"fecha\": \""
+                                + antes + "\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String ruta = "/api/jugadores/" + jugador.getId() + "/rm/" + JsonPath.read(json, "$.id");
+
+        // Rechazadas: no dejan evento.
+        mvc.perform(put(ruta).with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"peso\": 105, \"fecha\": \"" + hoy + "\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(ruta).with(conCredenciales(jugador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"peso\": 0, \"fecha\": \"" + hoy + "\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(delete(ruta).with(conCredenciales(admin)))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(put(ruta).with(conCredenciales(jugador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"peso\": 105, \"fecha\": \"" + hoy + "\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(delete(ruta).with(conCredenciales(jugador)))
+                .andExpect(status().isNoContent());
+
+        List<Map<String, Object>> eventos = eventos(jugador);
+        assertThat(eventos).hasSize(3);
+        assertEvento(eventos.get(0), "BORRADO_RM", jugador, jugador);
+        assertThat(eventos.get(0).get("detalle"))
+                .isEqualTo("Ejercicio " + sentadilla.getId() + ", 105.0 kg del " + hoy);
+        assertEvento(eventos.get(1), "EDICION_RM", jugador, jugador);
+        assertThat(eventos.get(1).get("detalle"))
+                .isEqualTo("Ejercicio " + sentadilla.getId() + ", 100.0 kg del " + antes + " → 105.0 kg del " + hoy);
+        assertEvento(eventos.get(2), "ALTA_RM", jugador, jugador);
     }
 
     // ---------- Lectura ----------

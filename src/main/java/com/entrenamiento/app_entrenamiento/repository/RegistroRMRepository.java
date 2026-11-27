@@ -16,6 +16,8 @@ public interface RegistroRMRepository
 
     List<RegistroRM> findByJugadorId(int jugadorId);
 
+    Optional<RegistroRM> findByIdAndJugadorId(int id, int jugadorId);
+
     List<RegistroRM> findByJugadorIdOrderByFechaDescIdDesc(int jugadorId);
 
     Optional<RegistroRM> findFirstByJugadorIdAndEjercicioIdOrderByFechaDescIdDesc(

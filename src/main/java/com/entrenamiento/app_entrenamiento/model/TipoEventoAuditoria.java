@@ -8,5 +8,7 @@ public enum TipoEventoAuditoria {
     BLOQUEO_MANUAL,
     DESBLOQUEO,
     RESET_PASSWORD,
-    ALTA_RM
+    ALTA_RM,
+    EDICION_RM,
+    BORRADO_RM
 }
