@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -28,4 +29,10 @@ public interface ResultadoSeriePlanRepository extends JpaRepository<ResultadoSer
     // Si alguna serie del día tiene resultado (el jugador ya no mueve el día).
     @Query("SELECT count(r) > 0 FROM ResultadoSeriePlan r WHERE r.serie.ejercicioDia.dia.id = :diaId")
     boolean existsByDiaId(@Param("diaId") int diaId);
+
+    // Unificar (decisión 81): solo cambia el ejercicio; peso, repeticiones y fecha no.
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = "UPDATE resultado_serie_plan SET ejercicio_id = :queda "
+            + "WHERE ejercicio_id = :duplicado", nativeQuery = true)
+    int unificarEjercicio(@Param("duplicado") int duplicado, @Param("queda") int queda);
 }

@@ -2,46 +2,50 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T36. Unificar ejercicios (A)
+## T37. Desactivar y reactivar jugadores (M)
 
-Tercera tarea de "RM y ejercicios" del paso 5 (lista en `CURRENT_STATE.md`, "Paso 5: tareas"). Desde T35 el catálogo se edita, se borra sin uso y el ADMIN desactiva y reactiva ejercicios (decisión 80). Falta unificar un duplicado con el ejercicio que queda (decisión 19): solo el ADMIN; RM, resultados y series del duplicado pasan al que queda y el duplicado se desactiva; la operación queda en la auditoría. Es una excepción explícita a "los resultados ya registrados no cambian" y a "copias independientes" (sección 5): solo cambia la referencia al ejercicio; peso, repeticiones y fechas no se tocan. El ADMIN no escribe planes, RM ni resultados salvo esta referencia (decisión 13).
+Primera tarea de "Usuarios y administración" del paso 5 (lista en `CURRENT_STATE.md`, "Paso 5: tareas"). Un jugador lo desactivan y reactivan su entrenador o el ADMIN (decisión 10; sección 4). La baja deja la cuenta con `activo=false` y `fechaDesactivacion`, y se puede reactivar dentro del año (sección 5; el borrado programado es T39). Un desactivado no loguea ni renueva tokens (sección 3; ya lo hacen `UsuarioDetailsService` y `RefreshTokenService`). El entrenador ve en modo lectura los datos de un jugador desactivado hasta su borrado (decisión 14). Las desactivaciones y reactivaciones quedan en la auditoría (sección 5, decisión 58).
+
+### Acordado con el usuario (2026-11-28, en el cierre de T36)
+
+1. **Rutas:** `POST /api/jugadores/{id}/desactivar` y `…/reactivar`, con 200 y el `UsuarioResponse`; idempotentes: repetir la acción no cambia nada ni deja evento (como los ejercicios, decisión 80).
+2. **Quién:** su entrenador o el ADMIN. Otro entrenador, un jugador (también el propio) u otro rol reciben 403; un id inexistente o que no es de un jugador, 404.
+3. **V19:** `usuario.fecha_desactivacion` (`timestamptz`, null en los activos; la reactivación la vuelve a null) y `DESACTIVACION_JUGADOR` y `REACTIVACION_JUGADOR` en el `CHECK` de la auditoría.
+4. **Sesión:** al desactivar se revocan sus refresh tokens (como el bloqueo manual, T20); el access token sigue hasta vencer (15 minutos como máximo). El login y el refresh ya rechazan a un inactivo.
+5. **Modo lectura (decisión 14):** toda escritura sobre un jugador desactivado (plan, días, asignación, resultados, RM y comentarios) da 409 desde `AccesoJugadorService.verificarEscrituraPlan` y `verificarEscrituraPropia`. La lectura de su entrenador y del ADMIN no cambia.
+6. **Respuesta y listado:** `UsuarioResponse` suma `activo` (sin `fechaDesactivacion`); `GET /api/jugadores` lista también a los desactivados.
+7. **Auditoría:** actor (el entrenador o el ADMIN), el jugador como afectado y sin detalle; una acción rechazada no deja evento.
+8. **Decisión 82 (aprobada; entra a `DECISIONS.md` al cerrar T37):**
+   > **82. Desactivar y reactivar jugadores.** `POST /api/jugadores/{id}/desactivar` y `…/reactivar` devuelven 200 con el jugador y son idempotentes (repetir no cambia nada ni deja evento). Los hacen su entrenador o el ADMIN (10); otro entrenador, un jugador u otro rol reciben 403; un id inexistente o que no es de un jugador, 404. V19 suma `usuario.fecha_desactivacion` (null en los activos; la reactivación la vuelve a null) y los tipos `DESACTIVACION_JUGADOR` y `REACTIVACION_JUGADOR` al `CHECK`. Al desactivar se revocan sus refresh tokens; el access token sigue hasta vencer. Un desactivado no loguea ni renueva (sección 3). Modo lectura (14): su entrenador y el ADMIN lo siguen leyendo, y toda escritura sobre él (plan, días, asignación, resultados, RM y comentarios) da 409 desde `AccesoJugadorService`. `UsuarioResponse` suma `activo` y `GET /api/jugadores` lista también a los desactivados. Auditoría: actor, el jugador como afectado y sin detalle. Aprobada en T37.
 
 ### Qué hacer
 
-1. **Al empezar, proponer al usuario y acordar** antes de codificar:
-   - la ruta y su respuesta: por ejemplo `POST /api/ejercicios/{id}/unificar` con `{ejercicioId}` del que queda (o al revés), y qué devuelve (el ejercicio que queda, un resumen con cuántas filas cambiaron);
-   - los códigos de error: unificar un ejercicio consigo mismo (400), uno inexistente (404), otro rol (403); si el que queda puede estar desactivado (409) y si el duplicado puede estar ya desactivado;
-   - qué referencias cambian: `plantilla_ejercicio.ejercicio_id`, `plantilla_serie.ejercicio_base_id`, `plan_asignado_ejercicio.ejercicio_id`, `plan_asignado_serie.ejercicio_base_id`, `resultado_serie_plan.ejercicio_id` y `registrorm.ejercicio_id` (los seis lugares de "usado" de la decisión 80); si se hace con `UPDATE` masivos en los repositorios o entidad por entidad;
-   - qué pasa con los RM: si un jugador tiene RM en los dos ejercicios, los dos historiales se juntan (el vigente sigue la decisión 28) o hay otra regla;
-   - si el duplicado se desactiva o se borra después de unificar (decisión 19: se desactiva) y si el que queda conserva su nombre y su creador;
-   - la auditoría: tipo (`UNIFICACION_EJERCICIO`), actor, afectado (como en la decisión 80, el propio actor) y detalle (ids y nombres de los dos ejercicios, y quizás cuántas filas cambiaron); la migración `V18__…` que lo suma al `CHECK`;
-   - la decisión nueva con su número (81) y su texto.
-2. Implementar en `EjercicioService` y `EjercicioController` (o un service aparte), con las consultas de actualización en los repositorios.
-3. Tests unitarios y de API de cada caso acordado (los kilos del plan y el progreso del ejercicio que queda reflejan lo unificado), de migración de `V18`, de auditoría y el conteo de operaciones de `OpenApiTest`.
+1. Implementar lo acordado en `UsuarioService` (o un service aparte), `UsuarioController` y `AccesoJugadorService`.
+2. Tests unitarios y de API de cada caso acordado (el desactivado no loguea ni renueva; su entrenador lo lee pero no escribe; la reactivación devuelve todo), de migración de `V19`, de auditoría y el conteo de operaciones de `OpenApiTest`.
 
 ### Archivos
 
-- `service/EjercicioService` (o un `UnificacionEjercicioService` nuevo), `api/EjercicioController`
-- `repository/EjercicioRepository`, `PlantillaRepository`, `PlanAsignadoRepository`, `ResultadoSeriePlanRepository`, `RegistroRMRepository` (las actualizaciones de la referencia), o las entidades si se hace entidad por entidad
-- `dto`: el request de unificar y su response si hace falta
-- `model/TipoEventoAuditoria`
-- Migración `V18__…` y su test de migración
-- Tests: `service/EjercicioServiceTest` (o el del service nuevo), `api/EjercicioControllerTest`, `api/AuditoriaControllerTest`, `config/OpenApiTest`
+- `model/Usuario` (`fechaDesactivacion`), `model/TipoEventoAuditoria`
+- `service/UsuarioService` (o un service nuevo), `service/AccesoJugadorService`, `service/RefreshTokenService` si hace falta, `api/UsuarioController`
+- `dto/UsuarioResponse` y `service/mapper/UsuarioMapper` (`activo`)
+- Migración `V19__…` y su test de migración
+- Tests: `service/UsuarioServiceTest` (o el del service nuevo), `service/AccesoJugadorServiceTest`, `api/UsuarioControllerTest`, `api/AuthControllerTest` (login y refresh del desactivado), los de API de las escrituras que ahora dan 409, `api/AuditoriaControllerTest`, `config/OpenApiTest`
 - `docs/PROJECT_MAP.md` (endpoints, migraciones y tests)
 
 ### Terminado cuando
 
-- Solo el ADMIN unifica; los demás reciben 403 sin cambios.
-- Después de unificar, plantillas, planes asignados, resultados y RM del duplicado apuntan al que queda, con peso, repeticiones y fechas sin cambios, y el duplicado queda desactivado.
-- La unificación queda en la auditoría; una rechazada no deja evento.
+- El entrenador del jugador y el ADMIN lo desactivan y reactivan; los demás reciben 403 sin cambios.
+- Un jugador desactivado no loguea ni renueva tokens; su entrenador y el ADMIN siguen leyendo sus datos, y las escrituras acordadas se rechazan.
+- Al reactivarlo, vuelve a loguear y a escribir como antes, con todos sus datos.
+- La desactivación y la reactivación quedan en la auditoría; una rechazada no deja evento.
 - `./mvnw test` está en verde.
-- `PROJECT_MAP.md` y `CURRENT_STATE.md` reflejan el endpoint, la migración y la decisión nueva.
+- `PROJECT_MAP.md` y `CURRENT_STATE.md` reflejan los endpoints, la migración y la decisión nueva.
 
 ### Fuera de alcance
 
-- Cambiar las reglas de edición, borrado y desactivación de ejercicios (decisión 80).
-- Exponer `foto` y `video` (decisión 46).
-- Desactivar jugadores y baja de entrenadores: T37 y T38.
+- La baja de entrenadores y la reasignación de jugadores: T38.
+- El borrado programado de cuentas desactivadas hace más de un año y la retención de la auditoría: T39.
+- Desactivar entrenadores o administradores.
 - Merge a `main` (decisión 42): T40.
 
 ### Verificación pendiente
@@ -50,6 +54,6 @@ Tercera tarea de "RM y ejercicios" del paso 5 (lista en `CURRENT_STATE.md`, "Pas
 - `docker` no está en el PATH del shell de Claude Code: usar `PATH="$PATH:/Applications/Docker.app/Contents/Resources/bin"`.
 - **Clases compiladas por el editor (T25).** El editor puede recompilar clases en `target/` con un classpath incompleto; `./mvnw test` las toma como al día y falla con "Unresolved compilation problems". Si pasa, correr `./mvnw clean test`. Después de borrar clases (T33) también conviene `./mvnw clean test`, para que no queden clases ni reportes viejos en `target/`.
 - "Authorize" de Swagger UI con el token de T15: lo cubre `OpenApiTest` (esquema `bearer`), pero no se probó a mano en el navegador.
-- Refresh y logout de T16, códigos de invitación y registro de T17, alta de entrenadores y lectura del ADMIN de T18, cambio y reset de contraseña de T19, bloqueos de T20, auditoría de T21, plantillas de T25, edición de plantillas de T26, asignación de T27, lectura y edición del plan asignado de T28, mover días de T29, resultados del plan de T30, progreso del plan de T31, comentarios por día de T32, el alta de un jugador sin plan de T33 y la edición y el borrado de RM de T34 y el ciclo de vida de los ejercicios de T35, desde Swagger o `curl` con la app levantada: los cubren los tests de API, pero no se probaron a mano.
+- Refresh y logout de T16, códigos de invitación y registro de T17, alta de entrenadores y lectura del ADMIN de T18, cambio y reset de contraseña de T19, bloqueos de T20, auditoría de T21, plantillas de T25, edición de plantillas de T26, asignación de T27, lectura y edición del plan asignado de T28, mover días de T29, resultados del plan de T30, progreso del plan de T31, comentarios por día de T32, el alta de un jugador sin plan de T33, la edición y el borrado de RM de T34, el ciclo de vida de los ejercicios de T35 y la unificación de T36, desde Swagger o `curl` con la app levantada: los cubren los tests de API, pero no se probaron a mano.
 - **Tests de API y zona horaria (T24).** Los tests del alta y la lectura de `RMControllerTest` comparan con `LocalDate.now()` (los de edición y borrado de T34 usan el `Clock`) en la zona de la máquina, y la app usa `app.zona-horaria` (Buenos Aires por defecto). En una máquina fuera de Argentina (por ejemplo, un runner en UTC), entre las 21:00 y las 24:00 hora argentina puede fallar. En la Mac de desarrollo no pasa. Los tests del plan asignado toman "hoy" del `Clock` de la app y no tienen este problema.
 - **V15 en el servidor (T33).** Si el servidor ya arrancó con V1–V14, V15 borra las tablas viejas con lo que tengan (decisión 48: nadie depende de esos datos).

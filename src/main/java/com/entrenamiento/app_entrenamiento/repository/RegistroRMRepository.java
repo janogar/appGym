@@ -10,6 +10,9 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface RegistroRMRepository
         extends JpaRepository<RegistroRM, Integer> {
@@ -29,4 +32,10 @@ public interface RegistroRMRepository
     List<RegistroRM> findByJugadorIdAndEjercicioId(
             int jugadorId,
             int ejercicioId);
+
+    // Unificar (decisión 81): los dos historiales se juntan; el vigente sigue la decisión 28.
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = "UPDATE registrorm SET ejercicio_id = :queda "
+            + "WHERE ejercicio_id = :duplicado", nativeQuery = true)
+    int unificarEjercicio(@Param("duplicado") int duplicado, @Param("queda") int queda);
 }

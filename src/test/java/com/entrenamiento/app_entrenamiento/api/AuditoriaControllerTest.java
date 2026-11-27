@@ -31,10 +31,10 @@ import com.jayway.jsonpath.JsonPath;
 
 import jakarta.persistence.EntityManager;
 
-// Auditoría (decisiones 17, 58, 79 y 80): logins fallidos, bloqueos, desbloqueos,
-// resets de contraseña, altas, ediciones y borrados de RM y borrados,
-// desactivaciones y reactivaciones de ejercicios quedan registrados con quién,
-// qué, sobre quién y cuándo. GET /api/auditoria lo lee solo el ADMIN.
+// Auditoría (decisiones 17, 58, 79, 80 y 81): logins fallidos, bloqueos,
+// desbloqueos, resets de contraseña, altas, ediciones y borrados de RM y
+// borrados, desactivaciones, reactivaciones y unificaciones de ejercicios
+// quedan registrados con quién, qué, sobre quién y cuándo. GET /api/auditoria lo lee solo el ADMIN.
 class AuditoriaControllerTest extends ApiTest {
 
     @Autowired
@@ -315,6 +315,48 @@ class AuditoriaControllerTest extends ApiTest {
         assertEvento(eventos.get(1), "REACTIVACION_EJERCICIO", admin, admin);
         assertEvento(eventos.get(2), "DESACTIVACION_EJERCICIO", admin, admin);
         assertThat(eventos).allSatisfy(evento -> assertThat(evento.get("detalle")).isEqualTo(detalle));
+    }
+
+    // Unificación de ejercicios (decisión 81): un solo evento, sin una
+    // desactivación aparte; el afectado es el propio ADMIN y el detalle lleva
+    // ids y nombres de los dos ejercicios. Una unificación rechazada no deja evento.
+    @Test
+    void unaUnificacionQuedaConLosDosEjerciciosYUnaRechazadaNo() throws Exception {
+        Ejercicio duplicado = datos.ejercicio("P");
+        Ejercicio queda = datos.ejercicio("P");
+        Ejercicio desactivado = datos.ejercicio("P");
+        mvc.perform(post("/api/ejercicios/" + desactivado.getId() + "/desactivar").with(conCredenciales(admin)))
+                .andExpect(status().isOk());
+        String ruta = "/api/ejercicios/" + duplicado.getId() + "/unificar";
+
+        // Rechazadas: no dejan evento.
+        for (String cuerpo : List.of("{}", "{\"ejercicioId\": " + duplicado.getId() + "}")) {
+            mvc.perform(post(ruta).with(conCredenciales(admin))
+                    .contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(post(ruta).with(conCredenciales(entrenador))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"ejercicioId\": " + queda.getId() + "}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(ruta).with(conCredenciales(admin))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"ejercicioId\": " + Integer.MAX_VALUE + "}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(post(ruta).with(conCredenciales(admin))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"ejercicioId\": " + desactivado.getId() + "}"))
+                .andExpect(status().isConflict());
+
+        mvc.perform(post(ruta).with(conCredenciales(admin))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"ejercicioId\": " + queda.getId() + "}"))
+                .andExpect(status().isOk());
+
+        List<Map<String, Object>> eventos = eventos(admin, entrenador).stream()
+                .filter(e -> !"DESACTIVACION_EJERCICIO".equals(e.get("tipo")) || e.get("detalle").equals(
+                        "Ejercicio " + duplicado.getId() + " (" + duplicado.getNombre() + ")"))
+                .toList();
+        assertThat(eventos).hasSize(1);
+        assertEvento(eventos.get(0), "UNIFICACION_EJERCICIO", admin, admin);
+        assertThat(eventos.get(0).get("detalle")).isEqualTo("Ejercicio " + duplicado.getId() + " ("
+                + duplicado.getNombre() + ") unificado en " + queda.getId() + " (" + queda.getNombre() + ")");
     }
 
     // ---------- Lectura ----------

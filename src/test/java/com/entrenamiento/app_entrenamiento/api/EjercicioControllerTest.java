@@ -31,7 +31,7 @@ import com.jayway.jsonpath.JsonPath;
 
 import jakarta.persistence.EntityManager;
 
-// Catálogo de ejercicios (sección 5, decisiones 18, 20, 21, 50 y 80).
+// Catálogo de ejercicios (sección 5, decisiones 18, 19, 20, 21, 50, 80 y 81).
 class EjercicioControllerTest extends ApiTest {
 
     @Autowired
@@ -495,11 +495,189 @@ class EjercicioControllerTest extends ApiTest {
         }
     }
 
+    // ---------- POST /api/ejercicios/{id}/unificar ----------
+
+    private MockHttpServletRequestBuilder unificar(int duplicado, String cuerpo) {
+        return post("/api/ejercicios/{id}/unificar", duplicado)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(cuerpo);
+    }
+
+    private MockHttpServletRequestBuilder unificar(int duplicado, int queda) {
+        return unificar(duplicado, "{\"ejercicioId\": " + queda + "}");
+    }
+
+    // Decisión 81: plantillas, planes, resultados y RM del duplicado pasan al
+    // que queda, con peso, repeticiones y fechas sin cambios. Los kilos del
+    // plan salen del RM vigente del historial junto (decisión 28) y el progreso
+    // del que queda incluye el resultado del duplicado.
+    @Test
+    void elAdminUnificaYTodoPasaAlQueQueda() throws Exception {
+        Usuario admin = admin();
+        Usuario entrenador = datos.entrenador();
+        Usuario jugador = datos.jugadorDe(entrenador);
+        int duplicado = crearComo(entrenador, "Sentadilla duplicada T36");
+        Ejercicio queda = datos.ejercicio("P");
+        LocalDate hoy = LocalDate.now(clock);
+
+        int plantilla = plantilla(entrenador, """
+                {"ejercicioId": %d, "series": [
+                  {"tipoCarga": "PORCENTAJE_RM", "porcentaje": 50, "repeticiones": 5, "ejercicioBaseId": %d},
+                  {"tipoCarga": "KILOS_FIJOS", "kilos": 60, "repeticiones": 5}]}
+                """.formatted(duplicado, duplicado));
+        int plan = asignar(entrenador, plantilla, jugador);
+        String rutaPlan = "/api/jugadores/" + jugador.getId() + "/planes/" + plan;
+        String json = mvc.perform(get(rutaPlan).with(conCredenciales(jugador)))
+                .andReturn().getResponse().getContentAsString();
+        int serieFija = JsonPath.read(json, "$.semanas[0].dias[0].ejercicios[0].series[1].id");
+        mvc.perform(post(rutaPlan + "/series/" + serieFija + "/resultado").with(conCredenciales(jugador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"peso\": 62.5, \"repeticiones\": 4}"))
+                .andExpect(status().isCreated());
+        // RM en los dos: el del duplicado es el más reciente.
+        String rutaRM = "/api/jugadores/" + jugador.getId() + "/rm";
+        mvc.perform(post(rutaRM).with(conCredenciales(jugador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ejercicioId\": " + duplicado + ", \"peso\": 100, \"fecha\": \"" + hoy + "\"}"))
+                .andExpect(status().isCreated());
+        mvc.perform(post(rutaRM).with(conCredenciales(jugador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ejercicioId\": " + queda.getId() + ", \"peso\": 80, \"fecha\": \""
+                                + hoy.minusDays(1) + "\"}"))
+                .andExpect(status().isCreated());
+        bajarALaBase();
+
+        mvc.perform(unificar(duplicado, queda.getId()).with(conCredenciales(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ejercicio.id").value(queda.getId()))
+                .andExpect(jsonPath("$.ejercicio.nombre").value(queda.getNombre()))
+                .andExpect(jsonPath("$.ejercicio.activo").value(true))
+                .andExpect(jsonPath("$.ejercicio.creadoPorId").value(nullValue()))
+                .andExpect(jsonPath("$.ejerciciosPlantilla").value(1))
+                .andExpect(jsonPath("$.seriesPlantilla").value(1))
+                .andExpect(jsonPath("$.ejerciciosPlan").value(1))
+                .andExpect(jsonPath("$.seriesPlan").value(1))
+                .andExpect(jsonPath("$.resultados").value(1))
+                .andExpect(jsonPath("$.rm").value(1));
+        bajarALaBase();
+
+        // El duplicado queda desactivado, con su nombre y su creador.
+        mvc.perform(get("/api/ejercicios/{id}", duplicado).with(conCredenciales(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nombre").value("Sentadilla duplicada T36"))
+                .andExpect(jsonPath("$.activo").value(false))
+                .andExpect(jsonPath("$.creadoPorId").value(entrenador.getId()));
+        assertThat(ejercicios.estaUsado(duplicado)).isFalse();
+        mvc.perform(get("/api/plantillas/{id}", plantilla).with(conCredenciales(entrenador)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].ejercicioId").value(queda.getId()))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].series[0].ejercicioBaseId")
+                        .value(queda.getId()));
+        String ejercicioDelPlan = "$.semanas[0].dias[0].ejercicios[0]";
+        mvc.perform(get(rutaPlan).with(conCredenciales(jugador)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(ejercicioDelPlan + ".ejercicioId").value(queda.getId()))
+                .andExpect(jsonPath(ejercicioDelPlan + ".series[0].ejercicioBaseId").value(queda.getId()))
+                .andExpect(jsonPath(ejercicioDelPlan + ".series[0].kilos").value(50.0))
+                .andExpect(jsonPath(ejercicioDelPlan + ".series[1].kilos").value(60.0))
+                .andExpect(jsonPath(ejercicioDelPlan + ".series[1].resultado.peso").value(62.5))
+                .andExpect(jsonPath(ejercicioDelPlan + ".series[1].resultado.repeticiones").value(4))
+                .andExpect(jsonPath(ejercicioDelPlan + ".series[1].resultado.fecha").value(hoy.toString()));
+        mvc.perform(get("/api/jugadores/" + jugador.getId() + "/progreso/ejercicios/" + queda.getId())
+                        .with(conCredenciales(jugador)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cantidadSeries").value(1))
+                .andExpect(jsonPath("$.pesoMaximo").value(62.5));
+        String rms = mvc.perform(get(rutaRM).with(conCredenciales(jugador)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String delQueQueda = "$[?(@.ejercicioId == " + queda.getId() + ")]";
+        assertThat(JsonPath.<List<Object>>read(rms, delQueQueda + ".vigente.peso")).containsExactly(100.0);
+        assertThat(JsonPath.<List<Object>>read(rms, delQueQueda + ".historial[*].peso")).containsExactly(100.0, 80.0);
+        assertThat(JsonPath.<List<Object>>read(rms, delQueQueda + ".historial[*].fecha"))
+                .containsExactly(hoy.toString(), hoy.minusDays(1).toString());
+        assertThat(JsonPath.<List<Object>>read(rms, "$[?(@.ejercicioId == " + duplicado + ")]")).isEmpty();
+    }
+
+    // Un duplicado sin uso y ya desactivado también se unifica: sigue
+    // desactivado y no cambia ninguna fila.
+    @Test
+    void unDuplicadoYaDesactivadoSeUnificaSinFilas() throws Exception {
+        Usuario admin = admin();
+        Ejercicio duplicado = datos.ejercicio("P");
+        Ejercicio queda = datos.ejercicio("P");
+        mvc.perform(post("/api/ejercicios/{id}/desactivar", duplicado.getId()).with(conCredenciales(admin)))
+                .andExpect(status().isOk());
+
+        mvc.perform(unificar(duplicado.getId(), queda.getId()).with(conCredenciales(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ejercicio.id").value(queda.getId()))
+                .andExpect(jsonPath("$.ejerciciosPlantilla").value(0))
+                .andExpect(jsonPath("$.rm").value(0));
+
+        bajarALaBase();
+        assertThat(ejercicios.findById(duplicado.getId()).orElseThrow().isActivo()).isFalse();
+        assertThat(ejercicios.findById(queda.getId()).orElseThrow().isActivo()).isTrue();
+    }
+
+    @Test
+    void soloElAdminUnificaYLosDemasReciben403SinCambios() throws Exception {
+        Usuario creador = datos.entrenador();
+        Usuario jugador = datos.jugadorDe(creador);
+        int duplicado = crearComo(creador, "Remo duplicado T36");
+        Ejercicio queda = datos.ejercicio("P");
+        mvc.perform(post("/api/jugadores/" + jugador.getId() + "/rm").with(conCredenciales(jugador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ejercicioId\": " + duplicado + ", \"peso\": 100}"))
+                .andExpect(status().isCreated());
+
+        for (Usuario usuario : List.of(creador, datos.entrenador(), jugador)) {
+            mvc.perform(unificar(duplicado, queda.getId()).with(conCredenciales(usuario)))
+                    .andExpect(status().isForbidden())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+        }
+
+        bajarALaBase();
+        assertThat(ejercicios.findById(duplicado).orElseThrow().isActivo()).isTrue();
+        mvc.perform(get("/api/jugadores/" + jugador.getId() + "/rm").with(conCredenciales(jugador)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].ejercicioId", hasItem(duplicado)))
+                .andExpect(jsonPath("$[*].ejercicioId", not(hasItem(queda.getId()))));
+    }
+
+    @Test
+    void unificarConDatosInvalidosInexistenteOElQueQuedaDesactivadoDa400404Y409() throws Exception {
+        Usuario admin = admin();
+        Ejercicio duplicado = datos.ejercicio("P");
+        Ejercicio queda = datos.ejercicio("P");
+        mvc.perform(post("/api/ejercicios/{id}/desactivar", queda.getId()).with(conCredenciales(admin)))
+                .andExpect(status().isOk());
+
+        mvc.perform(unificar(duplicado.getId(), "{}").with(conCredenciales(admin)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Indica el ejercicio que queda."));
+        mvc.perform(unificar(duplicado.getId(), duplicado.getId()).with(conCredenciales(admin)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Un ejercicio no se unifica consigo mismo."));
+        mvc.perform(unificar(Integer.MAX_VALUE, duplicado.getId()).with(conCredenciales(admin)))
+                .andExpect(status().isNotFound());
+        mvc.perform(unificar(duplicado.getId(), Integer.MAX_VALUE).with(conCredenciales(admin)))
+                .andExpect(status().isNotFound());
+        mvc.perform(unificar(duplicado.getId(), queda.getId()).with(conCredenciales(admin)))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("El ejercicio que queda está desactivado."));
+
+        bajarALaBase();
+        assertThat(ejercicios.findById(duplicado.getId()).orElseThrow().isActivo()).isTrue();
+    }
+
     @Test
     void lasOperacionesNuevasSinTokenDan401() throws Exception {
         mvc.perform(editar(1, "X", "P")).andExpect(status().isUnauthorized());
         mvc.perform(delete("/api/ejercicios/1")).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/ejercicios/1/desactivar")).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/ejercicios/1/reactivar")).andExpect(status().isUnauthorized());
+        mvc.perform(unificar(1, 2)).andExpect(status().isUnauthorized());
     }
 }

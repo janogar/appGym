@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-27 — T36. Unificar ejercicios
+
+- **Objetivo:** que el ADMIN unifique un ejercicio duplicado con el que queda (decisión 19).
+- **Resultado:** acordado con el usuario antes de codificar (decisión 81, aprobada): `POST /api/ejercicios/{id}/unificar` con `{ejercicioId}` del que queda; 200 con el que queda y las filas cambiadas; 403, 400, 404 y 409 si el que queda está desactivado. `UnificacionEjercicioService` (nuevo) desactiva el duplicado y pasa las seis referencias con `UPDATE` nativos de `PlantillaRepository`, `PlanAsignadoRepository`, `ResultadoSeriePlanRepository` y `RegistroRMRepository`; registra `UNIFICACION_EJERCICIO` (V18). Tests: `UnificacionEjercicioServiceTest` y `MigracionAuditoriaUnificacionEjercicioTest` (nuevos), `EjercicioControllerTest` (+4, con los kilos del plan y el progreso del que queda), `AuditoriaControllerTest` (+1); `OpenApiTest` pasa a 77 operaciones. `PROJECT_MAP.md`, `CURRENT_STATE.md` y `DECISIONS.md` (81) actualizados. `NEXT_ACTION.md` describe T37, con su acuerdo adelantado en el cierre (decisión 82 aprobada, entra al cerrar T37).
+- **Verificaciones:** `./mvnw test` con 605 en verde (591 + 14).
+- **Pendientes:** ninguno.
+
 ## 2026-11-27 — T35. Ciclo de vida de los ejercicios
 
 - **Objetivo:** Sesión en modo noche. Editar, borrar sin uso, desactivar y reactivar ejercicios del catálogo (sección 5, decisiones 18, 20 y 21).
