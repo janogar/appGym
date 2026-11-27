@@ -6,6 +6,8 @@ import com.entrenamiento.app_entrenamiento.config.*;
 import com.entrenamiento.app_entrenamiento.init.*;
 import com.entrenamiento.app_entrenamiento.util.*;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -25,6 +27,13 @@ public interface UsuarioRepository
 
     // Baja de entrenador (decisión 83): ¿le quedan jugadores activos?
     boolean existsByRolAndEntrenadorIdAndActivoTrue(Rol rol, int entrenadorId);
+
+    // Borrado programado (decisión 84): ¿le queda algún jugador, activo o no?
+    boolean existsByRolAndEntrenadorId(Rol rol, int entrenadorId);
+
+    // Borrado programado (decisión 84): cuentas de ese rol desactivadas antes
+    // del límite. Sin fechaDesactivacion no entran.
+    List<Usuario> findByRolAndActivoFalseAndFechaDesactivacionBeforeOrderByIdAsc(Rol rol, Instant limite);
 
     Optional<Usuario> findByIdAndRolAndEntrenadorId(
         int id,

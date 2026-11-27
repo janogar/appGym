@@ -35,4 +35,9 @@ public interface ResultadoSeriePlanRepository extends JpaRepository<ResultadoSer
     @Query(value = "UPDATE resultado_serie_plan SET ejercicio_id = :queda "
             + "WHERE ejercicio_id = :duplicado", nativeQuery = true)
     int unificarEjercicio(@Param("duplicado") int duplicado, @Param("queda") int queda);
+
+    // Borrado programado (decisión 84): todos los resultados del jugador.
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("DELETE FROM ResultadoSeriePlan r WHERE r.jugador.id = :jugadorId")
+    int borrarDelJugador(@Param("jugadorId") int jugadorId);
 }

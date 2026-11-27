@@ -38,4 +38,9 @@ public interface RegistroRMRepository
     @Query(value = "UPDATE registrorm SET ejercicio_id = :queda "
             + "WHERE ejercicio_id = :duplicado", nativeQuery = true)
     int unificarEjercicio(@Param("duplicado") int duplicado, @Param("queda") int queda);
+
+    // Borrado programado (decisión 84): todos los RM del jugador.
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("DELETE FROM RegistroRM r WHERE r.jugador.id = :jugadorId")
+    int borrarDelJugador(@Param("jugadorId") int jugadorId);
 }

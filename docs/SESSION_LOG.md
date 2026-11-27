@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-28 — T39. Borrado programado y retención de la auditoría
+
+- **Objetivo:** borrar las cuentas desactivadas hace más de un año con sus datos, anonimizar su auditoría y purgar los eventos de más de 2 años (sección 5, decisión 17).
+- **Resultado:** implementado lo acordado con /acordar (decisión 84, ya aprobada), en modo noche de `/encadenar`: `BorradoProgramadoService` (una transacción por cuenta, entrenadores antes que jugadores) y `config/BorradoProgramadoConfig` (`@Scheduled` con `app.borrado.cron`, por defecto a las 04:00 en `app.zona-horaria`; apagado en los tests); borrados JPQL nuevos en los repositorios; auditoría con afectado nullable, `BORRADO_CUENTA` y reasignaciones sin nombres; V21. Decisión 84 en `DECISIONS.md`.
+- **Verificaciones:** `./mvnw clean test` con 680 en verde (663 + 17), con `-Duser.timezone=America/Argentina/Buenos_Aires` (la Mac en CET después de las 00:00; zona horaria de T24). Cada criterio de "Terminado cuando" cubierto por tests con un `Clock` fijo (unitarios e integración contra PostgreSQL).
+- **Pendientes:** `AuditoriaService.registrar` usa `Instant.now()` en lugar del `Clock` (en "Sin paso asignado"); probar el borrado con la app levantada (en "Verificación pendiente").
+
 ## 2026-11-28 — T38. Baja de entrenador y reasignación de jugadores
 
 - **Objetivo:** que el ADMIN reasigne jugadores con su historial, dé de baja entrenadores sin jugadores activos y pase sus plantillas a otro (decisiones 11 y 12).

@@ -34,12 +34,13 @@ public class AuditoriaService {
         this.usuarioRepository = usuarioRepository;
     }
 
-    // actorId null = lo produjo el sistema. detalle es opcional.
-    public void registrar(TipoEventoAuditoria tipo, Integer actorId, int afectadoId, String detalle) {
+    // actorId null = lo produjo el sistema; afectadoId null = una cuenta ya
+    // borrada (BORRADO_CUENTA, decisión 84). detalle es opcional.
+    public void registrar(TipoEventoAuditoria tipo, Integer actorId, Integer afectadoId, String detalle) {
         eventoAuditoriaRepository.save(new EventoAuditoria(
                 tipo,
                 actorId == null ? null : usuarioRepository.getReferenceById(actorId),
-                usuarioRepository.getReferenceById(afectadoId),
+                afectadoId == null ? null : usuarioRepository.getReferenceById(afectadoId),
                 Instant.now(),
                 detalle));
     }

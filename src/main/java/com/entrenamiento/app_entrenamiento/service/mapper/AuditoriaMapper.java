@@ -14,7 +14,7 @@ public final class AuditoriaMapper {
                 evento.getId(),
                 evento.getTipo(),
                 evento.getActor() == null ? null : evento.getActor().getId(),
-                evento.getAfectado().getId(),
+                evento.getAfectado() == null ? null : evento.getAfectado().getId(),
                 evento.getFecha(),
                 evento.getDetalle());
     }

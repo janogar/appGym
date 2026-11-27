@@ -26,6 +26,7 @@ import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
 import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
 import com.entrenamiento.app_entrenamiento.service.BloqueoService;
+import com.entrenamiento.app_entrenamiento.service.BorradoProgramadoService;
 import com.entrenamiento.app_entrenamiento.support.ApiTest;
 import com.jayway.jsonpath.JsonPath;
 
@@ -34,7 +35,8 @@ import jakarta.persistence.EntityManager;
 // Auditoría (decisiones 17, 58, 79, 80 y 81): logins fallidos, bloqueos,
 // desbloqueos, resets de contraseña, altas, ediciones y borrados de RM y
 // borrados, desactivaciones, reactivaciones y unificaciones de ejercicios
-// quedan registrados con quién, qué, sobre quién y cuándo. GET /api/auditoria lo lee solo el ADMIN.
+// quedan registrados con quién, qué, sobre quién y cuándo (los de una cuenta
+// borrada, anonimizados: decisión 84). GET /api/auditoria lo lee solo el ADMIN.
 class AuditoriaControllerTest extends ApiTest {
 
     @Autowired
@@ -45,6 +47,9 @@ class AuditoriaControllerTest extends ApiTest {
 
     @Autowired
     Clock clock;
+
+    @Autowired
+    BorradoProgramadoService borradoProgramado;
 
     private Usuario admin;
     private Usuario entrenador;
@@ -397,6 +402,37 @@ class AuditoriaControllerTest extends ApiTest {
         assertThat(eventos.get(1).get("detalle")).isNull();
         assertThat(eventos.get(2).get("detalle")).isEqualTo("De entrenador " + entrenador.getId() + " ("
                 + entrenador.getNombre() + ") a entrenador " + nuevo.getId() + " (" + nuevo.getNombre() + " Gómez)");
+    }
+
+    // Borrado programado (decisión 84): los eventos de la cuenta borrada salen
+    // con afectadoId null y el borrado deja BORRADO_CUENTA sin actor ni afectado.
+    @Test
+    void losEventosDeUnaCuentaBorradaSalenAnonimizadosYConSuBorrado() throws Exception {
+        mvc.perform(post("/api/jugadores/" + jugador.getId() + "/desactivar").with(conCredenciales(entrenador)))
+                .andExpect(status().isOk());
+        Usuario desactivado = usuarios.findById(jugador.getId()).orElseThrow();
+        desactivado.desactivar(Instant.now().minus(java.time.Duration.ofDays(400)));
+        usuarios.save(desactivado);
+        em.flush();
+
+        borradoProgramado.ejecutar();
+
+        String json = auditoria(admin).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        List<Map<String, Object>> todos = JsonPath.read(json, "$");
+        Map<String, Object> desactivacion = todos.stream()
+                .filter(e -> "DESACTIVACION_JUGADOR".equals(e.get("tipo")))
+                .filter(e -> Integer.valueOf(entrenador.getId()).equals(e.get("actorId")))
+                .findFirst().orElseThrow();
+        assertThat(desactivacion.get("afectadoId")).isNull();
+        assertThat(desactivacion).containsKey("afectadoId");
+        Map<String, Object> borrado = todos.stream()
+                .filter(e -> "BORRADO_CUENTA".equals(e.get("tipo")))
+                .filter(e -> !Instant.parse((String) e.get("fecha")).isBefore(inicio))
+                .findFirst().orElseThrow();
+        assertThat(borrado.get("actorId")).isNull();
+        assertThat(borrado.get("afectadoId")).isNull();
+        assertThat(borrado.get("detalle")).isEqualTo("Rol: JUGADOR");
+        assertThat(usuarios.existsById(jugador.getId())).isFalse();
     }
 
     // Unificación de ejercicios (decisión 81): un solo evento, sin una

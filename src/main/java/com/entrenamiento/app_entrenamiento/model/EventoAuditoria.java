@@ -13,6 +13,7 @@ import jakarta.persistence.ManyToOne;
 
 // Evento de auditoría (decisiones 17 y 58): quién (actor; null = el sistema),
 // qué (tipo), sobre quién (afectado) y cuándo (fecha, UTC), con un detalle opcional.
+// Al borrar una cuenta (decisión 84) sus eventos quedan con actor y afectado en null.
 @Entity
 public class EventoAuditoria {
 
@@ -26,7 +27,7 @@ public class EventoAuditoria {
     @ManyToOne(fetch = FetchType.LAZY)
     private Usuario actor;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @ManyToOne(fetch = FetchType.LAZY)
     private Usuario afectado;
 
     private Instant fecha;
@@ -72,5 +73,10 @@ public class EventoAuditoria {
 
     public String getDetalle() {
         return detalle;
+    }
+
+    // Borrado programado (decisión 84): la reasignación pierde los nombres.
+    public void setDetalle(String detalle) {
+        this.detalle = detalle;
     }
 }

@@ -42,4 +42,14 @@ public interface CodigoInvitacionRepository
             @Param("id") int id,
             @Param("usuario") Usuario usuario,
             @Param("ahora") Instant ahora);
+
+    // Borrado programado (decisión 84): el código que usó el jugador.
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("DELETE FROM CodigoInvitacion c WHERE c.usadoPor.id = :jugadorId")
+    int borrarUsadoPor(@Param("jugadorId") int jugadorId);
+
+    // Borrado programado (decisión 84): todos los códigos del entrenador, usados o no.
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("DELETE FROM CodigoInvitacion c WHERE c.entrenador.id = :entrenadorId")
+    int borrarDelEntrenador(@Param("entrenadorId") int entrenadorId);
 }

@@ -95,6 +95,18 @@ class AuditoriaServiceTest {
         assertThat(evento.getDetalle()).isNull();
     }
 
+    // BORRADO_CUENTA (decisión 84): del sistema y sin afectado, que ya se borró.
+    @Test
+    void sinAfectadoElEventoQuedaSinAfectado() {
+        service.registrar(TipoEventoAuditoria.BORRADO_CUENTA, null, null, "Rol: JUGADOR");
+
+        EventoAuditoria evento = guardado();
+        assertThat(evento.getTipo()).isEqualTo(TipoEventoAuditoria.BORRADO_CUENTA);
+        assertThat(evento.getActor()).isNull();
+        assertThat(evento.getAfectado()).isNull();
+        assertThat(evento.getDetalle()).isEqualTo("Rol: JUGADOR");
+    }
+
     // ---------- listar ----------
 
     @Test
@@ -110,6 +122,18 @@ class AuditoriaServiceTest {
                 new EventoAuditoriaResponse(2, TipoEventoAuditoria.BLOQUEO_MANUAL, ADMIN_ID, USUARIO_ID, ahora, null),
                 new EventoAuditoriaResponse(1, TipoEventoAuditoria.LOGIN_FALLIDO, null, USUARIO_ID,
                         ahora.minusSeconds(60), null));
+    }
+
+    // Un evento anonimizado (decisión 84) sale con actorId y afectadoId en null.
+    @Test
+    void unEventoAnonimizadoSaleSinActorNiAfectado() {
+        Instant ahora = Instant.now();
+        EventoAuditoria anonimo = new EventoAuditoria(TipoEventoAuditoria.ALTA_RM, null, null, ahora, "detalle");
+        ReflectionTestUtils.setField(anonimo, "id", 3);
+        when(eventoAuditoriaRepository.findAllByOrderByFechaDescIdDesc()).thenReturn(List.of(anonimo));
+
+        assertThat(service.listar(new UsuarioAutenticado(ADMIN_ID, Rol.ADMIN))).containsExactly(
+                new EventoAuditoriaResponse(3, TipoEventoAuditoria.ALTA_RM, null, null, ahora, "detalle"));
     }
 
     @Test
