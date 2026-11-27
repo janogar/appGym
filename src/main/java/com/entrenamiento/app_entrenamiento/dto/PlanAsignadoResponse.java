@@ -13,7 +13,8 @@ import com.entrenamiento.app_entrenamiento.model.TipoCarga;
 // PORCENTAJE_RM, el % del RM del ejercicio base según la fecha del día
 // (decisión 29), redondeado (decisión 30), o null sin RM; KILOS_FIJOS, los
 // kilos; SIN_CARGA, null. hecha es true si la serie tiene un resultado
-// registrado (decisión 33), que va en resultado (null si no lo tiene).
+// registrado (decisión 33), que va en resultado (null si no lo tiene). Cada
+// día lleva el comentario del jugador (T32, decisión 36), null si no tiene.
 public record PlanAsignadoResponse(
         int id,
         int jugadorId,
@@ -33,7 +34,11 @@ public record PlanAsignadoResponse(
             String nombre,
             LocalDate fechaOriginal,
             LocalDate fechaActual,
-            List<Ejercicio> ejercicios) {
+            List<Ejercicio> ejercicios,
+            Comentario comentario) {
+    }
+
+    public record Comentario(int id, String texto, Instant creadoEn, Instant editadoEn) {
     }
 
     public record Ejercicio(

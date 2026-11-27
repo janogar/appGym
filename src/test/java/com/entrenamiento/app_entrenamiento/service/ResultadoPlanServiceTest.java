@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -43,6 +44,7 @@ import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.TipoCarga;
 import com.entrenamiento.app_entrenamiento.model.TipoEventoAuditoria;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
+import com.entrenamiento.app_entrenamiento.repository.ComentarioDiaRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
 import com.entrenamiento.app_entrenamiento.repository.ResultadoSeriePlanRepository;
@@ -103,7 +105,7 @@ class ResultadoPlanServiceTest {
     @BeforeEach
     void preparar() {
         service = new ResultadoPlanService(
-                new PlanAsignadoService(planes, registrosRM, resultados, acceso, RELOJ),
+                new PlanAsignadoService(planes, registrosRM, resultados, mock(ComentarioDiaRepository.class), acceso, RELOJ),
                 acceso, resultados, registrosRM, auditoria, RELOJ);
         sentadilla = new Ejercicio(10, "Sentadilla", "P");
         plan = plan(PLAN_ID, JUGADOR_ID, true, 0);

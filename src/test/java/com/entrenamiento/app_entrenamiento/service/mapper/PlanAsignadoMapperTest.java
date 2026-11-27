@@ -162,7 +162,7 @@ class PlanAsignadoMapperTest {
                 rm(1, prensa, 100, LocalDate.of(2026, 12, 1)),
                 rm(2, prensa, 120, LocalDate.of(2026, 12, 10)));
 
-        PlanAsignadoResponse respuesta = PlanAsignadoMapper.aResponse(plan, registros, List.of(), HOY);
+        PlanAsignadoResponse respuesta = PlanAsignadoMapper.aResponse(plan, registros, List.of(), List.of(), HOY);
 
         assertThat(respuesta.id()).isEqualTo(5);
         assertThat(respuesta.jugadorId()).isEqualTo(20);
@@ -205,7 +205,8 @@ class PlanAsignadoMapperTest {
         ReflectionTestUtils.setField(resultado, "id", 7);
         resultado.cargar(80, 5, null, null, 42.5);
 
-        PlanAsignadoResponse respuesta = PlanAsignadoMapper.aResponse(plan, List.of(), List.of(resultado), HOY);
+        PlanAsignadoResponse respuesta =
+                PlanAsignadoMapper.aResponse(plan, List.of(), List.of(resultado), List.of(), HOY);
 
         List<PlanAsignadoResponse.Serie> series = respuesta.semanas().get(0).dias().get(0).ejercicios().get(0).series();
         assertThat(series).extracting(PlanAsignadoResponse.Serie::hecha).containsExactly(true, false);

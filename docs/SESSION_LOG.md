@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-27 — T32. Comentarios por día
+
+- **Objetivo:** que el jugador escriba un comentario por día de su plan asignado, lo edite con fecha de edición y que su entrenador lo lea (decisión 36).
+- **Resultado:** acordado con el usuario antes de codificar: tabla `comentario_dia` con `UNIQUE` del día y `ON DELETE CASCADE` (se borra con el día); texto de 1 a 1000 caracteres; `POST` (201/409), `PUT` (200, guarda `editadoEn`) y `DELETE` (204) bajo `…/planes/{planId}/dias/{diaId}/comentario`; no en un día futuro; sin plazo para editar o borrar; plan inactivo 409; el comentario va en la lectura del plan, sin `GET` propio (decisión 77, aprobada). `V14__comentarios_dia.sql`; `ComentarioDia` y `ComentarioDiaRepository`; `ComentarioDiaService` y `ComentarioDiaController` (nuevos); `PlanAsignadoService`, `PlanAsignadoMapper` y `PlanAsignadoResponse` con el comentario de cada día; DTO `ComentarioDiaRequest` y `ComentarioDiaResponse`. Tests: `ComentarioDiaServiceTest` (12), `ComentarioDiaControllerTest` (11), `MigracionComentariosDiaTest` (4) y un caso más en `PlanAsignadoServiceTest`; `OpenApiTest` pasa a 83 operaciones. Con permiso del usuario, cuatro tests que construyen `PlanAsignadoService` a mano (`MovimientoDiaServiceTest`, `ProgresoPlanServiceTest`, `EdicionPlanAsignadoServiceTest`, `ResultadoPlanServiceTest`) suman un mock del repositorio nuevo. `PROJECT_MAP.md`, `CURRENT_STATE.md` y `DECISIONS.md` (77) actualizados. `NEXT_ACTION.md` describe T33.
+- **Verificaciones:** `./mvnw clean test` y `./mvnw test` con 658 en verde (630 + 28). El primer intento falló en dos tests nuevos (días sin id en un unitario y el comentario en la sesión de Hibernate al quitar el día en la misma transacción del test); se corrigieron los tests, no el código.
+- **Pendientes:** T33. Sigue pendiente revisar el servidor después del push a `main`. Visto de paso: si un comentario estuviera cargado en la misma transacción en la que el entrenador quita su día, Hibernate fallaría al hacer `flush` (el borrado lo hace la base); hoy ningún flujo lo carga antes.
+
 ## 2026-11-27 — T31. Progreso sobre el modelo nuevo
 
 - **Objetivo:** calcular el progreso (cumplimiento, volumen por semana ISO y peso máximo) sobre el plan asignado y sus resultados.

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -33,6 +34,7 @@ import com.entrenamiento.app_entrenamiento.model.ResultadoSeriePlan;
 import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.TipoCarga;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
+import com.entrenamiento.app_entrenamiento.repository.ComentarioDiaRepository;
 import com.entrenamiento.app_entrenamiento.repository.EjercicioRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
@@ -84,7 +86,7 @@ class ProgresoPlanServiceTest {
     @BeforeEach
     void preparar() {
         service = new ProgresoPlanService(
-                new PlanAsignadoService(planes, registrosRM, resultados, acceso, RELOJ),
+                new PlanAsignadoService(planes, registrosRM, resultados, mock(ComentarioDiaRepository.class), acceso, RELOJ),
                 acceso, resultados, ejercicios, RELOJ);
         sentadilla = new Ejercicio(10, "Sentadilla", "P");
         PlanAsignado plan = plan(PLAN_ID, JUGADOR_ID);

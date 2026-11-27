@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoListaResponse;
 import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoResponse;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignado;
+import com.entrenamiento.app_entrenamiento.repository.ComentarioDiaRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
 import com.entrenamiento.app_entrenamiento.repository.ResultadoSeriePlanRepository;
@@ -20,8 +21,8 @@ import com.entrenamiento.app_entrenamiento.service.mapper.PlanAsignadoMapper;
 // Lectura de los planes asignados de un jugador (T28): los leen el jugador,
 // su entrenador y el ADMIN (decisiones 13 y 41). El plan completo lleva la
 // fecha de cada día y los kilos de cada serie con el RM según la fecha
-// (decisión 29) y si cada serie está hecha (33, T30); "hoy" sale del Clock
-// de app.zona-horaria.
+// (decisión 29), si cada serie está hecha (33, T30) y el comentario de cada
+// día (36, T32); "hoy" sale del Clock de app.zona-horaria.
 @Service
 @Transactional
 public class PlanAsignadoService {
@@ -29,6 +30,7 @@ public class PlanAsignadoService {
     private final PlanAsignadoRepository planes;
     private final RegistroRMRepository registrosRM;
     private final ResultadoSeriePlanRepository resultados;
+    private final ComentarioDiaRepository comentarios;
     private final AccesoJugadorService acceso;
     private final Clock clock;
 
@@ -36,12 +38,14 @@ public class PlanAsignadoService {
             PlanAsignadoRepository planes,
             RegistroRMRepository registrosRM,
             ResultadoSeriePlanRepository resultados,
+            ComentarioDiaRepository comentarios,
             AccesoJugadorService acceso,
             Clock clock) {
 
         this.planes = planes;
         this.registrosRM = registrosRM;
         this.resultados = resultados;
+        this.comentarios = comentarios;
         this.acceso = acceso;
         this.clock = clock;
     }
@@ -71,8 +75,8 @@ public class PlanAsignadoService {
         return respuesta(delJugador(jugadorId, planId));
     }
 
-    // También lo usan EdicionPlanAsignadoService, MovimientoDiaService y
-    // ResultadoPlanService.
+    // También lo usan EdicionPlanAsignadoService, MovimientoDiaService,
+    // ResultadoPlanService y ComentarioDiaService.
     PlanAsignado delJugador(int jugadorId, int planId) {
         return planes.findById(planId)
                 .filter(plan -> plan.getJugador().getId() == jugadorId)
@@ -84,6 +88,7 @@ public class PlanAsignadoService {
                 plan,
                 registrosRM.findByJugadorId(plan.getJugador().getId()),
                 resultados.findByPlanId(plan.getId()),
+                comentarios.findByPlanId(plan.getId()),
                 LocalDate.now(clock));
     }
 }
