@@ -2,15 +2,15 @@
 
 En qué punto está el proyecto. Se actualiza al cerrar cada tarea, en el mismo commit.
 
-**Última actualización:** 2026-11-27, al planificar el paso 5 (T23–T40, decisiones 68 y 69).
+**Última actualización:** 2026-11-27, al cerrar T23.
 
 ## Resumen
 
 - **Paso actual:** 5, endpoints REST por recurso. Paso 4 terminado con T22. Tareas del paso 5 definidas (T23–T40).
-- **Tarea actual:** T23, `UNIQUE` en `usuario.email` (ver `NEXT_ACTION.md`).
+- **Tarea actual:** T24, zona horaria (ver `NEXT_ACTION.md`).
 - **Rama de trabajo:** `desarrollo`. Al cerrar el paso 4 se mergeó a `main` por fast-forward (decisión 42). `origin/main` ya está en `f4cbf73` (push del 2026-11-27 a las 00:32), así que `deploy.yml` probablemente desplegó: falta confirmar cómo quedó el servidor (ver "Bloqueantes para publicar").
-- **Tests:** 375 en verde con `./mvnw test` (Testcontainers, necesita Docker).
-- **La app hoy:** API REST sobre PostgreSQL, sin interfaz (decisión 48): access token JWT (`Bearer`, 15 minutos, `POST /api/auth/login`) y refresh token de 7 días con rotación (`POST /api/auth/refresh` y `/logout`, T16) en una cadena `STATELESS`, solo `/api/**` y Swagger; HTTP Basic se quitó en T15. Tiene `GET /api/yo`, el registro con código de invitación (T17: crea solo jugadores) y los códigos del entrenador, los jugadores (T4), el catálogo de ejercicios (T5), la lectura del plan (T6), su edición (T7), la configuración de ejercicios (T8), los resultados y RM (T9) y el progreso (T11). Thymeleaf se eliminó en T13. Desde T14, el rol ADMIN existe y el primer ADMIN se crea desde `ADMIN_EMAIL` y `ADMIN_PASSWORD`; no hay usuarios con contraseña fija. Desde T18, el ADMIN lee los datos de cualquier jugador (no los edita) y da de alta entrenadores (`POST /api/entrenadores`). Desde T19, cada usuario cambia su contraseña (`POST /api/yo/password`), el ADMIN la resetea (`POST /api/usuarios/{id}/reset-password`) y con `debeCambiarPassword=true` todo `/api/**` da 403 salvo el cambio y el logout. Desde T20, 5 logins fallidos seguidos bloquean 15 minutos y el ADMIN bloquea y desbloquea usuarios; un bloqueado no loguea ni renueva tokens. Desde T21, los logins fallidos, los bloqueos y desbloqueos, los resets de contraseña y las altas de RM quedan en la auditoría, que lee solo el ADMIN (`GET /api/auditoria`).
+- **Tests:** 380 en verde con `./mvnw test` (Testcontainers, necesita Docker).
+- **La app hoy:** API REST sobre PostgreSQL, sin interfaz (decisión 48): access token JWT (`Bearer`, 15 minutos, `POST /api/auth/login`) y refresh token de 7 días con rotación (`POST /api/auth/refresh` y `/logout`, T16) en una cadena `STATELESS`, solo `/api/**` y Swagger; HTTP Basic se quitó en T15. Tiene `GET /api/yo`, el registro con código de invitación (T17: crea solo jugadores) y los códigos del entrenador, los jugadores (T4), el catálogo de ejercicios (T5), la lectura del plan (T6), su edición (T7), la configuración de ejercicios (T8), los resultados y RM (T9) y el progreso (T11). Thymeleaf se eliminó en T13. Desde T14, el rol ADMIN existe y el primer ADMIN se crea desde `ADMIN_EMAIL` y `ADMIN_PASSWORD`; no hay usuarios con contraseña fija. Desde T18, el ADMIN lee los datos de cualquier jugador (no los edita) y da de alta entrenadores (`POST /api/entrenadores`). Desde T19, cada usuario cambia su contraseña (`POST /api/yo/password`), el ADMIN la resetea (`POST /api/usuarios/{id}/reset-password`) y con `debeCambiarPassword=true` todo `/api/**` da 403 salvo el cambio y el logout. Desde T20, 5 logins fallidos seguidos bloquean 15 minutos y el ADMIN bloquea y desbloquea usuarios; un bloqueado no loguea ni renueva tokens. Desde T21, los logins fallidos, los bloqueos y desbloqueos, los resets de contraseña y las altas de RM quedan en la auditoría, que lee solo el ADMIN (`GET /api/auditoria`). Desde T23, la base rechaza un email repetido (sin distinguir mayúsculas) o nulo, y el alta que choca da 409.
 
 ## Hoja de ruta
 
@@ -207,7 +207,7 @@ Riesgo: B = bajo, M = medio, A = alto. Orden: primero el modelo nuevo de planes 
 
 ### Base
 
-- [ ] **T23. `UNIQUE` en `usuario.email`** (B)
+- [x] **T23. `UNIQUE` en `usuario.email`** (B)
   - V8: `NOT NULL` y un índice único sobre `lower(email)`. Un alta que choca con el índice da 409, no 500.
 
 - [ ] **T24. Zona horaria (decisión 5)** (M)
@@ -281,7 +281,6 @@ Riesgo: B = bajo, M = medio, A = alto. Orden: primero el modelo nuevo de planes 
 
 ### Asignados al paso 5
 
-- **`usuario.email` no tiene `UNIQUE` y admite null** (V1). Solo lo controla el código (`existsByEmailIgnoreCase`): dos registros simultáneos con el mismo email quedan duplicados, y después `findByEmail` falla (500) y ese usuario no puede loguearse. Visto en la revisión del 2026-11-27. Va en T23.
 - **La zona horaria configurable de la decisión 5 no existe.** Hay 10 `LocalDate.now()` con la zona del servidor y ningún `app.zona-horaria`. Si el servidor corre en UTC, un resultado cargado de noche en Argentina queda con la fecha del día siguiente. Pesa más con el modelo nuevo del paso 5, donde los días tienen fecha. Va en T24.
 - **La decisión 29 (RM según la fecha del día) todavía no se aplica.** Los días del modelo actual no tienen fecha; la API usa el RM vigente de hoy. Va en T28.
 - **Sin restricción en la base para "serie ya registrada esta semana".** Solo la controla el código. Va en T30, sobre el modelo nuevo.
@@ -292,6 +291,10 @@ Riesgo: B = bajo, M = medio, A = alto. Orden: primero el modelo nuevo de planes 
 ### Sin paso asignado
 
 - **`DatosIniciales` carga los 530 ejercicios sin una transacción única.** Un `save` por fila: lento y, si falla a mitad de camino, deja la carga incompleta.
+
+### Resueltos en el paso 5
+
+- **`usuario.email` sin `UNIQUE` y nullable** (V1): dos altas simultáneas con el mismo email quedaban duplicadas y después ese usuario no podía loguearse. Resuelto en T23 (V8).
 
 ### Resueltos en el paso 4
 

@@ -2,41 +2,43 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T23. `UNIQUE` en `usuario.email` (B)
+## T24. Zona horaria (decisión 5) (M)
 
-Primera tarea del paso 5 (lista en `CURRENT_STATE.md`, "Paso 5: tareas"). Hoy `usuario.email` es `varchar(255)` sin `NOT NULL` ni `UNIQUE` (V1): solo lo controla `existsByEmailIgnoreCase`, así que dos altas simultáneas con el mismo email quedan duplicadas y después `findByEmail` falla con 500 y ese usuario no puede loguearse.
+Segunda tarea del paso 5 (lista en `CURRENT_STATE.md`, "Paso 5: tareas"). La decisión 5 pide una zona configurable (`app.zona-horaria`), pero hoy hay 10 `LocalDate.now()` con la zona del servidor. Si el servidor corre en UTC, un resultado cargado de noche en Argentina queda con la fecha del día siguiente. Va antes de que el plan asignado tenga fechas (T27 y T28).
 
 ### Qué hacer
 
-1. `V8__email_unico.sql`: `NOT NULL` en `usuario.email` y un índice único sobre `lower(email)`, que es el mismo criterio que `existsByEmailIgnoreCase` (sin distinguir mayúsculas). La base del servidor arranca vacía (decisión 48), así que la migración no limpia duplicados ni nulos: si los hubiera, falla.
-2. `Usuario.email` con `@Column(nullable = false)`. Hibernate solo valida (`ddl-auto=validate`), así que el índice no se declara en la entidad.
-3. En `UsuarioService` (`registrar`, `crearJugador` y `crearEntrenador`), el alta que choca con el índice da el mismo 409 (`Conflicto`) que hoy da el email repetido, no un 500. El `save` tiene que llegar a la base dentro del método (`saveAndFlush`) para poder traducir la `DataIntegrityViolationException`.
+1. Propiedad `app.zona-horaria` en `application.properties`, leída de una variable de entorno con un valor por defecto. **Al empezar, preguntar al usuario qué zona va por defecto** (por ejemplo `America/Argentina/Buenos_Aires`); no está en `DECISIONS.md`.
+2. Un bean `Clock` (`Clock.system(ZoneId.of(...))`) en una clase nueva de `config/`. Si la zona no es válida, la app no arranca.
+3. Reemplazar los 10 `LocalDate.now()` por `LocalDate.now(clock)`, con el `Clock` inyectado por constructor:
+   - `ProgresoService` (1), `ResultadoService` (1), `RegistroRMService` (1), `EntrenamientoService` (4), `SemanaEntrenamientoService` (3).
 4. Tests:
-   - de integración: la base rechaza un segundo usuario con el mismo email en otras mayúsculas, y un usuario sin email;
-   - unitarios en `UsuarioServiceTest`: si el repositorio lanza `DataIntegrityViolationException`, cada alta lanza `Conflicto`.
+   - adaptar los unitarios que construyen esos servicios (`ResultadoServiceTest`, `RegistroRMServiceTest`, `ProgresoServiceTest`, `EdicionPlanServiceTest` si hace falta) con un `Clock` fijo;
+   - un unitario donde un `Clock` fijo en `02:00Z` con la zona de Argentina dé la fecha del día anterior (por ejemplo, en el alta de RM con fecha null);
+   - uno de integración (o de contexto) que confirme que el bean toma `app.zona-horaria`.
 
 ### Archivos
 
-- `src/main/resources/db/migration/V8__email_unico.sql` (nuevo)
-- `src/main/java/com/entrenamiento/app_entrenamiento/model/Usuario.java`
-- `src/main/java/com/entrenamiento/app_entrenamiento/service/UsuarioService.java`
-- `src/test/java/com/entrenamiento/app_entrenamiento/service/UsuarioServiceTest.java`
-- Un test de integración nuevo para el índice, al estilo de `MigracionFkResultadoSerieTest`.
-- `docs/PROJECT_MAP.md`: V8 en "Estructura del repo" y "Migraciones".
+- `src/main/resources/application.properties`
+- `src/main/java/com/entrenamiento/app_entrenamiento/config/` (clase nueva para el `Clock`)
+- `src/main/java/com/entrenamiento/app_entrenamiento/service/`: `ProgresoService`, `ResultadoService`, `RegistroRMService`, `EntrenamientoService`, `SemanaEntrenamientoService`
+- Los tests unitarios de esos servicios y uno nuevo para la configuración
+- `README.md`: la variable nueva en la tabla de "Despliegue"
+- `docs/PROJECT_MAP.md`: la propiedad en "Estructura del repo" y la clase nueva en "Paquetes"
 
 ### Terminado cuando
 
-- V8 aplica sobre una base vacía y `./mvnw test` está en verde.
-- La base rechaza un email repetido sin distinguir mayúsculas y un email nulo.
-- Las tres altas de `UsuarioService` dan 409 cuando choca el índice.
-- `PROJECT_MAP.md` lista V8.
+- No queda ningún `LocalDate.now()` sin `Clock` en `src/main/java`.
+- `app.zona-horaria` cambia la fecha de "hoy" y hay un test que lo prueba con un `Clock` fijo.
+- `./mvnw test` está en verde.
+- README y `PROJECT_MAP.md` documentan la variable.
 
 ### Fuera de alcance
 
-- La zona horaria (T24) y cualquier otra restricción de la base, como la de "serie ya registrada" (T30).
-- Cambiar la normalización del email (trim y minúsculas), que ya hacen el alta, el login y `PrimerAdmin`.
-- `UNIQUE` en `ejercicio.nombre` (decisión 50).
-- Tocar `ApiExceptionHandler` o `PrimerAdmin`.
+- Los `Instant.now()` (tokens, bloqueos, códigos, auditoría): ya son instantes en UTC, como pide la decisión 5.
+- La tarea diaria programada (`@Scheduled`, T39) y las fechas del plan asignado (T27 y T28).
+- Cambiar qué fecha usa cada cálculo (por ejemplo, el criterio mezclado del resumen del día, que desaparece en T31).
+- Cualquier otro cambio en los servicios que se tocan.
 
 ### Verificación pendiente
 

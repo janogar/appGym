@@ -19,7 +19,7 @@ Dónde está cada cosa y cómo se conecta. Describe el código; las reglas que l
 | `src/main/java/com/entrenamiento/app_entrenamiento/` | Código de la aplicación (paquetes abajo) |
 | `src/main/resources/application.properties` | Conexión a la base por variables `DB_URL`, `DB_USER`, `DB_PASSWORD`; primer ADMIN por `ADMIN_EMAIL`, `ADMIN_PASSWORD` (`app.admin.*`); secreto JWT por `JWT_SECRET` (`app.jwt.secret`, obligatorio) |
 | `src/test/resources/config/application.properties` | Secreto JWT de los tests (`app.jwt.secret`); se carga además del principal |
-| `src/main/resources/db/migration/` | Migraciones Flyway (`V1__esquema_inicial.sql`, `V2__fk_resultado_serie_ejercicio_entrenamiento.sql`, `V3__rol_admin.sql`, `V4__refresh_token.sql`, `V5__codigo_invitacion.sql`, `V6__bloqueos.sql`, `V7__auditoria.sql`) |
+| `src/main/resources/db/migration/` | Migraciones Flyway (`V1__esquema_inicial.sql`, `V2__fk_resultado_serie_ejercicio_entrenamiento.sql`, `V3__rol_admin.sql`, `V4__refresh_token.sql`, `V5__codigo_invitacion.sql`, `V6__bloqueos.sql`, `V7__auditoria.sql`, `V8__email_unico.sql`) |
 | `src/main/resources/ejercicios.csv`, `entrenamientos.csv` | Datos que carga `DatosIniciales` |
 | `src/test/java/.../` | Tests (ver abajo) |
 | `docker-compose.yml` | PostgreSQL local |
@@ -65,6 +65,7 @@ El modelo objetivo de la v1 (`Plantilla > Semana > Día > EjercicioDelDía > Ser
 | V5 | Columna `usuario.apellido` (nullable); tabla `codigo_invitacion` (`codigo` `UNIQUE`, `entrenador_id` FK, `creado_en`, `vence_en`, `usado_por_id` FK, `usado_en`, `revocado_en`), índice por `entrenador_id` | Hecha (T17) |
 | V6 | Columnas `usuario.intentos_fallidos` (`NOT NULL DEFAULT 0`), `usuario.bloqueado_hasta` (nullable) y `usuario.bloqueo_manual` (`NOT NULL DEFAULT false`) | Hecha (T20) |
 | V7 | Tabla `evento_auditoria` (`tipo` con `CHECK` `ck_evento_auditoria_tipo`, `actor_id` FK nullable, `afectado_id` FK, `fecha`, `detalle` nullable), índice por `fecha` | Hecha (T21) |
+| V8 | `usuario.email` `NOT NULL` e índice único `ux_usuario_email` sobre `lower(email)` | Hecha (T23) |
 
 ## Endpoints de la API (paso 3)
 
@@ -130,7 +131,7 @@ En Swagger cada endpoint tiene resumen, sus códigos de respuesta y los errores 
 | `api/AuditoriaControllerTest` | Login fallido (sin actor), 5 fallos con el bloqueo automático, bloqueo manual, desbloqueo, reset y altas de RM (carga y resultado que supera el RM, con detalle) quedan con actor, tipo, afectado y fecha; un email inexistente y una acción rechazada no dejan evento; el ADMIN lee del más nuevo al más viejo; 403 de ENTRENADOR y JUGADOR; 401 |
 | `service/AuditoriaServiceTest` | Unitarios Mockito: `registrar` (tipo, actor o sin actor, afectado, fecha, detalle); `listar` del ADMIN en orden y 403 de ENTRENADOR y JUGADOR |
 | `service/PasswordServiceTest` | Unitarios Mockito: `cambiar` (guarda la nueva, flag en `false`, revoca los refresh tokens; actual incorrecta o ausente y nueva corta dan 400 sin cambios) y `resetear` (temporal, flag en `true`, revoca; 403 de ENTRENADOR y JUGADOR, 404, 400 sin cambios); el reset se audita y el cambio y los errores no |
-| `service/UsuarioServiceTest` | Unitarios Mockito de cada rama de validación de `registrar` (con el código vigente, el jugador del entrenador del código y el código marcado) y `crearJugador`, de `crearEntrenador` (403 de ENTRENADOR y JUGADOR, 400, 409, `debeCambiarPassword`) y del 403 de `listarJugadores` |
+| `service/UsuarioServiceTest` | Unitarios Mockito de cada rama de validación de `registrar` (con el código vigente, el jugador del entrenador del código y el código marcado) y `crearJugador`, de `crearEntrenador` (403 de ENTRENADOR y JUGADOR, 400, 409, `debeCambiarPassword`) y del 403 de `listarJugadores`; si el índice único rechaza el `saveAndFlush`, las tres altas dan 409 (sin crear días ni usar el código) |
 | `api/AdminAccesoControllerTest` | El ADMIN lee `GET /api/jugadores/{id}`, el plan, el RM, los resultados y el progreso de cualquier jugador; 404 de uno inexistente; 403 sin cambios al editar el plan o cargar un resultado o un RM |
 | `api/CodigoInvitacionControllerTest` | Códigos: generar 201 (10 caracteres, vence a los 7 días), listar solo los propios del más nuevo al más viejo, revocar 200 (y de nuevo 200), 403 de JUGADOR y ADMIN en los tres, 404 de uno ajeno o inexistente, 409 de uno usado, 401 sin token |
 | `service/CodigoInvitacionServiceTest` | Unitarios Mockito: generar (403, alfabeto y largo, 7 días, reintento ante colisión), listar con estados, revocar (404, 409, idempotente con revocado o vencido), `vigente` (normaliza; inexistente, vencido, usado y revocado con el mismo 400) y `marcarUsado` con 0 filas da 400 |
@@ -154,6 +155,7 @@ En Swagger cada endpoint tiene resumen, sus códigos de respuesta y los errores 
 | `util/CalculadoraEntrenamientoTest` | Unitarios de kilos y redondeo |
 | `EliminarEjercicioConHistorialTest` | Integración: quitar un ejercicio del día deja en NULL la referencia de sus resultados y el historial se lee; la FK rechaza un ejercicio del día inexistente |
 | `MigracionFkResultadoSerieTest` | Flyway en un esquema aparte: V2 limpia resultados huérfanos y crea la FK |
+| `MigracionEmailUnicoTest` | Flyway en un esquema aparte: después de V8, la base rechaza un email repetido en otras mayúsculas y un usuario sin email |
 | `DatosInicialesTest` | Integración: sin `ADMIN_*` el arranque no crea usuarios fijos ni ADMIN |
 | `PrimerAdminTest` | Integración: con las variables crea un único ADMIN activo, con `debeCambiarPassword` y la contraseña en BCrypt; no duplica si ya hay uno; sin variables no crea nada |
 

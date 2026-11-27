@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-27 — T23. `UNIQUE` en `usuario.email`
+
+- **Objetivo:** que la base rechace emails repetidos (sin distinguir mayúsculas) y nulos, y que un alta que choca con esa restricción dé 409 y no 500.
+- **Resultado:** `V8__email_unico.sql` (`email` `NOT NULL` e índice único `ux_usuario_email` sobre `lower(email)`, sin limpiar datos: decisión 48); `@Column(nullable = false)` en `Usuario.email`; `UsuarioService` guarda las tres altas con `saveAndFlush` y traduce la `DataIntegrityViolationException` al mismo `Conflicto` del email repetido. Tests: `MigracionEmailUnicoTest` (nuevo) y 3 casos en `UsuarioServiceTest`, que pasó de `save` a `saveAndFlush`. `NEXT_ACTION.md` describe T24; antes de empezarla hay que elegir la zona por defecto.
+- **Verificaciones:** `./mvnw test` con 380 en verde (375 + 5).
+- **Pendientes:** T24. Sigue pendiente revisar el servidor después del push a `main`. Visto de paso: el `catch` de `UsuarioService` trata cualquier violación de integridad del alta como email repetido; hoy solo puede saltar el índice.
+
 ## 2026-11-27 — Planificación del paso 5
 
 - **Objetivo:** dividir el paso 5 (endpoints REST por recurso) en tareas numeradas con su riesgo.

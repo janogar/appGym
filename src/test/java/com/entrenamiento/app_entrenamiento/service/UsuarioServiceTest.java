@@ -21,6 +21,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -76,7 +77,7 @@ class UsuarioServiceTest {
         when(codigoInvitacionService.vigente("ABCDEFGH23")).thenReturn(codigo);
         when(usuarioRepository.findById(ENTRENADOR_ID)).thenReturn(Optional.of(entrenadorEntidad));
         when(passwordEncoder.encode(any())).thenAnswer(i -> "hash(" + i.getArgument(0) + ")");
-        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(i -> i.getArgument(0));
+        when(usuarioRepository.saveAndFlush(any(Usuario.class))).thenAnswer(i -> i.getArgument(0));
     }
 
     private static Usuario usuario(int id, String nombre, Rol rol) {
@@ -118,7 +119,7 @@ class UsuarioServiceTest {
                     .isInstanceOf(DatosInvalidosException.class)
                     .hasMessage("Completa todos los campos.");
         }
-        verify(usuarioRepository, never()).save(any());
+        verify(usuarioRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -137,7 +138,7 @@ class UsuarioServiceTest {
         assertThatThrownBy(() -> service.registrar(registro("a@b.com", "123456789")))
                 .isInstanceOf(DatosInvalidosException.class)
                 .hasMessage("La contraseña debe tener al menos 10 caracteres.");
-        verify(usuarioRepository, never()).save(any());
+        verify(usuarioRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -155,7 +156,7 @@ class UsuarioServiceTest {
         assertThatThrownBy(() -> service.registrar(registro("Ana", "Pérez", "a@b.com", "1234567890", "NOEXISTE23")))
                 .isInstanceOf(DatosInvalidosException.class)
                 .hasMessage("El código de invitación no es válido.");
-        verify(usuarioRepository, never()).save(any());
+        verify(usuarioRepository, never()).saveAndFlush(any());
         verify(entrenamientoService, never()).crearEntrenamientosParaJugador(any());
         verify(codigoInvitacionService, never()).marcarUsado(any(), any());
     }
@@ -167,7 +168,7 @@ class UsuarioServiceTest {
         assertThatThrownBy(() -> service.registrar(registro(" A@B.com ", "1234567890")))
                 .isInstanceOf(ConflictoException.class)
                 .hasMessage("Ya existe un usuario con ese email.");
-        verify(usuarioRepository, never()).save(any());
+        verify(usuarioRepository, never()).saveAndFlush(any());
         verify(codigoInvitacionService, never()).marcarUsado(any(), any());
     }
 
@@ -177,7 +178,7 @@ class UsuarioServiceTest {
                 registro("  Ana María ", " Pérez ", "  ANA@Mail.COM ", "1234567890", " ABCDEFGH23 "));
 
         ArgumentCaptor<Usuario> guardado = ArgumentCaptor.forClass(Usuario.class);
-        verify(usuarioRepository).save(guardado.capture());
+        verify(usuarioRepository).saveAndFlush(guardado.capture());
         Usuario u = guardado.getValue();
         assertThat(u.getNombre()).isEqualTo("Ana María");
         assertThat(u.getApellido()).isEqualTo("Pérez");
@@ -191,6 +192,24 @@ class UsuarioServiceTest {
         assertThat(r.nombre()).isEqualTo("Ana María");
         assertThat(r.apellido()).isEqualTo("Pérez");
         assertThat(r.rol()).isEqualTo(Rol.JUGADOR);
+    }
+
+    // Dos altas simultáneas: las dos pasan existsByEmailIgnoreCase y el
+    // índice único de V8 rechaza la segunda al hacer el flush.
+    private void indiceUnicoRechazaElAlta() {
+        when(usuarioRepository.saveAndFlush(any(Usuario.class)))
+                .thenThrow(new DataIntegrityViolationException("ux_usuario_email"));
+    }
+
+    @Test
+    void registrarDa409SiChocaElIndiceUnicoYNoUsaElCodigo() {
+        indiceUnicoRechazaElAlta();
+
+        assertThatThrownBy(() -> service.registrar(registro("a@b.com", "1234567890")))
+                .isInstanceOf(ConflictoException.class)
+                .hasMessage("Ya existe un usuario con ese email.");
+        verify(entrenamientoService, never()).crearEntrenamientosParaJugador(any());
+        verify(codigoInvitacionService, never()).marcarUsado(any(), any());
     }
 
     @Test
@@ -209,7 +228,7 @@ class UsuarioServiceTest {
     void crearJugadorExigeRolEntrenador() {
         assertThatThrownBy(() -> service.crearJugador(jugador, nuevoJugador("Ana", "a@b.com", "1234567890")))
                 .isInstanceOf(AccesoDenegadoException.class);
-        verify(usuarioRepository, never()).save(any());
+        verify(usuarioRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -248,7 +267,17 @@ class UsuarioServiceTest {
         assertThatThrownBy(() -> service.crearJugador(entrenador, nuevoJugador("Ana", "A@B.COM", "1234567890")))
                 .isInstanceOf(ConflictoException.class)
                 .hasMessage("Ya existe un usuario con ese email.");
-        verify(usuarioRepository, never()).save(any());
+        verify(usuarioRepository, never()).saveAndFlush(any());
+        verify(entrenamientoService, never()).crearEntrenamientosParaJugador(any());
+    }
+
+    @Test
+    void crearJugadorDa409SiChocaElIndiceUnicoYNoCreaLosDias() {
+        indiceUnicoRechazaElAlta();
+
+        assertThatThrownBy(() -> service.crearJugador(entrenador, nuevoJugador("Ana", "a@b.com", "1234567890")))
+                .isInstanceOf(ConflictoException.class)
+                .hasMessage("Ya existe un usuario con ese email.");
         verify(entrenamientoService, never()).crearEntrenamientosParaJugador(any());
     }
 
@@ -257,7 +286,7 @@ class UsuarioServiceTest {
         UsuarioResponse r = service.crearJugador(entrenador, nuevoJugador(" Ana ", " ANA@B.com ", "1234567890"));
 
         ArgumentCaptor<Usuario> guardado = ArgumentCaptor.forClass(Usuario.class);
-        verify(usuarioRepository).save(guardado.capture());
+        verify(usuarioRepository).saveAndFlush(guardado.capture());
         Usuario u = guardado.getValue();
         assertThat(u.getNombre()).isEqualTo("Ana");
         assertThat(u.getEmail()).isEqualTo("ana@b.com");
@@ -283,7 +312,7 @@ class UsuarioServiceTest {
                     .as(otro.rol().name())
                     .isInstanceOf(AccesoDenegadoException.class);
         }
-        verify(usuarioRepository, never()).save(any());
+        verify(usuarioRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -303,7 +332,7 @@ class UsuarioServiceTest {
                     .isInstanceOf(DatosInvalidosException.class)
                     .hasMessage("Completa todos los campos.");
         }
-        verify(usuarioRepository, never()).save(any());
+        verify(usuarioRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -311,7 +340,7 @@ class UsuarioServiceTest {
         assertThatThrownBy(() -> service.crearEntrenador(admin, nuevoEntrenador("Ana", "Pérez", "sin-arroba", "1234567890")))
                 .isInstanceOf(DatosInvalidosException.class)
                 .hasMessage("Introduce un email válido.");
-        verify(usuarioRepository, never()).save(any());
+        verify(usuarioRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -319,7 +348,7 @@ class UsuarioServiceTest {
         assertThatThrownBy(() -> service.crearEntrenador(admin, nuevoEntrenador("Ana", "Pérez", "a@b.com", "123456789")))
                 .isInstanceOf(DatosInvalidosException.class)
                 .hasMessage("La contraseña debe tener al menos 10 caracteres.");
-        verify(usuarioRepository, never()).save(any());
+        verify(usuarioRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -329,7 +358,16 @@ class UsuarioServiceTest {
         assertThatThrownBy(() -> service.crearEntrenador(admin, nuevoEntrenador("Ana", "Pérez", " A@B.COM ", "1234567890")))
                 .isInstanceOf(ConflictoException.class)
                 .hasMessage("Ya existe un usuario con ese email.");
-        verify(usuarioRepository, never()).save(any());
+        verify(usuarioRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void crearEntrenadorDa409SiChocaElIndiceUnico() {
+        indiceUnicoRechazaElAlta();
+
+        assertThatThrownBy(() -> service.crearEntrenador(admin, nuevoEntrenador("Ana", "Pérez", "a@b.com", "1234567890")))
+                .isInstanceOf(ConflictoException.class)
+                .hasMessage("Ya existe un usuario con ese email.");
     }
 
     @Test
@@ -338,7 +376,7 @@ class UsuarioServiceTest {
                 nuevoEntrenador(" Ana ", " Pérez ", " ANA@B.com ", "1234567890"));
 
         ArgumentCaptor<Usuario> guardado = ArgumentCaptor.forClass(Usuario.class);
-        verify(usuarioRepository).save(guardado.capture());
+        verify(usuarioRepository).saveAndFlush(guardado.capture());
         Usuario u = guardado.getValue();
         assertThat(u.getNombre()).isEqualTo("Ana");
         assertThat(u.getApellido()).isEqualTo("Pérez");

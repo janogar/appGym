@@ -3,6 +3,7 @@ package com.entrenamiento.app_entrenamiento.service;
 import java.util.List;
 import java.util.regex.Pattern;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -79,7 +80,7 @@ public class UsuarioService {
         Usuario jugador = new Usuario(nombre, email, passwordEncoder.encode(password), Rol.JUGADOR, true);
         jugador.setApellido(apellido);
         jugador.setEntrenador(codigo.getEntrenador());
-        usuarioRepository.save(jugador);
+        guardarNuevo(jugador);
         entrenamientoService.crearEntrenamientosParaJugador(jugador);
         codigoInvitacionService.marcarUsado(codigo, jugador);
 
@@ -104,7 +105,7 @@ public class UsuarioService {
 
         Usuario jugador = new Usuario(nombre, email, passwordEncoder.encode(password), Rol.JUGADOR, true);
         jugador.setEntrenador(entrenador);
-        usuarioRepository.save(jugador);
+        guardarNuevo(jugador);
         entrenamientoService.crearEntrenamientosParaJugador(jugador);
 
         return UsuarioMapper.aResponse(jugador);
@@ -133,7 +134,7 @@ public class UsuarioService {
         Usuario entrenador = new Usuario(nombre, email, passwordEncoder.encode(password), Rol.ENTRENADOR, true);
         entrenador.setApellido(apellido);
         entrenador.setDebeCambiarPassword(true);
-        usuarioRepository.save(entrenador);
+        guardarNuevo(entrenador);
 
         return UsuarioMapper.aResponse(entrenador);
     }
@@ -180,6 +181,17 @@ public class UsuarioService {
 
     private void validarEmailLibre(String email) {
         if (usuarioRepository.existsByEmailIgnoreCase(email)) {
+            throw new ConflictoException("Ya existe un usuario con ese email.");
+        }
+    }
+
+    // validarEmailLibre no alcanza con dos altas simultáneas: el índice único
+    // de V8 rechaza la segunda. El flush lleva el INSERT a la base acá, para
+    // devolver el mismo 409 en lugar de un 500.
+    private void guardarNuevo(Usuario usuario) {
+        try {
+            usuarioRepository.saveAndFlush(usuario);
+        } catch (DataIntegrityViolationException e) {
             throw new ConflictoException("Ya existe un usuario con ese email.");
         }
     }

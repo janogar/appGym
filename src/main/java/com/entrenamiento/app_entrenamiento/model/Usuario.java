@@ -8,6 +8,7 @@ import com.entrenamiento.app_entrenamiento.util.*;
 
 import java.time.Instant;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -27,6 +28,7 @@ public class Usuario {
 
     private String apellido;
 
+    @Column(nullable = false)
     private String email;
 
     private String passwordHash;
