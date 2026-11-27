@@ -49,11 +49,11 @@ En `noche`, agregá:
 
 Decile al usuario en una línea qué sesión abriste, con su link, y terminá tu turno. **No esperes ni consultes su estado:** la app te despierta cuando la sesión termina un turno.
 
-## 3. Cuando la sesión termina un turno
+## 3. Cuando la sesión termina un turno (o el usuario escribe `seguí`)
 
 La sesión de tarea termina un turno también cuando le pregunta algo al usuario o deja una propuesta. Mirá `git rev-parse --short HEAD`:
 
-- **Sigue igual que antes:** la sesión está esperando al usuario o no terminó. Decí en una línea "T<n> espera tu respuesta en [la sesión](link)" y terminá el turno. En `noche`, la cadena frena acá: si tenés la herramienta de notificaciones al celular, avisá con una línea. No respondas por el usuario ni le mandes mensajes a la sesión.
+- **Sigue igual que antes:** la sesión está esperando al usuario o no terminó. Decí en una línea "T<n> espera tu respuesta en [la sesión](link). Cuando termine, escribime `seguí` acá: la app no me avisa los turnos que manejás vos" y terminá el turno. En `noche`, la cadena frena acá: si tenés la herramienta de notificaciones al celular, avisá con una línea. No respondas por el usuario ni le mandes mensajes a la sesión.
 - **Hay commit nuevo:** revisá, sin tocar nada:
   1. `git status --short` está vacío.
   2. `docs/NEXT_ACTION.md` pasó a otra tarea.
