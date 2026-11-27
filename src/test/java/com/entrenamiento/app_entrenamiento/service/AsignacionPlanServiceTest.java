@@ -47,6 +47,7 @@ import com.entrenamiento.app_entrenamiento.repository.PlantillaRepository;
 import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
 import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
 import com.entrenamiento.app_entrenamiento.service.excepcion.AccesoDenegadoException;
+import com.entrenamiento.app_entrenamiento.service.excepcion.ConflictoException;
 import com.entrenamiento.app_entrenamiento.service.excepcion.DatosInvalidosException;
 import com.entrenamiento.app_entrenamiento.service.excepcion.RecursoNoEncontradoException;
 
@@ -291,6 +292,27 @@ class AsignacionPlanServiceTest {
         assertThatThrownBy(() -> service.asignar(entrenador, PLANTILLA_ID, pedido(JUGADOR_ID, JUGADOR_ID)))
                 .isInstanceOf(DatosInvalidosException.class);
         verify(acceso, never()).verificarEscrituraPlan(any(), anyInt());
+        sinCambios();
+    }
+
+    // Decisiones 21 y 80: asignar crea un plan nuevo; un ejercicio desactivado
+    // de la plantilla, del día o solo base, da 409 sin asignar.
+    @Test
+    void unEjercicioDesactivadoDeLaPlantillaDa409SinAsignar() {
+        sentadilla.setActivo(false);
+        assertThatThrownBy(() -> service.asignar(entrenador, PLANTILLA_ID, pedido(JUGADOR_ID)))
+                .isInstanceOf(ConflictoException.class)
+                .hasMessage("El ejercicio Sentadilla está desactivado.");
+        sinCambios();
+
+        sentadilla.setActivo(true);
+        Ejercicio soloBase = new Ejercicio(12, "Remo", "P");
+        soloBase.setActivo(false);
+        plantilla.getSemanas().get(1).getDias().get(0).agregarEjercicio(sentadilla, 1, null)
+                .agregarSerie(1, TipoCarga.PORCENTAJE_RM, 8, null, null, 75.0, null, soloBase);
+        assertThatThrownBy(() -> service.asignar(entrenador, PLANTILLA_ID, pedido(JUGADOR_ID)))
+                .isInstanceOf(ConflictoException.class)
+                .hasMessage("El ejercicio Remo está desactivado.");
         sinCambios();
     }
 }

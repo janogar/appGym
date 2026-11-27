@@ -31,9 +31,10 @@ import com.jayway.jsonpath.JsonPath;
 
 import jakarta.persistence.EntityManager;
 
-// Auditoría (decisiones 17, 58 y 79): logins fallidos, bloqueos, desbloqueos,
-// resets de contraseña y altas, ediciones y borrados de RM quedan registrados con quién, qué, sobre
-// quién y cuándo. GET /api/auditoria lo lee solo el ADMIN.
+// Auditoría (decisiones 17, 58, 79 y 80): logins fallidos, bloqueos, desbloqueos,
+// resets de contraseña, altas, ediciones y borrados de RM y borrados,
+// desactivaciones y reactivaciones de ejercicios quedan registrados con quién,
+// qué, sobre quién y cuándo. GET /api/auditoria lo lee solo el ADMIN.
 class AuditoriaControllerTest extends ApiTest {
 
     @Autowired
@@ -279,6 +280,41 @@ class AuditoriaControllerTest extends ApiTest {
         assertThat(eventos.get(1).get("detalle"))
                 .isEqualTo("Ejercicio " + sentadilla.getId() + ", 100.0 kg del " + antes + " → 105.0 kg del " + hoy);
         assertEvento(eventos.get(2), "ALTA_RM", jugador, jugador);
+    }
+
+    // Borrado, desactivación y reactivación de ejercicios (decisión 80): el
+    // afectado es el propio actor y el detalle lleva el id y el nombre del
+    // ejercicio. Una acción rechazada o repetida sin cambios no deja evento.
+    @Test
+    void losBorradosDesactivacionesYReactivacionesDeEjerciciosQuedanConElEjercicio() throws Exception {
+        Usuario otro = datos.entrenador();
+        String json = mvc.perform(post("/api/ejercicios").with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\": \"Remo auditado T35\", \"tipo\": \"P\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        int id = JsonPath.read(json, "$.id");
+        String ruta = "/api/ejercicios/" + id;
+        String detalle = "Ejercicio " + id + " (Remo auditado T35)";
+
+        // Rechazadas: no dejan evento.
+        mvc.perform(delete(ruta).with(conCredenciales(otro))).andExpect(status().isForbidden());
+        mvc.perform(post(ruta + "/desactivar").with(conCredenciales(entrenador))).andExpect(status().isForbidden());
+        mvc.perform(post("/api/ejercicios/" + Integer.MAX_VALUE + "/desactivar").with(conCredenciales(admin)))
+                .andExpect(status().isNotFound());
+
+        mvc.perform(post(ruta + "/desactivar").with(conCredenciales(admin))).andExpect(status().isOk());
+        // Ya desactivado: sin evento.
+        mvc.perform(post(ruta + "/desactivar").with(conCredenciales(admin))).andExpect(status().isOk());
+        mvc.perform(post(ruta + "/reactivar").with(conCredenciales(admin))).andExpect(status().isOk());
+        mvc.perform(delete(ruta).with(conCredenciales(entrenador))).andExpect(status().isNoContent());
+
+        List<Map<String, Object>> eventos = eventos(admin, entrenador, otro);
+        assertThat(eventos).hasSize(3);
+        assertEvento(eventos.get(0), "BORRADO_EJERCICIO", entrenador, entrenador);
+        assertEvento(eventos.get(1), "REACTIVACION_EJERCICIO", admin, admin);
+        assertEvento(eventos.get(2), "DESACTIVACION_EJERCICIO", admin, admin);
+        assertThat(eventos).allSatisfy(evento -> assertThat(evento.get("detalle")).isEqualTo(detalle));
     }
 
     // ---------- Lectura ----------

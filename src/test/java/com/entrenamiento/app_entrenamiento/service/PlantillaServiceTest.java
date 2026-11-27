@@ -37,6 +37,7 @@ import com.entrenamiento.app_entrenamiento.repository.PlantillaRepository;
 import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
 import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
 import com.entrenamiento.app_entrenamiento.service.excepcion.AccesoDenegadoException;
+import com.entrenamiento.app_entrenamiento.service.excepcion.ConflictoException;
 import com.entrenamiento.app_entrenamiento.service.excepcion.DatosInvalidosException;
 import com.entrenamiento.app_entrenamiento.service.excepcion.RecursoNoEncontradoException;
 
@@ -204,6 +205,23 @@ class PlantillaServiceTest {
         assertThatThrownBy(() -> service.crear(entrenador,
                 conSeries(serie(TipoCarga.PORCENTAJE_RM, 8, null, null, 75.0, null, 99))))
                 .isInstanceOf(RecursoNoEncontradoException.class);
+        verify(plantillas, never()).save(any());
+    }
+
+    // Decisiones 21 y 80: un ejercicio desactivado, del día o base, da 409.
+    @Test
+    void unEjercicioOUnaBaseDesactivadoDa409() {
+        prensa.setActivo(false);
+        CrearPlantillaRequest conPrensa = new CrearPlantillaRequest("P", List.of(new CrearPlantillaRequest.Semana(
+                List.of(new CrearPlantillaRequest.Dia(1, null, List.of(
+                        new CrearPlantillaRequest.Ejercicio(PRENSA_ID, null, List.of())))))));
+
+        assertThatThrownBy(() -> service.crear(entrenador, conPrensa))
+                .isInstanceOf(ConflictoException.class)
+                .hasMessage("El ejercicio Prensa está desactivado.");
+        assertThatThrownBy(() -> service.crear(entrenador,
+                conSeries(serie(TipoCarga.PORCENTAJE_RM, 8, null, null, 75.0, null, PRENSA_ID))))
+                .isInstanceOf(ConflictoException.class);
         verify(plantillas, never()).save(any());
     }
 

@@ -305,11 +305,12 @@ public class EdicionPlanAsignadoService {
         return serie.ejercicioBaseId() == null ? delDia.getEjercicio() : ejercicio(serie.ejercicioBaseId(), cargados);
     }
 
+    // Inexistente, 404; desactivado, 409 (decisiones 21 y 80).
     private Ejercicio ejercicio(int id, Map<Integer, Ejercicio> cargados) {
         Ejercicio ejercicio = cargados.get(id);
         if (ejercicio == null) {
-            ejercicio = ejercicios.findById(id)
-                    .orElseThrow(() -> new RecursoNoEncontradoException("Ejercicio no encontrado"));
+            ejercicio = PlantillaService.activo(ejercicios.findById(id)
+                    .orElseThrow(() -> new RecursoNoEncontradoException("Ejercicio no encontrado")));
             cargados.put(id, ejercicio);
         }
         return ejercicio;

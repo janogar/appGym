@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-27 — T35. Ciclo de vida de los ejercicios
+
+- **Objetivo:** Sesión en modo noche. Editar, borrar sin uso, desactivar y reactivar ejercicios del catálogo (sección 5, decisiones 18, 20 y 21).
+- **Resultado:** acordado con el usuario antes de codificar (todas las opciones recomendadas, decisión 80 aprobada): `V17__ejercicio_creador_activo.sql` suma a `ejercicio` `creado_por_id` (FK a `usuario`, `ON DELETE SET NULL`) y `activo`, y los tipos `BORRADO_EJERCICIO`, `DESACTIVACION_EJERCICIO` y `REACTIVACION_EJERCICIO` al `CHECK` de la auditoría. Crean el ENTRENADOR y el ADMIN; `PUT /api/ejercicios/{id}` (creador o ADMIN; nombre único sin contar el propio), `DELETE` (creador o ADMIN; usado 409) y `POST …/desactivar` y `…/reactivar` (solo ADMIN, idempotentes); el listado trae solo los activos salvo con `?incluirInactivos=true`; `EjercicioResponse` con `activo` y `creadoPorId`. "Usado" es una consulta nativa en `EjercicioRepository.estaUsado` sobre plantillas, planes (ejercicio y base), resultados del plan y RM. Un ejercicio desactivado da 409 en `PlantillaService.ejercicio` (crear y editar plantillas), en `EdicionPlanAsignadoService` y en `AsignacionPlanService` (estos dos, fuera de la lista de archivos, con permiso del usuario). Tests: `EjercicioServiceTest`, `EjercicioControllerTest`, `PlantillaServiceTest`, `PlantillaControllerTest`, `EdicionPlantillaControllerTest`, `AsignacionPlanServiceTest`, `AsignacionPlanControllerTest`, `PlanAsignadoControllerTest`, `AuditoriaControllerTest` y `MigracionEjercicioCreadorActivoTest` (nuevo); `OpenApiTest` pasa a 76 operaciones. `PROJECT_MAP.md`, `CURRENT_STATE.md` y `DECISIONS.md` (80) actualizados. `NEXT_ACTION.md` describe T36 (el acuerdo adelantado se saltó por el modo noche).
+- **Verificaciones:** `./mvnw clean test` con 591 en verde (553 + 38). El primer intento falló en dos tests nuevos (un `em.clear()` descartaba la desactivación sin bajarla a la base, y el resultado quedaba en la sesión de Hibernate al quitar su ejercicio del plan); se corrigieron los tests, no el código.
+- **Pendientes:** T36. Sigue pendiente revisar el servidor después del push a `main`. Visto de paso: `DatosIniciales` crea los ejercicios sin creador (quedan solo para el ADMIN, como se acordó); el borrado de un ejercicio que otro pedido empieza a usar entre el chequeo y el `DELETE` se traduce a 409 en el service, pero no tiene test.
+
 ## 2026-11-27 — T34. Edición y borrado de RM
 
 - **Objetivo:** que el jugador edite y borre sus RM y que cada edición y borrado quede en la auditoría (decisiones 37 y 58).

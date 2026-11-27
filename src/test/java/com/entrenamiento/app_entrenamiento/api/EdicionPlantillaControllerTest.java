@@ -576,6 +576,44 @@ class EdicionPlantillaControllerTest extends ApiTest {
                 .andExpect(status().isNotFound());
     }
 
+    // Un ejercicio desactivado no se agrega (decisiones 21 y 80): 409 como
+    // ejercicio o como base en el cuerpo. La plantilla lo sigue mostrando y a
+    // su ejercicio del día se le pueden agregar series sin base.
+    @Test
+    void unEjercicioOUnaBaseDesactivadoDa409YLaPlantillaLoSigueMostrando() throws Exception {
+        String base = RUTA + "/" + id;
+        mvc.perform(post("/api/ejercicios/" + prensa.getId() + "/desactivar").with(conCredenciales(admin)))
+                .andExpect(status().isOk());
+        // A la base antes de descartar los pedidos fallidos.
+        em.flush();
+        String conPrensa = "{\"ejercicioId\": " + prensa.getId() + ", \"series\": []}";
+        String basePrensa = "{\"tipoCarga\": \"PORCENTAJE_RM\", \"porcentaje\": 75, \"repeticiones\": 8, "
+                + "\"ejercicioBaseId\": " + prensa.getId() + "}";
+
+        enviar(post(base + "/dias/" + dias.get(0) + "/ejercicios"), entrenador, conPrensa)
+                .andExpect(status().isConflict());
+        descartarRequestFallido();
+        enviar(post(base + "/semanas"), entrenador,
+                "{\"dias\": [{\"numero\": 1, \"ejercicios\": [" + conPrensa + "]}]}")
+                .andExpect(status().isConflict());
+        descartarRequestFallido();
+        enviar(post(base + "/ejercicios/" + ejercicios.get(0) + "/series"), entrenador, basePrensa)
+                .andExpect(status().isConflict());
+        descartarRequestFallido();
+        enviar(put(base + "/series/" + series.get(0)), entrenador, basePrensa)
+                .andExpect(status().isConflict());
+        descartarRequestFallido();
+
+        enviar(post(base + "/ejercicios/" + ejercicios.get(1) + "/series"), entrenador,
+                "{\"tipoCarga\": \"PORCENTAJE_RM\", \"porcentaje\": 75, \"repeticiones\": 8}")
+                .andExpect(status().isCreated());
+        leerDesdeLaBase()
+                .andExpect(jsonPath("$.semanas").value(hasSize(3)))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[1].ejercicioId").value(prensa.getId()))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[1].series").value(hasSize(1)))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].series").value(hasSize(3)));
+    }
+
     @Test
     void sinTokenDa401() throws Exception {
         for (Operacion operacion : operaciones(id)) {

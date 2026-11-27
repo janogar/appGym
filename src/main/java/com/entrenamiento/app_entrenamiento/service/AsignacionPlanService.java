@@ -12,6 +12,10 @@ import com.entrenamiento.app_entrenamiento.dto.AsignarPlantillaRequest;
 import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoResumenResponse;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignado;
 import com.entrenamiento.app_entrenamiento.model.Plantilla;
+import com.entrenamiento.app_entrenamiento.model.PlantillaDia;
+import com.entrenamiento.app_entrenamiento.model.PlantillaEjercicio;
+import com.entrenamiento.app_entrenamiento.model.PlantillaSemana;
+import com.entrenamiento.app_entrenamiento.model.PlantillaSerie;
 import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlantillaRepository;
@@ -26,7 +30,8 @@ import com.entrenamiento.app_entrenamiento.service.mapper.PlanAsignadoMapper;
 // Asigna solo el entrenador dueño de la plantilla y solo a sus jugadores
 // (decisión 41); el ADMIN no asigna (decisión 13). Cada jugador recibe una
 // copia independiente, activa; su plan activo anterior se desactiva. Todo o
-// nada: si un jugador falla, no se asigna a ninguno.
+// nada: si un jugador falla, no se asigna a ninguno. Una plantilla con un
+// ejercicio desactivado no se asigna (decisión 80).
 @Service
 @Transactional
 public class AsignacionPlanService {
@@ -71,6 +76,7 @@ public class AsignacionPlanService {
         for (int jugadorId : jugadorIds) {
             acceso.verificarEscrituraPlan(autenticado, jugadorId);
         }
+        verificarEjerciciosActivos(plantilla);
 
         // El índice único parcial de plan activo no se puede diferir y
         // Hibernate inserta antes de actualizar: las bajas van a la base antes
@@ -88,5 +94,22 @@ public class AsignacionPlanService {
             asignados.add(PlanAsignadoMapper.aResumen(planes.save(plan)));
         }
         return asignados;
+    }
+
+    // Asignar crea un plan nuevo: un ejercicio desactivado de la plantilla, del
+    // día o base, da 409 (decisiones 21 y 80).
+    private static void verificarEjerciciosActivos(Plantilla plantilla) {
+        for (PlantillaSemana semana : plantilla.getSemanas()) {
+            for (PlantillaDia dia : semana.getDias()) {
+                for (PlantillaEjercicio delDia : dia.getEjercicios()) {
+                    PlantillaService.activo(delDia.getEjercicio());
+                    for (PlantillaSerie serie : delDia.getSeries()) {
+                        if (serie.getEjercicioBase() != null) {
+                            PlantillaService.activo(serie.getEjercicioBase());
+                        }
+                    }
+                }
+            }
+        }
     }
 }

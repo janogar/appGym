@@ -14,6 +14,8 @@ public final class EjercicioMapper {
         return new EjercicioResponse(
                 ejercicio.getId(),
                 ejercicio.getNombre(),
-                ejercicio.getTipo());
+                ejercicio.getTipo(),
+                ejercicio.isActivo(),
+                ejercicio.getCreadoPor() == null ? null : ejercicio.getCreadoPor().getId());
     }
 }

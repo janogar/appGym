@@ -514,6 +514,42 @@ class PlanAsignadoControllerTest extends ApiTest {
         assertThat(foto(plan)).isEqualTo(foto);
     }
 
+    // Un ejercicio desactivado no se agrega al plan (decisiones 21 y 80): 409
+    // como ejercicio o como base en el cuerpo, sin cambios. El plan lo sigue
+    // mostrando, con sus kilos.
+    @Test
+    void unEjercicioOUnaBaseDesactivadoDa409SinCambiosYElPlanLoSigueMostrando() throws Exception {
+        mvc.perform(post("/api/ejercicios/" + prensa.getId() + "/desactivar").with(conCredenciales(admin)))
+                .andExpect(status().isOk());
+        bajarALaBase();
+        String foto = foto(plan);
+        String base = rutaJugador(jugador) + "/planes/" + plan;
+        String conPrensa = "{\"ejercicioId\": " + prensa.getId() + ", \"series\": []}";
+        String basePrensa = "{\"tipoCarga\": \"PORCENTAJE_RM\", \"porcentaje\": 50, \"repeticiones\": 6, "
+                + "\"ejercicioBaseId\": " + prensa.getId() + "}";
+        for (MockHttpServletRequestBuilder pedido : List.of(
+                conCuerpo(post(base + "/dias/" + ids.d11() + "/ejercicios"), conPrensa),
+                conCuerpo(post(base + "/semanas"),
+                        "{\"dias\": [{\"numero\": 1, \"ejercicios\": [" + conPrensa + "]}]}"),
+                conCuerpo(post(base + "/semanas/" + ids.s1() + "/dias"),
+                        "{\"numero\": 5, \"ejercicios\": [" + conPrensa + "]}"),
+                conCuerpo(post(base + "/ejercicios/" + ids.e1() + "/series"), basePrensa),
+                conCuerpo(put(base + "/series/" + ids.series().get(1)), basePrensa))) {
+            editar(entrenador, pedido)
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.detail").value("El ejercicio " + prensa.getNombre() + " está desactivado."));
+            // En la app la transacción del pedido se revierte entera.
+            em.clear();
+        }
+        bajarALaBase();
+
+        assertThat(foto(plan)).isEqualTo(foto);
+        leer(jugador, "/planes/" + plan)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[1].ejercicioId").value(prensa.getId()))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].series[0].kilos").isNumber());
+    }
+
     @Test
     void elAdminElJugadorYOtroEntrenadorReciben403AlEditarSinCambios() throws Exception {
         String foto = foto(plan);

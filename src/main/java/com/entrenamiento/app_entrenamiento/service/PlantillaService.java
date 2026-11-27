@@ -25,6 +25,7 @@ import com.entrenamiento.app_entrenamiento.repository.PlantillaRepository;
 import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
 import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
 import com.entrenamiento.app_entrenamiento.service.excepcion.AccesoDenegadoException;
+import com.entrenamiento.app_entrenamiento.service.excepcion.ConflictoException;
 import com.entrenamiento.app_entrenamiento.service.excepcion.DatosInvalidosException;
 import com.entrenamiento.app_entrenamiento.service.excepcion.RecursoNoEncontradoException;
 import com.entrenamiento.app_entrenamiento.service.mapper.PlantillaMapper;
@@ -50,8 +51,8 @@ public class PlantillaService {
     }
 
     // Crea la plantilla completa del entrenador autenticado. Un ejercicio
-    // inexistente (del día o base) da 404; una serie con campos que no
-    // corresponden a su tipo de carga, 400.
+    // inexistente (del día o base) da 404 y uno desactivado, 409; una serie
+    // con campos que no corresponden a su tipo de carga, 400.
     public PlantillaResponse crear(UsuarioAutenticado autenticado, CrearPlantillaRequest request) {
         if (autenticado.rol() != Rol.ENTRENADOR) {
             throw new AccesoDenegadoException("Solo un entrenador puede crear plantillas");
@@ -174,12 +175,23 @@ public class PlantillaService {
         }
     }
 
+    // Ejercicio que llega en el cuerpo (del día o base): inexistente, 404;
+    // desactivado, 409 (decisiones 21 y 80).
     Ejercicio ejercicio(int id, Map<Integer, Ejercicio> cargados) {
         Ejercicio ejercicio = cargados.get(id);
         if (ejercicio == null) {
-            ejercicio = ejercicios.findById(id)
-                    .orElseThrow(() -> new RecursoNoEncontradoException("Ejercicio no encontrado"));
+            ejercicio = activo(ejercicios.findById(id)
+                    .orElseThrow(() -> new RecursoNoEncontradoException("Ejercicio no encontrado")));
             cargados.put(id, ejercicio);
+        }
+        return ejercicio;
+    }
+
+    // Un ejercicio desactivado no se agrega a plantillas ni planes (decisión 21).
+    // También lo usan la edición del plan asignado y la asignación.
+    static Ejercicio activo(Ejercicio ejercicio) {
+        if (!ejercicio.isActivo()) {
+            throw new ConflictoException("El ejercicio " + ejercicio.getNombre() + " está desactivado.");
         }
         return ejercicio;
     }

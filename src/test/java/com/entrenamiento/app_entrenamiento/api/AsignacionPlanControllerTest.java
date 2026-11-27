@@ -271,6 +271,26 @@ class AsignacionPlanControllerTest extends ApiTest {
         assertThat(planesDe(jugador)).isZero();
     }
 
+    // Asignar crea un plan nuevo: un ejercicio desactivado de la plantilla, del
+    // día o base, da 409 sin asignar (decisiones 21 y 80). Reactivado, se asigna.
+    @Test
+    void unaPlantillaConUnEjercicioDesactivadoDa409SinAsignar() throws Exception {
+        for (Ejercicio desactivado : List.of(sentadilla, prensa)) {
+            mvc.perform(post("/api/ejercicios/" + desactivado.getId() + "/desactivar").with(conCredenciales(admin)))
+                    .andExpect(status().isOk());
+            asignar(entrenador, plantilla, pedido(jugador))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.detail")
+                            .value("El ejercicio " + desactivado.getNombre() + " está desactivado."));
+            assertThat(planesDe(jugador)).isZero();
+            mvc.perform(post("/api/ejercicios/" + desactivado.getId() + "/reactivar").with(conCredenciales(admin)))
+                    .andExpect(status().isOk());
+        }
+
+        asignar(entrenador, plantilla, pedido(jugador)).andExpect(status().isCreated());
+        assertThat(planesDe(jugador)).isEqualTo(1);
+    }
+
     @Test
     void unaFechaDeInicioPasadaSeAcepta() throws Exception {
         asignar(entrenador, plantilla, "{\"jugadorIds\": [" + jugador.getId() + "], \"fechaInicio\": \"2020-01-06\"}")

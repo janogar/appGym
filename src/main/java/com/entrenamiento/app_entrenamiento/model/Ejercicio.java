@@ -7,9 +7,11 @@ import com.entrenamiento.app_entrenamiento.init.*;
 import com.entrenamiento.app_entrenamiento.util.*;
 
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.ManyToOne;
 
 @Entity
 public class Ejercicio {
@@ -25,6 +27,14 @@ public class Ejercicio {
     private String foto;
 
     private String video;
+
+    // Quién lo creó (sección 5). Null en los ejercicios iniciales y en los de
+    // antes de V17: esos los editan y borran solo el ADMIN (decisión 80).
+    @ManyToOne(fetch = FetchType.LAZY)
+    private Usuario creadoPor;
+
+    // Desactivado: no se agrega a plantillas ni planes (decisión 21).
+    private boolean activo = true;
 
 
     public Ejercicio() {
@@ -51,6 +61,17 @@ public class Ejercicio {
     }
 
 
+    public Ejercicio(
+            String nombre,
+            String tipo,
+            Usuario creadoPor) {
+
+        this.nombre = nombre;
+        this.tipo = tipo;
+        this.creadoPor = creadoPor;
+    }
+
+
     public int getId() {
         return id;
     }
@@ -73,6 +94,21 @@ public class Ejercicio {
 
     public String getVideo() {
         return video;
+    }
+
+
+    public Usuario getCreadoPor() {
+        return creadoPor;
+    }
+
+
+    public boolean isActivo() {
+        return activo;
+    }
+
+
+    public void setActivo(boolean activo) {
+        this.activo = activo;
     }
 
 

@@ -20,6 +20,7 @@ import org.springframework.http.MediaType;
 import com.entrenamiento.app_entrenamiento.model.Ejercicio;
 import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
+import com.entrenamiento.app_entrenamiento.repository.EjercicioRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlantillaRepository;
 import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
 import com.entrenamiento.app_entrenamiento.support.ApiTest;
@@ -38,6 +39,9 @@ class PlantillaControllerTest extends ApiTest {
 
     @Autowired
     PlantillaRepository plantillas;
+
+    @Autowired
+    EjercicioRepository ejercicios;
 
     @Autowired
     EntityManager em;
@@ -235,6 +239,29 @@ class PlantillaControllerTest extends ApiTest {
                                 "{\"tipoCarga\": \"PORCENTAJE_RM\", \"porcentaje\": 75, \"repeticiones\": 8, "
                                         + "\"ejercicioBaseId\": 999999}")))
                 .andExpect(status().isNotFound());
+        assertThat(plantillas.count()).isEqualTo(antes);
+    }
+
+    // Un ejercicio desactivado no se agrega a una plantilla nueva (decisiones 21 y 80).
+    @Test
+    void unEjercicioOUnaBaseDesactivadoDa409SinCrear() throws Exception {
+        long antes = plantillas.count();
+        prensa.setActivo(false);
+        ejercicios.saveAndFlush(prensa);
+        String conPrensa = """
+                {"nombre": "P", "semanas": [{"dias": [{"numero": 1, "ejercicios": [
+                  {"ejercicioId": %d, "series": []}]}]}]}
+                """.formatted(prensa.getId());
+
+        mvc.perform(post(RUTA).with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON).content(conPrensa))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("El ejercicio " + prensa.getNombre() + " está desactivado."));
+        mvc.perform(post(RUTA).with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON).content(conSerie(
+                                "{\"tipoCarga\": \"PORCENTAJE_RM\", \"porcentaje\": 75, \"repeticiones\": 8, "
+                                        + "\"ejercicioBaseId\": " + prensa.getId() + "}")))
+                .andExpect(status().isConflict());
         assertThat(plantillas.count()).isEqualTo(antes);
     }
 
