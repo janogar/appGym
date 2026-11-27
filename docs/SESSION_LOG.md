@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-27 — T28. Lectura y edición del plan asignado
+
+- **Objetivo:** que el jugador, su entrenador y el ADMIN lean el plan asignado con la fecha de cada día y los kilos de cada serie según el RM de esa fecha, y que el entrenador edite su contenido sin tocar la plantilla.
+- **Resultado:** acordado con el usuario antes de codificar: `GET /plan` (activo), `GET /planes` (lista) y `GET /planes/{planId}` bajo `/api/jugadores/{id}`; edición con las operaciones de las plantillas salvo borrar el plan y mover un día (queda para T29); al quitar o mover una semana, los días corren sus fechas; un plan inactivo no se edita (409) (decisión 73, aprobada). Métodos de edición en `PlanAsignado*`; consulta de la lista en `PlanAsignadoRepository`; `PlanAsignadoService` y `EdicionPlanAsignadoService` (nuevos); `PlanAsignadoMapper` con el plan completo, kilos según el tipo de carga (multiplicando primero por el %, para no perder precisión en el redondeo) y RM según la fecha (en memoria, sin consulta nueva en `RegistroRMRepository`); DTO `PlanAsignadoResponse` y `PlanAsignadoListaResponse`; `PlanAsignadoController` con 18 endpoints. Tests: `PlanAsignadoMapperTest`, `PlanAsignadoServiceTest`, `EdicionPlanAsignadoServiceTest` y `PlanAsignadoControllerTest`; `OpenApiTest` pasa a 74 operaciones. `PROJECT_MAP.md` y `CURRENT_STATE.md` actualizados. `NEXT_ACTION.md` describe T29.
+- **Verificaciones:** `./mvnw test` con 552 en verde (489 + 63).
+- **Pendientes:** T29. Sigue pendiente revisar el servidor después del push a `main`. Visto de paso: los kilos del modelo viejo pierden precisión al multiplicar por la fracción (anotado en problemas conocidos; desaparece en T33).
+
 ## 2026-11-27 — T27. Asignar plantilla (`PlanAsignado`)
 
 - **Objetivo:** que el entrenador asigne una plantilla a uno o varios de sus jugadores con una fecha de inicio, con una copia independiente para cada uno.

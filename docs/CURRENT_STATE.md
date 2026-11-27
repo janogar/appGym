@@ -2,15 +2,15 @@
 
 En qué punto está el proyecto. Se actualiza al cerrar cada tarea, en el mismo commit.
 
-**Última actualización:** 2026-11-27, al cerrar T27.
+**Última actualización:** 2026-11-27, al cerrar T28.
 
 ## Resumen
 
 - **Paso actual:** 5, endpoints REST por recurso. Paso 4 terminado con T22. Tareas del paso 5 definidas (T23–T40).
-- **Tarea actual:** T28, lectura y edición del plan asignado (ver `NEXT_ACTION.md`).
+- **Tarea actual:** T29, mover días (ver `NEXT_ACTION.md`).
 - **Rama de trabajo:** `desarrollo`. Al cerrar el paso 4 se mergeó a `main` por fast-forward (decisión 42). `origin/main` ya está en `f4cbf73` (push del 2026-11-27 a las 00:32), así que `deploy.yml` probablemente desplegó: falta confirmar cómo quedó el servidor (ver "Bloqueantes para publicar").
 - **Tests:** 489 en verde con `./mvnw test` (Testcontainers, necesita Docker).
-- **La app hoy:** API REST sobre PostgreSQL, sin interfaz (decisión 48): access token JWT (`Bearer`, 15 minutos, `POST /api/auth/login`) y refresh token de 7 días con rotación (`POST /api/auth/refresh` y `/logout`, T16) en una cadena `STATELESS`, solo `/api/**` y Swagger; HTTP Basic se quitó en T15. Tiene `GET /api/yo`, el registro con código de invitación (T17: crea solo jugadores) y los códigos del entrenador, los jugadores (T4), el catálogo de ejercicios (T5), la lectura del plan (T6), su edición (T7), la configuración de ejercicios (T8), los resultados y RM (T9) y el progreso (T11). Thymeleaf se eliminó en T13. Desde T14, el rol ADMIN existe y el primer ADMIN se crea desde `ADMIN_EMAIL` y `ADMIN_PASSWORD`; no hay usuarios con contraseña fija. Desde T18, el ADMIN lee los datos de cualquier jugador (no los edita) y da de alta entrenadores (`POST /api/entrenadores`). Desde T19, cada usuario cambia su contraseña (`POST /api/yo/password`), el ADMIN la resetea (`POST /api/usuarios/{id}/reset-password`) y con `debeCambiarPassword=true` todo `/api/**` da 403 salvo el cambio y el logout. Desde T20, 5 logins fallidos seguidos bloquean 15 minutos y el ADMIN bloquea y desbloquea usuarios; un bloqueado no loguea ni renueva tokens. Desde T21, los logins fallidos, los bloqueos y desbloqueos, los resets de contraseña y las altas de RM quedan en la auditoría, que lee solo el ADMIN (`GET /api/auditoria`). Desde T23, la base rechaza un email repetido (sin distinguir mayúsculas) o nulo, y el alta que choca da 409. Desde T24, las fechas de "hoy" salen de `app.zona-horaria` (`ZONA_HORARIA`, por defecto `America/Argentina/Buenos_Aires`) y no de la zona del servidor. Desde T25, el entrenador crea y lee sus plantillas del modelo nuevo (`/api/plantillas`, tablas de V9), con series en % del RM, kilos fijos o sin carga; el ADMIN las lee todas. Desde T26, el entrenador edita sus plantillas (agregar, quitar, mover y modificar semanas, días, ejercicios y series) y las borra; V10 difiere los `UNIQUE` de orden para renumerar (decisión 71). Desde T27, el entrenador asigna una plantilla a uno o varios de sus jugadores (`POST /api/plantillas/{id}/asignaciones`): cada uno recibe una copia independiente (tablas de V11) y su plan activo anterior se desactiva (decisión 72).
+- **La app hoy:** API REST sobre PostgreSQL, sin interfaz (decisión 48): access token JWT (`Bearer`, 15 minutos, `POST /api/auth/login`) y refresh token de 7 días con rotación (`POST /api/auth/refresh` y `/logout`, T16) en una cadena `STATELESS`, solo `/api/**` y Swagger; HTTP Basic se quitó en T15. Tiene `GET /api/yo`, el registro con código de invitación (T17: crea solo jugadores) y los códigos del entrenador, los jugadores (T4), el catálogo de ejercicios (T5), la lectura del plan (T6), su edición (T7), la configuración de ejercicios (T8), los resultados y RM (T9) y el progreso (T11). Thymeleaf se eliminó en T13. Desde T14, el rol ADMIN existe y el primer ADMIN se crea desde `ADMIN_EMAIL` y `ADMIN_PASSWORD`; no hay usuarios con contraseña fija. Desde T18, el ADMIN lee los datos de cualquier jugador (no los edita) y da de alta entrenadores (`POST /api/entrenadores`). Desde T19, cada usuario cambia su contraseña (`POST /api/yo/password`), el ADMIN la resetea (`POST /api/usuarios/{id}/reset-password`) y con `debeCambiarPassword=true` todo `/api/**` da 403 salvo el cambio y el logout. Desde T20, 5 logins fallidos seguidos bloquean 15 minutos y el ADMIN bloquea y desbloquea usuarios; un bloqueado no loguea ni renueva tokens. Desde T21, los logins fallidos, los bloqueos y desbloqueos, los resets de contraseña y las altas de RM quedan en la auditoría, que lee solo el ADMIN (`GET /api/auditoria`). Desde T23, la base rechaza un email repetido (sin distinguir mayúsculas) o nulo, y el alta que choca da 409. Desde T24, las fechas de "hoy" salen de `app.zona-horaria` (`ZONA_HORARIA`, por defecto `America/Argentina/Buenos_Aires`) y no de la zona del servidor. Desde T25, el entrenador crea y lee sus plantillas del modelo nuevo (`/api/plantillas`, tablas de V9), con series en % del RM, kilos fijos o sin carga; el ADMIN las lee todas. Desde T26, el entrenador edita sus plantillas (agregar, quitar, mover y modificar semanas, días, ejercicios y series) y las borra; V10 difiere los `UNIQUE` de orden para renumerar (decisión 71). Desde T27, el entrenador asigna una plantilla a uno o varios de sus jugadores (`POST /api/plantillas/{id}/asignaciones`): cada uno recibe una copia independiente (tablas de V11) y su plan activo anterior se desactiva (decisión 72). Desde T28, el jugador, su entrenador y el ADMIN leen el plan asignado (`/api/jugadores/{id}/plan`, `/planes` y `/planes/{planId}`) con la fecha de cada día y los kilos de cada serie según el RM de esa fecha, y el entrenador edita su contenido sin tocar la plantilla; un plan inactivo no se edita (decisión 73).
 
 ## Hoja de ruta
 
@@ -227,9 +227,10 @@ Riesgo: B = bajo, M = medio, A = alto. Orden: primero el modelo nuevo de planes 
   - Copia independiente con `fechaInicio`, a uno o varios jugadores de una vez; un solo plan activo por jugador (25).
   - Hecho: `POST /api/plantillas/{id}/asignaciones` en `AsignacionPlanService`. Acordado al empezar: asignar reemplaza el plan activo anterior (queda inactivo), todo o nada, `fechaInicio` puede ser pasada y cada día ya guarda `fechaOriginal` y `fechaActual`. V11 con las tablas del plan asignado y un índice único parcial de plan activo; `plantilla_id` pasa a NULL al borrar la plantilla. Reglas en la decisión 72. 11 unitarios, 11 tests de API y 5 de migración nuevos; `OpenApiTest` con 56 operaciones.
 
-- [ ] **T28. Lectura y edición del plan asignado** (A)
+- [x] **T28. Lectura y edición del plan asignado** (A)
   - Fecha de cada día (22), kilos según el tipo de carga y el ejercicio base, y RM según la fecha del día (29).
   - El entrenador edita el contenido del plan asignado (24).
+  - Hecho: `PlanAsignadoService` (lectura: `GET /plan`, `/planes` y `/planes/{planId}` bajo `/api/jugadores/{id}`) y `EdicionPlanAsignadoService` (15 operaciones bajo `/planes/{planId}`, las de las plantillas salvo borrar el plan y mover un día) en `PlanAsignadoController`. Acordado al empezar: un plan inactivo se lee pero no se edita (409) y al renumerar semanas los días corren sus fechas. Kilos y RM según la fecha en `PlanAsignadoMapper`. Reglas en la decisión 73. 45 unitarios y 18 tests de API nuevos; `OpenApiTest` con 74 operaciones.
 
 - [ ] **T29. Mover días** (M)
   - `fechaOriginal` y `fechaActual`. El jugador mueve solo días sin resultados y nunca a una fecha pasada; si el entrenador cambia la fecha, vale la suya (23, 24).
@@ -283,7 +284,7 @@ Riesgo: B = bajo, M = medio, A = alto. Orden: primero el modelo nuevo de planes 
 
 ### Asignados al paso 5
 
-- **La decisión 29 (RM según la fecha del día) todavía no se aplica.** Los días del modelo actual no tienen fecha; la API usa el RM vigente de hoy. Va en T28.
+- **Los kilos del modelo viejo pierden precisión.** `DiaMapper` multiplica el RM por el porcentaje como fracción (`CalculadoraEntrenamiento.calcularPeso`): 82,5 × 0,7 da 57,7499… y redondea a 57,5 en lugar de 58. El plan asignado multiplica primero por el % (T28). Desaparece en T33.
 - **Sin restricción en la base para "serie ya registrada esta semana".** Solo la controla el código. Va en T30, sobre el modelo nuevo.
 - **El RM sube solo con cualquier serie.** `ResultadoService` crea un `RegistroRM` si el peso de un resultado supera el RM vigente, sin mirar las repeticiones (un 5×100 deja el RM en 100). Viene de la web. La decisión 68 lo limita a series de 1 repetición: va en T30.
 - **El resumen del día mezcla dos criterios.** Las series completadas se cuentan por semana activa, pero el volumen y el peso máximo salen de los resultados con fecha de hoy. La API del paso 3 conserva este comportamiento. Desaparece en T31.
@@ -295,6 +296,7 @@ Riesgo: B = bajo, M = medio, A = alto. Orden: primero el modelo nuevo de planes 
 
 ### Resueltos en el paso 5
 
+- **La decisión 29 (RM según la fecha del día) no se aplicaba.** Los días del modelo viejo no tienen fecha y la API usaba el RM vigente de hoy. Resuelto en T28 para el plan asignado; el modelo viejo sigue igual hasta que T33 lo borre.
 - **La zona horaria configurable de la decisión 5 no existía.** Había 10 `LocalDate.now()` con la zona del servidor: si corría en UTC, un resultado cargado de noche en Argentina quedaba con la fecha del día siguiente. Resuelto en T24 (`ZonaHorariaConfig`).
 - **`usuario.email` sin `UNIQUE` y nullable** (V1): dos altas simultáneas con el mismo email quedaban duplicadas y después ese usuario no podía loguearse. Resuelto en T23 (V8).
 

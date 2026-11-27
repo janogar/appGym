@@ -2,6 +2,7 @@ package com.entrenamiento.app_entrenamiento.model;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 import jakarta.persistence.CascadeType;
@@ -58,5 +59,27 @@ public class PlanAsignadoSemana {
         PlanAsignadoDia dia = new PlanAsignadoDia(this, numero, nombre, fecha);
         dias.add(dia);
         return dia;
+    }
+
+    // Día nuevo (edición), en su lugar según el número y con la fecha que le
+    // da la fórmula (decisión 22): fechaOriginal y fechaActual iguales.
+    public PlanAsignadoDia insertarDia(int numero, String nombre) {
+        PlanAsignadoDia dia = agregarDia(numero, nombre,
+                PlanAsignado.fechaDelDia(plan.getFechaInicio(), this.numero, numero));
+        dias.sort(Comparator.comparingInt(PlanAsignadoDia::getNumero));
+        return dia;
+    }
+
+    // Los demás días conservan su número (decisión 22).
+    public void quitarDia(PlanAsignadoDia dia) {
+        dias.remove(dia);
+    }
+
+    // Con el número nuevo, sus días se corren a la fecha que les toca.
+    void numerar(int numero) {
+        this.numero = numero;
+        for (PlanAsignadoDia dia : dias) {
+            dia.recalcularFecha();
+        }
     }
 }

@@ -1,0 +1,59 @@
+package com.entrenamiento.app_entrenamiento.dto;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+
+import com.entrenamiento.app_entrenamiento.model.TipoCarga;
+
+// Plan asignado completo. plantillaId es la plantilla de origen (null si se
+// borró). Cada día lleva fechaOriginal y fechaActual (decisión 23). En cada
+// serie, los campos que no corresponden a su tipo de carga son null;
+// ejercicioBaseId solo va en PORCENTAJE_RM. kilos son los de la serie:
+// PORCENTAJE_RM, el % del RM del ejercicio base según la fecha del día
+// (decisión 29), redondeado (decisión 30), o null sin RM; KILOS_FIJOS, los
+// kilos; SIN_CARGA, null.
+public record PlanAsignadoResponse(
+        int id,
+        int jugadorId,
+        Integer plantillaId,
+        String nombre,
+        LocalDate fechaInicio,
+        boolean activo,
+        Instant asignadoEn,
+        List<Semana> semanas) {
+
+    public record Semana(int id, int numero, List<Dia> dias) {
+    }
+
+    public record Dia(
+            int id,
+            int numero,
+            String nombre,
+            LocalDate fechaOriginal,
+            LocalDate fechaActual,
+            List<Ejercicio> ejercicios) {
+    }
+
+    public record Ejercicio(
+            int id,
+            int orden,
+            int ejercicioId,
+            String ejercicioNombre,
+            String observacion,
+            List<Serie> series) {
+    }
+
+    public record Serie(
+            int id,
+            int orden,
+            TipoCarga tipoCarga,
+            Integer repeticiones,
+            Integer repeticionesParte2,
+            Integer segundos,
+            Double porcentaje,
+            Integer ejercicioBaseId,
+            String ejercicioBaseNombre,
+            Double kilos) {
+    }
+}

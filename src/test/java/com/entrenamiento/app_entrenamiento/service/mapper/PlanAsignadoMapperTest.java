@@ -1,0 +1,189 @@
+package com.entrenamiento.app_entrenamiento.service.mapper;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoResponse;
+import com.entrenamiento.app_entrenamiento.model.Ejercicio;
+import com.entrenamiento.app_entrenamiento.model.PlanAsignado;
+import com.entrenamiento.app_entrenamiento.model.PlanAsignadoDia;
+import com.entrenamiento.app_entrenamiento.model.PlanAsignadoEjercicio;
+import com.entrenamiento.app_entrenamiento.model.PlanAsignadoSerie;
+import com.entrenamiento.app_entrenamiento.model.RegistroRM;
+import com.entrenamiento.app_entrenamiento.model.Rol;
+import com.entrenamiento.app_entrenamiento.model.TipoCarga;
+import com.entrenamiento.app_entrenamiento.model.Usuario;
+
+// Kilos de cada serie según su tipo de carga y RM según la fecha del día
+// (decisiones 28, 29 y 30), sin base.
+class PlanAsignadoMapperTest {
+
+    private static final LocalDate HOY = LocalDate.of(2026, 12, 15);
+
+    private Ejercicio sentadilla;
+    private Ejercicio prensa;
+    private PlanAsignadoEjercicio delDia;
+
+    @BeforeEach
+    void preparar() {
+        sentadilla = new Ejercicio(10, "Sentadilla", "P");
+        prensa = new Ejercicio(11, "Prensa", "P");
+        delDia = new PlanAsignado().agregarSemana(1).agregarDia(1, null, HOY).agregarEjercicio(sentadilla, 1, null);
+    }
+
+    private PlanAsignadoSerie enPorcentaje(double porcentaje) {
+        return delDia.agregarSerie(1, TipoCarga.PORCENTAJE_RM, 5, null, null, porcentaje, null, sentadilla);
+    }
+
+    private static RegistroRM rm(int id, Ejercicio ejercicio, double peso, LocalDate fecha) {
+        RegistroRM registro = new RegistroRM(ejercicio, peso, fecha);
+        ReflectionTestUtils.setField(registro, "id", id);
+        return registro;
+    }
+
+    // Kilos según el tipo de carga
+
+    @Test
+    void enPorcentajeSonElPorcentajeDelRm() {
+        assertThat(PlanAsignadoMapper.kilos(enPorcentaje(75), 100.0)).isEqualTo(75.0);
+    }
+
+    @Test
+    void enPorcentajeSeRedondeanAlMedioKiloYLosPuntoVeinticincoSuben() {
+        assertThat(PlanAsignadoMapper.kilos(enPorcentaje(72.6), 100.0)).isEqualTo(72.5);
+        assertThat(PlanAsignadoMapper.kilos(enPorcentaje(72.8), 100.0)).isEqualTo(73.0);
+        assertThat(PlanAsignadoMapper.kilos(enPorcentaje(75), 105.0)).isEqualTo(79.0);
+        assertThat(PlanAsignadoMapper.kilos(enPorcentaje(85), 95.0)).isEqualTo(81.0);
+    }
+
+    // 82,5 × 0,7 en double da 57,7499…; con el % entero da 57,75 y sube.
+    @Test
+    void elRedondeoNoPierdePrecisionConElPorcentaje() {
+        assertThat(PlanAsignadoMapper.kilos(enPorcentaje(70), 82.5)).isEqualTo(58.0);
+    }
+
+    @Test
+    void enPorcentajeSinRmSonNull() {
+        assertThat(PlanAsignadoMapper.kilos(enPorcentaje(75), null)).isNull();
+    }
+
+    @Test
+    void enKilosFijosSonLosKilosConOSinRm() {
+        PlanAsignadoSerie serie = delDia.agregarSerie(1, TipoCarga.KILOS_FIJOS, 5, null, null, null, 42.5, null);
+
+        assertThat(PlanAsignadoMapper.kilos(serie, null)).isEqualTo(42.5);
+        assertThat(PlanAsignadoMapper.kilos(serie, 200.0)).isEqualTo(42.5);
+    }
+
+    @Test
+    void sinCargaSonNull() {
+        PlanAsignadoSerie serie = delDia.agregarSerie(1, TipoCarga.SIN_CARGA, null, null, 30, null, null, null);
+
+        assertThat(PlanAsignadoMapper.kilos(serie, 100.0)).isNull();
+    }
+
+    // RM según la fecha
+
+    @Test
+    void unDiaPasadoUsaElRmVigenteEnSuFechaYNoUnoPosterior() {
+        List<RegistroRM> registros = List.of(
+                rm(1, sentadilla, 100, LocalDate.of(2026, 12, 1)),
+                rm(2, sentadilla, 120, LocalDate.of(2026, 12, 10)));
+
+        assertThat(PlanAsignadoMapper.rmSegunFecha(registros, LocalDate.of(2026, 12, 5), HOY)).isEqualTo(100.0);
+        assertThat(PlanAsignadoMapper.rmSegunFecha(registros, LocalDate.of(2026, 12, 10), HOY)).isEqualTo(120.0);
+    }
+
+    @Test
+    void unDiaPasadoAnteriorATodosLosRmNoTieneRm() {
+        List<RegistroRM> registros = List.of(rm(1, sentadilla, 100, LocalDate.of(2026, 12, 1)));
+
+        assertThat(PlanAsignadoMapper.rmSegunFecha(registros, LocalDate.of(2026, 11, 30), HOY)).isNull();
+    }
+
+    @Test
+    void hoyYUnDiaFuturoUsanElRmActual() {
+        List<RegistroRM> registros = List.of(
+                rm(1, sentadilla, 100, LocalDate.of(2026, 12, 1)),
+                rm(2, sentadilla, 120, LocalDate.of(2026, 12, 14)));
+
+        assertThat(PlanAsignadoMapper.rmSegunFecha(registros, HOY, HOY)).isEqualTo(120.0);
+        assertThat(PlanAsignadoMapper.rmSegunFecha(registros, HOY.plusDays(20), HOY)).isEqualTo(120.0);
+    }
+
+    @Test
+    void conDosRmDelMismoDiaGanaElDeIdMayor() {
+        LocalDate fecha = LocalDate.of(2026, 12, 1);
+        List<RegistroRM> registros = List.of(rm(7, sentadilla, 105, fecha), rm(5, sentadilla, 110, fecha));
+
+        assertThat(PlanAsignadoMapper.rmSegunFecha(registros, LocalDate.of(2026, 12, 3), HOY)).isEqualTo(105.0);
+        assertThat(PlanAsignadoMapper.rmSegunFecha(registros, HOY, HOY)).isEqualTo(105.0);
+    }
+
+    @Test
+    void sinRegistrosNoHayRm() {
+        assertThat(PlanAsignadoMapper.rmSegunFecha(null, HOY, HOY)).isNull();
+        assertThat(PlanAsignadoMapper.rmSegunFecha(List.of(), HOY, HOY)).isNull();
+    }
+
+    // Plan completo
+
+    @Test
+    void elPlanCompletoLlevaLasFechasYLosKilosConElRmDelEjercicioBaseSegunLaFecha() {
+        Usuario jugador = new Usuario("J", "j@test", "hash", Rol.JUGADOR, true);
+        ReflectionTestUtils.setField(jugador, "id", 20);
+        PlanAsignado plan = new PlanAsignado();
+        ReflectionTestUtils.setField(plan, "id", 5);
+        ReflectionTestUtils.setField(plan, "jugador", jugador);
+        ReflectionTestUtils.setField(plan, "nombre", "Pretemporada");
+        ReflectionTestUtils.setField(plan, "fechaInicio", LocalDate.of(2026, 12, 7));
+        ReflectionTestUtils.setField(plan, "activo", true);
+        ReflectionTestUtils.setField(plan, "asignadoEn", Instant.parse("2026-12-01T10:00:00Z"));
+
+        // Día pasado (8/12) y día futuro (16/12), con la misma serie: 75 % de
+        // la prensa como base de la sentadilla.
+        for (LocalDate fecha : List.of(LocalDate.of(2026, 12, 8), LocalDate.of(2026, 12, 16))) {
+            PlanAsignadoDia dia = plan.agregarSemana(1).agregarDia(2, "Fuerza", fecha);
+            PlanAsignadoEjercicio ejercicio = dia.agregarEjercicio(sentadilla, 1, "Bajar lento");
+            ejercicio.agregarSerie(1, TipoCarga.PORCENTAJE_RM, 8, null, null, 75.0, null, prensa);
+            ejercicio.agregarSerie(2, TipoCarga.PORCENTAJE_RM, 3, null, null, 80.0, null, sentadilla);
+            ejercicio.agregarSerie(3, TipoCarga.KILOS_FIJOS, 5, 3, null, null, 40.0, null);
+            ejercicio.agregarSerie(4, TipoCarga.SIN_CARGA, null, null, 30, null, null, null);
+        }
+        List<RegistroRM> registros = List.of(
+                rm(1, prensa, 100, LocalDate.of(2026, 12, 1)),
+                rm(2, prensa, 120, LocalDate.of(2026, 12, 10)));
+
+        PlanAsignadoResponse respuesta = PlanAsignadoMapper.aResponse(plan, registros, HOY);
+
+        assertThat(respuesta.id()).isEqualTo(5);
+        assertThat(respuesta.jugadorId()).isEqualTo(20);
+        assertThat(respuesta.plantillaId()).isNull();
+        assertThat(respuesta.activo()).isTrue();
+        PlanAsignadoResponse.Dia pasado = respuesta.semanas().get(0).dias().get(0);
+        assertThat(pasado.fechaOriginal()).isEqualTo(LocalDate.of(2026, 12, 8));
+        assertThat(pasado.fechaActual()).isEqualTo(LocalDate.of(2026, 12, 8));
+        PlanAsignadoResponse.Ejercicio ejercicio = pasado.ejercicios().get(0);
+        assertThat(ejercicio.ejercicioNombre()).isEqualTo("Sentadilla");
+        assertThat(ejercicio.observacion()).isEqualTo("Bajar lento");
+        assertThat(ejercicio.series()).extracting(PlanAsignadoResponse.Serie::kilos)
+                .containsExactly(75.0, null, 40.0, null);
+        assertThat(ejercicio.series()).extracting(PlanAsignadoResponse.Serie::ejercicioBaseId)
+                .containsExactly(11, 10, null, null);
+        assertThat(ejercicio.series()).extracting(PlanAsignadoResponse.Serie::porcentaje)
+                .containsExactly(75.0, 80.0, null, null);
+        assertThat(ejercicio.series().get(2).repeticionesParte2()).isEqualTo(3);
+        assertThat(ejercicio.series().get(3).segundos()).isEqualTo(30);
+
+        PlanAsignadoResponse.Dia futuro = respuesta.semanas().get(1).dias().get(0);
+        assertThat(futuro.ejercicios().get(0).series()).extracting(PlanAsignadoResponse.Serie::kilos)
+                .containsExactly(90.0, null, 40.0, null);
+    }
+}

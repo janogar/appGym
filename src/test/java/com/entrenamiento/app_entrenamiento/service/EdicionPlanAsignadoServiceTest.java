@@ -1,0 +1,493 @@
+package com.entrenamiento.app_entrenamiento.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Consumer;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import com.entrenamiento.app_entrenamiento.dto.CrearPlantillaRequest;
+import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoResponse;
+import com.entrenamiento.app_entrenamiento.model.Ejercicio;
+import com.entrenamiento.app_entrenamiento.model.PlanAsignado;
+import com.entrenamiento.app_entrenamiento.model.PlanAsignadoDia;
+import com.entrenamiento.app_entrenamiento.model.PlanAsignadoEjercicio;
+import com.entrenamiento.app_entrenamiento.model.PlanAsignadoSemana;
+import com.entrenamiento.app_entrenamiento.model.PlanAsignadoSerie;
+import com.entrenamiento.app_entrenamiento.model.Rol;
+import com.entrenamiento.app_entrenamiento.model.TipoCarga;
+import com.entrenamiento.app_entrenamiento.model.Usuario;
+import com.entrenamiento.app_entrenamiento.repository.EjercicioRepository;
+import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
+import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
+import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
+import com.entrenamiento.app_entrenamiento.service.excepcion.AccesoDenegadoException;
+import com.entrenamiento.app_entrenamiento.service.excepcion.ConflictoException;
+import com.entrenamiento.app_entrenamiento.service.excepcion.DatosInvalidosException;
+import com.entrenamiento.app_entrenamiento.service.excepcion.RecursoNoEncontradoException;
+
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
+class EdicionPlanAsignadoServiceTest {
+
+    private static final int ENTRENADOR_ID = 1;
+    private static final int JUGADOR_ID = 20;
+    private static final int JUGADOR_INEXISTENTE_ID = 99;
+    private static final int SENTADILLA_ID = 10;
+    private static final int PRENSA_ID = 11;
+    private static final int PLAN_ID = 50;
+    private static final int PLAN_INACTIVO_ID = 55;
+    private static final int PLAN_AJENO_ID = 60;
+    private static final LocalDate INICIO = LocalDate.of(2026, 12, 7);
+    private static final Clock RELOJ = Clock.fixed(
+            Instant.parse("2026-12-01T12:00:00Z"), ZoneId.of("America/Argentina/Buenos_Aires"));
+
+    // Ids del plan de prueba: tres semanas; en la primera, los días 1 y 3; en
+    // la segunda, el día 2; en el día 1, tres ejercicios; en el primero, tres
+    // series. Las partes de otros planes suman 400 o 900 a cada id.
+    private static final List<Integer> SEMANAS = List.of(101, 102, 103);
+    private static final List<Integer> DIAS = List.of(201, 202, 203);
+    private static final List<Integer> EJERCICIOS = List.of(301, 302, 303);
+    private static final List<Integer> SERIES = List.of(401, 402, 403);
+
+    @Mock
+    private PlanAsignadoRepository planes;
+
+    @Mock
+    private EjercicioRepository ejercicios;
+
+    @Mock
+    private RegistroRMRepository registrosRM;
+
+    @Mock
+    private AccesoJugadorService acceso;
+
+    private EdicionPlanAsignadoService service;
+
+    private final UsuarioAutenticado entrenador = new UsuarioAutenticado(ENTRENADOR_ID, Rol.ENTRENADOR);
+    private final UsuarioAutenticado otroEntrenador = new UsuarioAutenticado(2, Rol.ENTRENADOR);
+    private final UsuarioAutenticado admin = new UsuarioAutenticado(3, Rol.ADMIN);
+    private final UsuarioAutenticado jugador = new UsuarioAutenticado(JUGADOR_ID, Rol.JUGADOR);
+
+    private Ejercicio sentadilla;
+    private Ejercicio prensa;
+    private PlanAsignado plan;
+    private PlanAsignado inactivo;
+
+    @BeforeEach
+    void preparar() {
+        service = new EdicionPlanAsignadoService(planes, ejercicios,
+                new PlanAsignadoService(planes, registrosRM, acceso, RELOJ), acceso);
+        sentadilla = new Ejercicio(SENTADILLA_ID, "Sentadilla", "P");
+        prensa = new Ejercicio(PRENSA_ID, "Prensa", "P");
+        plan = plan(PLAN_ID, JUGADOR_ID, true, 0);
+        inactivo = plan(PLAN_INACTIVO_ID, JUGADOR_ID, false, 400);
+        PlanAsignado ajeno = plan(PLAN_AJENO_ID, 21, true, 900);
+
+        when(planes.findById(anyInt())).thenReturn(Optional.empty());
+        when(planes.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+        when(planes.findById(PLAN_INACTIVO_ID)).thenReturn(Optional.of(inactivo));
+        when(planes.findById(PLAN_AJENO_ID)).thenReturn(Optional.of(ajeno));
+        when(ejercicios.findById(anyInt())).thenReturn(Optional.empty());
+        when(ejercicios.findById(SENTADILLA_ID)).thenReturn(Optional.of(sentadilla));
+        when(ejercicios.findById(PRENSA_ID)).thenReturn(Optional.of(prensa));
+        when(registrosRM.findByJugadorId(anyInt())).thenReturn(List.of());
+        for (UsuarioAutenticado sinPermiso : List.of(otroEntrenador, admin, jugador)) {
+            doThrow(new AccesoDenegadoException("No tenés acceso a este jugador"))
+                    .when(acceso).verificarEscrituraPlan(sinPermiso, JUGADOR_ID);
+        }
+        doThrow(new RecursoNoEncontradoException("Jugador no encontrado"))
+                .when(acceso).verificarEscrituraPlan(entrenador, JUGADOR_INEXISTENTE_ID);
+    }
+
+    private PlanAsignado plan(int id, int jugadorId, boolean activo, int desplazamiento) {
+        Usuario delJugador = new Usuario("J", "j" + jugadorId + "@test", "hash", Rol.JUGADOR, true);
+        ReflectionTestUtils.setField(delJugador, "id", jugadorId);
+        PlanAsignado nuevo = new PlanAsignado();
+        ReflectionTestUtils.setField(nuevo, "id", id);
+        ReflectionTestUtils.setField(nuevo, "jugador", delJugador);
+        ReflectionTestUtils.setField(nuevo, "nombre", "Pretemporada");
+        ReflectionTestUtils.setField(nuevo, "fechaInicio", INICIO);
+        ReflectionTestUtils.setField(nuevo, "activo", activo);
+        for (int s = 1; s <= 3; s++) {
+            conId(nuevo.agregarSemana(s), SEMANAS.get(s - 1) + desplazamiento);
+        }
+        PlanAsignadoSemana semana1 = nuevo.getSemanas().get(0);
+        PlanAsignadoDia dia = conId(semana1.agregarDia(1, "Fuerza", INICIO), DIAS.get(0) + desplazamiento);
+        conId(semana1.agregarDia(3, null, INICIO.plusDays(2)), DIAS.get(1) + desplazamiento);
+        conId(nuevo.getSemanas().get(1).agregarDia(2, null, INICIO.plusDays(8)), DIAS.get(2) + desplazamiento);
+        List<Ejercicio> delDia = List.of(sentadilla, prensa, sentadilla);
+        for (int e = 1; e <= 3; e++) {
+            conId(dia.agregarEjercicio(delDia.get(e - 1), e, null), EJERCICIOS.get(e - 1) + desplazamiento);
+        }
+        PlanAsignadoEjercicio primero = dia.getEjercicios().get(0);
+        for (int x = 1; x <= 3; x++) {
+            conId(primero.agregarSerie(x, TipoCarga.PORCENTAJE_RM, 10 - x, null, null, 65.0 + 5 * x, null,
+                    sentadilla), SERIES.get(x - 1) + desplazamiento);
+        }
+        return nuevo;
+    }
+
+    private static <T> T conId(T entidad, int id) {
+        ReflectionTestUtils.setField(entidad, "id", id);
+        return entidad;
+    }
+
+    private static CrearPlantillaRequest.Serie serie(TipoCarga tipo, Integer repeticiones, Integer segundos,
+            Double porcentaje, Double kilos, Integer base) {
+        return new CrearPlantillaRequest.Serie(tipo, repeticiones, null, segundos, porcentaje, kilos, base);
+    }
+
+    private static final CrearPlantillaRequest.Serie SIN_CARGA = serie(TipoCarga.SIN_CARGA, null, 30, null, null, null);
+
+    private static List<Integer> ids(List<?> partes) {
+        return partes.stream().map(parte -> (Integer) ReflectionTestUtils.getField(parte, "id")).toList();
+    }
+
+    private PlanAsignadoSemana semana(int indice) {
+        return plan.getSemanas().get(indice);
+    }
+
+    private PlanAsignadoDia diaConId(int id) {
+        return plan.getSemanas().stream().flatMap(s -> s.getDias().stream())
+                .filter(d -> d.getId() == id).findFirst().orElseThrow();
+    }
+
+    private PlanAsignadoDia primerDia() {
+        return semana(0).getDias().get(0);
+    }
+
+    private PlanAsignadoEjercicio primerEjercicio() {
+        return primerDia().getEjercicios().get(0);
+    }
+
+    // Plan
+
+    @Test
+    void renombrarGuardaElNombreSinEspacios() {
+        PlanAsignadoResponse respuesta = service.renombrar(entrenador, JUGADOR_ID, PLAN_ID, "  Fuerza  ");
+
+        verify(acceso).verificarEscrituraPlan(entrenador, JUGADOR_ID);
+        assertThat(plan.getNombre()).isEqualTo("Fuerza");
+        assertThat(respuesta.nombre()).isEqualTo("Fuerza");
+    }
+
+    @Test
+    void renombrarConNombreVacioDa400() {
+        assertThatThrownBy(() -> service.renombrar(entrenador, JUGADOR_ID, PLAN_ID, "  "))
+                .isInstanceOf(DatosInvalidosException.class);
+        assertThat(plan.getNombre()).isEqualTo("Pretemporada");
+    }
+
+    // Semanas
+
+    @Test
+    void agregarSemanaLaPoneAlFinalConLasFechasDeSusDias() {
+        var dia = new CrearPlantillaRequest.Dia(2, " Velocidad ", List.of(
+                new CrearPlantillaRequest.Ejercicio(SENTADILLA_ID, null, List.of(
+                        serie(TipoCarga.PORCENTAJE_RM, 5, null, 80.0, null, null)))));
+
+        service.agregarSemana(entrenador, JUGADOR_ID, PLAN_ID, new CrearPlantillaRequest.Semana(List.of(dia)));
+
+        verify(planes).flush();
+        PlanAsignadoSemana nueva = semana(3);
+        assertThat(nueva.getNumero()).isEqualTo(4);
+        PlanAsignadoDia agregado = nueva.getDias().get(0);
+        assertThat(agregado.getNombre()).isEqualTo("Velocidad");
+        assertThat(agregado.getFechaOriginal()).isEqualTo(LocalDate.of(2026, 12, 29));
+        assertThat(agregado.getFechaActual()).isEqualTo(LocalDate.of(2026, 12, 29));
+        assertThat(agregado.getEjercicios().get(0).getSeries().get(0).getEjercicioBase()).isSameAs(sentadilla);
+    }
+
+    @Test
+    void agregarSemanaConUnDiaRepetidoDa400() {
+        var dia = new CrearPlantillaRequest.Dia(2, null, List.of());
+
+        assertThatThrownBy(() -> service.agregarSemana(entrenador, JUGADOR_ID, PLAN_ID,
+                new CrearPlantillaRequest.Semana(List.of(dia, dia))))
+                .isInstanceOf(DatosInvalidosException.class);
+        verify(planes, never()).flush();
+    }
+
+    @Test
+    void quitarSemanaRenumeraYCorreLasFechasDeSusDias() {
+        service.quitarSemana(entrenador, JUGADOR_ID, PLAN_ID, SEMANAS.get(0));
+
+        assertThat(ids(plan.getSemanas())).containsExactly(102, 103);
+        assertThat(plan.getSemanas()).extracting(PlanAsignadoSemana::getNumero).containsExactly(1, 2);
+        PlanAsignadoDia dia = diaConId(DIAS.get(2));
+        assertThat(dia.getFechaOriginal()).isEqualTo(LocalDate.of(2026, 12, 8));
+        assertThat(dia.getFechaActual()).isEqualTo(LocalDate.of(2026, 12, 8));
+    }
+
+    @Test
+    void moverSemanaRenumeraYCorreLasFechasDeSusDias() {
+        service.moverSemana(entrenador, JUGADOR_ID, PLAN_ID, SEMANAS.get(2), 1);
+
+        assertThat(ids(plan.getSemanas())).containsExactly(103, 101, 102);
+        assertThat(plan.getSemanas()).extracting(PlanAsignadoSemana::getNumero).containsExactly(1, 2, 3);
+        assertThat(diaConId(DIAS.get(0)).getFechaActual()).isEqualTo(LocalDate.of(2026, 12, 14));
+        assertThat(diaConId(DIAS.get(1)).getFechaActual()).isEqualTo(LocalDate.of(2026, 12, 16));
+        assertThat(diaConId(DIAS.get(2)).getFechaOriginal()).isEqualTo(LocalDate.of(2026, 12, 22));
+        assertThat(diaConId(DIAS.get(2)).getFechaActual()).isEqualTo(LocalDate.of(2026, 12, 22));
+    }
+
+    @Test
+    void moverSemanaAUnaPosicionFueraDeRangoDa400() {
+        assertThatThrownBy(() -> service.moverSemana(entrenador, JUGADOR_ID, PLAN_ID, SEMANAS.get(0), 4))
+                .isInstanceOf(DatosInvalidosException.class);
+        assertThat(ids(plan.getSemanas())).containsExactly(101, 102, 103);
+    }
+
+    // Días
+
+    @Test
+    void agregarDiaLoDejaEnSuLugarConSuFecha() {
+        service.agregarDia(entrenador, JUGADOR_ID, PLAN_ID, SEMANAS.get(0),
+                new CrearPlantillaRequest.Dia(2, null, List.of()));
+
+        verify(planes).flush();
+        assertThat(semana(0).getDias()).extracting(PlanAsignadoDia::getNumero).containsExactly(1, 2, 3);
+        PlanAsignadoDia agregado = semana(0).getDias().get(1);
+        assertThat(agregado.getFechaOriginal()).isEqualTo(LocalDate.of(2026, 12, 8));
+        assertThat(agregado.getFechaActual()).isEqualTo(LocalDate.of(2026, 12, 8));
+    }
+
+    @Test
+    void agregarUnDiaOcupadoDa400() {
+        assertThatThrownBy(() -> service.agregarDia(entrenador, JUGADOR_ID, PLAN_ID, SEMANAS.get(0),
+                new CrearPlantillaRequest.Dia(3, null, List.of())))
+                .isInstanceOf(DatosInvalidosException.class);
+        assertThat(semana(0).getDias()).hasSize(2);
+    }
+
+    @Test
+    void quitarDiaDejaALosDemasConSuNumeroYSuFecha() {
+        service.quitarDia(entrenador, JUGADOR_ID, PLAN_ID, DIAS.get(0));
+
+        assertThat(ids(semana(0).getDias())).containsExactly(202);
+        assertThat(semana(0).getDias().get(0).getNumero()).isEqualTo(3);
+        assertThat(semana(0).getDias().get(0).getFechaActual()).isEqualTo(LocalDate.of(2026, 12, 9));
+    }
+
+    @Test
+    void renombrarDiaGuardaSinEspaciosYVacioLoBorra() {
+        service.renombrarDia(entrenador, JUGADOR_ID, PLAN_ID, DIAS.get(1), " Técnica ");
+        assertThat(diaConId(DIAS.get(1)).getNombre()).isEqualTo("Técnica");
+
+        service.renombrarDia(entrenador, JUGADOR_ID, PLAN_ID, DIAS.get(1), " ");
+        assertThat(diaConId(DIAS.get(1)).getNombre()).isNull();
+    }
+
+    // Ejercicios del día
+
+    @Test
+    void agregarEjercicioLoPoneAlFinalConSusSeries() {
+        service.agregarEjercicio(entrenador, JUGADOR_ID, PLAN_ID, DIAS.get(0),
+                new CrearPlantillaRequest.Ejercicio(PRENSA_ID, " Lento ", List.of(SIN_CARGA)));
+
+        verify(planes).flush();
+        PlanAsignadoEjercicio agregado = primerDia().getEjercicios().get(3);
+        assertThat(agregado.getOrden()).isEqualTo(4);
+        assertThat(agregado.getEjercicio()).isSameAs(prensa);
+        assertThat(agregado.getObservacion()).isEqualTo("Lento");
+        assertThat(agregado.getSeries()).extracting(PlanAsignadoSerie::getTipoCarga)
+                .containsExactly(TipoCarga.SIN_CARGA);
+    }
+
+    @Test
+    void agregarUnEjercicioInexistenteDa404() {
+        assertThatThrownBy(() -> service.agregarEjercicio(entrenador, JUGADOR_ID, PLAN_ID, DIAS.get(0),
+                new CrearPlantillaRequest.Ejercicio(999, null, List.of())))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+    }
+
+    @Test
+    void quitarEjercicioRenumeraLosDemas() {
+        service.quitarEjercicio(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(0));
+
+        assertThat(ids(primerDia().getEjercicios())).containsExactly(302, 303);
+        assertThat(primerDia().getEjercicios()).extracting(PlanAsignadoEjercicio::getOrden).containsExactly(1, 2);
+    }
+
+    @Test
+    void moverEjercicioRenumeraYFueraDeRangoDa400() {
+        service.moverEjercicio(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(0), 3);
+
+        assertThat(ids(primerDia().getEjercicios())).containsExactly(302, 303, 301);
+        assertThat(primerDia().getEjercicios()).extracting(PlanAsignadoEjercicio::getOrden).containsExactly(1, 2, 3);
+        assertThatThrownBy(() -> service.moverEjercicio(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(0), 4))
+                .isInstanceOf(DatosInvalidosException.class);
+    }
+
+    @Test
+    void cambiarObservacionGuardaSinEspaciosYVaciaLaBorra() {
+        service.cambiarObservacion(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(1), " Bajar lento ");
+        assertThat(primerDia().getEjercicios().get(1).getObservacion()).isEqualTo("Bajar lento");
+
+        service.cambiarObservacion(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(1), null);
+        assertThat(primerDia().getEjercicios().get(1).getObservacion()).isNull();
+    }
+
+    // Series
+
+    @Test
+    void agregarSerieLaPoneAlFinalConLaBasePorDefecto() {
+        service.agregarSerie(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(1),
+                serie(TipoCarga.PORCENTAJE_RM, 5, null, 80.0, null, null));
+
+        verify(planes).flush();
+        PlanAsignadoSerie agregada = primerDia().getEjercicios().get(1).getSeries().get(0);
+        assertThat(agregada.getOrden()).isEqualTo(1);
+        assertThat(agregada.getPorcentajeRm()).isEqualTo(80.0);
+        assertThat(agregada.getEjercicioBase()).isSameAs(prensa);
+    }
+
+    @Test
+    void agregarUnaSerieInvalidaDa400SinAgregarla() {
+        assertThatThrownBy(() -> service.agregarSerie(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(0),
+                serie(TipoCarga.KILOS_FIJOS, 5, null, 80.0, 40.0, null)))
+                .isInstanceOf(DatosInvalidosException.class);
+        assertThat(primerEjercicio().getSeries()).hasSize(3);
+        verify(planes, never()).flush();
+    }
+
+    @Test
+    void quitarSerieRenumeraLasDemas() {
+        service.quitarSerie(entrenador, JUGADOR_ID, PLAN_ID, SERIES.get(1));
+
+        assertThat(ids(primerEjercicio().getSeries())).containsExactly(401, 403);
+        assertThat(primerEjercicio().getSeries()).extracting(PlanAsignadoSerie::getOrden).containsExactly(1, 2);
+    }
+
+    @Test
+    void moverSerieRenumeraYFueraDeRangoDa400() {
+        service.moverSerie(entrenador, JUGADOR_ID, PLAN_ID, SERIES.get(2), 1);
+
+        assertThat(ids(primerEjercicio().getSeries())).containsExactly(403, 401, 402);
+        assertThat(primerEjercicio().getSeries()).extracting(PlanAsignadoSerie::getOrden).containsExactly(1, 2, 3);
+        assertThatThrownBy(() -> service.moverSerie(entrenador, JUGADOR_ID, PLAN_ID, SERIES.get(0), 4))
+                .isInstanceOf(DatosInvalidosException.class);
+    }
+
+    @Test
+    void reemplazarSerieConservaSuOrden() {
+        service.reemplazarSerie(entrenador, JUGADOR_ID, PLAN_ID, SERIES.get(1),
+                serie(TipoCarga.KILOS_FIJOS, 5, null, null, 42.5, null));
+
+        PlanAsignadoSerie serie = primerEjercicio().getSeries().get(1);
+        assertThat(serie.getId()).isEqualTo(402);
+        assertThat(serie.getOrden()).isEqualTo(2);
+        assertThat(serie.getTipoCarga()).isEqualTo(TipoCarga.KILOS_FIJOS);
+        assertThat(serie.getKilos()).isEqualTo(42.5);
+        assertThat(serie.getPorcentajeRm()).isNull();
+        assertThat(serie.getEjercicioBase()).isNull();
+    }
+
+    @Test
+    void reemplazarConUnaBaseInexistenteDa404SinCambios() {
+        assertThatThrownBy(() -> service.reemplazarSerie(entrenador, JUGADOR_ID, PLAN_ID, SERIES.get(1),
+                serie(TipoCarga.PORCENTAJE_RM, 5, null, 80.0, null, 999)))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+        assertThat(primerEjercicio().getSeries().get(1).getPorcentajeRm()).isEqualTo(75.0);
+    }
+
+    // Acceso, partes y estado
+
+    // Una operación de cada tipo sobre el plan indicado.
+    private List<Consumer<UsuarioAutenticado>> operaciones(int jugadorId, int planId, int base) {
+        return List.of(
+                u -> service.renombrar(u, jugadorId, planId, "Otro"),
+                u -> service.agregarSemana(u, jugadorId, planId, new CrearPlantillaRequest.Semana(List.of())),
+                u -> service.quitarSemana(u, jugadorId, planId, SEMANAS.get(0) + base),
+                u -> service.moverSemana(u, jugadorId, planId, SEMANAS.get(0) + base, 2),
+                u -> service.agregarDia(u, jugadorId, planId, SEMANAS.get(0) + base,
+                        new CrearPlantillaRequest.Dia(5, null, List.of())),
+                u -> service.quitarDia(u, jugadorId, planId, DIAS.get(0) + base),
+                u -> service.renombrarDia(u, jugadorId, planId, DIAS.get(0) + base, "Otro"),
+                u -> service.agregarEjercicio(u, jugadorId, planId, DIAS.get(0) + base,
+                        new CrearPlantillaRequest.Ejercicio(PRENSA_ID, null, List.of())),
+                u -> service.quitarEjercicio(u, jugadorId, planId, EJERCICIOS.get(0) + base),
+                u -> service.moverEjercicio(u, jugadorId, planId, EJERCICIOS.get(0) + base, 2),
+                u -> service.cambiarObservacion(u, jugadorId, planId, EJERCICIOS.get(0) + base, "Otra"),
+                u -> service.agregarSerie(u, jugadorId, planId, EJERCICIOS.get(0) + base, SIN_CARGA),
+                u -> service.quitarSerie(u, jugadorId, planId, SERIES.get(0) + base),
+                u -> service.moverSerie(u, jugadorId, planId, SERIES.get(0) + base, 2),
+                u -> service.reemplazarSerie(u, jugadorId, planId, SERIES.get(0) + base, SIN_CARGA));
+    }
+
+    private void comprobarSinCambios(PlanAsignado sinTocar) {
+        assertThat(sinTocar.getNombre()).isEqualTo("Pretemporada");
+        assertThat(sinTocar.getSemanas()).hasSize(3);
+        PlanAsignadoDia dia = sinTocar.getSemanas().get(0).getDias().get(0);
+        assertThat(sinTocar.getSemanas().get(0).getDias()).hasSize(2);
+        assertThat(dia.getNombre()).isEqualTo("Fuerza");
+        assertThat(dia.getEjercicios()).hasSize(3);
+        assertThat(dia.getEjercicios().get(0).getObservacion()).isNull();
+        assertThat(dia.getEjercicios().get(0).getSeries()).hasSize(3);
+        assertThat(dia.getEjercicios().get(0).getSeries().get(0).getTipoCarga()).isEqualTo(TipoCarga.PORCENTAJE_RM);
+        verify(planes, never()).flush();
+    }
+
+    @Test
+    void elAdminElJugadorYOtroEntrenadorReciben403SinCambios() {
+        for (UsuarioAutenticado sinPermiso : List.of(admin, jugador, otroEntrenador)) {
+            for (Consumer<UsuarioAutenticado> operacion : operaciones(JUGADOR_ID, PLAN_ID, 0)) {
+                assertThatThrownBy(() -> operacion.accept(sinPermiso)).isInstanceOf(AccesoDenegadoException.class);
+            }
+        }
+        comprobarSinCambios(plan);
+        verify(planes, never()).findById(anyInt());
+    }
+
+    @Test
+    void unPlanInactivoDa409SinCambios() {
+        for (Consumer<UsuarioAutenticado> operacion : operaciones(JUGADOR_ID, PLAN_INACTIVO_ID, 400)) {
+            assertThatThrownBy(() -> operacion.accept(entrenador)).isInstanceOf(ConflictoException.class);
+        }
+        comprobarSinCambios(inactivo);
+    }
+
+    @Test
+    void unaParteDeOtroPlanOInexistenteDa404() {
+        for (int base : List.of(900, 9000)) {
+            List<Consumer<UsuarioAutenticado>> operaciones = operaciones(JUGADOR_ID, PLAN_ID, base);
+            // Las dos primeras no llevan una parte.
+            for (Consumer<UsuarioAutenticado> operacion : operaciones.subList(2, operaciones.size())) {
+                assertThatThrownBy(() -> operacion.accept(entrenador))
+                        .isInstanceOf(RecursoNoEncontradoException.class);
+            }
+        }
+        comprobarSinCambios(plan);
+    }
+
+    @Test
+    void unPlanInexistenteDeOtroJugadorOUnJugadorInexistenteDan404() {
+        for (int planId : List.of(999, PLAN_AJENO_ID)) {
+            assertThatThrownBy(() -> service.renombrar(entrenador, JUGADOR_ID, planId, "Otro"))
+                    .isInstanceOf(RecursoNoEncontradoException.class);
+        }
+        assertThatThrownBy(() -> service.renombrar(entrenador, JUGADOR_INEXISTENTE_ID, PLAN_ID, "Otro"))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+        assertThat(plan.getNombre()).isEqualTo("Pretemporada");
+    }
+}

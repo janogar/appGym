@@ -1,5 +1,6 @@
 package com.entrenamiento.app_entrenamiento.repository;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -12,4 +13,7 @@ public interface PlanAsignadoRepository extends JpaRepository<PlanAsignado, Inte
 
     // A lo sumo uno: lo asegura el índice único parcial ux_plan_asignado_activo.
     Optional<PlanAsignado> findByJugadorIdAndActivoTrue(int jugadorId);
+
+    // Del más nuevo al más viejo.
+    List<PlanAsignado> findByJugadorIdOrderByAsignadoEnDescIdDesc(int jugadorId);
 }

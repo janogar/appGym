@@ -108,4 +108,28 @@ public class PlanAsignadoSerie {
     public Ejercicio getEjercicioBase() {
         return ejercicioBase;
     }
+
+    // Reemplaza la carga y el volumen; conserva el orden. El service valida
+    // las reglas del tipo de carga.
+    public void reemplazar(
+            TipoCarga tipoCarga,
+            Integer repeticiones,
+            Integer repeticionesParte2,
+            Integer segundos,
+            Double porcentajeRm,
+            Double kilos,
+            Ejercicio ejercicioBase) {
+
+        this.tipoCarga = tipoCarga;
+        this.repeticiones = repeticiones;
+        this.repeticionesParte2 = repeticionesParte2;
+        this.segundos = segundos;
+        this.porcentajeRm = porcentajeRm;
+        this.kilos = kilos;
+        this.ejercicioBase = ejercicioBase;
+    }
+
+    void ordenar(int orden) {
+        this.orden = orden;
+    }
 }

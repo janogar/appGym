@@ -1,0 +1,330 @@
+package com.entrenamiento.app_entrenamiento.service;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.entrenamiento.app_entrenamiento.dto.CrearPlantillaRequest;
+import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoResponse;
+import com.entrenamiento.app_entrenamiento.model.Ejercicio;
+import com.entrenamiento.app_entrenamiento.model.PlanAsignado;
+import com.entrenamiento.app_entrenamiento.model.PlanAsignadoDia;
+import com.entrenamiento.app_entrenamiento.model.PlanAsignadoEjercicio;
+import com.entrenamiento.app_entrenamiento.model.PlanAsignadoSemana;
+import com.entrenamiento.app_entrenamiento.model.PlanAsignadoSerie;
+import com.entrenamiento.app_entrenamiento.model.TipoCarga;
+import com.entrenamiento.app_entrenamiento.repository.EjercicioRepository;
+import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
+import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
+import com.entrenamiento.app_entrenamiento.service.excepcion.ConflictoException;
+import com.entrenamiento.app_entrenamiento.service.excepcion.DatosInvalidosException;
+import com.entrenamiento.app_entrenamiento.service.excepcion.RecursoNoEncontradoException;
+
+// Edición del plan asignado (T28), con las operaciones de la edición de
+// plantillas (decisión 71) salvo borrar el plan y mover un día (T29). Edita
+// solo el entrenador del jugador (decisiones 24 y 41); el ADMIN y el jugador
+// reciben 403. Un plan inactivo no se edita (409). Una parte inexistente o de
+// otro plan, 404. La plantilla de origen no cambia (decisión 26).
+// Al quitar o mover, semanas, ejercicios y series se renumeran sin huecos; los
+// días conservan su número y, si su semana cambia de número, toman la fecha
+// que les da la fórmula (decisión 22). Los UNIQUE de orden se comprueban al
+// confirmar (V11).
+@Service
+@Transactional
+public class EdicionPlanAsignadoService {
+
+    private final PlanAsignadoRepository planes;
+    private final EjercicioRepository ejercicios;
+    private final PlanAsignadoService planService;
+    private final AccesoJugadorService acceso;
+
+    public EdicionPlanAsignadoService(
+            PlanAsignadoRepository planes,
+            EjercicioRepository ejercicios,
+            PlanAsignadoService planService,
+            AccesoJugadorService acceso) {
+
+        this.planes = planes;
+        this.ejercicios = ejercicios;
+        this.planService = planService;
+        this.acceso = acceso;
+    }
+
+    public PlanAsignadoResponse renombrar(UsuarioAutenticado autenticado, int jugadorId, int planId, String nombre) {
+        PlanAsignado plan = editable(autenticado, jugadorId, planId);
+        String limpio = PlantillaService.limpiar(nombre);
+        if (limpio == null) {
+            throw new DatosInvalidosException("El plan necesita un nombre.");
+        }
+        plan.renombrar(limpio);
+        return planService.respuesta(plan);
+    }
+
+    // Semanas
+
+    public PlanAsignadoResponse agregarSemana(
+            UsuarioAutenticado autenticado, int jugadorId, int planId, CrearPlantillaRequest.Semana request) {
+
+        PlanAsignado plan = editable(autenticado, jugadorId, planId);
+        PlanAsignadoSemana semana = plan.agregarSemana(plan.getSemanas().size() + 1);
+        Map<Integer, Ejercicio> cargados = new HashMap<>();
+        for (CrearPlantillaRequest.Dia dia : request.dias()) {
+            agregarDia(semana, dia, cargados);
+        }
+        return guardar(plan);
+    }
+
+    public PlanAsignadoResponse quitarSemana(UsuarioAutenticado autenticado, int jugadorId, int planId, int semanaId) {
+        PlanAsignado plan = editable(autenticado, jugadorId, planId);
+        plan.quitarSemana(semana(plan, semanaId));
+        return planService.respuesta(plan);
+    }
+
+    public PlanAsignadoResponse moverSemana(
+            UsuarioAutenticado autenticado, int jugadorId, int planId, int semanaId, int posicion) {
+
+        PlanAsignado plan = editable(autenticado, jugadorId, planId);
+        PlanAsignadoSemana semana = semana(plan, semanaId);
+        validarPosicion(posicion, plan.getSemanas());
+        plan.moverSemana(semana, posicion);
+        return planService.respuesta(plan);
+    }
+
+    // Días
+
+    public PlanAsignadoResponse agregarDia(
+            UsuarioAutenticado autenticado, int jugadorId, int planId, int semanaId, CrearPlantillaRequest.Dia request) {
+
+        PlanAsignado plan = editable(autenticado, jugadorId, planId);
+        agregarDia(semana(plan, semanaId), request, new HashMap<>());
+        return guardar(plan);
+    }
+
+    public PlanAsignadoResponse quitarDia(UsuarioAutenticado autenticado, int jugadorId, int planId, int diaId) {
+        PlanAsignado plan = editable(autenticado, jugadorId, planId);
+        PlanAsignadoDia dia = dia(plan, diaId);
+        dia.getSemana().quitarDia(dia);
+        return planService.respuesta(plan);
+    }
+
+    public PlanAsignadoResponse renombrarDia(
+            UsuarioAutenticado autenticado, int jugadorId, int planId, int diaId, String nombre) {
+
+        PlanAsignado plan = editable(autenticado, jugadorId, planId);
+        dia(plan, diaId).renombrar(PlantillaService.limpiar(nombre));
+        return planService.respuesta(plan);
+    }
+
+    // Ejercicios del día
+
+    public PlanAsignadoResponse agregarEjercicio(
+            UsuarioAutenticado autenticado,
+            int jugadorId,
+            int planId,
+            int diaId,
+            CrearPlantillaRequest.Ejercicio request) {
+
+        PlanAsignado plan = editable(autenticado, jugadorId, planId);
+        agregarEjercicios(dia(plan, diaId), List.of(request), new HashMap<>());
+        return guardar(plan);
+    }
+
+    public PlanAsignadoResponse quitarEjercicio(
+            UsuarioAutenticado autenticado, int jugadorId, int planId, int ejercicioId) {
+
+        PlanAsignado plan = editable(autenticado, jugadorId, planId);
+        PlanAsignadoEjercicio delDia = ejercicio(plan, ejercicioId);
+        delDia.getDia().quitarEjercicio(delDia);
+        return planService.respuesta(plan);
+    }
+
+    public PlanAsignadoResponse moverEjercicio(
+            UsuarioAutenticado autenticado, int jugadorId, int planId, int ejercicioId, int posicion) {
+
+        PlanAsignado plan = editable(autenticado, jugadorId, planId);
+        PlanAsignadoEjercicio delDia = ejercicio(plan, ejercicioId);
+        validarPosicion(posicion, delDia.getDia().getEjercicios());
+        delDia.getDia().moverEjercicio(delDia, posicion);
+        return planService.respuesta(plan);
+    }
+
+    public PlanAsignadoResponse cambiarObservacion(
+            UsuarioAutenticado autenticado, int jugadorId, int planId, int ejercicioId, String observacion) {
+
+        PlanAsignado plan = editable(autenticado, jugadorId, planId);
+        ejercicio(plan, ejercicioId).cambiarObservacion(PlantillaService.limpiar(observacion));
+        return planService.respuesta(plan);
+    }
+
+    // Series
+
+    public PlanAsignadoResponse agregarSerie(
+            UsuarioAutenticado autenticado,
+            int jugadorId,
+            int planId,
+            int ejercicioId,
+            CrearPlantillaRequest.Serie request) {
+
+        PlanAsignado plan = editable(autenticado, jugadorId, planId);
+        agregarSerie(ejercicio(plan, ejercicioId), request, new HashMap<>());
+        return guardar(plan);
+    }
+
+    public PlanAsignadoResponse quitarSerie(UsuarioAutenticado autenticado, int jugadorId, int planId, int serieId) {
+        PlanAsignado plan = editable(autenticado, jugadorId, planId);
+        PlanAsignadoSerie serie = serie(plan, serieId);
+        serie.getEjercicioDia().quitarSerie(serie);
+        return planService.respuesta(plan);
+    }
+
+    public PlanAsignadoResponse moverSerie(
+            UsuarioAutenticado autenticado, int jugadorId, int planId, int serieId, int posicion) {
+
+        PlanAsignado plan = editable(autenticado, jugadorId, planId);
+        PlanAsignadoSerie serie = serie(plan, serieId);
+        validarPosicion(posicion, serie.getEjercicioDia().getSeries());
+        serie.getEjercicioDia().moverSerie(serie, posicion);
+        return planService.respuesta(plan);
+    }
+
+    // Reemplaza la carga y el volumen de la serie con las reglas del alta
+    // (decisión 70); conserva su orden.
+    public PlanAsignadoResponse reemplazarSerie(
+            UsuarioAutenticado autenticado,
+            int jugadorId,
+            int planId,
+            int serieId,
+            CrearPlantillaRequest.Serie request) {
+
+        PlanAsignado plan = editable(autenticado, jugadorId, planId);
+        PlanAsignadoSerie serie = serie(plan, serieId);
+        PlantillaService.validar(request);
+        serie.reemplazar(request.tipoCarga(), request.repeticiones(), request.repeticionesParte2(),
+                request.segundos(), request.porcentaje(), request.kilos(),
+                base(serie.getEjercicioDia(), request, new HashMap<>()));
+        return planService.respuesta(plan);
+    }
+
+    // Acceso y búsqueda
+
+    // Primero el acceso (jugador inexistente 404, sin acceso 403), después el
+    // plan (404) y su estado (409).
+    private PlanAsignado editable(UsuarioAutenticado autenticado, int jugadorId, int planId) {
+        acceso.verificarEscrituraPlan(autenticado, jugadorId);
+        PlanAsignado plan = planService.delJugador(jugadorId, planId);
+        if (!plan.isActivo()) {
+            throw new ConflictoException("El plan no está activo: no se puede editar.");
+        }
+        return plan;
+    }
+
+    private static PlanAsignadoSemana semana(PlanAsignado plan, int semanaId) {
+        return plan.getSemanas().stream()
+                .filter(semana -> semana.getId() == semanaId)
+                .findFirst()
+                .orElseThrow(() -> new RecursoNoEncontradoException("Semana no encontrada en el plan"));
+    }
+
+    private static PlanAsignadoDia dia(PlanAsignado plan, int diaId) {
+        return plan.getSemanas().stream()
+                .flatMap(semana -> semana.getDias().stream())
+                .filter(dia -> dia.getId() == diaId)
+                .findFirst()
+                .orElseThrow(() -> new RecursoNoEncontradoException("Día no encontrado en el plan"));
+    }
+
+    private static PlanAsignadoEjercicio ejercicio(PlanAsignado plan, int ejercicioId) {
+        return plan.getSemanas().stream()
+                .flatMap(semana -> semana.getDias().stream())
+                .flatMap(dia -> dia.getEjercicios().stream())
+                .filter(delDia -> delDia.getId() == ejercicioId)
+                .findFirst()
+                .orElseThrow(() -> new RecursoNoEncontradoException("Ejercicio no encontrado en el plan"));
+    }
+
+    private static PlanAsignadoSerie serie(PlanAsignado plan, int serieId) {
+        return plan.getSemanas().stream()
+                .flatMap(semana -> semana.getDias().stream())
+                .flatMap(dia -> dia.getEjercicios().stream())
+                .flatMap(delDia -> delDia.getSeries().stream())
+                .filter(serie -> serie.getId() == serieId)
+                .findFirst()
+                .orElseThrow(() -> new RecursoNoEncontradoException("Serie no encontrada en el plan"));
+    }
+
+    // Partes nuevas
+
+    private void agregarDia(PlanAsignadoSemana semana, CrearPlantillaRequest.Dia request, Map<Integer, Ejercicio> cargados) {
+        if (semana.getDias().stream().anyMatch(dia -> dia.getNumero() == request.numero())) {
+            throw new DatosInvalidosException(
+                    "El día " + request.numero() + " ya está en la semana " + semana.getNumero() + ".");
+        }
+        PlanAsignadoDia dia = semana.insertarDia(request.numero(), PlantillaService.limpiar(request.nombre()));
+        agregarEjercicios(dia, request.ejercicios(), cargados);
+    }
+
+    // Los ejercicios van después de los que ya tiene el día.
+    private void agregarEjercicios(
+            PlanAsignadoDia dia,
+            List<CrearPlantillaRequest.Ejercicio> ejerciciosRequest,
+            Map<Integer, Ejercicio> cargados) {
+
+        int orden = dia.getEjercicios().size() + 1;
+        for (CrearPlantillaRequest.Ejercicio ejercicioRequest : ejerciciosRequest) {
+            Ejercicio ejercicio = ejercicio(ejercicioRequest.ejercicioId(), cargados);
+            PlanAsignadoEjercicio delDia = dia.agregarEjercicio(
+                    ejercicio, orden++, PlantillaService.limpiar(ejercicioRequest.observacion()));
+            for (CrearPlantillaRequest.Serie serie : ejercicioRequest.series()) {
+                agregarSerie(delDia, serie, cargados);
+            }
+        }
+    }
+
+    // Al final del ejercicio, después de validarla con las reglas de la
+    // decisión 70.
+    private void agregarSerie(
+            PlanAsignadoEjercicio delDia, CrearPlantillaRequest.Serie serie, Map<Integer, Ejercicio> cargados) {
+
+        PlantillaService.validar(serie);
+        delDia.agregarSerie(delDia.getSeries().size() + 1, serie.tipoCarga(), serie.repeticiones(),
+                serie.repeticionesParte2(), serie.segundos(), serie.porcentaje(), serie.kilos(),
+                base(delDia, serie, cargados));
+    }
+
+    // Ejercicio del que toma el RM una serie en %: por defecto, el mismo
+    // ejercicio (decisión 27). En los otros tipos de carga, null.
+    private Ejercicio base(
+            PlanAsignadoEjercicio delDia, CrearPlantillaRequest.Serie serie, Map<Integer, Ejercicio> cargados) {
+
+        if (serie.tipoCarga() != TipoCarga.PORCENTAJE_RM) {
+            return null;
+        }
+        return serie.ejercicioBaseId() == null ? delDia.getEjercicio() : ejercicio(serie.ejercicioBaseId(), cargados);
+    }
+
+    private Ejercicio ejercicio(int id, Map<Integer, Ejercicio> cargados) {
+        Ejercicio ejercicio = cargados.get(id);
+        if (ejercicio == null) {
+            ejercicio = ejercicios.findById(id)
+                    .orElseThrow(() -> new RecursoNoEncontradoException("Ejercicio no encontrado"));
+            cargados.put(id, ejercicio);
+        }
+        return ejercicio;
+    }
+
+    private static void validarPosicion(int posicion, List<?> partes) {
+        if (posicion > partes.size()) {
+            throw new DatosInvalidosException("La posición va de 1 a " + partes.size() + ".");
+        }
+    }
+
+    // Las partes nuevas necesitan su id en la respuesta: el flush las inserta
+    // en cascada desde el plan, que ya está en el contexto.
+    private PlanAsignadoResponse guardar(PlanAsignado plan) {
+        planes.flush();
+        return planService.respuesta(plan);
+    }
+}

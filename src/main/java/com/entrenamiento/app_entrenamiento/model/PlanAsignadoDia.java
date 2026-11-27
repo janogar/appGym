@@ -1,6 +1,7 @@
 package com.entrenamiento.app_entrenamiento.model;
 
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -81,5 +82,37 @@ public class PlanAsignadoDia {
         PlanAsignadoEjercicio delDia = new PlanAsignadoEjercicio(this, ejercicio, orden, observacion);
         ejercicios.add(delDia);
         return delDia;
+    }
+
+    public void renombrar(String nombre) {
+        this.nombre = nombre;
+    }
+
+    // Los ejercicios que quedan se renumeran 1, 2, … sin huecos.
+    public void quitarEjercicio(PlanAsignadoEjercicio delDia) {
+        ejercicios.remove(delDia);
+        renumerarEjercicios();
+    }
+
+    // posicion va de 1 a la cantidad de ejercicios; el service la valida.
+    public void moverEjercicio(PlanAsignadoEjercicio delDia, int posicion) {
+        ejercicios.remove(delDia);
+        ejercicios.add(posicion - 1, delDia);
+        renumerarEjercicios();
+    }
+
+    // Al renumerar su semana: fechaOriginal vuelve a la fórmula (decisión 22)
+    // y fechaActual se corre los mismos días.
+    void recalcularFecha() {
+        LocalDate nueva = PlanAsignado.fechaDelDia(semana.getPlan().getFechaInicio(), semana.getNumero(), numero);
+        long corrimiento = ChronoUnit.DAYS.between(fechaOriginal, nueva);
+        this.fechaOriginal = nueva;
+        this.fechaActual = fechaActual.plusDays(corrimiento);
+    }
+
+    private void renumerarEjercicios() {
+        for (int i = 0; i < ejercicios.size(); i++) {
+            ejercicios.get(i).ordenar(i + 1);
+        }
     }
 }
