@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-28 — T37. Desactivar y reactivar jugadores
+
+- **Objetivo:** que su entrenador o el ADMIN desactiven y reactiven a un jugador, que queda en modo lectura (decisiones 10 y 14).
+- **Resultado:** implementado lo acordado en el cierre de T36 (decisión 82, ya aprobada): `POST /api/jugadores/{id}/desactivar` y `…/reactivar` (idempotentes) en `UsuarioController` y el service nuevo `DesactivacionJugadorService`; `AccesoJugadorService.cargarParaGestion` y 409 sobre un desactivado en `verificarEscrituraPlan` y `verificarEscrituraPropia`; `Usuario.fechaDesactivacion`; `UsuarioResponse.activo`; `V19__desactivacion_jugador.sql` con la columna y `DESACTIVACION_JUGADOR` y `REACTIVACION_JUGADOR`. Al desactivar se revocan los refresh tokens. Tests: `DesactivacionJugadorServiceTest` y `MigracionDesactivacionJugadorTest` (nuevos), `AccesoJugadorServiceTest`, `UsuarioControllerTest`, `AuthControllerTest`, `AuditoriaControllerTest` y los 409 en `PlanAsignadoControllerTest`, `AsignacionPlanControllerTest`, `ResultadoPlanControllerTest`, `RMControllerTest` y `ComentarioDiaControllerTest`; `OpenApiTest` pasa a 79 operaciones. `PROJECT_MAP.md`, `CURRENT_STATE.md` y `DECISIONS.md` (82) actualizados. `NEXT_ACTION.md` describe T38, con su acuerdo adelantado en el cierre (decisión 83 aprobada, entra al cerrar T38).
+- **Verificaciones:** `./mvnw test` con 631 en verde (605 + 26) con `-Duser.timezone=America/Argentina/Buenos_Aires`; sin esa opción falla solo `RMControllerTest.sinFechaUsaLaDeHoy` (zona horaria de T24, la Mac en CET después de las 00:00).
+- **Pendientes:** el test de zona horaria de T24 también falla en la Mac de madrugada (CET); la descripción OpenAPI de `GET /api/jugadores/{id}` no nombra al ADMIN (los dos en "Sin paso asignado").
+
 ## 2026-11-27 — T36. Unificar ejercicios
 
 - **Objetivo:** que el ADMIN unifique un ejercicio duplicado con el que queda (decisión 19).

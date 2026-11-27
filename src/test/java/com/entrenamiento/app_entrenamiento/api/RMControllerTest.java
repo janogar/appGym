@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -332,6 +333,31 @@ class RMControllerTest extends ApiTest {
                 .andExpect(status().isNotFound());
         mvc.perform(delete("/api/jugadores/" + Integer.MAX_VALUE + "/rm/" + id).with(conCredenciales(jugador)))
                 .andExpect(status().isNotFound());
+    }
+
+    // Un jugador desactivado está en modo lectura (decisiones 14 y 82): su
+    // entrenador lee sus RM, pero cargar, editar y borrar dan 409 sin cambios.
+    // Reactivado, vuelve a escribir.
+    @Test
+    void unJugadorDesactivadoDa409AlCargarEditarYBorrarHastaReactivarlo() throws Exception {
+        int id = cargado(jugador, "100", hoy().minusDays(5));
+        String antes = rmsLeidos();
+        mvc.perform(post("/api/jugadores/" + jugador.getId() + "/desactivar").with(conCredenciales(entrenador)))
+                .andExpect(status().isOk());
+
+        mvc.perform(cargar(jugador, rm("120", hoy())).with(conCredenciales(jugador)))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+        mvc.perform(editar(jugador, id, edicion("110", hoy())).with(conCredenciales(jugador)))
+                .andExpect(status().isConflict());
+        mvc.perform(borrar(jugador, id).with(conCredenciales(jugador))).andExpect(status().isConflict());
+        mvc.perform(get(ruta(jugador)).with(conCredenciales(entrenador))).andExpect(status().isOk());
+        assertThat(rmsLeidos()).isEqualTo(antes);
+
+        mvc.perform(post("/api/jugadores/" + jugador.getId() + "/reactivar").with(conCredenciales(entrenador)))
+                .andExpect(status().isOk());
+        mvc.perform(editar(jugador, id, edicion("110", hoy())).with(conCredenciales(jugador)))
+                .andExpect(status().isOk());
     }
 
     @Test

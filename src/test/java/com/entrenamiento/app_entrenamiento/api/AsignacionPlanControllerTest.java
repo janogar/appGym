@@ -291,6 +291,25 @@ class AsignacionPlanControllerTest extends ApiTest {
         assertThat(planesDe(jugador)).isEqualTo(1);
     }
 
+    // Un jugador desactivado está en modo lectura (decisiones 14 y 82):
+    // asignarle da 409 sin asignar a ninguno. Reactivado, se asigna.
+    @Test
+    void unJugadorDesactivadoDa409SinAsignarANinguno() throws Exception {
+        mvc.perform(post("/api/jugadores/" + jugador.getId() + "/desactivar").with(conCredenciales(entrenador)))
+                .andExpect(status().isOk());
+
+        asignar(entrenador, plantilla, pedido(otroJugador, jugador))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+        assertThat(planesDe(jugador)).isZero();
+        assertThat(planesDe(otroJugador)).isZero();
+
+        mvc.perform(post("/api/jugadores/" + jugador.getId() + "/reactivar").with(conCredenciales(entrenador)))
+                .andExpect(status().isOk());
+        asignar(entrenador, plantilla, pedido(otroJugador, jugador)).andExpect(status().isCreated());
+        assertThat(planesDe(jugador)).isEqualTo(1);
+    }
+
     @Test
     void unaFechaDeInicioPasadaSeAcepta() throws Exception {
         asignar(entrenador, plantilla, "{\"jugadorIds\": [" + jugador.getId() + "], \"fechaInicio\": \"2020-01-06\"}")

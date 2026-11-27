@@ -250,6 +250,28 @@ class AuthControllerTest extends ApiTest {
         esperar401EnJson(refresh(valor));
     }
 
+    // Un jugador que desactiva su entrenador (decisión 82) no hace login, sus
+    // refresh tokens quedan revocados y no renueva. Reactivado, vuelve a entrar.
+    @Test
+    void unJugadorDesactivadoNoHaceLoginNiRenuevaHastaReactivarlo() throws Exception {
+        Usuario entrenador = datos.entrenador();
+        Usuario jugador = datos.jugadorDe(entrenador);
+        String valor = refreshTokenDelLogin(jugador);
+
+        mvc.perform(post("/api/jugadores/" + jugador.getId() + "/desactivar").with(conCredenciales(entrenador)))
+                .andExpect(status().isOk());
+
+        assertThat(refreshTokens.findByUsuarioId(jugador.getId())).allMatch(RefreshToken::isRevocado);
+        esperar401EnJson(login(jugador.getEmail(), DatosDePrueba.PASSWORD)
+                .andExpect(jsonPath("$.detail").value(DETALLE_LOGIN_FALLIDO)));
+        esperar401EnJson(refresh(valor));
+
+        mvc.perform(post("/api/jugadores/" + jugador.getId() + "/reactivar").with(conCredenciales(entrenador)))
+                .andExpect(status().isOk());
+        String nuevo = refreshTokenDelLogin(jugador);
+        refresh(nuevo).andExpect(status().isOk());
+    }
+
     @Test
     void logoutRevocaElRefreshToken() throws Exception {
         String valor = refreshTokenDelLogin(datos.entrenador());

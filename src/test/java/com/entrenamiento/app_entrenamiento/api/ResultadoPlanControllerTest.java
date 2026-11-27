@@ -351,6 +351,32 @@ class ResultadoPlanControllerTest extends ApiTest {
         como(jugador, delete(ruta(pasada8))).andExpect(status().isConflict());
     }
 
+    // Un jugador desactivado está en modo lectura (decisiones 14 y 82): sus
+    // resultados se leen, pero registrar, editar y borrar dan 409 sin cambios.
+    // Reactivado, vuelve a escribir y conserva lo que tenía.
+    @Test
+    void unJugadorDesactivadoDa409SinCambiosHastaReactivarlo() throws Exception {
+        registrar(pasada8, 80, 8).andExpect(status().isCreated());
+        bajarALaBase();
+        como(entrenador, post("/api/jugadores/" + jugador.getId() + "/desactivar")).andExpect(status().isOk());
+
+        como(jugador, conCuerpo(post(ruta(deHoy)), cuerpo(80, 5)))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+        como(jugador, conCuerpo(put(ruta(pasada8)), cuerpo(90, 8))).andExpect(status().isConflict());
+        como(jugador, delete(ruta(pasada8))).andExpect(status().isConflict());
+        leer(entrenador, "/plan").andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].series[0].hecha").value(true));
+
+        bajarALaBase();
+        assertThat(resultados.findBySerieId(deHoy)).isEmpty();
+        assertThat(desdeLaBase(pasada8).getPeso()).isEqualTo(80.0);
+
+        como(entrenador, post("/api/jugadores/" + jugador.getId() + "/reactivar")).andExpect(status().isOk());
+        registrar(deHoy, 80, 5).andExpect(status().isCreated());
+        como(jugador, conCuerpo(put(ruta(pasada8)), cuerpo(90, 8))).andExpect(status().isOk());
+    }
+
     @Test
     void unaSerieDeOtroPlanUnPlanAjenoOInexistenteDan404() throws Exception {
         int otroPlan = asignar(otroJugador);

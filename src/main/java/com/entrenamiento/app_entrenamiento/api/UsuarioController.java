@@ -19,6 +19,7 @@ import com.entrenamiento.app_entrenamiento.dto.ResetPasswordRequest;
 import com.entrenamiento.app_entrenamiento.dto.UsuarioResponse;
 import com.entrenamiento.app_entrenamiento.security.UsuarioPrincipal;
 import com.entrenamiento.app_entrenamiento.service.BloqueoService;
+import com.entrenamiento.app_entrenamiento.service.DesactivacionJugadorService;
 import com.entrenamiento.app_entrenamiento.service.PasswordService;
 import com.entrenamiento.app_entrenamiento.service.UsuarioService;
 
@@ -35,14 +36,17 @@ public class UsuarioController {
     private final UsuarioService usuarioService;
     private final PasswordService passwordService;
     private final BloqueoService bloqueoService;
+    private final DesactivacionJugadorService desactivacionJugadorService;
 
     public UsuarioController(
             UsuarioService usuarioService,
             PasswordService passwordService,
-            BloqueoService bloqueoService) {
+            BloqueoService bloqueoService,
+            DesactivacionJugadorService desactivacionJugadorService) {
         this.usuarioService = usuarioService;
         this.passwordService = passwordService;
         this.bloqueoService = bloqueoService;
+        this.desactivacionJugadorService = desactivacionJugadorService;
     }
 
     // Público (ver SecurityConfig).
@@ -61,9 +65,10 @@ public class UsuarioController {
         return usuarioService.registrar(request);
     }
 
-    // Jugadores del entrenador autenticado, por nombre.
+    // Jugadores del entrenador autenticado, por nombre, también los desactivados.
     @GetMapping("/jugadores")
-    @Operation(summary = "Jugadores del entrenador autenticado, ordenados por nombre")
+    @Operation(summary = "Jugadores del entrenador autenticado, ordenados por nombre",
+            description = "Incluye a los desactivados, con activo=false.")
     @ApiResponse(responseCode = "200", description = "Lista de jugadores")
     @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
     @ApiResponse(responseCode = "403", description = "El usuario no es ENTRENADOR")
@@ -166,5 +171,36 @@ public class UsuarioController {
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int id) {
         return usuarioService.buscarJugador(principal.usuarioAutenticado(), id);
+    }
+
+    @PostMapping("/jugadores/{id}/desactivar")
+    @Operation(summary = "Desactivar un jugador (su entrenador o el ADMIN)",
+            description = "La cuenta queda con activo=false y la fecha de desactivación: no puede hacer login "
+                    + "ni renovar el token, y se revocan todos sus refresh tokens; un access token que ya tenga "
+                    + "sigue valiendo hasta que vence (15 minutos como máximo). Su entrenador y el ADMIN siguen "
+                    + "leyendo sus datos, pero toda escritura sobre él (plan, días, asignación, resultados, RM "
+                    + "y comentarios) da 409. Si ya estaba desactivado, responde igual y no cambia nada.")
+    @ApiResponse(responseCode = "200", description = "El jugador desactivado")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = "No es su entrenador ni el ADMIN")
+    @ApiResponse(responseCode = "404", description = "Jugador inexistente")
+    public UsuarioResponse desactivarJugador(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id) {
+        return desactivacionJugadorService.desactivar(principal.usuarioAutenticado(), id);
+    }
+
+    @PostMapping("/jugadores/{id}/reactivar")
+    @Operation(summary = "Reactivar un jugador (su entrenador o el ADMIN)",
+            description = "La cuenta vuelve a activo=true, con todos sus datos: puede hacer login y escribir "
+                    + "como antes. Si ya estaba activo, responde igual y no cambia nada.")
+    @ApiResponse(responseCode = "200", description = "El jugador reactivado")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = "No es su entrenador ni el ADMIN")
+    @ApiResponse(responseCode = "404", description = "Jugador inexistente")
+    public UsuarioResponse reactivarJugador(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id) {
+        return desactivacionJugadorService.reactivar(principal.usuarioAutenticado(), id);
     }
 }

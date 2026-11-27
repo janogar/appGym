@@ -317,6 +317,33 @@ class AuditoriaControllerTest extends ApiTest {
         assertThat(eventos).allSatisfy(evento -> assertThat(evento.get("detalle")).isEqualTo(detalle));
     }
 
+    // Desactivación y reactivación de jugadores (decisión 82): actor, el
+    // jugador como afectado y sin detalle. Una acción rechazada o repetida sin
+    // cambios no deja evento.
+    @Test
+    void lasDesactivacionesYReactivacionesDeJugadoresQuedanConElActorYElJugador() throws Exception {
+        String ruta = "/api/jugadores/" + jugador.getId();
+
+        // Rechazadas: no dejan evento.
+        mvc.perform(post(ruta + "/desactivar").with(conCredenciales(datos.entrenador())))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(ruta + "/desactivar").with(conCredenciales(jugador))).andExpect(status().isForbidden());
+        mvc.perform(post(ruta + "/reactivar").with(conCredenciales(jugador))).andExpect(status().isForbidden());
+
+        mvc.perform(post(ruta + "/desactivar").with(conCredenciales(entrenador))).andExpect(status().isOk());
+        // Ya desactivado: sin evento.
+        mvc.perform(post(ruta + "/desactivar").with(conCredenciales(admin))).andExpect(status().isOk());
+        mvc.perform(post(ruta + "/reactivar").with(conCredenciales(admin))).andExpect(status().isOk());
+        // Ya activo: sin evento.
+        mvc.perform(post(ruta + "/reactivar").with(conCredenciales(entrenador))).andExpect(status().isOk());
+
+        List<Map<String, Object>> eventos = eventos(admin, entrenador, jugador);
+        assertThat(eventos).hasSize(2);
+        assertEvento(eventos.get(0), "REACTIVACION_JUGADOR", admin, jugador);
+        assertEvento(eventos.get(1), "DESACTIVACION_JUGADOR", entrenador, jugador);
+        assertThat(eventos).allSatisfy(evento -> assertThat(evento.get("detalle")).isNull());
+    }
+
     // Unificación de ejercicios (decisión 81): un solo evento, sin una
     // desactivación aparte; el afectado es el propio ADMIN y el detalle lleva
     // ids y nombres de los dos ejercicios. Una unificación rechazada no deja evento.

@@ -8,10 +8,12 @@ import com.entrenamiento.app_entrenamiento.model.Usuario;
 import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
 import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
 import com.entrenamiento.app_entrenamiento.service.excepcion.AccesoDenegadoException;
+import com.entrenamiento.app_entrenamiento.service.excepcion.ConflictoException;
 import com.entrenamiento.app_entrenamiento.service.excepcion.RecursoNoEncontradoException;
 
 // Propiedad de los recursos de un jugador, sin sesión (decisión 41).
-// Un id inexistente da 404; un id ajeno, 403 (decisión 40).
+// Un id inexistente da 404; un id ajeno, 403 (decisión 40). Un jugador
+// desactivado queda en modo lectura (decisiones 14 y 82): las escrituras dan 409.
 @Service
 @Transactional(readOnly = true)
 public class AccesoJugadorService {
@@ -41,13 +43,31 @@ public class AccesoJugadorService {
         if (!esSuEntrenador(usuario, jugador)) {
             throw denegado();
         }
+        verificarActivo(jugador);
     }
 
-    // Escritura de resultados y RM: el propio jugador.
+    // Escritura de resultados, RM y comentarios: el propio jugador.
     public void verificarEscrituraPropia(UsuarioAutenticado usuario, int jugadorId) {
-        cargarJugador(jugadorId);
+        Usuario jugador = cargarJugador(jugadorId);
         if (!esElPropioJugador(usuario, jugadorId)) {
             throw denegado();
+        }
+        verificarActivo(jugador);
+    }
+
+    // Desactivar y reactivar (decisiones 10 y 82): su entrenador o el ADMIN.
+    // Devuelve el jugador para cambiarlo.
+    public Usuario cargarParaGestion(UsuarioAutenticado usuario, int jugadorId) {
+        Usuario jugador = cargarJugador(jugadorId);
+        if (usuario.rol() != Rol.ADMIN && !esSuEntrenador(usuario, jugador)) {
+            throw denegado();
+        }
+        return jugador;
+    }
+
+    private static void verificarActivo(Usuario jugador) {
+        if (!jugador.isActivo()) {
+            throw new ConflictoException("El jugador está desactivado: sus datos son solo de lectura.");
         }
     }
 

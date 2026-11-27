@@ -274,6 +274,32 @@ class ComentarioDiaControllerTest extends ApiTest {
                 .andExpect(jsonPath("$.semanas[0].dias[0].comentario.texto").value("Bien"));
     }
 
+    // Un jugador desactivado está en modo lectura (decisiones 14 y 82): su
+    // entrenador lee los comentarios, pero comentar, editar y borrar dan 409
+    // sin cambios. Reactivado, vuelve a escribir.
+    @Test
+    void unJugadorDesactivadoDa409SinCambiosHastaReactivarlo() throws Exception {
+        comentar(diaPasado, "Bien").andExpect(status().isCreated());
+        bajarALaBase();
+        como(entrenador, post("/api/jugadores/" + jugador.getId() + "/desactivar")).andExpect(status().isOk());
+
+        como(jugador, conCuerpo(post(ruta(diaDeHoy)), cuerpo("Bien")))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+        como(jugador, conCuerpo(put(ruta(diaPasado)), cuerpo("Otro"))).andExpect(status().isConflict());
+        como(jugador, delete(ruta(diaPasado))).andExpect(status().isConflict());
+        leer(entrenador, "/plan")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[0].dias[0].comentario.texto").value("Bien"));
+
+        bajarALaBase();
+        assertThat(comentarios.findByDiaId(diaDeHoy)).isEmpty();
+        assertThat(desdeLaBase(diaPasado).getTexto()).isEqualTo("Bien");
+
+        como(entrenador, post("/api/jugadores/" + jugador.getId() + "/reactivar")).andExpect(status().isOk());
+        comentar(diaDeHoy, "Volví").andExpect(status().isCreated());
+    }
+
     @Test
     void unDiaDeOtroPlanUnPlanAjenoOInexistenteDan404() throws Exception {
         int otroPlan = asignar(otroJugador);

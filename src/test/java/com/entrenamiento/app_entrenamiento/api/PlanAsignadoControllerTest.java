@@ -749,4 +749,44 @@ class PlanAsignadoControllerTest extends ApiTest {
     void sinCredencialesMoverDa401() throws Exception {
         mvc.perform(mover(plan, ids.d21(), hoy)).andExpect(status().isUnauthorized());
     }
+
+    // Jugador desactivado (decisiones 14 y 82): su entrenador y el ADMIN lo
+    // siguen leyendo, editar o mover un día da 409 sin cambios; al
+    // reactivarlo, todo vuelve a funcionar.
+
+    private void cambiarActivo(String accion) throws Exception {
+        mvc.perform(post(rutaJugador(jugador) + "/" + accion).with(conCredenciales(entrenador)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void unJugadorDesactivadoSeLeePeroEditarOMoverDa409HastaReactivarlo() throws Exception {
+        int futuro = diaFuturo();
+        cambiarActivo("desactivar");
+        String foto = foto(plan);
+
+        for (Usuario usuario : List.of(entrenador, admin)) {
+            leer(usuario, "/plan").andExpect(status().isOk()).andExpect(jsonPath("$.id").value(plan));
+            leer(usuario, "/planes").andExpect(status().isOk());
+        }
+        for (MockHttpServletRequestBuilder operacion : operaciones(plan, ids)) {
+            editar(entrenador, operacion)
+                    .andExpect(status().isConflict())
+                    .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+        }
+        for (Usuario usuario : List.of(entrenador, jugador)) {
+            editar(usuario, mover(plan, futuro, hoy.plusDays(1))).andExpect(status().isConflict());
+        }
+        // Los demás siguen recibiendo 403.
+        editar(otroEntrenador, operaciones(plan, ids).get(0)).andExpect(status().isForbidden());
+        bajarALaBase();
+        assertThat(foto(plan)).isEqualTo(foto);
+
+        cambiarActivo("reactivar");
+        // Primero mover: las operaciones quitan la semana del día futuro.
+        editar(jugador, mover(plan, futuro, hoy.plusDays(1))).andExpect(status().isOk());
+        for (MockHttpServletRequestBuilder operacion : operaciones(plan, ids)) {
+            editar(entrenador, operacion).andExpect(status().is2xxSuccessful());
+        }
+    }
 }

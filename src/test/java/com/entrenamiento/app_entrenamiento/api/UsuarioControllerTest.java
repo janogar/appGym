@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.servlet.ResultActions;
 
 import com.jayway.jsonpath.JsonPath;
 
@@ -471,5 +472,128 @@ class UsuarioControllerTest extends ApiTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(entrenadorNuevo("Carla", "Gómez", "anonimo@entrenador.test", "temporal-123")))
                 .andExpect(status().isUnauthorized());
+    }
+
+    // ---------- POST /api/jugadores/{id}/desactivar y …/reactivar (decisión 82) ----------
+
+    private ResultActions cambiarActivo(Usuario como, int jugadorId, String accion) throws Exception {
+        return mvc.perform(post("/api/jugadores/" + jugadorId + "/" + accion).with(conCredenciales(como)));
+    }
+
+    private Usuario recargar(Usuario usuario) {
+        return usuarios.findById(usuario.getId()).orElseThrow();
+    }
+
+    @Test
+    void suEntrenadorDesactivaYReactivaAUnJugadorYRepetirNoCambiaNada() throws Exception {
+        Usuario entrenador = datos.entrenador();
+        Usuario jugador = datos.jugadorDe(entrenador);
+
+        cambiarActivo(entrenador, jugador.getId(), "desactivar")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(jugador.getId()))
+                .andExpect(jsonPath("$.rol").value("JUGADOR"))
+                .andExpect(jsonPath("$.activo").value(false))
+                .andExpect(jsonPath("$.fechaDesactivacion").doesNotExist());
+        Instant fecha = recargar(jugador).getFechaDesactivacion();
+        assertThat(recargar(jugador).isActivo()).isFalse();
+        assertThat(fecha).isBetween(Instant.now().minusSeconds(60), Instant.now());
+
+        cambiarActivo(entrenador, jugador.getId(), "desactivar")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.activo").value(false));
+        assertThat(recargar(jugador).getFechaDesactivacion()).isEqualTo(fecha);
+
+        cambiarActivo(entrenador, jugador.getId(), "reactivar")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.activo").value(true));
+        assertThat(recargar(jugador).isActivo()).isTrue();
+        assertThat(recargar(jugador).getFechaDesactivacion()).isNull();
+
+        cambiarActivo(entrenador, jugador.getId(), "reactivar")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.activo").value(true));
+    }
+
+    @Test
+    void elAdminDesactivaYReactivaAUnJugadorDeCualquierEntrenador() throws Exception {
+        Usuario jugador = datos.jugadorDe(datos.entrenador());
+        Usuario admin = admin();
+
+        cambiarActivo(admin, jugador.getId(), "desactivar")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.activo").value(false));
+        assertThat(recargar(jugador).isActivo()).isFalse();
+
+        cambiarActivo(admin, jugador.getId(), "reactivar")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.activo").value(true));
+        assertThat(recargar(jugador).isActivo()).isTrue();
+    }
+
+    @Test
+    void otroEntrenadorElPropioJugadorYOtroJugadorReciben403SinCambios() throws Exception {
+        Usuario entrenador = datos.entrenador();
+        Usuario jugador = datos.jugadorDe(entrenador);
+        Usuario desactivado = datos.jugadorDe(entrenador);
+        cambiarActivo(entrenador, desactivado.getId(), "desactivar").andExpect(status().isOk());
+        Instant fecha = recargar(desactivado).getFechaDesactivacion();
+
+        for (Usuario otro : new Usuario[] { datos.entrenador(), jugador, datos.jugadorDe(entrenador) }) {
+            cambiarActivo(otro, jugador.getId(), "desactivar")
+                    .andExpect(status().isForbidden())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+            cambiarActivo(otro, desactivado.getId(), "reactivar").andExpect(status().isForbidden());
+        }
+
+        assertThat(recargar(jugador).isActivo()).isTrue();
+        assertThat(recargar(jugador).getFechaDesactivacion()).isNull();
+        assertThat(recargar(desactivado).isActivo()).isFalse();
+        assertThat(recargar(desactivado).getFechaDesactivacion()).isEqualTo(fecha);
+    }
+
+    @Test
+    void unIdInexistenteOQueNoEsDeUnJugadorDa404() throws Exception {
+        Usuario entrenador = datos.entrenador();
+        Usuario admin = admin();
+
+        for (String accion : new String[] { "desactivar", "reactivar" }) {
+            cambiarActivo(admin, 999_999, accion)
+                    .andExpect(status().isNotFound())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+            cambiarActivo(entrenador, 999_999, accion).andExpect(status().isNotFound());
+            cambiarActivo(admin, entrenador.getId(), accion).andExpect(status().isNotFound());
+            cambiarActivo(admin, admin.getId(), accion).andExpect(status().isNotFound());
+        }
+        assertThat(recargar(entrenador).isActivo()).isTrue();
+        assertThat(recargar(admin).isActivo()).isTrue();
+    }
+
+    @Test
+    void desactivarYReactivarSinCredencialesDan401() throws Exception {
+        mvc.perform(post("/api/jugadores/1/desactivar")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/jugadores/1/reactivar")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void elListadoIncluyeALosDesactivadosYSuEntrenadorLosSigueLeyendo() throws Exception {
+        Usuario entrenador = datos.entrenador();
+        Usuario ana = jugadorConNombre("Ana", entrenador);
+        jugadorConNombre("Beto", entrenador);
+        cambiarActivo(entrenador, ana.getId(), "desactivar").andExpect(status().isOk());
+
+        mvc.perform(get("/api/jugadores").with(conCredenciales(entrenador)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].nombre").value("Ana"))
+                .andExpect(jsonPath("$[0].activo").value(false))
+                .andExpect(jsonPath("$[1].nombre").value("Beto"))
+                .andExpect(jsonPath("$[1].activo").value(true));
+        for (Usuario lector : new Usuario[] { entrenador, admin() }) {
+            mvc.perform(get("/api/jugadores/" + ana.getId()).with(conCredenciales(lector)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.email").value("ana@orden.test"))
+                    .andExpect(jsonPath("$.activo").value(false));
+        }
     }
 }

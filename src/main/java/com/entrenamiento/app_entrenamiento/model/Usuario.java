@@ -38,6 +38,9 @@ public class Usuario {
 
     private boolean activo;
 
+    // Baja de un jugador (sección 5, decisión 82): null mientras está activo.
+    private Instant fechaDesactivacion;
+
     private boolean debeCambiarPassword;
 
     // Bloqueos (decisión 9): logins fallidos seguidos, fin del bloqueo
@@ -102,6 +105,21 @@ public class Usuario {
 
     public boolean isActivo() {
         return activo;
+    }
+
+    public Instant getFechaDesactivacion() {
+        return fechaDesactivacion;
+    }
+
+    // La cuenta queda inactiva desde ahora (sección 5).
+    public void desactivar(Instant ahora) {
+        this.activo = false;
+        this.fechaDesactivacion = ahora;
+    }
+
+    public void reactivar() {
+        this.activo = true;
+        this.fechaDesactivacion = null;
     }
 
     public boolean isDebeCambiarPassword() {

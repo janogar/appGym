@@ -1,9 +1,11 @@
 package com.entrenamiento.app_entrenamiento.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -21,6 +23,7 @@ import com.entrenamiento.app_entrenamiento.model.Usuario;
 import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
 import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
 import com.entrenamiento.app_entrenamiento.service.excepcion.AccesoDenegadoException;
+import com.entrenamiento.app_entrenamiento.service.excepcion.ConflictoException;
 import com.entrenamiento.app_entrenamiento.service.excepcion.RecursoNoEncontradoException;
 
 @ExtendWith(MockitoExtension.class)
@@ -32,6 +35,7 @@ class AccesoJugadorServiceTest {
     private static final int JUGADOR_ID = 10;
     private static final int OTRO_JUGADOR_ID = 11;
     private static final int JUGADOR_SIN_ENTRENADOR_ID = 12;
+    private static final int DESACTIVADO_ID = 13;
     private static final int INEXISTENTE_ID = 99;
     private static final int ADMIN_ID = 50;
 
@@ -53,6 +57,9 @@ class AccesoJugadorServiceTest {
         registrar(entrenadorEntidad);
         registrar(usuario(JUGADOR_ID, Rol.JUGADOR, entrenadorEntidad));
         registrar(usuario(JUGADOR_SIN_ENTRENADOR_ID, Rol.JUGADOR, null));
+        Usuario desactivado = usuario(DESACTIVADO_ID, Rol.JUGADOR, entrenadorEntidad);
+        desactivado.desactivar(Instant.now());
+        registrar(desactivado);
     }
 
     private Usuario usuario(int id, Rol rol, Usuario entrenador) {
@@ -221,6 +228,59 @@ class AccesoJugadorServiceTest {
     @Test
     void escrituraPropiaDaNoEncontradoConIdInexistente() {
         assertThatThrownBy(() -> service.verificarEscrituraPropia(jugador, INEXISTENTE_ID))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+    }
+
+    // --- Jugador desactivado: modo lectura (decisiones 14 y 82) ---
+
+    @Test
+    void unDesactivadoSeSigueLeyendo() {
+        assertThatCode(() -> service.verificarLectura(entrenador, DESACTIVADO_ID)).doesNotThrowAnyException();
+        assertThatCode(() -> service.verificarLectura(admin, DESACTIVADO_ID)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void escribirSobreUnDesactivadoDaConflicto() {
+        UsuarioAutenticado elDesactivado = new UsuarioAutenticado(DESACTIVADO_ID, Rol.JUGADOR);
+        assertThatThrownBy(() -> service.verificarEscrituraPlan(entrenador, DESACTIVADO_ID))
+                .isInstanceOf(ConflictoException.class);
+        assertThatThrownBy(() -> service.verificarEscrituraPropia(elDesactivado, DESACTIVADO_ID))
+                .isInstanceOf(ConflictoException.class);
+    }
+
+    @Test
+    void sobreUnDesactivadoLosAjenosSiguenRecibiendo403() {
+        assertThatThrownBy(() -> service.verificarEscrituraPlan(otroEntrenador, DESACTIVADO_ID))
+                .isInstanceOf(AccesoDenegadoException.class);
+        assertThatThrownBy(() -> service.verificarEscrituraPropia(jugador, DESACTIVADO_ID))
+                .isInstanceOf(AccesoDenegadoException.class);
+    }
+
+    // --- cargarParaGestion: su entrenador o el ADMIN (decisiones 10 y 82) ---
+
+    @Test
+    void gestionPermiteASuEntrenadorYAlAdminYDevuelveElJugador() {
+        assertThat(service.cargarParaGestion(entrenador, JUGADOR_ID).getId()).isEqualTo(JUGADOR_ID);
+        assertThat(service.cargarParaGestion(admin, JUGADOR_SIN_ENTRENADOR_ID).getId())
+                .isEqualTo(JUGADOR_SIN_ENTRENADOR_ID);
+        assertThat(service.cargarParaGestion(entrenador, DESACTIVADO_ID).getId()).isEqualTo(DESACTIVADO_ID);
+    }
+
+    @Test
+    void gestionNiegaAOtroEntrenadorAlPropioJugadorYAOtroJugador() {
+        for (UsuarioAutenticado otro : new UsuarioAutenticado[] { otroEntrenador, jugador, otroJugador }) {
+            assertThatThrownBy(() -> service.cargarParaGestion(otro, JUGADOR_ID))
+                    .isInstanceOf(AccesoDenegadoException.class);
+        }
+        assertThatThrownBy(() -> service.cargarParaGestion(entrenador, JUGADOR_SIN_ENTRENADOR_ID))
+                .isInstanceOf(AccesoDenegadoException.class);
+    }
+
+    @Test
+    void gestionDaNoEncontradoConIdInexistenteODeUnEntrenador() {
+        assertThatThrownBy(() -> service.cargarParaGestion(admin, INEXISTENTE_ID))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+        assertThatThrownBy(() -> service.cargarParaGestion(admin, ENTRENADOR_ID))
                 .isInstanceOf(RecursoNoEncontradoException.class);
     }
 }
