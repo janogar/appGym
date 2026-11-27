@@ -58,9 +58,10 @@ La sesión de tarea termina un turno también cuando le pregunta algo al usuario
   1. `git status --short` está vacío.
   2. `docs/NEXT_ACTION.md` pasó a otra tarea.
   3. `git show --stat HEAD`: qué archivos cambió.
-  4. `./mvnw test` en segundo plano. Anotá cuántos tests pasaron.
 
-Reportale al usuario en pocas líneas: tarea, commit, archivos, tests y cada control (bien o mal). Si algo falló, decí qué y frená la cadena en los dos modos.
+No corras los tests: ya los corrió la sesión de la tarea en `/tarea` y `/cierre`. Tomá el resultado del mensaje del commit o de la entrada nueva de `docs/SESSION_LOG.md`.
+
+Reportale al usuario en pocas líneas: tarea, commit, archivos, tests según la sesión y cada control (bien o mal). Si algo falló, decí qué y frená la cadena en los dos modos.
 
 ## 4. La siguiente
 
