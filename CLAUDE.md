@@ -1,4 +1,4 @@
-Si la sesión empezó con `/tarea`, seguí el orden de lectura de esa skill (`.claude/skills/tarea/SKILL.md`) en lugar del de abajo.
+Si la sesión empezó con `/tarea`, o te pidieron seguir esa skill (como en las sesiones que abre `/encadenar`), seguí el orden de lectura de `.claude/skills/tarea/SKILL.md` en lugar del de abajo. La sesión que corre `/encadenar` solo coordina: sigue `.claude/skills/encadenar/SKILL.md` y no lee los documentos de abajo.
 
 Antes de cualquier otra tarea, leé los cuatro documentos de `docs/`:
 
