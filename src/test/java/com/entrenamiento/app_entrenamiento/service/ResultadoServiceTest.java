@@ -10,7 +10,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
@@ -18,7 +21,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -60,6 +62,11 @@ class ResultadoServiceTest {
     private static final int POR_TIEMPO_ID = 102;
     private static final int SEMANA_ID = 7;
 
+    // Reloj fijo (T24): "hoy" no depende de la hora ni de la zona de la máquina.
+    private static final ZoneId ARGENTINA = ZoneId.of("America/Argentina/Buenos_Aires");
+    private static final Clock RELOJ = Clock.fixed(Instant.parse("2026-11-27T15:00:00Z"), ARGENTINA);
+    private static final LocalDate HOY = LocalDate.now(RELOJ);
+
     @Mock
     private AccesoJugadorService accesoJugadorService;
 
@@ -81,7 +88,6 @@ class ResultadoServiceTest {
     @Mock
     private AuditoriaService auditoriaService;
 
-    @InjectMocks
     private ResultadoService service;
 
     private final UsuarioAutenticado jugadorAutenticado = new UsuarioAutenticado(JUGADOR_ID, Rol.JUGADOR);
@@ -91,6 +97,10 @@ class ResultadoServiceTest {
     // ejercicio 102 con un bloque de 2 series por tiempo.
     @BeforeEach
     void preparar() {
+        service = new ResultadoService(accesoJugadorService, semanaEntrenamientoService,
+                entrenamientoRepository, resultadoSerieRepository, registroRMRepository,
+                usuarioRepository, auditoriaService, RELOJ);
+
         ejercicio = new Ejercicio(EJERCICIO_ID, "Sentadilla", "P");
 
         BloqueCarga porReps = new BloqueCarga(1, 0.8);
@@ -111,7 +121,7 @@ class ResultadoServiceTest {
 
         Usuario jugador = new Usuario("jugador", "j@test", "x", Rol.JUGADOR, true);
         ReflectionTestUtils.setField(jugador, "id", JUGADOR_ID);
-        SemanaEntrenamiento semana = new SemanaEntrenamiento(1, LocalDate.now(), LocalDate.now().plusDays(6), jugador);
+        SemanaEntrenamiento semana = new SemanaEntrenamiento(1, HOY, HOY.plusDays(6), jugador);
         ReflectionTestUtils.setField(semana, "id", SEMANA_ID);
 
         when(entrenamientoRepository.findByJugadorIdAndDia(JUGADOR_ID, 1)).thenReturn(Optional.of(dia1));
@@ -234,7 +244,7 @@ class ResultadoServiceTest {
 
     @Test
     void guardaElResultadoEnLaSemanaActivaConElRMAnterior() {
-        conRMs(rm(1, 100, LocalDate.now().minusDays(3)));
+        conRMs(rm(1, 100, HOY.minusDays(3)));
 
         ResultadoSerieResponse respuesta = registrar(
                 new ResultadoSerieRequest(DEL_DIA_ID, 1, 2, 90.0, 5, 2, 10, 35.5));
@@ -245,7 +255,7 @@ class ResultadoServiceTest {
         assertThat(resultado.getSemana().getId()).isEqualTo(SEMANA_ID);
         assertThat(resultado.getJugador().getId()).isEqualTo(JUGADOR_ID);
         assertThat(resultado.getRm()).isEqualTo(100);
-        assertThat(resultado.getFecha()).isEqualTo(LocalDate.now());
+        assertThat(resultado.getFecha()).isEqualTo(HOY);
         assertThat(resultado.getDia()).isEqualTo(1);
 
         assertThat(respuesta.ejercicioDelDiaId()).isEqualTo(DEL_DIA_ID);
@@ -273,7 +283,7 @@ class ResultadoServiceTest {
 
     @Test
     void elRMSubeSiElPesoSuperaAlVigente() {
-        conRMs(rm(1, 100, LocalDate.now().minusDays(3)));
+        conRMs(rm(1, 100, HOY.minusDays(3)));
 
         ResultadoSerieResponse respuesta = registrar(request(1, 1, 105, 3));
 
@@ -281,7 +291,7 @@ class ResultadoServiceTest {
         ArgumentCaptor<RegistroRM> nuevo = ArgumentCaptor.forClass(RegistroRM.class);
         verify(registroRMRepository).save(nuevo.capture());
         assertThat(nuevo.getValue().getPeso()).isEqualTo(105);
-        assertThat(nuevo.getValue().getFecha()).isEqualTo(LocalDate.now());
+        assertThat(nuevo.getValue().getFecha()).isEqualTo(HOY);
         assertThat(nuevo.getValue().getEjercicio()).isSameAs(ejercicio);
         assertThat(nuevo.getValue().getJugador().getId()).isEqualTo(JUGADOR_ID);
         verify(auditoriaService).registrar(
@@ -296,7 +306,7 @@ class ResultadoServiceTest {
 
     @Test
     void elRMNoSubeConPesoIgualOMenor() {
-        conRMs(rm(1, 100, LocalDate.now().minusDays(3)));
+        conRMs(rm(1, 100, HOY.minusDays(3)));
 
         assertThat(registrar(request(1, 1, 100, 5)).rmActualizado()).isFalse();
         assertThat(registrar(request(1, 2, 90, 5)).rmActualizado()).isFalse();
@@ -306,7 +316,7 @@ class ResultadoServiceTest {
 
     @Test
     void elRMNoSubeSinRepeticionesNiSinPeso() {
-        conRMs(rm(1, 100, LocalDate.now().minusDays(3)));
+        conRMs(rm(1, 100, HOY.minusDays(3)));
 
         assertThat(registrar(request(1, 1, 120, 0)).rmActualizado()).isFalse();
         verify(registroRMRepository, never()).save(any());
@@ -319,7 +329,7 @@ class ResultadoServiceTest {
 
     @Test
     void elRMVigenteDesempataPorId() {
-        LocalDate fecha = LocalDate.now().minusDays(3);
+        LocalDate fecha = HOY.minusDays(3);
         // Mismo día: gana el de id mayor (90), aunque el otro pese más.
         conRMs(rm(2, 90, fecha), rm(1, 100, fecha), rm(3, 200, fecha.minusDays(10)));
 

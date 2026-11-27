@@ -6,6 +6,7 @@ import com.entrenamiento.app_entrenamiento.config.*;
 import com.entrenamiento.app_entrenamiento.init.*;
 import com.entrenamiento.app_entrenamiento.util.*;
 
+import java.time.Clock;
 import java.util.List;
 import java.util.Comparator;
 
@@ -30,6 +31,8 @@ public class EntrenamientoService {
     // Repository de semanas
     private SemanaEntrenamientoRepository semanaRepository;
 
+    private final Clock clock;
+
     // Constructor e inyección de dependencias
     @Autowired
     public EntrenamientoService(
@@ -37,13 +40,15 @@ public class EntrenamientoService {
             EjercicioRepository ejercicioRepository,
             RegistroRMRepository registroRMRepository,
             ResultadoSerieRepository resultadoSerieRepository,
-            SemanaEntrenamientoRepository semanaRepository) {
+            SemanaEntrenamientoRepository semanaRepository,
+            Clock clock) {
 
         this.entrenamientoRepository = entrenamientoRepository;
         this.ejercicioRepository = ejercicioRepository;
         this.registroRMRepository = registroRMRepository;
         this.resultadoSerieRepository = resultadoSerieRepository;
         this.semanaRepository = semanaRepository;
+        this.clock = clock;
 
         crearEntrenamientos();
     }
@@ -93,7 +98,7 @@ public class EntrenamientoService {
         RegistroRM registro = new RegistroRM(
                 ejercicio,
                 peso,
-                java.time.LocalDate.now());
+                java.time.LocalDate.now(clock));
 
         registro.setJugador(jugador);
         registroRMRepository.save(registro);
@@ -301,8 +306,8 @@ public class EntrenamientoService {
 
                     SemanaEntrenamiento semana = new SemanaEntrenamiento(
                             1,
-                            java.time.LocalDate.now(),
-                            java.time.LocalDate.now().plusDays(6),
+                            java.time.LocalDate.now(clock),
+                            java.time.LocalDate.now(clock).plusDays(6),
                             jugador);
 
                     semana.setActiva(true);
@@ -371,7 +376,7 @@ public class EntrenamientoService {
             return;
         }
 
-        java.time.LocalDate hoy = java.time.LocalDate.now();
+        java.time.LocalDate hoy = java.time.LocalDate.now(clock);
 
         // Guardamos el RM que tenía el jugador
         // antes de realizar esta serie

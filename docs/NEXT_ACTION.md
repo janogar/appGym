@@ -2,43 +2,41 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T24. Zona horaria (decisión 5) (M)
+## T25. Plantillas: esquema y lectura (A)
 
-Segunda tarea del paso 5 (lista en `CURRENT_STATE.md`, "Paso 5: tareas"). La decisión 5 pide una zona configurable (`app.zona-horaria`), pero hoy hay 10 `LocalDate.now()` con la zona del servidor. Si el servidor corre en UTC, un resultado cargado de noche en Argentina queda con la fecha del día siguiente. Va antes de que el plan asignado tenga fechas (T27 y T28).
+Primera tarea del modelo nuevo de planes del paso 5 (lista en `CURRENT_STATE.md`, "Paso 5: tareas"). Crea las tablas y entidades de `Plantilla > Semana > Día > EjercicioDelDía > Serie` (sección 5 de `DECISIONS.md`) y los endpoints para que el entrenador cree y lea sus plantillas. El modelo nuevo va en tablas nuevas y convive con el viejo hasta T33 (decisión 69).
 
 ### Qué hacer
 
-1. Propiedad `app.zona-horaria` en `application.properties`, leída de una variable de entorno con un valor por defecto. **Al empezar, preguntar al usuario qué zona va por defecto** (por ejemplo `America/Argentina/Buenos_Aires`); no está en `DECISIONS.md`.
-2. Un bean `Clock` (`Clock.system(ZoneId.of(...))`) en una clase nueva de `config/`. Si la zona no es válida, la app no arranca.
-3. Reemplazar los 10 `LocalDate.now()` por `LocalDate.now(clock)`, con el `Clock` inyectado por constructor:
-   - `ProgresoService` (1), `ResultadoService` (1), `RegistroRMService` (1), `EntrenamientoService` (4), `SemanaEntrenamientoService` (3).
-4. Tests:
-   - adaptar los unitarios que construyen esos servicios (`ResultadoServiceTest`, `RegistroRMServiceTest`, `ProgresoServiceTest`, `EdicionPlanServiceTest` si hace falta) con un `Clock` fijo;
-   - un unitario donde un `Clock` fijo en `02:00Z` con la zona de Argentina dé la fecha del día anterior (por ejemplo, en el alta de RM con fecha null);
-   - uno de integración (o de contexto) que confirme que el bean toma `app.zona-horaria`.
+1. **Al empezar, proponer al usuario y acordar** antes de escribir código: las tablas y columnas de la migración, las rutas de los endpoints y la forma de los DTO. No están en `DECISIONS.md`. Si el acuerdo agrega reglas nuevas, van como decisión nueva solo con su aprobación.
+2. Migración `V9` con las tablas nuevas: plantilla (con su entrenador dueño), semana, día (número del 1 al 7 dentro de la semana, decisión 22), ejercicio del día y serie. Cada serie lleva el tipo de carga (`PORCENTAJE_RM`, `KILOS_FIJOS` o `SIN_CARGA`) y, si es en %, el ejercicio base del que toma el RM, que por defecto es el mismo ejercicio (decisión 27).
+3. Entidades JPA en `model` y repositorios en `repository`.
+4. Endpoints para que el entrenador cree una plantilla y lea las suyas (listado y detalle). Las plantillas son privadas de su entrenador (decisión 26); el ADMIN las lee pero no las escribe (decisiones 13 y 26); un jugador recibe 403.
+5. DTO como records en `dto`, un mapper manual en `service.mapper` (decisión 39) y errores con `ProblemDetail` (decisión 40).
+6. Tests: migración (Testcontainers), unitarios del service y de API (201/200, 400, 403 de otro entrenador y de un jugador, 404, 401, lectura del ADMIN). Actualizar el conteo de operaciones de `OpenApiTest`.
 
 ### Archivos
 
-- `src/main/resources/application.properties`
-- `src/main/java/com/entrenamiento/app_entrenamiento/config/` (clase nueva para el `Clock`)
-- `src/main/java/com/entrenamiento/app_entrenamiento/service/`: `ProgresoService`, `ResultadoService`, `RegistroRMService`, `EntrenamientoService`, `SemanaEntrenamientoService`
-- Los tests unitarios de esos servicios y uno nuevo para la configuración
-- `README.md`: la variable nueva en la tabla de "Despliegue"
-- `docs/PROJECT_MAP.md`: la propiedad en "Estructura del repo" y la clase nueva en "Paquetes"
+- `src/main/resources/db/migration/V9__plantillas.sql` (o el nombre que se acuerde)
+- `model`, `repository`, `service` (service nuevo de plantillas), `service.mapper`, `dto` y `api` (controller nuevo): clases nuevas
+- Los tests nuevos de esas clases y `config/OpenApiTest`
+- `docs/PROJECT_MAP.md`: modelo, migración, paquetes, endpoints y tests
 
 ### Terminado cuando
 
-- No queda ningún `LocalDate.now()` sin `Clock` en `src/main/java`.
-- `app.zona-horaria` cambia la fecha de "hoy" y hay un test que lo prueba con un `Clock` fijo.
+- `V9` aplica sobre la base de los tests y Hibernate valida el esquema (`ddl-auto=validate`).
+- Un entrenador crea una plantilla con semanas, días, ejercicios y series de los tres tipos de carga, y la lee completa.
+- Otro entrenador y un jugador reciben 403; el ADMIN la lee.
 - `./mvnw test` está en verde.
-- README y `PROJECT_MAP.md` documentan la variable.
+- `PROJECT_MAP.md` documenta tablas, endpoints y tests nuevos.
 
 ### Fuera de alcance
 
-- Los `Instant.now()` (tokens, bloqueos, códigos, auditoría): ya son instantes en UTC, como pide la decisión 5.
-- La tarea diaria programada (`@Scheduled`, T39) y las fechas del plan asignado (T27 y T28).
-- Cambiar qué fecha usa cada cálculo (por ejemplo, el criterio mezclado del resumen del día, que desaparece en T31).
-- Cualquier otro cambio en los servicios que se tocan.
+- Editar plantillas (agregar, quitar o mover partes) y borrarlas: T26.
+- Asignar plantillas a jugadores y `PlanAsignado`: T27. Fechas de los días: T27 y T28.
+- Cálculo de kilos según el tipo de carga: T28.
+- Tocar el modelo viejo (`Entrenamiento`, `EjercicioEntrenamiento`, `BloqueCarga`, `SemanaEntrenamiento`) o sus endpoints: se borran en T33.
+- Pasar plantillas de un entrenador dado de baja a otro: T38.
 
 ### Verificación pendiente
 
@@ -46,3 +44,4 @@ Segunda tarea del paso 5 (lista en `CURRENT_STATE.md`, "Paso 5: tareas"). La dec
 - `docker` no está en el PATH del shell de Claude Code: usar `PATH="$PATH:/Applications/Docker.app/Contents/Resources/bin"`.
 - "Authorize" de Swagger UI con el token de T15: lo cubre `OpenApiTest` (esquema `bearer`), pero no se probó a mano en el navegador.
 - Refresh y logout de T16, códigos de invitación y registro de T17, alta de entrenadores y lectura del ADMIN de T18, cambio y reset de contraseña de T19, bloqueos de T20 y auditoría de T21, desde Swagger o `curl` con la app levantada: los cubren los tests de API, pero no se probaron a mano.
+- **Tests de API y zona horaria (T24).** `RMControllerTest`, `ProgresoControllerTest` y `DiaControllerTest` comparan con `LocalDate.now()` en la zona de la máquina, y la app usa ahora `app.zona-horaria` (Buenos Aires por defecto). En una máquina fuera de Argentina (por ejemplo, un runner en UTC), entre las 21:00 y las 24:00 hora argentina pueden fallar. En la Mac de desarrollo no pasa.

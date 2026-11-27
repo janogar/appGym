@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-27 — T24. Zona horaria (decisión 5)
+
+- **Objetivo:** que las fechas de "hoy" salgan de una zona configurable (`app.zona-horaria`) y no de la zona del servidor.
+- **Resultado:** `app.zona-horaria=${ZONA_HORARIA:America/Argentina/Buenos_Aires}` (el usuario eligió Buenos Aires por defecto); `config/ZonaHorariaConfig` con un bean `Clock` (con una zona inválida la app no arranca); los 10 `LocalDate.now()` de `ProgresoService`, `ResultadoService`, `RegistroRMService`, `EntrenamientoService` y `SemanaEntrenamientoService` pasan a `LocalDate.now(clock)`. Tests: reloj fijo en los unitarios de resultados, RM y progreso; caso nuevo en `RegistroRMServiceTest` (`02:00Z` da el día anterior en Argentina); `config/ZonaHorariaConfigTest` nuevo (zona por defecto, de la propiedad y zona inválida). README ("Despliegue") y `PROJECT_MAP.md` documentan la variable. `NEXT_ACTION.md` describe T25.
+- **Verificaciones:** `./mvnw test` con 384 en verde (380 + 4).
+- **Pendientes:** T25. Sigue pendiente revisar el servidor después del push a `main`. Visto de paso: los tests de API comparan con `LocalDate.now()` de la máquina y pueden fallar fuera de Argentina entre las 21:00 y las 24:00 (anotado en "Verificación pendiente" de `NEXT_ACTION.md`).
+
 ## 2026-11-27 — T23. `UNIQUE` en `usuario.email`
 
 - **Objetivo:** que la base rechace emails repetidos (sin distinguir mayúsculas) y nulos, y que un alta que choca con esa restricción dé 409 y no 500.

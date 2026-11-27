@@ -1,5 +1,6 @@
 package com.entrenamiento.app_entrenamiento.service;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -33,19 +34,22 @@ public class RegistroRMService {
     private final EjercicioRepository ejercicioRepository;
     private final UsuarioRepository usuarioRepository;
     private final AuditoriaService auditoriaService;
+    private final Clock clock;
 
     public RegistroRMService(
             AccesoJugadorService accesoJugadorService,
             RegistroRMRepository registroRMRepository,
             EjercicioRepository ejercicioRepository,
             UsuarioRepository usuarioRepository,
-            AuditoriaService auditoriaService) {
+            AuditoriaService auditoriaService,
+            Clock clock) {
 
         this.accesoJugadorService = accesoJugadorService;
         this.registroRMRepository = registroRMRepository;
         this.ejercicioRepository = ejercicioRepository;
         this.usuarioRepository = usuarioRepository;
         this.auditoriaService = auditoriaService;
+        this.clock = clock;
     }
 
     // Detalle del evento ALTA_RM: ejercicio y peso, y de dónde salió.
@@ -65,7 +69,7 @@ public class RegistroRMService {
         if (request.peso() == null || request.peso() <= 0) {
             throw new DatosInvalidosException("El peso del RM tiene que ser mayor a 0");
         }
-        LocalDate hoy = LocalDate.now();
+        LocalDate hoy = LocalDate.now(clock);
         LocalDate fecha = request.fecha() == null ? hoy : request.fecha();
         if (fecha.isAfter(hoy)) {
             throw new DatosInvalidosException("La fecha del RM no puede ser futura");

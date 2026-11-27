@@ -8,7 +8,10 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
@@ -45,6 +48,11 @@ import com.entrenamiento.app_entrenamiento.service.excepcion.RecursoNoEncontrado
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ProgresoServiceTest {
+
+    // Reloj fijo (T24): "hoy" no depende de la hora ni de la zona de la máquina.
+    private static final ZoneId ARGENTINA = ZoneId.of("America/Argentina/Buenos_Aires");
+    private static final Clock RELOJ = Clock.fixed(Instant.parse("2026-11-27T15:00:00Z"), ARGENTINA);
+    private static final LocalDate HOY = LocalDate.now(RELOJ);
 
     private static final int JUGADOR_ID = 10;
 
@@ -84,7 +92,8 @@ class ProgresoServiceTest {
                 new ResultadoSerieService(resultadoSerieRepository, registroRMRepository),
                 entrenamientoRepository,
                 ejercicioRepository,
-                usuarioRepository);
+                usuarioRepository,
+                RELOJ);
 
         jugador = new Usuario("jugador", "jugador@test", "x", Rol.JUGADOR, true);
         ReflectionTestUtils.setField(jugador, "id", JUGADOR_ID);
@@ -95,7 +104,7 @@ class ProgresoServiceTest {
 
     private ResultadoSerie resultado(double peso, int repeticiones, int repeticionesParte2) {
         ResultadoSerie resultado = new ResultadoSerie(
-                sentadilla, 1, LocalDate.now(), 1, 1, peso, repeticiones, repeticionesParte2, 0);
+                sentadilla, 1, HOY, 1, 1, peso, repeticiones, repeticionesParte2, 0);
         resultado.setJugador(jugador);
         return resultado;
     }
@@ -130,14 +139,14 @@ class ProgresoServiceTest {
     @Test
     void elResumenCalculaPorcentajePendientesYDatosDeHoy() {
         seriesDelDia(4, 1);
-        when(resultadoSerieRepository.findByJugadorIdAndDiaAndFecha(JUGADOR_ID, 1, LocalDate.now()))
+        when(resultadoSerieRepository.findByJugadorIdAndDiaAndFecha(JUGADOR_ID, 1, HOY))
                 .thenReturn(List.of(resultado(50, 5, 3), resultado(60, 2, 0)));
 
         ResumenDiaResponse resumen = service.resumenDelDia(jugadorAutenticado, JUGADOR_ID, 1);
 
         assertThat(resumen.dia()).isEqualTo(1);
         assertThat(resumen.nombre()).isEqualTo("Piernas");
-        assertThat(resumen.fecha()).isEqualTo(LocalDate.now());
+        assertThat(resumen.fecha()).isEqualTo(HOY);
         assertThat(resumen.seriesCompletadas()).isEqualTo(1);
         assertThat(resumen.seriesPendientes()).isEqualTo(3);
         assertThat(resumen.porcentajeCompletado()).isEqualTo(25.0);
@@ -169,7 +178,7 @@ class ProgresoServiceTest {
     @Test
     void lasEstadisticasCuentanSeriesEjerciciosYPesoMaximo() {
         Ejercicio banco = new Ejercicio(6, "Banco", "P");
-        ResultadoSerie deBanco = new ResultadoSerie(banco, 2, LocalDate.now(), 1, 1, 70, 3, 0, 0);
+        ResultadoSerie deBanco = new ResultadoSerie(banco, 2, HOY, 1, 1, 70, 3, 0, 0);
         when(resultadoSerieRepository.findByJugadorIdOrderByFechaDesc(JUGADOR_ID))
                 .thenReturn(List.of(resultado(50, 5, 0), resultado(80, 2, 0), deBanco));
 

@@ -4,6 +4,7 @@ import com.entrenamiento.app_entrenamiento.model.SemanaEntrenamiento;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
 import com.entrenamiento.app_entrenamiento.repository.SemanaEntrenamientoRepository;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -17,12 +18,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class SemanaEntrenamientoService {
 
     private final SemanaEntrenamientoRepository semanaRepository;
+    private final Clock clock;
 
     @Autowired
     public SemanaEntrenamientoService(
-            SemanaEntrenamientoRepository semanaRepository) {
+            SemanaEntrenamientoRepository semanaRepository,
+            Clock clock) {
 
         this.semanaRepository = semanaRepository;
+        this.clock = clock;
     }
 
     // =========================================================
@@ -65,8 +69,8 @@ public class SemanaEntrenamientoService {
         SemanaEntrenamiento semana =
                 new SemanaEntrenamiento(
                         1,
-                        LocalDate.now(),
-                        LocalDate.now().plusDays(6),
+                        LocalDate.now(clock),
+                        LocalDate.now(clock).plusDays(6),
                         jugador);
 
         semana.setActiva(true);
@@ -114,7 +118,7 @@ public class SemanaEntrenamientoService {
         }
 
         LocalDate inicio =
-                LocalDate.now();
+                LocalDate.now(clock);
 
         LocalDate fin =
                 inicio.plusDays(6);

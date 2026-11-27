@@ -1,5 +1,6 @@
 package com.entrenamiento.app_entrenamiento.service;
 
+import java.time.Clock;
 import java.time.LocalDate;
 
 import org.springframework.stereotype.Service;
@@ -41,6 +42,7 @@ public class ResultadoService {
     private final RegistroRMRepository registroRMRepository;
     private final UsuarioRepository usuarioRepository;
     private final AuditoriaService auditoriaService;
+    private final Clock clock;
 
     public ResultadoService(
             AccesoJugadorService accesoJugadorService,
@@ -49,7 +51,8 @@ public class ResultadoService {
             ResultadoSerieRepository resultadoSerieRepository,
             RegistroRMRepository registroRMRepository,
             UsuarioRepository usuarioRepository,
-            AuditoriaService auditoriaService) {
+            AuditoriaService auditoriaService,
+            Clock clock) {
 
         this.accesoJugadorService = accesoJugadorService;
         this.semanaEntrenamientoService = semanaEntrenamientoService;
@@ -58,6 +61,7 @@ public class ResultadoService {
         this.registroRMRepository = registroRMRepository;
         this.usuarioRepository = usuarioRepository;
         this.auditoriaService = auditoriaService;
+        this.clock = clock;
     }
 
     // Guarda el resultado en la semana activa (la crea si no hay). Una serie ya
@@ -89,7 +93,7 @@ public class ResultadoService {
         double rmAnterior = rmVigente(jugadorId, ejercicio.getId());
         double peso = request.peso();
         int repeticiones = request.repeticiones();
-        LocalDate hoy = LocalDate.now();
+        LocalDate hoy = LocalDate.now(clock);
 
         ResultadoSerie resultado = new ResultadoSerie(
                 ejercicio,

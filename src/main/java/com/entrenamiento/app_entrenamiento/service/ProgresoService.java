@@ -1,5 +1,6 @@
 package com.entrenamiento.app_entrenamiento.service;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -33,6 +34,7 @@ public class ProgresoService {
     private final EntrenamientoRepository entrenamientoRepository;
     private final EjercicioRepository ejercicioRepository;
     private final UsuarioRepository usuarioRepository;
+    private final Clock clock;
 
     public ProgresoService(
             AccesoJugadorService accesoJugadorService,
@@ -40,7 +42,8 @@ public class ProgresoService {
             ResultadoSerieService resultadoSerieService,
             EntrenamientoRepository entrenamientoRepository,
             EjercicioRepository ejercicioRepository,
-            UsuarioRepository usuarioRepository) {
+            UsuarioRepository usuarioRepository,
+            Clock clock) {
 
         this.accesoJugadorService = accesoJugadorService;
         this.entrenamientoService = entrenamientoService;
@@ -48,6 +51,7 @@ public class ProgresoService {
         this.entrenamientoRepository = entrenamientoRepository;
         this.ejercicioRepository = ejercicioRepository;
         this.usuarioRepository = usuarioRepository;
+        this.clock = clock;
     }
 
     // Criterio mixto (se conserva de la web): series de la semana activa;
@@ -58,7 +62,7 @@ public class ProgresoService {
         Entrenamiento entrenamiento = entrenamientoRepository.findByJugadorIdAndDia(jugadorId, dia)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Día no encontrado"));
 
-        LocalDate hoy = LocalDate.now();
+        LocalDate hoy = LocalDate.now(clock);
         int totales = entrenamientoService.obtenerTotalSeries(entrenamiento);
         int completadas = (int) entrenamientoService.obtenerSeriesCompletadasHoy(jugador, entrenamiento);
         List<ResultadoSerie> deHoy = resultadoSerieService.obtenerPorDiaYFecha(jugador, dia, hoy);

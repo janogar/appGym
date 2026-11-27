@@ -9,7 +9,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
@@ -19,7 +22,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -48,6 +50,11 @@ class RegistroRMServiceTest {
 
     private static final int JUGADOR_ID = 10;
 
+    // Reloj fijo (T24): "hoy" no depende de la hora ni de la zona de la máquina.
+    private static final ZoneId ARGENTINA = ZoneId.of("America/Argentina/Buenos_Aires");
+    private static final Clock RELOJ = Clock.fixed(Instant.parse("2026-11-27T15:00:00Z"), ARGENTINA);
+    private static final LocalDate HOY = LocalDate.now(RELOJ);
+
     @Mock
     private AccesoJugadorService accesoJugadorService;
 
@@ -63,7 +70,6 @@ class RegistroRMServiceTest {
     @Mock
     private AuditoriaService auditoriaService;
 
-    @InjectMocks
     private RegistroRMService service;
 
     private final UsuarioAutenticado jugadorAutenticado = new UsuarioAutenticado(JUGADOR_ID, Rol.JUGADOR);
@@ -72,12 +78,18 @@ class RegistroRMServiceTest {
 
     @BeforeEach
     void preparar() {
+        service = servicioCon(RELOJ);
         Usuario jugador = new Usuario("jugador", "j@test", "x", Rol.JUGADOR, true);
         ReflectionTestUtils.setField(jugador, "id", JUGADOR_ID);
         when(usuarioRepository.findById(JUGADOR_ID)).thenReturn(Optional.of(jugador));
         when(ejercicioRepository.findById(5)).thenReturn(Optional.of(sentadilla));
         when(ejercicioRepository.findById(999)).thenReturn(Optional.empty());
         when(registroRMRepository.save(any(RegistroRM.class))).thenAnswer(i -> i.getArgument(0));
+    }
+
+    private RegistroRMService servicioCon(Clock reloj) {
+        return new RegistroRMService(accesoJugadorService, registroRMRepository, ejercicioRepository,
+                usuarioRepository, auditoriaService, reloj);
     }
 
     private static RegistroRM rm(int id, Ejercicio ejercicio, double peso, LocalDate fecha) {
@@ -102,7 +114,7 @@ class RegistroRMServiceTest {
 
     @Test
     void fechaFuturaDa400SinGuardar() {
-        assertThatThrownBy(() -> cargar(100.0, LocalDate.now().plusDays(1)))
+        assertThatThrownBy(() -> cargar(100.0, HOY.plusDays(1)))
                 .isInstanceOf(DatosInvalidosException.class);
         verify(registroRMRepository, never()).save(any());
         verifyNoInteractions(auditoriaService);
@@ -112,10 +124,21 @@ class RegistroRMServiceTest {
     void sinFechaSeGuardaConLaDeHoy() {
         RegistroRMResponse respuesta = cargar(100.0, null);
 
-        assertThat(respuesta.fecha()).isEqualTo(LocalDate.now());
+        assertThat(respuesta.fecha()).isEqualTo(HOY);
         assertThat(respuesta.peso()).isEqualTo(100);
         assertThat(respuesta.ejercicioId()).isEqualTo(5);
         assertThat(respuesta.ejercicioNombre()).isEqualTo("Sentadilla");
+    }
+
+    // 02:00 UTC del 27 son las 23:00 del 26 en Argentina: "hoy" es el 26.
+    @Test
+    void sinFechaUsaElDiaDeLaZonaHorariaYNoElDeUTC() {
+        Clock madrugadaUtc = Clock.fixed(Instant.parse("2026-11-27T02:00:00Z"), ARGENTINA);
+        service = servicioCon(madrugadaUtc);
+
+        assertThat(cargar(100.0, null).fecha()).isEqualTo(LocalDate.of(2026, 11, 26));
+        assertThatThrownBy(() -> cargar(100.0, LocalDate.of(2026, 11, 27)))
+                .isInstanceOf(DatosInvalidosException.class);
     }
 
     @Test
@@ -128,10 +151,10 @@ class RegistroRMServiceTest {
 
     @Test
     void aceptaFechaPasadaYDeHoyYGuardaElJugador() {
-        LocalDate pasada = LocalDate.now().minusDays(30);
+        LocalDate pasada = HOY.minusDays(30);
 
         assertThat(cargar(100.0, pasada).fecha()).isEqualTo(pasada);
-        assertThat(cargar(101.0, LocalDate.now()).fecha()).isEqualTo(LocalDate.now());
+        assertThat(cargar(101.0, HOY).fecha()).isEqualTo(HOY);
 
         ArgumentCaptor<RegistroRM> guardado = ArgumentCaptor.forClass(RegistroRM.class);
         verify(registroRMRepository, org.mockito.Mockito.times(2)).save(guardado.capture());
@@ -160,7 +183,7 @@ class RegistroRMServiceTest {
 
     @Test
     void elVigenteDesempataPorIdYElHistorialVaDelMasRecienteAlMasViejo() {
-        LocalDate fecha = LocalDate.now().minusDays(5);
+        LocalDate fecha = HOY.minusDays(5);
         when(registroRMRepository.findByJugadorId(JUGADOR_ID)).thenReturn(List.of(
                 rm(1, sentadilla, 100, fecha),
                 rm(3, sentadilla, 80, fecha.minusDays(20)),
@@ -179,7 +202,7 @@ class RegistroRMServiceTest {
 
     @Test
     void unaEntradaPorEjercicioOrdenadaPorNombre() {
-        LocalDate hoy = LocalDate.now();
+        LocalDate hoy = HOY;
         when(registroRMRepository.findByJugadorId(JUGADOR_ID)).thenReturn(List.of(
                 rm(1, sentadilla, 100, hoy),
                 rm(2, banco, 70, hoy)));

@@ -198,6 +198,7 @@ El servidor necesita Java 21 y un PostgreSQL al que llegue `DB_URL`. La base arr
 | `JWT_SECRET` | Sí, al menos 32 bytes | La aplicación no arranca (tampoco si tiene menos de 32 bytes). |
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | Sí | Se usan los valores de desarrollo (`localhost:5433`, usuario y contraseña `entrenamiento`). Si ahí no hay una base con esas credenciales, la aplicación no arranca. |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Solo para el primer arranque | Arranca igual, pero no crea el primer ADMIN y deja un aviso en el log. Sin ADMIN no se pueden dar de alta entrenadores. Una vez creado, las variables ya no tienen efecto (ver "Usuarios iniciales"). |
+| `ZONA_HORARIA` | No | Se usa `America/Argentina/Buenos_Aires`. Define el día de "hoy" (fecha de resultados, RM y semanas), sin depender de la zona del servidor. Con un identificador inválido la aplicación no arranca (propiedad `app.zona-horaria`). |
 | `SPRINGDOC_API_DOCS_ENABLED=false`, `SPRINGDOC_SWAGGER_UI_ENABLED=false` | Sí, en producción | Swagger UI y `/v3/api-docs` quedan publicados. Por defecto están encendidos; en producción se apagan con estas dos variables (propiedades `springdoc.api-docs.enabled` y `springdoc.swagger-ui.enabled`). |
 
 `DB_NAME` y `DB_PORT` los usa solo `docker-compose.yml`: hacen falta en el servidor únicamente si el PostgreSQL se levanta con ese compose.
