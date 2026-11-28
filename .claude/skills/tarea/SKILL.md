@@ -36,7 +36,20 @@ Antes de editar, escribí en 3 a 5 líneas:
 - qué archivos vas a crear o modificar;
 - cómo vas a comprobar que está terminada.
 
-Es informativo: **no esperes respuesta** y seguí, salvo en estos casos, en que preguntás y esperás:
+### ¿Es la mejor forma de hacerlo?
+
+Antes de empezar, revisá tu propio plan con esa pregunta. No es para el usuario: es una segunda mirada tuya para no quedarte con la primera idea que se te ocurrió. Respondela en 2 a 4 líneas debajo del plan, mirando:
+
+- **Lo que ya existe:** ¿hay en el código una clase, un patrón o una utilidad que ya resuelva parte de esto y que el plan debería reutilizar en lugar de escribir algo nuevo?
+- **Simplicidad:** ¿hay una forma más simple, con menos archivos o menos código, que cumpla igual cada punto de "Terminado cuando"?
+- **Coherencia:** ¿el plan sigue cómo está hecho el resto del proyecto y lo que dice `docs/DECISIONS.md`?
+- **Riesgos:** ¿hay un caso borde, un efecto sobre otra parte del código o un test que el plan no contempla?
+
+Si encontrás una forma mejor, corregí el plan y decí en una línea qué cambiaste y por qué. Si no, decí en una línea por qué el plan es el adecuado.
+
+La forma mejor tiene que entrar en lo que pide la tarea: la pregunta no habilita a agrandar el alcance, tocar archivos fuera de la lista ni adelantar otras tareas. Si la única forma mejor que ves requiere eso, no la apliques: seguí con el plan original y mencionala en "Visto de paso".
+
+El plan (con esta revisión) es informativo: **no esperes respuesta** y seguí, salvo en estos casos, en que preguntás y esperás:
 
 - NEXT_ACTION pide "proponer al usuario y acordar" y no tiene una sección "Acordado con el usuario" que lo cubra;
 - algo de NEXT_ACTION es ambiguo o contradice el código, o un acuerdo de "Acordado con el usuario" ya no encaja con el código actual (por ejemplo, porque se acordó antes de que la tarea anterior estuviera hecha). No lo resuelvas por tu cuenta.
