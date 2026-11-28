@@ -9,17 +9,17 @@ import com.tngtech.archunit.lang.ArchRule;
 
 import jakarta.persistence.Entity;
 
-// Dependencias permitidas: api -> service -> repository (PROJECT_MAP).
+// Dependencias permitidas: controller -> service -> repository (PROJECT_MAP).
 @AnalyzeClasses(packages = "com.entrenamiento.app_entrenamiento", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArquitecturaTest {
 
     @ArchTest
-    static final ArchRule apiNoDependeDeRepository = noClasses()
-            .that().resideInAPackage("com.entrenamiento.app_entrenamiento.api..")
+    static final ArchRule controllerNoDependeDeRepository = noClasses()
+            .that().resideInAPackage("com.entrenamiento.app_entrenamiento.controller..")
             .should().dependOnClassesThat().resideInAPackage("com.entrenamiento.app_entrenamiento.repository..");
 
     @ArchTest
-    static final ArchRule apiNoDependeDeEntidades = noClasses()
-            .that().resideInAPackage("com.entrenamiento.app_entrenamiento.api..")
+    static final ArchRule controllerNoDependeDeEntidades = noClasses()
+            .that().resideInAPackage("com.entrenamiento.app_entrenamiento.controller..")
             .should().dependOnClassesThat().areAnnotatedWith(Entity.class);
 }
