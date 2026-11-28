@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-28 — T45. Login, sesión, contraseña, menú por rol, tema, 401 y 403
+
+- **Objetivo:** las primeras pantallas reales de la web sobre el cliente de T44, según lo acordado con `/acordar` (modo noche de `/encadenar`).
+- **Resultado:** `web/src/sesion/` (`token.ts`, `contexto.ts`, `ProveedorSesion`, `RequiereSesion`, `menu.ts`, `Marco`) y `web/src/paginas/` (`Login`, `CambiarPassword`, `Inicio`, `SinPermiso`, `NoEncontrada`); `rutas.tsx` con la sesión como raíz y la guardia; se borraron `Prueba` y el `Inicio` de T42; `cliente.ts` exporta `renovar()`. `rutas.test.tsx` reescrito (9 tests). `PROJECT_MAP.md` y decisión 94. Un commit con código y documentos.
+- **Verificaciones:** `./mvnw clean verify` (con la zona de Buenos Aires): 692 tests de Java y 17 de Vitest en verde; `tsc -b` y ESLint sin errores. Prueba a mano en 375 px con la API (sobre un PostgreSQL descartable) y `npm run dev` en el navegador del app: recargar sin cookie lleva al login; login con 401 muestra "Email o contraseña incorrectos"; el primer ADMIN cae en `/cambiar-password`, recargar ahí recupera la sesión y el menú solo ofrece "Salir"; la nueva corta da el error sin llamar a la API y la actual equivocada muestra el `detalle` del 400; después del cambio, "Hola, Administrador"; recargar en `/` sigue con la sesión; el tema alterna y queda guardado; `/no-existe` muestra la 404; "Salir" lleva al login y recargar después también (la cookie quedó revocada); un entrenador con la contraseña reseteada por el ADMIN (`curl`) pasa por el cambio obligatorio y llega a "Hola, Eva". Con esto quedan probados a mano el cliente de T44 y la cookie de T43.
+- **Pendientes:** TanStack Query reintenta 3 veces los pedidos que fallan (anotado en "Sin paso asignado").
+
 ## 2026-11-28 — T44. Tipos generados y cliente HTTP de la web
 
 - **Objetivo:** generar los tipos de la API y escribir el cliente HTTP de la web (token, renovación compartida y `ErrorApi`), según lo acordado con `/acordar` (modo noche de `/encadenar`).

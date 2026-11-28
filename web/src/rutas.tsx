@@ -1,11 +1,35 @@
 import type { RouteObject } from 'react-router'
 
+import { CambiarPassword } from './paginas/CambiarPassword'
 import { Inicio } from './paginas/Inicio'
-import { Prueba } from './paginas/Prueba'
+import { Login } from './paginas/Login'
+import { NoEncontrada } from './paginas/NoEncontrada'
+import { SinPermiso } from './paginas/SinPermiso'
+import { Marco } from './sesion/Marco'
+import { ProveedorSesion } from './sesion/ProveedorSesion'
+import { RequiereSesion } from './sesion/RequiereSesion'
 
-// Páginas de prueba de T42: sirven para probar el fallback de la SPA
-// (recargar /prueba tiene que devolver index.html).
+// Las rutas de cada rol van dentro del Marco con su propia guardia, por ejemplo
+// { element: <RequiereSesion roles={['ADMIN']} />, children: [...] }.
 export const rutas: RouteObject[] = [
-  { path: '/', element: <Inicio /> },
-  { path: '/prueba', element: <Prueba /> },
+  {
+    element: <ProveedorSesion />,
+    children: [
+      { path: '/login', element: <Login /> },
+      {
+        element: <RequiereSesion />,
+        children: [
+          {
+            element: <Marco />,
+            children: [
+              { path: '/', element: <Inicio /> },
+              { path: '/cambiar-password', element: <CambiarPassword /> },
+              { path: '/sin-permiso', element: <SinPermiso /> },
+            ],
+          },
+        ],
+      },
+      { path: '*', element: <NoEncontrada /> },
+    ],
+  },
 ]

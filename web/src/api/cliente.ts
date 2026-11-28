@@ -48,7 +48,9 @@ async function hacerRefresh(): Promise<void> {
 
 // Dos refresh con la misma cookie harían que la API revoque todas las sesiones
 // del usuario (decisión 61): los 401 simultáneos esperan la misma promesa.
-function renovar(): Promise<void> {
+// La usa también la recuperación de la sesión al cargar la página (T45), porque
+// StrictMode monta dos veces.
+export function renovar(): Promise<void> {
   refreshEnCurso ??= hacerRefresh().finally(() => {
     refreshEnCurso = null
   })
