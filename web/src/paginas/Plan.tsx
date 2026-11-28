@@ -1,0 +1,387 @@
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Group,
+  Loader,
+  ScrollArea,
+  SegmentedControl,
+  Stack,
+  Table,
+  Text,
+  Title,
+} from '@mantine/core'
+import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { Navigate, useSearchParams } from 'react-router'
+
+import { cliente, pedir } from '../api/cliente'
+import { ErrorApi } from '../api/errores'
+import type { components } from '../api/esquema'
+import { useSesion } from '../sesion/contexto'
+import { Inicio } from './Inicio'
+
+type PlanAsignado = components['schemas']['PlanAsignadoResponse']
+type Semana = components['schemas']['PlanAsignadoResponseSemana']
+type Dia = components['schemas']['PlanAsignadoResponseDia']
+type Ejercicio = components['schemas']['PlanAsignadoResponseEjercicio']
+type Serie = components['schemas']['PlanAsignadoResponseSerie']
+type Resultado = components['schemas']['PlanAsignadoResponseResultado']
+
+// "Hoy" es el de la API (app.zona-horaria), no el del celular (decisión 96).
+const ZONA_DE_LA_API = 'America/Argentina/Buenos_Aires'
+
+/** La fecha de hoy en la zona de la API, como "2026-12-01". */
+function hoyEnLaApi(): string {
+  // en-CA da el formato ISO (año-mes-día).
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: ZONA_DE_LA_API,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date())
+}
+
+const DIAS_DE_LA_SEMANA = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
+
+/** "2026-12-01" → "mar 1/12". */
+function fechaCorta(fecha: string | undefined): string {
+  if (fecha === undefined) {
+    return ''
+  }
+  const [anio, mes, dia] = fecha.split('-').map(Number)
+  const diaDeLaSemana = new Date(Date.UTC(anio, mes - 1, dia)).getUTCDay()
+  return `${DIAS_DE_LA_SEMANA[diaDeLaSemana]} ${dia}/${mes}`
+}
+
+const NUMERO = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 })
+
+/** Kilos y porcentajes con coma decimal (es-AR). */
+function numero(valor: number): string {
+  return NUMERO.format(valor)
+}
+
+function porFecha(a: Dia, b: Dia): number {
+  return (a.fechaActual ?? '').localeCompare(b.fechaActual ?? '') || (a.numero ?? 0) - (b.numero ?? 0)
+}
+
+/** Las semanas por número, con sus días ordenados por fechaActual. */
+function semanasOrdenadas(plan: PlanAsignado): Semana[] {
+  return [...(plan.semanas ?? [])]
+    .sort((a, b) => (a.numero ?? 0) - (b.numero ?? 0))
+    .map((semana) => ({ ...semana, dias: [...(semana.dias ?? [])].sort(porFecha) }))
+}
+
+interface DiaQueSeAbre {
+  dia: Dia
+  /** Hoy no hay entrenamiento y se abre el próximo. */
+  esElProximo: boolean
+}
+
+/** El de hoy (el primero si hay dos); si no hay, el próximo; si el plan terminó, el último. */
+function diaQueSeAbre(dias: Dia[], hoy: string): DiaQueSeAbre | null {
+  const deHoy = dias.find((dia) => dia.fechaActual === hoy)
+  if (deHoy !== undefined) {
+    return { dia: deHoy, esElProximo: false }
+  }
+  const proximo = dias
+    .filter((dia) => (dia.fechaActual ?? '') > hoy)
+    .reduce<Dia | null>((elegido, dia) => (elegido === null || porFecha(dia, elegido) < 0 ? dia : elegido), null)
+  if (proximo !== null) {
+    return { dia: proximo, esElProximo: true }
+  }
+  const ultimo = dias.reduce<Dia | null>(
+    (elegido, dia) => (elegido === null || porFecha(dia, elegido) >= 0 ? dia : elegido),
+    null,
+  )
+  return ultimo === null ? null : { dia: ultimo, esElProximo: false }
+}
+
+function series(dia: Dia): Serie[] {
+  return (dia.ejercicios ?? []).flatMap((ejercicio) => ejercicio.series ?? [])
+}
+
+function estaCompleto(dia: Dia): boolean {
+  const todas = series(dia)
+  return todas.length > 0 && todas.every((serie) => serie.hecha)
+}
+
+function repeticiones(repes: number | undefined, parte2: number | undefined): string {
+  return parte2 === undefined || parte2 === null ? `${repes ?? ''}` : `${repes ?? ''} + ${parte2}`
+}
+
+/** "5", "5 + 3" o "30 s". */
+function volumen(serie: Serie): string {
+  if (serie.segundos !== undefined && serie.segundos !== null) {
+    return `${serie.segundos} s`
+  }
+  return repeticiones(serie.repeticiones, serie.repeticionesParte2)
+}
+
+/** El nombre del ejercicio base de una serie en %; si no viene, el del propio ejercicio. */
+function nombreDelBase(serie: Serie, ejercicio: Ejercicio): string {
+  return serie.ejercicioBaseNombre ?? ejercicio.ejercicioNombre ?? ''
+}
+
+function Carga({ serie, ejercicio }: { serie: Serie; ejercicio: Ejercicio }) {
+  if (serie.tipoCarga === 'KILOS_FIJOS' && serie.kilos != null) {
+    return <Text span>{numero(serie.kilos)} kg</Text>
+  }
+  if (serie.tipoCarga !== 'PORCENTAJE_RM' || serie.porcentaje == null) {
+    return null
+  }
+  const porcentaje = `${numero(serie.porcentaje)} %`
+  if (serie.kilos == null) {
+    return <Text span>{porcentaje}</Text>
+  }
+  const deOtro = serie.ejercicioBaseId != null && serie.ejercicioBaseId !== ejercicio.ejercicioId
+  return (
+    <>
+      <Text span fw={600}>
+        {numero(serie.kilos)} kg
+      </Text>{' '}
+      <Text span c="dimmed" size="sm">
+        ({porcentaje}
+        {deOtro ? ` de ${nombreDelBase(serie, ejercicio)}` : ''})
+      </Text>
+    </>
+  )
+}
+
+/** "80 kg × 5", "80 kg × 5 + 3", "30 s" o "5 rep". */
+function hecho(resultado: Resultado): string {
+  const hizo =
+    resultado.duracionSegundos != null
+      ? `${resultado.duracionSegundos} s`
+      : repeticiones(resultado.repeticiones, resultado.repeticionesParte2)
+  if (resultado.peso != null && resultado.peso > 0) {
+    return `Hecho: ${numero(resultado.peso)} kg × ${hizo}`
+  }
+  return resultado.duracionSegundos != null ? `Hecho: ${hizo}` : `Hecho: ${hizo} rep`
+}
+
+function TarjetaEjercicio({ ejercicio }: { ejercicio: Ejercicio }) {
+  const lasSeries = [...(ejercicio.series ?? [])].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
+  // Un aviso por ejercicio base sin RM (en % sin kilos).
+  const sinRm = [
+    ...new Set(
+      lasSeries
+        .filter((serie) => serie.tipoCarga === 'PORCENTAJE_RM' && serie.kilos == null)
+        .map((serie) => nombreDelBase(serie, ejercicio)),
+    ),
+  ]
+  return (
+    <Card withBorder padding="sm">
+      <Title order={3} size="h4">
+        {ejercicio.ejercicioNombre}
+      </Title>
+      {ejercicio.observacion && (
+        <Text size="sm" c="dimmed">
+          {ejercicio.observacion}
+        </Text>
+      )}
+      {sinRm.map((base) => (
+        <Alert key={base} color="yellow" mt="xs" p="xs">
+          Cargá tu RM de {base} para ver los kilos
+        </Alert>
+      ))}
+      <Table mt="xs" verticalSpacing={4}>
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th>Serie</Table.Th>
+            <Table.Th>Reps</Table.Th>
+            <Table.Th>Carga</Table.Th>
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
+          {lasSeries.map((serie, indice) => (
+            <Table.Tr key={serie.id}>
+              <Table.Td>
+                {indice + 1}
+                {serie.hecha && (
+                  <Text span c="teal" ml={4} aria-label="hecha">
+                    ✓
+                  </Text>
+                )}
+              </Table.Td>
+              <Table.Td>{volumen(serie)}</Table.Td>
+              <Table.Td>
+                <Carga serie={serie} ejercicio={ejercicio} />
+                {serie.resultado && (
+                  <Text size="sm" c="dimmed">
+                    {hecho(serie.resultado)}
+                  </Text>
+                )}
+              </Table.Td>
+            </Table.Tr>
+          ))}
+        </Table.Tbody>
+      </Table>
+    </Card>
+  )
+}
+
+function ContenidoDelDia({ dia }: { dia: Dia }) {
+  const ejercicios = [...(dia.ejercicios ?? [])].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
+  const movido = dia.fechaOriginal !== undefined && dia.fechaOriginal !== dia.fechaActual
+  return (
+    <Stack gap="sm">
+      <div>
+        <Title order={2} size="h3">
+          {fechaCorta(dia.fechaActual)} · {dia.nombre}
+        </Title>
+        {movido && (
+          <Text size="sm" c="dimmed">
+            Movido del {fechaCorta(dia.fechaOriginal)}
+          </Text>
+        )}
+        {dia.movidoPorEntrenador && (
+          <Text size="sm" c="dimmed">
+            Movido por tu entrenador
+          </Text>
+        )}
+      </div>
+      {ejercicios.length === 0 ? (
+        <Text>Este día no tiene ejercicios.</Text>
+      ) : (
+        ejercicios.map((ejercicio) => <TarjetaEjercicio key={ejercicio.id} ejercicio={ejercicio} />)
+      )}
+    </Stack>
+  )
+}
+
+function BotonDia({ dia, hoy, elegido, alElegir }: { dia: Dia; hoy: string; elegido: boolean; alElegir: () => void }) {
+  const estado = estaCompleto(dia) ? 'Completo' : 'Pendiente'
+  return (
+    <Button
+      variant={elegido ? 'filled' : 'default'}
+      fullWidth
+      justify="space-between"
+      aria-pressed={elegido}
+      onClick={alElegir}
+      rightSection={
+        <Group gap={4} wrap="nowrap">
+          {dia.fechaActual === hoy && (
+            <Badge color="blue" variant={elegido ? 'white' : 'light'}>
+              Hoy
+            </Badge>
+          )}
+          <Badge color={estado === 'Completo' ? 'teal' : 'gray'} variant={elegido ? 'white' : 'light'}>
+            {estado}
+          </Badge>
+        </Group>
+      }
+    >
+      {fechaCorta(dia.fechaActual)} · {dia.nombre}
+    </Button>
+  )
+}
+
+function PlanActivo({ plan }: { plan: PlanAsignado }) {
+  const [parametros, setParametros] = useSearchParams()
+  // La semana elegida a mano, solo si no tiene días (con días, la da el día elegido).
+  const [semanaSinDias, setSemanaSinDias] = useState<number | null>(null)
+  const hoy = hoyEnLaApi()
+  const semanas = semanasOrdenadas(plan)
+  const dias = semanas.flatMap((semana) => semana.dias ?? [])
+
+  const idPedido = Number(parametros.get('dia'))
+  const pedido = dias.find((dia) => dia.id === idPedido)
+  const alAbrir = pedido === undefined ? diaQueSeAbre(dias, hoy) : { dia: pedido, esElProximo: false }
+  const diaElegido = alAbrir?.dia
+  const semanaDelDia = semanas.find((semana) => semana.dias?.some((dia) => dia.id === diaElegido?.id))
+  const semanaElegida =
+    semanas.find((semana) => semana.numero === semanaSinDias) ?? semanaDelDia ?? semanas[0]
+
+  function elegirDia(dia: Dia) {
+    setSemanaSinDias(null)
+    setParametros({ dia: String(dia.id) })
+  }
+
+  function elegirSemana(numero: string) {
+    const semana = semanas.find((s) => String(s.numero) === numero)
+    const primero = semana?.dias?.[0]
+    if (primero === undefined) {
+      setSemanaSinDias(Number(numero))
+    } else {
+      elegirDia(primero)
+    }
+  }
+
+  const diaVisible = semanaElegida?.dias?.some((dia) => dia.id === diaElegido?.id) ? diaElegido : undefined
+
+  return (
+    <Stack>
+      <Title order={1} size="h2">
+        {plan.nombre}
+      </Title>
+      {semanas.length > 1 && (
+        <ScrollArea type="auto" offsetScrollbars scrollbarSize={6}>
+          <SegmentedControl
+            aria-label="Semana"
+            value={String(semanaElegida?.numero)}
+            onChange={elegirSemana}
+            data={semanas.map((semana) => ({ value: String(semana.numero), label: `Sem ${semana.numero}` }))}
+          />
+        </ScrollArea>
+      )}
+      <Stack gap="xs" role="group" aria-label="Días de la semana">
+        {(semanaElegida?.dias ?? []).map((dia) => (
+          <BotonDia
+            key={dia.id}
+            dia={dia}
+            hoy={hoy}
+            elegido={dia.id === diaVisible?.id}
+            alElegir={() => elegirDia(dia)}
+          />
+        ))}
+        {semanaElegida !== undefined && (semanaElegida.dias ?? []).length === 0 && (
+          <Text c="dimmed">Esta semana no tiene días.</Text>
+        )}
+      </Stack>
+      {alAbrir?.esElProximo && diaVisible !== undefined && (
+        <Alert color="blue">Hoy no tenés entrenamiento. El próximo es el {fechaCorta(diaVisible.fechaActual)}</Alert>
+      )}
+      {diaVisible !== undefined && <ContenidoDelDia dia={diaVisible} />}
+    </Stack>
+  )
+}
+
+/** El plan activo del jugador por semanas, con el día de hoy abierto (decisión 96). */
+export function Plan() {
+  const { sesion } = useSesion()
+  const jugadorId = sesion.estado === 'con-sesion' ? sesion.usuario.id : 0
+  const plan = useQuery({
+    queryKey: ['plan', jugadorId],
+    queryFn: () =>
+      pedir(cliente.GET('/api/jugadores/{jugadorId}/plan', { params: { path: { jugadorId } } })),
+    enabled: sesion.estado === 'con-sesion',
+  })
+
+  if (plan.isPending) {
+    return <Loader aria-label="Cargando" />
+  }
+  if (plan.isError) {
+    if (plan.error instanceof ErrorApi && plan.error.status === 404) {
+      return (
+        <Text>Todavía no tenés un plan asignado. Cuando tu entrenador te asigne uno, lo vas a ver acá.</Text>
+      )
+    }
+    return (
+      <Alert color="red" role="alert">
+        {plan.error instanceof ErrorApi ? plan.error.detalle : 'Ocurrió un error inesperado.'}
+      </Alert>
+    )
+  }
+  return <PlanActivo plan={plan.data} />
+}
+
+/** Para el JUGADOR, "/" lleva a su plan (decisión 96); los otros roles ven el Inicio. */
+export function InicioSegunRol() {
+  const { sesion } = useSesion()
+  if (sesion.estado === 'con-sesion' && sesion.usuario.rol === 'JUGADOR') {
+    return <Navigate to="/plan" replace />
+  }
+  return <Inicio />
+}

@@ -1,9 +1,9 @@
 import type { RouteObject } from 'react-router'
 
 import { CambiarPassword } from './paginas/CambiarPassword'
-import { Inicio } from './paginas/Inicio'
 import { Login } from './paginas/Login'
 import { NoEncontrada } from './paginas/NoEncontrada'
+import { InicioSegunRol, Plan } from './paginas/Plan'
 import { Registro } from './paginas/Registro'
 import { SinPermiso } from './paginas/SinPermiso'
 import { Marco } from './sesion/Marco'
@@ -24,9 +24,13 @@ export const rutas: RouteObject[] = [
           {
             element: <Marco />,
             children: [
-              { path: '/', element: <Inicio /> },
+              { path: '/', element: <InicioSegunRol /> },
               { path: '/cambiar-password', element: <CambiarPassword /> },
               { path: '/sin-permiso', element: <SinPermiso /> },
+              {
+                element: <RequiereSesion roles={['JUGADOR']} />,
+                children: [{ path: '/plan', element: <Plan /> }],
+              },
             ],
           },
         ],

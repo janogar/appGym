@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T48. Plan activo del jugador en la web
+
+- **Objetivo:** la primera pantalla del jugador, su plan activo por semanas con el día de hoy, según lo acordado con `/acordar` (modo noche de `/encadenar`).
+- **Resultado:** `web/src/paginas/Plan.tsx` (nuevo: la página y `InicioSegunRol`), `rutas.tsx` (`/plan` solo JUGADOR y `/` que lo redirige), `menu.ts` ("Mi plan" para el JUGADOR, "Inicio" para los otros roles) y `rutas.test.tsx` (11 tests nuevos; los del Inicio pasan a un token de ENTRENADOR y el registro llega a `/plan`); `PROJECT_MAP.md`; decisión 96 en `DECISIONS.md`. Un commit con código y documentos.
+- **Verificaciones:** `./mvnw clean test` y `./mvnw verify` (zona de Buenos Aires): 694 tests de Java y 37 de Vitest en verde; ESLint y `tsc` sin errores. Prueba a mano en 375 px con el jar sobre un PostgreSQL descartable: login del jugador a `/plan`, hoy según Buenos Aires (sábado 28/11 con la Mac ya en el domingo), kilos en %, de otro ejercicio, fijos y sin carga, aviso sin RM, serie hecha, día movido por el entrenador, día sin ejercicios, `?dia=` al recargar y "Mi plan" sin "Inicio" en el menú.
+- **Pendientes:** `ResizeObserver` simulado solo en `rutas.test.tsx` (a "Sin paso asignado").
+
 ## 2026-11-29 — T47. `movidoPorEntrenador` en el plan asignado
 
 - **Objetivo:** exponer `movidoPorEntrenador` en cada día de `PlanAsignadoResponse` y regenerar los tipos de la web (modo noche de `/encadenar`).

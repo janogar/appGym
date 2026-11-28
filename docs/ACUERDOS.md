@@ -2,34 +2,6 @@
 
 Lo acordado con el usuario para tareas que todavía no están en `NEXT_ACTION.md`. Al pasar una tarea a `NEXT_ACTION.md`, el cierre mueve su sección y la borra de acá.
 
-## T49. Jugador: registrar, editar y borrar el resultado de una serie — acordado el 2026-11-29
-
-Se apoya en la pantalla de T48 (decisión 96). Usa `POST`, `PUT` y `DELETE /api/jugadores/{jugadorId}/planes/{planId}/series/{serieId}/resultado` (decisión 75).
-
-- **Cómo se carga.** Al tocar una serie se abre un `Drawer` desde abajo con el formulario ya cargado con lo planificado: peso (los kilos de la serie, o 0 en `SIN_CARGA`), repeticiones y, si la serie las tiene, repeticiones de la parte 2. El botón dice "Guardar", o "Guardar cambios" si la serie ya tiene resultado. Sin botón rápido de un toque.
-- **Series por tiempo y campos opcionales.** En una serie por segundos el formulario pide peso y segundos y manda `repeticiones: 0` (la API lo exige y acepta 0, y así no sube el RM, decisión 68). La altura de salto, y la duración en una serie por repeticiones, van plegadas en "Más datos".
-- **Qué se puede hacer y cuándo.**
-  - Un día futuro (su `fechaActual` es posterior a hoy en Buenos Aires, decisión 96) no abre el formulario y dice "Vas a poder cargar resultados ese día".
-  - Una serie con resultado muestra "Editar" y "Borrar" solo dentro de los 7 días desde `registradoEn`. Después queda en lectura, con "Ya no se puede editar: pasaron 7 días".
-  - Borrar pide confirmación en el cajón: "¿Borrar el resultado?".
-  - Validación en el cliente: peso y repeticiones mayores o iguales a 0, las repeticiones enteras y el peso con coma decimal.
-- **Respuestas.**
-  - `rmActualizado: true`: notificación verde "¡Nuevo RM en <ejercicio>: 100 kg!" con `@mantine/notifications`, que se suma.
-  - El 400 (día futuro, plazo vencido) y el 409 (serie ya registrada, plan inactivo) muestran el `detalle` en un `Alert` dentro del cajón, que queda abierto; con el 409 se vuelve a pedir el plan.
-  - Después de guardar o borrar se invalida la consulta del plan (kilos recalculados y ✓ al día).
-- **Terminado cuando.**
-  - Hay tests de Vitest con MSW para:
-    - el alta con los valores precargados;
-    - la edición;
-    - el borrado con confirmación;
-    - el aviso de RM subido;
-    - el 400 y el 409 en el cajón;
-    - el día futuro sin formulario;
-    - la serie fuera de plazo sin botones;
-    - la serie por tiempo con `repeticiones: 0`.
-  - `./mvnw test` y `./mvnw verify` están en verde, y se probó a mano en 375 px.
-- **Decisión nueva 97. Resultados en la web.** El jugador registra, edita y borra el resultado de una serie desde un cajón con lo planificado ya cargado. En una serie por tiempo pide peso y segundos y manda `repeticiones: 0`, así no sube el RM. Un día futuro no deja cargar, y una serie con resultado deja editar y borrar solo dentro de los 7 días desde su carga (32), calculados en el cliente; la API sigue siendo la que decide. Un RM que sube se avisa con una notificación (`@mantine/notifications`). Después de cada cambio se vuelve a pedir el plan.
-
 ## T50. Jugador: mover un día y el comentario del día — acordado el 2026-11-29
 
 Se apoya en la pantalla de T48 y en el "hoy" de la decisión 96. Usa `POST …/planes/{planId}/dias/{diaId}/mover` (74) y `POST`, `PUT` y `DELETE …/dias/{diaId}/comentario` (77).

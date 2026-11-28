@@ -2,49 +2,59 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T48. Jugador: plan activo por semanas y el día de hoy (A)
+## T49. Jugador: registrar, editar y borrar el resultado de una serie (A)
 
-Séptima tarea del paso 8 (decisiones 29, 30, 51, 73 y 86 a 94; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). Primera pantalla del jugador: su plan activo por semanas y el día de hoy, con ejercicios, series y kilos.
+Octava tarea del paso 8 (decisiones 32, 68, 75, 86 a 96; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). Sobre la pantalla del plan de T48, el jugador registra, edita y borra el resultado de cada serie.
 
 ### Acordado con el usuario (2026-11-29, con /acordar)
 
-- **Rutas y menú.** Ruta `/plan`, con el día elegido en `?dia=<diaId>` (recargar o volver atrás lo conserva). Para el JUGADOR, `/` redirige a `/plan`; "Mi plan" se suma al menú solo para JUGADOR. `Inicio` sigue igual para los otros roles.
-- **Cómo se ve.** Arriba el nombre del plan y un selector de semanas ("Sem 1", "Sem 2", …; `SegmentedControl` o `Tabs` deslizables). Debajo, los días de esa semana como botones con fecha y nombre ("lun 1/12 · Piernas"), marcados como hoy, completo (todas las series hechas) o pendiente; debajo, el contenido del día elegido. Los días se agrupan por la semana del plan y se ordenan por `fechaActual`. Un día movido muestra "Movido del lun 1/12", y "Movido por tu entrenador" si `movidoPorEntrenador`.
-- **Qué día se abre.** "Hoy" es la fecha en Buenos Aires (la zona de la API, `app.zona-horaria`), no la del celular. Se abre el día con `fechaActual` igual a hoy (si hay dos, el primero). Si hoy no hay, el próximo, con el aviso "Hoy no tenés entrenamiento. El próximo es el jue 3/12". Si no queda ninguno (plan terminado), el último.
-- **Cada serie.** Cada ejercicio muestra su nombre, la observación debajo y una fila por serie: número, repeticiones ("5", "5 + 3" con `repeticionesParte2`, o "30 s") y la carga:
-  - `PORCENTAJE_RM` con kilos: **"82,5 kg"** y "(75 %)" en gris, o "(75 % de Sentadilla)" si el ejercicio base es otro.
-  - `PORCENTAJE_RM` sin kilos: "75 %" y un aviso por ejercicio: "Cargá tu RM de <ejercicio base> para ver los kilos". Sin link: el link llega con T51.
-  - `KILOS_FIJOS`: "60 kg". `SIN_CARGA`: solo las repeticiones o los segundos.
-  - Una serie hecha lleva un ✓ y su resultado en gris ("Hecho: 80 kg × 5"), solo para leer (cargarlo es T49).
-  - Los kilos van con coma decimal (es-AR).
-- **Mensajes.**
-  - Sin plan (404): "Todavía no tenés un plan asignado. Cuando tu entrenador te asigne uno, lo vas a ver acá.", sin botón.
-  - Un día sin ejercicios: "Este día no tiene ejercicios."
-  - Otro error: `Alert` con el `detalle` del `ErrorApi`, como en `Inicio`.
-  - El comentario del día no se muestra (T50).
-- **Decisión nueva 96. Plan del jugador en la web.** El jugador ve su plan activo en `/plan` (el día elegido va en `?dia=`), y para él `/` redirige ahí. La web calcula "hoy" en la zona de la API (Buenos Aires), no en la del celular. Se abre el día de hoy; si no hay, el próximo con un aviso, y si el plan terminó, el último. Los días se agrupan por semana del plan y se ordenan por `fechaActual`. Una serie en % con kilos muestra los kilos con el % al lado; sin RM, el % y un aviso por ejercicio. Sin plan activo (404), un mensaje sin error. (Entra a `DECISIONS.md` al cerrar T48.)
+Se apoya en la pantalla de T48 (decisión 96). Usa `POST`, `PUT` y `DELETE /api/jugadores/{jugadorId}/planes/{planId}/series/{serieId}/resultado` (decisión 75).
+
+- **Cómo se carga.** Al tocar una serie se abre un `Drawer` desde abajo con el formulario ya cargado con lo planificado: peso (los kilos de la serie, o 0 en `SIN_CARGA`), repeticiones y, si la serie las tiene, repeticiones de la parte 2. El botón dice "Guardar", o "Guardar cambios" si la serie ya tiene resultado. Sin botón rápido de un toque.
+- **Series por tiempo y campos opcionales.** En una serie por segundos el formulario pide peso y segundos y manda `repeticiones: 0` (la API lo exige y acepta 0, y así no sube el RM, decisión 68). La altura de salto, y la duración en una serie por repeticiones, van plegadas en "Más datos".
+- **Qué se puede hacer y cuándo.**
+  - Un día futuro (su `fechaActual` es posterior a hoy en Buenos Aires, decisión 96) no abre el formulario y dice "Vas a poder cargar resultados ese día".
+  - Una serie con resultado muestra "Editar" y "Borrar" solo dentro de los 7 días desde `registradoEn`. Después queda en lectura, con "Ya no se puede editar: pasaron 7 días".
+  - Borrar pide confirmación en el cajón: "¿Borrar el resultado?".
+  - Validación en el cliente: peso y repeticiones mayores o iguales a 0, las repeticiones enteras y el peso con coma decimal.
+- **Respuestas.**
+  - `rmActualizado: true`: notificación verde "¡Nuevo RM en <ejercicio>: 100 kg!" con `@mantine/notifications`, que se suma.
+  - El 400 (día futuro, plazo vencido) y el 409 (serie ya registrada, plan inactivo) muestran el `detalle` en un `Alert` dentro del cajón, que queda abierto; con el 409 se vuelve a pedir el plan.
+  - Después de guardar o borrar se invalida la consulta del plan (kilos recalculados y ✓ al día).
+- **Terminado cuando.**
+  - Hay tests de Vitest con MSW para:
+    - el alta con los valores precargados;
+    - la edición;
+    - el borrado con confirmación;
+    - el aviso de RM subido;
+    - el 400 y el 409 en el cajón;
+    - el día futuro sin formulario;
+    - la serie fuera de plazo sin botones;
+    - la serie por tiempo con `repeticiones: 0`.
+  - `./mvnw test` y `./mvnw verify` están en verde, y se probó a mano en 375 px.
+- **Decisión nueva 97. Resultados en la web.** El jugador registra, edita y borra el resultado de una serie desde un cajón con lo planificado ya cargado. En una serie por tiempo pide peso y segundos y manda `repeticiones: 0`, así no sube el RM. Un día futuro no deja cargar, y una serie con resultado deja editar y borrar solo dentro de los 7 días desde su carga (32), calculados en el cliente; la API sigue siendo la que decide. Un RM que sube se avisa con una notificación (`@mantine/notifications`). Después de cada cambio se vuelve a pedir el plan.
 
 ### Qué hacer
 
-1. Escribir la pantalla con `GET /api/jugadores/{id}/plan` (el id sale de la sesión), según lo acordado. Los tipos del plan son `PlanAsignadoResponse`, `PlanAsignadoResponseSemana`, `PlanAsignadoResponseDia`, `PlanAsignadoResponseEjercicio` y `PlanAsignadoResponseSerie` de `esquema.ts` (decisión 95).
-2. Escribir los tests de Vitest con MSW y probar a mano en el ancho de un celular.
-3. Al cerrar, sumar la decisión 96 a `DECISIONS.md`.
+1. Sumar a la pantalla del plan el cajón del resultado con `POST`, `PUT` y `DELETE /api/jugadores/{jugadorId}/planes/{planId}/series/{serieId}/resultado`, según lo acordado.
+2. Sumar `@mantine/notifications` para el aviso de RM subido.
+3. Escribir los tests de Vitest con MSW y probar a mano en el ancho de un celular.
+4. Al cerrar, sumar la decisión 97 a `DECISIONS.md`.
 
 ### Archivos
 
-- `web/src/paginas/` (la página del plan, nueva), `web/src/rutas.tsx`, `web/src/sesion/menu.ts` y `web/src/rutas.test.tsx` (o un test propio de la página)
+- `web/src/paginas/Plan.tsx` (y, si conviene, el cajón en un archivo nuevo de `web/src/paginas/`), `web/src/main.tsx` (las notificaciones de Mantine), `web/package.json` y `web/package-lock.json`, y `web/src/rutas.test.tsx` (o un test propio de la página)
 - `docs/PROJECT_MAP.md`
 
 ### Terminado cuando
 
-- Hay tests del día con kilos (en %, fijos y sin carga), del aviso sin RM y del jugador sin plan.
-- Hay tests del día que se abre (hoy, el próximo y el último, con `vi.setSystemTime`), de "Mi plan" en el menú solo para JUGADOR y de `/` que redirige a `/plan`.
+- Están los tests de la lista acordada (alta precargada, edición, borrado con confirmación, aviso de RM, 400 y 409 en el cajón, día futuro, serie fuera de plazo y serie por tiempo).
 - `./mvnw test` y `./mvnw verify` están en verde (43, 89).
 - Se probó a mano en el ancho de un celular.
 
 ### Fuera de alcance
 
-- Registrar resultados (T49), mover días y comentarios (T50), los RM (T51) y el progreso (T52).
+- Mover días y comentarios (T50), los RM (T51) y el progreso (T52).
 - Cambiar la API: la pantalla usa los endpoints que ya existen.
 - Cambiar `deploy.yml` o `actualizar.sh`.
 
