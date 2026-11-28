@@ -231,6 +231,7 @@ Otros scripts, dentro de `web/`:
 - `npm test`: los tests de la web (Vitest + Testing Library).
 - `npm run lint`: ESLint.
 - `npm run build`: chequea los tipos y arma `web/dist`.
+- `npm run tipos`: regenera `src/api/esquema.ts`, los tipos de la API, desde `http://localhost:8080/v3/api-docs` (decisión 89). Necesita la API levantada con `./mvnw spring-boot:run` (ver "Arranque") y Swagger encendido, como en desarrollo. Se corre cada vez que cambia un DTO o un endpoint, y `esquema.ts` se commitea con ese cambio; no se edita a mano.
 
 ### Con Maven
 

@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-28 — T44. Tipos generados y cliente HTTP de la web
+
+- **Objetivo:** generar los tipos de la API y escribir el cliente HTTP de la web (token, renovación compartida y `ErrorApi`), según lo acordado con `/acordar` (modo noche de `/encadenar`).
+- **Resultado:** `web/src/api/` con `esquema.ts` (generado con `npm run tipos` desde la API levantada), `sesion.ts`, `errores.ts`, `cliente.ts` y `cliente.test.ts`; MSW en `src/test/setup.ts`; ESLint ignora `esquema.ts`; README ("Web") y `PROJECT_MAP.md`; decisión 93. Dos desvíos aprobados por el usuario en la sesión: `openapi-typescript` 7.13.0 pide TypeScript 5 como peer, así que va con un `overrides` que le da la 6 (genera bien), y MSW es la 3.0.8 (estable actual) en lugar de la 2.x, con `onUnhandledFrame: 'error'` en lugar de `onUnhandledRequest`.
+- **Verificaciones:** `./mvnw clean test`: 692 en verde. `./mvnw verify`: 692 y 11 de Vitest en verde. `npm run lint` y `npm run build` sin errores. Se comprobó que el test del refresh compartido falla si se quita la promesa común, y que un pedido sin handler de MSW falla.
+- **Pendientes:** el cliente no se probó contra la API real (solo MSW); lo cubre la prueba a mano de T45. El refresh compartido (`renovar()`) no se exporta: T45 lo necesita para recuperar la sesión al recargar.
+
 ## 2026-11-28 — T43. Refresh token en cookie
 
 - **Objetivo:** pasar el refresh token del cuerpo a una cookie `HttpOnly` en login, refresh, `yo/password` y logout (decisión 88), según lo acordado con `/acordar`.

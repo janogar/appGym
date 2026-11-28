@@ -6,7 +6,7 @@ import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
 export default defineConfig([
-  globalIgnores(['dist', 'node', 'node_modules']),
+  globalIgnores(['dist', 'node', 'node_modules', 'src/api/esquema.ts']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

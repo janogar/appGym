@@ -1,10 +1,24 @@
 import '@testing-library/jest-dom/vitest'
 
 import { cleanup } from '@testing-library/react'
-import { afterEach } from 'vitest'
+import { setupServer } from 'msw/node'
+import { afterAll, afterEach, beforeAll } from 'vitest'
+
+// La API simulada con MSW (decisión 89). Cada test define sus handlers con servidor.use().
+// En MSW 3, onUnhandledFrame reemplaza a onUnhandledRequest: un pedido sin handler falla.
+export const servidor = setupServer()
+
+beforeAll(() => {
+  servidor.listen({ onUnhandledFrame: 'error' })
+})
 
 afterEach(() => {
   cleanup()
+  servidor.resetHandlers()
+})
+
+afterAll(() => {
+  servidor.close()
 })
 
 // jsdom no trae matchMedia, y Mantine lo usa para el tema según el sistema.

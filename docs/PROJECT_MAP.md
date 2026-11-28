@@ -10,7 +10,7 @@ Dónde está cada cosa y cómo se conecta. Describe el código; las reglas que l
 - API REST; la web (paso 8) está en `web/`, por ahora con una página de prueba (T42). Thymeleaf y `formLogin` se eliminaron en T13. Seguridad: una sola cadena `STATELESS` con access token JWT (`Bearer`), sin CSRF (decisiones 1 y 57; HTTP Basic eliminado en T15).
 - Ya agregados en el paso 3: springdoc-openapi 3.2.1 (Swagger UI), Bean Validation y ArchUnit 1.4.1 (tests).
 - Paso 4: `spring-boot-starter-oauth2-resource-server` (T15): firma y validación del access token con Nimbus (HS256). Sin jjwt ni filtro propio.
-- Paso 8 (T42): `frontend-maven-plugin` 2.0.2 con Node v26.13.1 (baja a `web/node`): en `prepare-package` corre `npm ci` y `npm run build`, y `maven-resources-plugin` (ejecución `copiar-web`) copia `web/dist` a `target/classes/static`; en `verify` corre `npm test`. `./mvnw test` no toca la web. Web: React 19, Vite 8, TypeScript 6.0 (typescript-eslint todavía no soporta la 7), Mantine 9, React Router 8, TanStack Query 5, ESLint 10, Vitest 5 + Testing Library con jsdom.
+- Paso 8 (T42): `frontend-maven-plugin` 2.0.2 con Node v26.13.1 (baja a `web/node`): en `prepare-package` corre `npm ci` y `npm run build`, y `maven-resources-plugin` (ejecución `copiar-web`) copia `web/dist` a `target/classes/static`; en `verify` corre `npm test`. `./mvnw test` no toca la web. Web: React 19, Vite 8, TypeScript 6.0 (typescript-eslint todavía no soporta la 7), Mantine 9, React Router 8, TanStack Query 5, ESLint 10, Vitest 5 + Testing Library con jsdom. T44: `openapi-fetch` 0.17, `openapi-typescript` 7.13.0 (fijada; pide TypeScript 5 como peer, y un `overrides` en `web/package.json` le da la 6, con la que genera bien) y MSW 3 (`onUnhandledFrame` en lugar del `onUnhandledRequest` de la 2).
 
 ## Estructura del repo
 
@@ -25,7 +25,7 @@ Dónde está cada cosa y cómo se conecta. Describe el código; las reglas que l
 | `src/main/resources/ejercicios.csv` | Catálogo de ejercicios que carga `DatosIniciales` (`entrenamientos.csv` se borró en T33) |
 | `src/test/java/.../` | Tests (ver abajo) |
 | `src/test/resources/static/` | `index.html` y `archivo-de-prueba.txt` de prueba para `SpaFallbackTest` (T42) |
-| `web/` | La web (T42): `package.json` (scripts `dev`, `build`, `lint`, `test`), `vite.config.ts` (proxy de `/api` a `localhost:8080` y la config de Vitest), `eslint.config.js`, `tsconfig*.json`, `index.html`; `src/main.tsx` (Mantine con `defaultColorScheme="auto"`, TanStack Query y React Router), `src/rutas.tsx` (rutas: `/` y `/prueba`), `src/paginas/` (`Inicio`, `Prueba`), `src/rutas.test.tsx` (Vitest) y `src/test/setup.ts` (jest-dom y `matchMedia` para jsdom). Ignorados: `web/node_modules`, `web/node`, `web/dist` |
+| `web/` | La web (T42): `package.json` (scripts `dev`, `build`, `lint`, `test` y `tipos`, T44), `vite.config.ts` (proxy de `/api` a `localhost:8080` y la config de Vitest), `eslint.config.js`, `tsconfig*.json`, `index.html`; `src/main.tsx` (Mantine con `defaultColorScheme="auto"`, TanStack Query y React Router), `src/rutas.tsx` (rutas: `/` y `/prueba`), `src/paginas/` (`Inicio`, `Prueba`), `src/rutas.test.tsx` (Vitest) y `src/test/setup.ts` (jest-dom, `matchMedia` para jsdom y el servidor de MSW `servidor`, sin handlers: cada test los define con `servidor.use()`; un pedido sin handler falla). `src/api/` (T44, decisión 93): `esquema.ts` (tipos generados con `npm run tipos` desde `http://localhost:8080/v3/api-docs`, con la API levantada; se versiona, no se edita a mano y ESLint lo ignora), `sesion.ts` (access token en memoria: `obtenerToken`, `guardarToken`, `borrarToken`, `alTerminarSesion(callback)` y `terminarSesion`), `errores.ts` (`ErrorApi` con `status`, `titulo` y `detalle`, armado desde el `ProblemDetail`; fallo de red con `status` 0), `cliente.ts` (`cliente` de `openapi-fetch` con un `fetch` propio: agrega el `Bearer`, ante un 401 fuera de `/api/auth/*` hace un refresh compartido y repite el pedido una vez, y lanza `ErrorApi` en todo lo que no es 2xx; `pedir()` devuelve `data` para las `queryFn`) y `cliente.test.ts`. Ignorados: `web/node_modules`, `web/node`, `web/dist` |
 | `docker-compose.yml` | PostgreSQL local |
 | `.github/workflows/deploy.yml` | Deploy automático al hacer push a `main` |
 | `importador_dias.txt` | Notas viejas de importación (sin uso en el código) |
@@ -290,7 +290,7 @@ Tests de API de cada endpoint (revisado en T40; el detalle de cada clase, en "Te
 | `DatosInicialesTest` | Integración: sin `ADMIN_*` el arranque no crea usuarios fijos ni ADMIN |
 | `PrimerAdminTest` | Integración: con las variables crea un único ADMIN activo, con `debeCambiarPassword` y la contraseña en BCrypt; no duplica si ya hay uno; sin variables no crea nada |
 
-Comando: `./mvnw test` (necesita Docker en ejecución). Los tests de la web (Vitest, `web/src/**/*.test.tsx`) corren con `npm test` en `web/` o con `./mvnw verify`.
+Comando: `./mvnw test` (necesita Docker en ejecución). Los tests de la web (Vitest, `web/src/**/*.test.ts(x)`) corren con `npm test` en `web/` o con `./mvnw verify`.
 
 ## Módulos previstos
 
@@ -298,4 +298,4 @@ Sin cliente de consola (decisión 67): el backend sigue siendo un solo módulo M
 
 | Ruta | Qué es | Estado |
 |---|---|---|
-| `web/` | SPA en React + Vite + TypeScript con Mantine (decisión 86). Maven la construye en `prepare-package` con `frontend-maven-plugin` (baja su propio Node) y la copia a `target/classes/static`; Spring la sirve desde el mismo origen que la API, con el fallback a `index.html` (87). Refresh token en una cookie `HttpOnly` (88). Tests con Vitest (`npm test` y `./mvnw verify`) y tipos generados desde `/v3/api-docs` (89) | Base hecha (T42): ver "Estructura del repo" y "Stack" |
+| `web/` | SPA en React + Vite + TypeScript con Mantine (decisión 86). Maven la construye en `prepare-package` con `frontend-maven-plugin` (baja su propio Node) y la copia a `target/classes/static`; Spring la sirve desde el mismo origen que la API, con el fallback a `index.html` (87). Refresh token en una cookie `HttpOnly` (88). Tests con Vitest (`npm test` y `./mvnw verify`) y tipos generados desde `/v3/api-docs` (89). Cliente HTTP con renovación del token (93) | Base hecha (T42) y cliente HTTP (T44): ver "Estructura del repo" y "Stack" |
