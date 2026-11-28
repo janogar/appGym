@@ -6,27 +6,52 @@ Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md
 
 Tercera tarea del paso 8 (decisiones 88 y 89; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). Prepara lo que usan todas las pantallas para hablar con la API: los tipos de los DTOs y un cliente que agrega el access token, lo renueva con la cookie de T43 y convierte los errores. Todavía no hay pantallas reales (el login es T45).
 
+### Acordado con el usuario (2026-11-28, con /acordar)
+
+- **Tipos:** se generan con `openapi-typescript` y se usan con `openapi-fetch` (pedidos tipados por ruta, parámetros y cuerpo).
+- **Origen del `/v3/api-docs`:** la API levantada. `npm run tipos` corre `openapi-typescript http://localhost:8080/v3/api-docs -o src/api/esquema.ts`, con `./mvnw spring-boot:run` andando (queda en el README). Se versiona solo `esquema.ts`.
+- **Archivos, en `web/src/api/`:**
+  - `esquema.ts`: generado; no se edita a mano y ESLint lo ignora.
+  - `sesion.ts`: el access token en una variable del módulo, nunca en `localStorage` (88), con `obtenerToken`, `guardarToken`, `borrarToken` y `alTerminarSesion(callback)` (lo usa T45 para mandar al login).
+  - `errores.ts`: `ErrorApi extends Error` con `status`, `titulo` y `detalle`.
+  - `cliente.ts`: el cliente de `openapi-fetch` con un `fetch` propio que aplica las reglas de abajo.
+- **Reglas del cliente:**
+  - Agrega `Authorization: Bearer <token>` si hay token.
+  - Ante un 401, hace un solo `POST /api/auth/refresh`, guarda el token nuevo y repite el pedido una vez. Si el refresh da 401, borra el token, avisa que la sesión terminó y lanza el `ErrorApi` 401.
+  - Varios 401 al mismo tiempo comparten un solo refresh en curso (una promesa común). Si salieran dos refresh con la misma cookie, el segundo contaría como reutilización y la API revocaría todas las sesiones del usuario (61).
+  - Los pedidos a `/api/auth/*` (login, refresh y logout) no disparan la renovación.
+  - Toda respuesta que no es 2xx se convierte en `ErrorApi`: con `status`, `title` y `detail` del `ProblemDetail` (40) cuando lo trae; si no lo trae (por ejemplo un 502 en HTML), con un detalle genérico. Un fallo de red da `status` 0 con "No se pudo conectar con el servidor".
+  - Un helper `pedir()` devuelve `data` o lanza el `ErrorApi`, para usarlo en las `queryFn` de TanStack Query.
+  - El 403 por `debeCambiarPassword` no se trata acá (T45).
+- **MSW:** la versión estable actual (2.x), fijada en el `package-lock.json`. `setup.ts` agrega `server.listen({ onUnhandledRequest: 'error' })`, `resetHandlers` y `close`. Los handlers se definen en cada test.
+- **Tests (`src/api/cliente.test.ts`):**
+  - Se manda el `Bearer`.
+  - Un 401 lleva al refresh y el reintento sale bien, con el token nuevo.
+  - Si el refresh falla, la sesión termina y se lanza el 401.
+  - Dos pedidos con 401 al mismo tiempo hacen un solo refresh.
+  - Un 401 del login no hace refresh.
+  - Un `ProblemDetail` se convierte en `ErrorApi` con `status` y `detalle`.
+  - Un cuerpo que no es `ProblemDetail` da el detalle genérico.
+- **Decisión nueva 93** (entra a `DECISIONS.md` al cerrar esta tarea):
+  > **93. Cliente HTTP de la web.** Los tipos se generan con `openapi-typescript` desde la API levantada (`npm run tipos`) a `web/src/api/esquema.ts`, que se versiona, y se usan con `openapi-fetch`. El access token vive en una variable del módulo `api/sesion.ts`. Ante un 401 fuera de `/api/auth/*`, el cliente hace un solo refresh compartido por todos los pedidos en curso y repite cada pedido una vez; si el refresh falla, borra el token y avisa que la sesión terminó. Todo error se convierte en un `ErrorApi` con `status`, `titulo` y `detalle`, tomados del `ProblemDetail` cuando lo hay. Amplía las decisiones 88 y 89.
+
 ### Qué hacer
 
-1. Proponer al usuario y acordar antes de codificar: con qué se generan y se usan los tipos (`openapi-typescript` solo, o con `openapi-fetch`), de dónde sale el `/v3/api-docs` para el script (la API levantada en `localhost:8080` o un archivo exportado), dónde vive el cliente en `web/src/` y cómo guarda el access token en memoria (88), y la versión de MSW (89).
-2. Generar los tipos desde `/v3/api-docs` con `openapi-typescript` a un archivo versionado, con un script de npm para regenerarlos (89).
-3. Escribir el cliente HTTP:
-   - agrega `Authorization: Bearer <accessToken>` con el token en memoria;
-   - ante un 401, llama una sola vez a `POST /api/auth/refresh` (la cookie la manda el navegador), guarda el access token nuevo y repite el pedido; si el refresh también da 401, la sesión terminó;
-   - convierte un `ProblemDetail` (decisión 40) en un error con `status` y `detail` que una pantalla pueda mostrar.
-4. Tests de Vitest con la API simulada con MSW (89): la renovación (401, refresh y reintento correcto; refresh fallido) y el error de un `ProblemDetail`.
+1. Generar los tipos con `npm run tipos` a `web/src/api/esquema.ts` (89), según lo acordado.
+2. Escribir `sesion.ts`, `errores.ts` y `cliente.ts` con las reglas acordadas.
+3. Sumar MSW a `setup.ts` y escribir los tests de Vitest acordados.
 
 ### Archivos
 
-- `web/package.json` y `web/package-lock.json` (dependencias y el script de los tipos)
-- El archivo de tipos generado y el cliente, en `web/src/` (ubicación a acordar)
-- Los tests de Vitest y, si hace falta, `web/src/test/setup.ts` (MSW)
+- `web/package.json` y `web/package-lock.json` (dependencias y el script `tipos`)
+- `web/src/api/` (`esquema.ts`, `sesion.ts`, `errores.ts`, `cliente.ts`, `cliente.test.ts`)
+- `web/src/test/setup.ts` (MSW) y `web/eslint.config.js` (ignorar `esquema.ts`)
 - `README.md` (sección "Web": cómo regenerar los tipos), `docs/PROJECT_MAP.md`
 
 ### Terminado cuando
 
 - El archivo de tipos está generado y versionado, con su script.
-- Los tests de Vitest cubren la renovación y el error de un `ProblemDetail`.
+- Los tests de Vitest cubren la renovación (incluido el refresh compartido entre dos pedidos) y el error de un `ProblemDetail`.
 - `./mvnw test` y `./mvnw verify` están en verde (43, 89).
 - `PROJECT_MAP.md` está al día con el cliente, los tipos y el script.
 
