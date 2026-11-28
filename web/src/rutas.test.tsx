@@ -233,3 +233,165 @@ describe('logout', () => {
     expect(logouts).toBe(1)
   })
 })
+
+describe('registro con código', () => {
+  const CODIGO = 'ABCD234567'
+
+  /** Completa el formulario; el código ya puede venir del link. */
+  async function completar(datos: { password?: string; repetida?: string; codigo?: string } = {}) {
+    await userEvent.type(screen.getByLabelText(/Nombre/), 'Ana')
+    await userEvent.type(screen.getByLabelText(/Apellido/), 'Pérez')
+    await userEvent.type(screen.getByLabelText(/Email/), 'ana@ejemplo.com')
+    await userEvent.type(screen.getByLabelText(/^Contraseña/), datos.password ?? 'secreta1234')
+    await userEvent.type(screen.getByLabelText(/Repetí la contraseña/), datos.repetida ?? datos.password ?? 'secreta1234')
+    if (datos.codigo !== undefined) {
+      await userEvent.type(screen.getByLabelText(/Código de invitación/), datos.codigo)
+    }
+    await userEvent.click(screen.getByRole('button', { name: 'Registrarse' }))
+  }
+
+  const registroNoEsperado = (contador: { pedidos: number }) =>
+    http.post('/api/registro', () => {
+      contador.pedidos++
+      return HttpResponse.json({ id: 7 }, { status: 201 })
+    })
+
+  it('el código del link se precarga sin espacios y en mayúsculas', async () => {
+    servidor.use(refreshSinSesion)
+    renderizar('/registro?codigo=abcd%20234567')
+
+    await screen.findByRole('heading', { name: 'Registrarse' })
+    expect(screen.getByLabelText(/Código de invitación/)).toHaveValue(CODIGO)
+  })
+
+  it('el login lleva al registro', async () => {
+    servidor.use(refreshSinSesion)
+    const router = renderizar('/login')
+
+    await userEvent.click(await screen.findByRole('link', { name: 'Registrate' }))
+
+    expect(await screen.findByRole('heading', { name: 'Registrarse' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/registro')
+  })
+
+  it('un registro correcto entra solo y llega al inicio', async () => {
+    let cuerpo: unknown
+    servidor.use(
+      refreshSinSesion,
+      http.post('/api/registro', async ({ request }) => {
+        cuerpo = await request.json()
+        return HttpResponse.json(
+          { id: 7, nombre: 'Ana', apellido: 'Pérez', email: 'ana@ejemplo.com', rol: 'JUGADOR' },
+          { status: 201 },
+        )
+      }),
+      http.post('/api/auth/login', () => respuestaDeToken(TOKEN_JUGADOR)),
+      yoAna,
+    )
+    const router = renderizar(`/registro?codigo=${CODIGO}`)
+    await screen.findByRole('heading', { name: 'Registrarse' })
+
+    await completar()
+
+    expect(await screen.findByRole('heading', { name: 'Hola, Ana' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/')
+    expect(cuerpo).toEqual({
+      nombre: 'Ana',
+      apellido: 'Pérez',
+      email: 'ana@ejemplo.com',
+      password: 'secreta1234',
+      codigo: CODIGO,
+    })
+  })
+
+  it('si el login después del registro falla, va al login con el aviso', async () => {
+    servidor.use(
+      refreshSinSesion,
+      http.post('/api/registro', () => HttpResponse.json({ id: 7 }, { status: 201 })),
+      http.post('/api/auth/login', () => HttpResponse.json(NO_AUTORIZADO, { status: 401 })),
+    )
+    const router = renderizar(`/registro?codigo=${CODIGO}`)
+    await screen.findByRole('heading', { name: 'Registrarse' })
+
+    await completar()
+
+    expect(await screen.findByText('Tu cuenta se creó, ya podés entrar')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/login')
+  })
+
+  it('un código inválido (400) muestra el mensaje de la API', async () => {
+    servidor.use(
+      refreshSinSesion,
+      http.post('/api/registro', () =>
+        HttpResponse.json(
+          { title: 'Bad Request', status: 400, detail: 'El código de invitación no es válido' },
+          { status: 400 },
+        ),
+      ),
+    )
+    renderizar('/registro')
+    await screen.findByRole('heading', { name: 'Registrarse' })
+
+    await completar({ codigo: 'zzzz999999' })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('El código de invitación no es válido')
+  })
+
+  it('un email repetido (409) muestra el aviso en el email con un link al login', async () => {
+    servidor.use(
+      refreshSinSesion,
+      http.post('/api/registro', () =>
+        HttpResponse.json({ title: 'Conflict', status: 409, detail: 'El email ya está registrado' }, { status: 409 }),
+      ),
+    )
+    renderizar(`/registro?codigo=${CODIGO}`)
+    await screen.findByRole('heading', { name: 'Registrarse' })
+
+    await completar()
+
+    expect(await screen.findByText(/Ya hay una cuenta con ese email/)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Email/)).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('link', { name: 'Entrar' })).toHaveAttribute('href', '/login')
+  })
+
+  it('contraseñas cortas o distintas no llaman a la API', async () => {
+    const contador = { pedidos: 0 }
+    servidor.use(refreshSinSesion, registroNoEsperado(contador))
+    renderizar(`/registro?codigo=${CODIGO}`)
+    await screen.findByRole('heading', { name: 'Registrarse' })
+
+    await completar({ password: 'corta' })
+    expect(await screen.findByRole('alert')).toHaveTextContent('al menos 10 caracteres')
+
+    const password = screen.getByLabelText(/^Contraseña/)
+    const repetida = screen.getByLabelText(/Repetí la contraseña/)
+    await userEvent.clear(password)
+    await userEvent.type(password, 'secreta1234')
+    await userEvent.clear(repetida)
+    await userEvent.type(repetida, 'otra-secreta')
+    await userEvent.click(screen.getByRole('button', { name: 'Registrarse' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Las contraseñas no coinciden')
+
+    expect(contador.pedidos).toBe(0)
+  })
+
+  it('un campo vacío no llama a la API', async () => {
+    const contador = { pedidos: 0 }
+    servidor.use(refreshSinSesion, registroNoEsperado(contador))
+    renderizar('/registro')
+    await screen.findByRole('heading', { name: 'Registrarse' })
+
+    await completar()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Completá todos los campos')
+    expect(contador.pedidos).toBe(0)
+  })
+
+  it('con una sesión activa va al inicio', async () => {
+    servidor.use(refreshCon(TOKEN_JUGADOR), yoAna)
+    const router = renderizar(`/registro?codigo=${CODIGO}`)
+
+    expect(await screen.findByRole('heading', { name: 'Hola, Ana' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/')
+  })
+})

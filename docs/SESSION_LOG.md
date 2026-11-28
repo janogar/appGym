@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-28 — T46. Registro con código
+
+- **Objetivo:** la página `/registro` con el código del link precargado, según lo acordado con `/acordar` (modo noche de `/encadenar`).
+- **Resultado:** `web/src/paginas/Registro.tsx` (nuevo), `Login.tsx` (link "Registrate" y aviso de cuenta creada, con el tipo `AvisoLogin`), `rutas.tsx` (`/registro` pública) y 9 tests en `rutas.test.tsx`; `PROJECT_MAP.md`. Un commit con código y documentos.
+- **Verificaciones:** `./mvnw clean verify` (con la zona de Buenos Aires): 692 tests de Java y 26 de Vitest en verde; `tsc -b` y ESLint sin errores. Prueba a mano en 375 px con el jar sobre un PostgreSQL descartable y un código real (`POST /api/codigos-invitacion` con `curl`, el mismo endpoint de Swagger, de una entrenadora dada de alta por el ADMIN): `?codigo=9y5x 8t5zz3` se precarga como `9Y5X8T5ZZ3`; un email repetido muestra el aviso en el campo con el link "Entrar"; el registro correcto entra solo y muestra "Hola, Juan"; después de "Salir", el link "Registrate" del login lleva a `/registro`, y el mismo código ya usado muestra "El código de invitación no es válido." arriba del formulario.
+- **Pendientes:** ninguno.
+
 ## 2026-11-28 — T45. Login, sesión, contraseña, menú por rol, tema, 401 y 403
 
 - **Objetivo:** las primeras pantallas reales de la web sobre el cliente de T44, según lo acordado con `/acordar` (modo noche de `/encadenar`).

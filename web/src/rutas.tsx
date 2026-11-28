@@ -4,6 +4,7 @@ import { CambiarPassword } from './paginas/CambiarPassword'
 import { Inicio } from './paginas/Inicio'
 import { Login } from './paginas/Login'
 import { NoEncontrada } from './paginas/NoEncontrada'
+import { Registro } from './paginas/Registro'
 import { SinPermiso } from './paginas/SinPermiso'
 import { Marco } from './sesion/Marco'
 import { ProveedorSesion } from './sesion/ProveedorSesion'
@@ -16,6 +17,7 @@ export const rutas: RouteObject[] = [
     element: <ProveedorSesion />,
     children: [
       { path: '/login', element: <Login /> },
+      { path: '/registro', element: <Registro /> },
       {
         element: <RequiereSesion />,
         children: [

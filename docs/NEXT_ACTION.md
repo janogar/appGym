@@ -2,51 +2,33 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T46. Registro con código (B)
+## T47. API: `movidoPorEntrenador` en `PlanAsignadoResponse.Dia` (B)
 
-Quinta tarea del paso 8 (decisiones 62, 89 y 94; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). `/registro?codigo=…` viene con el código ya cargado.
-
-### Acordado con el usuario (2026-11-28, con /acordar)
-
-Se apoya en lo que dejan T44 (el cliente) y T45 (las rutas, la sesión y el login). La API ya existe: `POST /api/registro` es público, recibe `{nombre, apellido, email, password, codigo}` y responde 201 con `UsuarioResponse`, sin abrir sesión. Los errores son 400 (campos, email, contraseña corta o código inválido, con un solo mensaje, 62) y 409 (email repetido).
-
-- **Ruta:** `/registro`, pública. Toma `?codigo=…` del link y lo pone en un campo que se puede editar. El código se guarda sin espacios y en mayúsculas mientras se escribe (el alfabeto es todo mayúsculas). Con una sesión activa, va a `/`.
-- **Formulario:** nombre, apellido, email, contraseña, repetir contraseña y código.
-  - En el cliente: todo obligatorio, contraseña ≥ 10 e igual a la repetida. Si algo falla, no se llama a la API.
-  - Un 400 muestra el `detalle` arriba del formulario.
-  - Un 409 muestra junto al email "Ya hay una cuenta con ese email", con un link a `/login`.
-- **Después del 201:** hace `login` con el mismo email y la misma contraseña y va a `/`. Si ese login falla, va a `/login` con "Tu cuenta se creó, ya podés entrar".
-- **Link desde el login:** "¿Tenés un código de invitación? Registrate", a `/registro`.
-- **Tests de Vitest con MSW:**
-  - Se precarga el código desde `?codigo=`.
-  - Un registro correcto entra solo y llega al inicio.
-  - Un código inválido (400) muestra el mensaje.
-  - Un email repetido (409) muestra el aviso en el email.
-  - Contraseñas distintas o cortas no llaman a la API.
-- **Terminado cuando:** pasan esos tests, `./mvnw test` y `./mvnw verify` están en verde y se probó a mano en el ancho de un celular con un código real generado desde Swagger.
-- **Decisión nueva:** no hace falta (alcanzan las decisiones 62, 89 y 94).
+Sexta tarea del paso 8 (decisiones 73 y 74; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). Resuelve el problema de "Sin paso asignado" visto en T29: el jugador se entera de que no puede mover un día recién con el 409. La web lo necesita en T50 para no mostrar el botón de mover en un día que movió el entrenador.
 
 ### Qué hacer
 
-1. Escribir la página `/registro` y el link desde el login, según lo acordado.
-2. Escribir los tests de Vitest acordados.
-3. Probar a mano en 375 px de ancho con un código real.
+1. Agregar `movidoPorEntrenador` al record `Dia` de `PlanAsignadoResponse`, desde `PlanAsignadoDia.isMovidoPorEntrenador()` (el campo ya existe en la entidad).
+2. Escribir el test de API: el campo es `true` en un día que movió el entrenador y `false` en uno que no (también en uno que movió el propio jugador).
+3. Regenerar los tipos de la web (`npm run tipos` con la API levantada) y comprobar que `web/src/api/esquema.ts` trae el campo.
 
 ### Archivos
 
-- `web/src/paginas/Registro.tsx` (nuevo), `web/src/paginas/Login.tsx` (el link), `web/src/rutas.tsx` y `web/src/rutas.test.tsx` (o un test propio de la página)
-- `docs/PROJECT_MAP.md`
+- `src/main/java/com/entrenamiento/app_entrenamiento/dto/PlanAsignadoResponse.java` y `service/mapper/PlanAsignadoMapper.java`
+- `src/test/java/com/entrenamiento/app_entrenamiento/controller/PlanAsignadoControllerTest.java` (y `service/mapper/PlanAsignadoMapperTest.java` si construye un `Dia`)
+- `web/src/api/esquema.ts` (regenerado, no se edita a mano)
+- `docs/PROJECT_MAP.md`, y en `docs/CURRENT_STATE.md` sacar el problema de "Sin paso asignado" y anotarlo en `docs/HISTORIAL.md`
 
 ### Terminado cuando
 
-- Pasan los tests acordados del registro: código precargado, registro correcto, 400, 409 y validación en el cliente.
+- Hay un test de API que comprueba `movidoPorEntrenador` en un día que movió el entrenador y en uno que no.
+- Se regeneraron los tipos y `esquema.ts` trae el campo.
 - `./mvnw test` y `./mvnw verify` están en verde (43, 89).
-- Se probó a mano en el ancho de un celular con un código real.
 
 ### Fuera de alcance
 
-- Cambios en la API o en Swagger.
-- Las pantallas de cada rol (T48 en adelante) y la pantalla del entrenador que genera los códigos.
+- La pantalla del jugador que mueve días (T50) y cualquier otra pantalla de la web.
+- Cambiar las reglas de mover un día (decisión 74).
 - Cambiar `deploy.yml` o `actualizar.sh`.
 
 ### Verificación pendiente

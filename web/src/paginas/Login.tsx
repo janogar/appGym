@@ -1,11 +1,16 @@
-import { Alert, Button, Container, PasswordInput, Stack, TextInput, Title } from '@mantine/core'
+import { Alert, Anchor, Button, Container, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core'
 import { type FormEvent, useState } from 'react'
-import { Navigate, useLocation } from 'react-router'
+import { Navigate, Link as LinkRouter, useLocation } from 'react-router'
 
 import { cliente, pedir } from '../api/cliente'
 import { ErrorApi } from '../api/errores'
 import { useSesion } from '../sesion/contexto'
 import type { DesdeRuta } from '../sesion/RequiereSesion'
+
+/** Lo que el login recibe en el state: la ruta pedida o el aviso del registro (T46). */
+export interface AvisoLogin extends DesdeRuta {
+  cuentaCreada?: boolean
+}
 
 export function Login() {
   const { sesion, entrar } = useSesion()
@@ -14,10 +19,11 @@ export function Login() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
+  const estado = location.state as AvisoLogin | null
 
   // Con sesión (recién entró o ya la tenía), vuelve a la ruta pedida o al inicio.
   if (sesion.estado === 'con-sesion') {
-    const desde = (location.state as DesdeRuta | null)?.desde ?? '/'
+    const desde = estado?.desde ?? '/'
     return <Navigate to={desde} replace />
   }
 
@@ -49,6 +55,11 @@ export function Login() {
           Tu sesión terminó, volvé a entrar
         </Alert>
       )}
+      {estado?.cuentaCreada === true && (
+        <Alert color="green" mb="md">
+          Tu cuenta se creó, ya podés entrar
+        </Alert>
+      )}
       <form onSubmit={enviar}>
         <Stack>
           <TextInput
@@ -74,6 +85,12 @@ export function Login() {
           <Button type="submit" loading={enviando}>
             Entrar
           </Button>
+          <Text size="sm" ta="center">
+            ¿Tenés un código de invitación?{' '}
+            <Anchor component={LinkRouter} to="/registro">
+              Registrate
+            </Anchor>
+          </Text>
         </Stack>
       </form>
     </Container>
