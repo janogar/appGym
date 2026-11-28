@@ -36,6 +36,11 @@ public class LoginService {
     public static final Duration DURACION_ACCESO = Duration.ofMinutes(15);
     public static final String TIPO = "Bearer";
 
+    // El cuerpo de la respuesta y, aparte, el refresh token, que el controller
+    // pone en la cookie (decisión 92).
+    public record Sesion(LoginResponse respuesta, String refreshToken) {
+    }
+
     private final AuthenticationManager authenticationManager;
     private final JwtEncoder jwtEncoder;
     private final RefreshTokenService refreshTokenService;
@@ -60,7 +65,7 @@ public class LoginService {
     // incorrecta suma un intento fallido; un login correcto los reinicia (decisión 9).
     // El email se normaliza como en el alta (trim y minúsculas): el teclado del
     // celular suele poner la primera letra en mayúscula.
-    public LoginResponse login(LoginRequest request) throws AuthenticationException {
+    public Sesion login(LoginRequest request) throws AuthenticationException {
         String email = normalizarEmail(request.email());
         UsuarioPrincipal principal;
         try {
@@ -81,14 +86,14 @@ public class LoginService {
 
     // Rota el refresh token y devuelve un par nuevo. Vacío si el token no sirve
     // (inexistente, vencido, revocado o de un usuario inactivo).
-    public Optional<LoginResponse> renovar(String refreshToken) {
+    public Optional<Sesion> renovar(String refreshToken) {
         return refreshTokenService.rotar(refreshToken)
                 .map(rotacion -> respuesta(rotacion.usuarioId(), rotacion.rol(),
                         rotacion.debeCambiarPassword(), rotacion.refreshToken()));
     }
 
     // Par nuevo después de cambiar la contraseña: ya sin el claim.
-    public LoginResponse nuevaSesion(int usuarioId, Rol rol) {
+    public Sesion nuevaSesion(int usuarioId, Rol rol) {
         return respuesta(usuarioId, rol, false, refreshTokenService.emitir(usuarioId));
     }
 
@@ -100,9 +105,9 @@ public class LoginService {
         refreshTokenService.revocar(refreshToken);
     }
 
-    private LoginResponse respuesta(int usuarioId, Rol rol, boolean debeCambiarPassword, String refreshToken) {
-        return new LoginResponse(emitirToken(usuarioId, rol, debeCambiarPassword), TIPO,
-                DURACION_ACCESO.toSeconds(), refreshToken);
+    private Sesion respuesta(int usuarioId, Rol rol, boolean debeCambiarPassword, String refreshToken) {
+        return new Sesion(new LoginResponse(emitirToken(usuarioId, rol, debeCambiarPassword), TIPO,
+                DURACION_ACCESO.toSeconds()), refreshToken);
     }
 
     public String emitirToken(int usuarioId, Rol rol) {

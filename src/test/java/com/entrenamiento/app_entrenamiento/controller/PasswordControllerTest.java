@@ -4,11 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import jakarta.servlet.http.Cookie;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -44,9 +48,7 @@ class PasswordControllerTest extends ApiTest {
     }
 
     private ResultActions refresh(String refreshToken) throws Exception {
-        return mvc.perform(post("/api/auth/refresh")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"refreshToken\": \"" + refreshToken + "\"}"));
+        return mvc.perform(post("/api/auth/refresh").cookie(conCookieRefresh(refreshToken)));
     }
 
     private ResultActions cambiar(String accessToken, String actual, String nueva) throws Exception {
@@ -91,15 +93,22 @@ class PasswordControllerTest extends ApiTest {
         Usuario entrenador = datos.entrenador();
         ResultActions sesion = login(entrenador.getEmail(), DatosDePrueba.PASSWORD).andExpect(status().isOk());
         String accessToken = campo(sesion, "accessToken");
-        String refreshViejo = campo(sesion, "refreshToken");
+        String refreshViejo = refreshTokenDeLaCookie(sesion);
 
         ResultActions cambio = cambiar(accessToken, DatosDePrueba.PASSWORD, NUEVA)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.tipo").value("Bearer"))
-                .andExpect(jsonPath("$.expiraEn").value(900));
+                .andExpect(jsonPath("$.expiraEn").value(900))
+                .andExpect(jsonPath("$.refreshToken").doesNotExist());
 
+        // La cookie nueva usa Path=/api/auth aunque la cree /api/yo/password (decisión 88).
+        Cookie cookie = cookieRefresh(cambio);
+        assertThat(cookie.getPath()).isEqualTo("/api/auth");
+        assertThat(cookie.isHttpOnly()).isTrue();
+        assertThat(cookie.getSecure()).isTrue();
+        assertThat(cookie.getMaxAge()).isEqualTo(604800);
         mvc.perform(get("/api/yo").with(conToken(campo(cambio, "accessToken")))).andExpect(status().isOk());
-        refresh(campo(cambio, "refreshToken")).andExpect(status().isOk());
+        refresh(cookie.getValue()).andExpect(status().isOk());
         refresh(refreshViejo).andExpect(status().isUnauthorized());
         login(entrenador.getEmail(), NUEVA).andExpect(status().isOk());
         login(entrenador.getEmail(), DatosDePrueba.PASSWORD).andExpect(status().isUnauthorized());
@@ -146,14 +155,12 @@ class PasswordControllerTest extends ApiTest {
         esperar403EnJson(mvc.perform(post("/api/codigos-invitacion").with(conToken(accessToken))));
 
         // El refresh sigue funcionando y conserva la restricción.
-        ResultActions renovado = refresh(campo(sesion, "refreshToken")).andExpect(status().isOk());
+        ResultActions renovado = refresh(refreshTokenDeLaCookie(sesion)).andExpect(status().isOk());
         String accessRenovado = campo(renovado, "accessToken");
         esperar403EnJson(mvc.perform(get("/api/yo").with(conToken(accessRenovado))));
 
         // El logout responde.
-        mvc.perform(post("/api/auth/logout")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"refreshToken\": \"" + campo(renovado, "refreshToken") + "\"}"))
+        mvc.perform(post("/api/auth/logout").cookie(conCookieRefresh(refreshTokenDeLaCookie(renovado))))
                 .andExpect(status().isNoContent());
 
         // El cambio responde y, con el token nuevo, vuelve el acceso.
@@ -174,12 +181,13 @@ class PasswordControllerTest extends ApiTest {
     @Test
     void elAdminReseteaLaContrasenaYElUsuarioDebeCambiarla() throws Exception {
         Usuario jugador = datos.jugadorDe(datos.entrenador());
-        String refreshViejo = campo(login(jugador.getEmail(), DatosDePrueba.PASSWORD).andExpect(status().isOk()),
-                "refreshToken");
+        String refreshViejo = refreshTokenDeLaCookie(
+                login(jugador.getEmail(), DatosDePrueba.PASSWORD).andExpect(status().isOk()));
 
         resetear(admin(), jugador.getId(), TEMPORAL)
                 .andExpect(status().isNoContent())
-                .andExpect(content().string(""));
+                .andExpect(content().string(""))
+                .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
 
         Usuario reseteado = recargar(jugador);
         assertThat(reseteado.isDebeCambiarPassword()).isTrue();

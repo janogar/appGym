@@ -18,6 +18,7 @@ import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockCookie;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -68,25 +69,44 @@ class AuthControllerTest extends ApiTest {
                 .content("{\"email\": \"" + email + "\", \"password\": \"" + password + "\"}"));
     }
 
+    // Refresh con el token en la cookie (decisión 88).
     private ResultActions refresh(String refreshToken) throws Exception {
-        return mvc.perform(post("/api/auth/refresh")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"refreshToken\": \"" + refreshToken + "\"}"));
+        return mvc.perform(post("/api/auth/refresh").cookie(conCookieRefresh(refreshToken)));
     }
 
     private ResultActions logout(String refreshToken) throws Exception {
-        return mvc.perform(post("/api/auth/logout")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"refreshToken\": \"" + refreshToken + "\"}"));
+        return mvc.perform(post("/api/auth/logout").cookie(conCookieRefresh(refreshToken)));
     }
 
     private static String campo(ResultActions resultado, String campo) throws Exception {
         return JsonPath.read(resultado.andReturn().getResponse().getContentAsString(), "$." + campo);
     }
 
-    // Login correcto y su refresh token.
+    // Login correcto y el refresh token de su cookie.
     private String refreshTokenDelLogin(Usuario usuario) throws Exception {
-        return campo(login(usuario.getEmail(), DatosDePrueba.PASSWORD).andExpect(status().isOk()), "refreshToken");
+        return refreshTokenDeLaCookie(login(usuario.getEmail(), DatosDePrueba.PASSWORD).andExpect(status().isOk()));
+    }
+
+    // Atributos de la cookie de la decisión 88.
+    private static void esperarCookieNueva(ResultActions resultado) {
+        MockCookie cookie = (MockCookie) cookieRefresh(resultado);
+        assertThat(cookie.getValue()).isNotBlank();
+        assertThat(cookie.isHttpOnly()).isTrue();
+        assertThat(cookie.getSecure()).isTrue();
+        assertThat(cookie.getSameSite()).isEqualTo("Strict");
+        assertThat(cookie.getPath()).isEqualTo("/api/auth");
+        assertThat(cookie.getMaxAge()).isEqualTo(604800);
+    }
+
+    // Cookie borrada: vacía, Max-Age=0 y la misma ruta (decisión 92).
+    private static void esperarCookieBorrada(ResultActions resultado) {
+        MockCookie cookie = (MockCookie) cookieRefresh(resultado);
+        assertThat(cookie.getValue()).isEmpty();
+        assertThat(cookie.getMaxAge()).isZero();
+        assertThat(cookie.getPath()).isEqualTo("/api/auth");
+        assertThat(cookie.isHttpOnly()).isTrue();
+        assertThat(cookie.getSecure()).isTrue();
+        assertThat(cookie.getSameSite()).isEqualTo("Strict");
     }
 
     private void esperar401EnJson(ResultActions resultado) throws Exception {
@@ -95,7 +115,22 @@ class AuthControllerTest extends ApiTest {
                 .andExpect(jsonPath("$.status").value(401));
     }
 
+    private void esperar401DeRefresh(ResultActions resultado) throws Exception {
+        esperar401EnJson(resultado.andExpect(jsonPath("$.detail").value("Refresh token inválido")));
+        esperarCookieBorrada(resultado);
+    }
+
     // Login
+
+    @Test
+    void loginDejaLaCookieConSusAtributosYElCuerpoSinRefreshToken() throws Exception {
+        ResultActions resultado = login(datos.entrenador().getEmail(), DatosDePrueba.PASSWORD)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.refreshToken").doesNotExist());
+
+        esperarCookieNueva(resultado);
+    }
 
     @Test
     void loginCorrectoDevuelveTokenDe15MinutosConIdYRol() throws Exception {
@@ -161,12 +196,11 @@ class AuthControllerTest extends ApiTest {
     // Refresh token y logout
 
     @Test
-    void loginDevuelveRefreshTokenDe7DiasYEnLaBaseSoloQuedaSuHash() throws Exception {
+    void laCookieDelLoginTraeUnRefreshTokenDe7DiasYEnLaBaseSoloQuedaSuHash() throws Exception {
         Usuario entrenador = datos.entrenador();
 
         String valor = refreshTokenDelLogin(entrenador);
 
-        assertThat(valor).isNotBlank();
         List<RefreshToken> guardados = refreshTokens.findByUsuarioId(entrenador.getId());
         assertThat(guardados).singleElement().satisfies(token -> {
             assertThat(token.getTokenHash()).isEqualTo(RefreshTokenService.hash(valor)).isNotEqualTo(valor);
@@ -183,9 +217,11 @@ class AuthControllerTest extends ApiTest {
         ResultActions resultado = refresh(viejo)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.tipo").value("Bearer"))
-                .andExpect(jsonPath("$.expiraEn").value(900));
+                .andExpect(jsonPath("$.expiraEn").value(900))
+                .andExpect(jsonPath("$.refreshToken").doesNotExist());
 
-        assertThat(campo(resultado, "refreshToken")).isNotBlank().isNotEqualTo(viejo);
+        esperarCookieNueva(resultado);
+        assertThat(refreshTokenDeLaCookie(resultado)).isNotEqualTo(viejo);
         mvc.perform(get("/api/yo").with(conToken(campo(resultado, "accessToken"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(jugador.getId()))
@@ -195,10 +231,10 @@ class AuthControllerTest extends ApiTest {
     @Test
     void refreshRotaElNuevoSirveYElViejoNo() throws Exception {
         String viejo = refreshTokenDelLogin(datos.entrenador());
-        String nuevo = campo(refresh(viejo).andExpect(status().isOk()), "refreshToken");
+        String nuevo = refreshTokenDeLaCookie(refresh(viejo).andExpect(status().isOk()));
 
         refresh(nuevo).andExpect(status().isOk());
-        esperar401EnJson(refresh(viejo));
+        esperar401DeRefresh(refresh(viejo));
     }
 
     @Test
@@ -206,15 +242,15 @@ class AuthControllerTest extends ApiTest {
         Usuario entrenador = datos.entrenador();
         String sesionA = refreshTokenDelLogin(entrenador);
         String sesionB = refreshTokenDelLogin(entrenador);
-        String nuevoA = campo(refresh(sesionA).andExpect(status().isOk()), "refreshToken");
+        String nuevoA = refreshTokenDeLaCookie(refresh(sesionA).andExpect(status().isOk()));
 
-        esperar401EnJson(refresh(sesionA));
+        esperar401DeRefresh(refresh(sesionA));
 
         assertThat(refreshTokens.findByUsuarioId(entrenador.getId()))
                 .hasSize(3)
                 .allMatch(RefreshToken::isRevocado);
-        esperar401EnJson(refresh(nuevoA));
-        esperar401EnJson(refresh(sesionB));
+        esperar401DeRefresh(refresh(nuevoA));
+        esperar401DeRefresh(refresh(sesionB));
     }
 
     @Test
@@ -225,19 +261,40 @@ class AuthControllerTest extends ApiTest {
         refreshTokens.save(new RefreshToken(entrenador, RefreshTokenService.hash(valor),
                 ahora.minus(Duration.ofDays(8)), ahora.minus(Duration.ofDays(1))));
 
-        esperar401EnJson(refresh(valor));
+        esperar401DeRefresh(refresh(valor));
     }
 
     @Test
     void refreshTokenInexistenteDa401() throws Exception {
-        esperar401EnJson(refresh("no-existe"));
+        esperar401DeRefresh(refresh("no-existe"));
     }
 
     @Test
-    void refreshSinTokenDa401() throws Exception {
-        esperar401EnJson(mvc.perform(post("/api/auth/refresh")
+    void refreshSinCookieDa401YBorraLaCookie() throws Exception {
+        esperar401DeRefresh(mvc.perform(post("/api/auth/refresh")));
+    }
+
+    // El formato anterior a la decisión 88 (token en el cuerpo) ya no sirve:
+    // el cuerpo se ignora.
+    @Test
+    void refreshConElTokenSoloEnElCuerpoDa401() throws Exception {
+        String valor = refreshTokenDelLogin(datos.entrenador());
+
+        esperar401DeRefresh(mvc.perform(post("/api/auth/refresh")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{}")));
+                .content("{\"refreshToken\": \"" + valor + "\"}")));
+        refresh(valor).andExpect(status().isOk());
+    }
+
+    // Con la cookie, un cuerpo con refreshToken se ignora y no da 400.
+    @Test
+    void refreshIgnoraUnCuerpoConOtroToken() throws Exception {
+        String valor = refreshTokenDelLogin(datos.entrenador());
+
+        mvc.perform(post("/api/auth/refresh").cookie(conCookieRefresh(valor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"refreshToken\": \"otro\"}"))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -247,7 +304,7 @@ class AuthControllerTest extends ApiTest {
                 passwordEncoder.encode(DatosDePrueba.PASSWORD), Rol.JUGADOR, false));
         String valor = refreshTokenService.emitir(inactivo.getId());
 
-        esperar401EnJson(refresh(valor));
+        esperar401DeRefresh(refresh(valor));
     }
 
     // Un jugador que desactiva su entrenador (decisión 82) no hace login, sus
@@ -264,7 +321,7 @@ class AuthControllerTest extends ApiTest {
         assertThat(refreshTokens.findByUsuarioId(jugador.getId())).allMatch(RefreshToken::isRevocado);
         esperar401EnJson(login(jugador.getEmail(), DatosDePrueba.PASSWORD)
                 .andExpect(jsonPath("$.detail").value(DETALLE_LOGIN_FALLIDO)));
-        esperar401EnJson(refresh(valor));
+        esperar401DeRefresh(refresh(valor));
 
         mvc.perform(post("/api/jugadores/" + jugador.getId() + "/reactivar").with(conCredenciales(entrenador)))
                 .andExpect(status().isOk());
@@ -286,7 +343,7 @@ class AuthControllerTest extends ApiTest {
         assertThat(refreshTokens.findByUsuarioId(entrenador.getId())).allMatch(RefreshToken::isRevocado);
         esperar401EnJson(login(entrenador.getEmail(), DatosDePrueba.PASSWORD)
                 .andExpect(jsonPath("$.detail").value(DETALLE_LOGIN_FALLIDO)));
-        esperar401EnJson(refresh(valor));
+        esperar401DeRefresh(refresh(valor));
 
         mvc.perform(post("/api/entrenadores/" + entrenador.getId() + "/reactivar").with(conCredenciales(admin)))
                 .andExpect(status().isOk());
@@ -295,21 +352,40 @@ class AuthControllerTest extends ApiTest {
     }
 
     @Test
-    void logoutRevocaElRefreshToken() throws Exception {
+    void logoutPorCookieRevocaElRefreshTokenYBorraLaCookie() throws Exception {
         String valor = refreshTokenDelLogin(datos.entrenador());
 
-        logout(valor)
+        ResultActions resultado = logout(valor)
                 .andExpect(status().isNoContent())
                 .andExpect(content().string(""));
 
+        esperarCookieBorrada(resultado);
         assertThat(refreshTokens.findByTokenHash(RefreshTokenService.hash(valor)))
                 .get().matches(RefreshToken::isRevocado);
-        esperar401EnJson(refresh(valor));
+        esperar401DeRefresh(refresh(valor));
     }
 
     @Test
     void logoutConTokenInexistenteDa204() throws Exception {
-        logout("no-existe").andExpect(status().isNoContent());
+        esperarCookieBorrada(logout("no-existe").andExpect(status().isNoContent()));
+    }
+
+    @Test
+    void logoutSinCookieDa204YBorraLaCookie() throws Exception {
+        esperarCookieBorrada(mvc.perform(post("/api/auth/logout")).andExpect(status().isNoContent()));
+    }
+
+    // El cuerpo se ignora: un token en el cuerpo no se revoca.
+    @Test
+    void logoutConElTokenSoloEnElCuerpoNoLoRevoca() throws Exception {
+        String valor = refreshTokenDelLogin(datos.entrenador());
+
+        mvc.perform(post("/api/auth/logout")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"refreshToken\": \"" + valor + "\"}"))
+                .andExpect(status().isNoContent());
+
+        refresh(valor).andExpect(status().isOk());
     }
 
     // Validación del token

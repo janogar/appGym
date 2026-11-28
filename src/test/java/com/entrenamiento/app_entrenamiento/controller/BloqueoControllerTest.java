@@ -20,7 +20,6 @@ import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
 import com.entrenamiento.app_entrenamiento.service.BloqueoService;
 import com.entrenamiento.app_entrenamiento.support.ApiTest;
 import com.entrenamiento.app_entrenamiento.support.DatosDePrueba;
-import com.jayway.jsonpath.JsonPath;
 
 // Bloqueo automático por logins fallidos y bloqueo manual del ADMIN (decisión 9):
 // un usuario bloqueado no hace login ni renueva tokens (sección 3).
@@ -38,16 +37,11 @@ class BloqueoControllerTest extends ApiTest {
     }
 
     private ResultActions refresh(String refreshToken) throws Exception {
-        return mvc.perform(post("/api/auth/refresh")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"refreshToken\": \"" + refreshToken + "\"}"));
+        return mvc.perform(post("/api/auth/refresh").cookie(conCookieRefresh(refreshToken)));
     }
 
     private String refreshTokenDelLogin(Usuario usuario) throws Exception {
-        String json = login(usuario.getEmail(), DatosDePrueba.PASSWORD)
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        return JsonPath.read(json, "$.refreshToken");
+        return refreshTokenDeLaCookie(login(usuario.getEmail(), DatosDePrueba.PASSWORD).andExpect(status().isOk()));
     }
 
     private void loginFallido(Usuario usuario) throws Exception {

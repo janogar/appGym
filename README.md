@@ -62,28 +62,30 @@ La API queda en `http://localhost:8080/api/...`. Fuera de `/api/**`, `/actuator/
 
 ### Autenticación
 
-`POST /api/auth/login` (público) recibe email y contraseña y devuelve un access token JWT que dura 15 minutos y un refresh token que dura 7 días:
+`POST /api/auth/login` (público) recibe email y contraseña y devuelve un access token JWT que dura 15 minutos. El refresh token, que dura 7 días, no va en el cuerpo: llega en la cookie `refresh_token` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/auth`, `Max-Age` de 7 días), que el navegador guarda y manda solo a `/api/auth`. Con `curl`, `-c` la guarda en un archivo y `-b` la manda:
 
 ```bash
-curl -s -X POST http://localhost:8080/api/auth/login -H 'Content-Type: application/json' -d '{"email": "admin@ejemplo.com", "password": "una-clave-segura"}'
+curl -s -c cookies.txt -X POST http://localhost:8080/api/auth/login -H 'Content-Type: application/json' -d '{"email": "admin@ejemplo.com", "password": "una-clave-segura"}'
 ```
 
 ```json
-{"accessToken": "eyJ...", "tipo": "Bearer", "expiraEn": 900, "refreshToken": "q3Zx..."}
+{"accessToken": "eyJ...", "tipo": "Bearer", "expiraEn": 900}
 ```
+
+La cookie lleva siempre `Secure`: los navegadores la aceptan en `https://` y en `http://localhost`, pero no en `http://` con otra dirección (decisiones 88 y 91).
 
 `expiraEn` está en segundos. El resto de `/api/**` (salvo `POST /api/registro` y las rutas de `/api/auth`) pide el token en el header `Authorization: Bearer <accessToken>`; sin token, o con uno vencido o mal firmado, responde 401. HTTP Basic ya no se acepta.
 
-Cuando el access token vence, se renueva con el refresh token, sin volver a hacer login. `POST /api/auth/refresh` (público) devuelve un par nuevo con el mismo formato que el login, y el refresh token usado deja de servir: hay que guardar siempre el último. Si se presenta uno ya usado, se revocan todos los refresh tokens del usuario y hay que volver a hacer login. Uno vencido, revocado, inexistente o de un usuario desactivado da 401.
+Cuando el access token vence, se renueva con la cookie, sin volver a hacer login. `POST /api/auth/refresh` (público) lee el refresh token de la cookie, devuelve un access token nuevo con el mismo formato que el login y reemplaza la cookie por una nueva: el refresh token usado deja de servir. Si se presenta uno ya usado, se revocan todos los refresh tokens del usuario y hay que volver a hacer login. Sin cookie, o con un token vencido, revocado, inexistente o de un usuario desactivado, da 401 y borra la cookie. El cuerpo se ignora: un `refreshToken` en el cuerpo ya no sirve.
 
 ```bash
-curl -s -X POST http://localhost:8080/api/auth/refresh -H 'Content-Type: application/json' -d '{"refreshToken": "q3Zx..."}'
+curl -s -b cookies.txt -c cookies.txt -X POST http://localhost:8080/api/auth/refresh
 ```
 
-Para cerrar sesión, `POST /api/auth/logout` (público) revoca el refresh token y responde 204 (también si el token no existe o ya no servía). El access token sigue valiendo hasta que vence, 15 minutos como máximo.
+Para cerrar sesión, `POST /api/auth/logout` (público) revoca el refresh token de la cookie, la borra y responde 204 (también sin cookie o si el token no existe o ya no servía). El access token sigue valiendo hasta que vence, 15 minutos como máximo.
 
 ```bash
-curl -s -X POST http://localhost:8080/api/auth/logout -H 'Content-Type: application/json' -d '{"refreshToken": "q3Zx..."}'
+curl -s -b cookies.txt -c cookies.txt -X POST http://localhost:8080/api/auth/logout
 ```
 
 ### Cambio de contraseña
@@ -94,7 +96,7 @@ Cada usuario cambia su contraseña en `POST /api/yo/password` con su access toke
 curl -s -X POST http://localhost:8080/api/yo/password -H 'Authorization: Bearer <accessToken>' -H 'Content-Type: application/json' -d '{"passwordActual": "temporal-1234", "passwordNueva": "mi-clave-definitiva"}'
 ```
 
-Responde 200 con un access token y un refresh token nuevos, en el mismo formato que el login: hay que seguir con esos. Todos los refresh tokens anteriores del usuario dejan de servir. Con la contraseña actual incorrecta o una nueva corta da 400 y no cambia nada.
+Responde 200 con un access token nuevo, en el mismo formato que el login, y una cookie `refresh_token` nueva: hay que seguir con esos. Todos los refresh tokens anteriores del usuario dejan de servir. Con la contraseña actual incorrecta o una nueva corta da 400 y no cambia nada.
 
 Un usuario marcado para cambiar la contraseña (`debeCambiarPassword`) puede hacer login y renovar el token, pero mientras no la cambie solo le responden `POST /api/yo/password` y el logout: el resto de `/api/**` da 403. Es el caso del primer ADMIN, de un entrenador recién dado de alta y de un usuario al que el ADMIN le reseteó la contraseña. El primer paso de cada uno es, entonces, el login con la contraseña temporal y el cambio con el `accessToken` que devuelve.
 

@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-28 — T43. Refresh token en cookie
+
+- **Objetivo:** pasar el refresh token del cuerpo a una cookie `HttpOnly` en login, refresh, `yo/password` y logout (decisión 88), según lo acordado con `/acordar`.
+- **Resultado:** `controller/RefreshTokenCookie` nueva (cookie `refresh_token`: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/auth`, `Max-Age` 7 días, y la borrada con `Max-Age=0`). `LoginService` devuelve el record `Sesion(LoginResponse respuesta, String refreshToken)`; `LoginResponse` queda `{accessToken, tipo, expiraEn}` y se borró `RefreshTokenRequest`. Refresh y logout leen la cookie (`@CookieValue` oculto en Swagger) e ignoran el cuerpo; el refresh fallido da el mismo 401 con la cookie borrada (`ErrorResponseException`) y el logout siempre da 204 y la borra. Swagger documenta `Set-Cookie` en login, refresh, logout y `yo/password`. Tests adaptados (`AuthControllerTest`, `PasswordControllerTest`, `BloqueoControllerTest`, helpers en `ApiTest`) y 5 nuevos; README y `PROJECT_MAP.md`. Decisión 92. Se hizo en modo noche de `/encadenar`, con el acuerdo de `NEXT_ACTION.md`. Un commit con código y documentos.
+- **Verificaciones:** `./mvnw clean test -DargLine="-Duser.timezone=America/Argentina/Buenos_Aires"`: 692 en verde. Con un test temporal (borrado) se miró `/v3/api-docs`: `Set-Cookie` en las cuatro operaciones, sin parámetro de cookie y `LoginResponse` sin `refreshToken`.
+- **Pendientes:** probar la cookie a mano (Swagger UI o `curl` con `-c`/`-b` en `http://localhost`). `UsuarioControllerTest` no cambió: ningún caso leía `refreshToken` del cuerpo.
+
 ## 2026-11-28 — T42. Base del proyecto web
 
 - **Objetivo:** armar `web/` y su integración con Maven y Spring (decisiones 86, 87 y 89), con una página de prueba.
