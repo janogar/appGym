@@ -1,6 +1,7 @@
 import { MantineProvider } from '@mantine/core'
+import { Notifications, notifications } from '@mantine/notifications'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, type RouteObject } from 'react-router'
@@ -56,6 +57,7 @@ function renderizar(ruta: string, rutasDelTest: RouteObject[] = rutas) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <MantineProvider>
+      <Notifications />
       <QueryClientProvider client={queryClient}>
         <RouterProvider router={router} />
       </QueryClientProvider>
@@ -473,7 +475,8 @@ describe('plan del jugador', () => {
                     ejercicioBaseNombre: 'Sentadilla',
                     kilos: 82.5,
                     hecha: true,
-                    resultado: { id: 9, fecha: '2026-11-30', peso: 80, repeticiones: 5 },
+                    // Cargado el lun 30/11 a las 11:00 de Buenos Aires: se edita hasta el lun 7/12.
+                    resultado: { id: 9, fecha: '2026-11-30', registradoEn: '2026-11-30T14:00:00Z', peso: 80, repeticiones: 5 },
                   }),
                   serie(1102, {
                     tipoCarga: 'PORCENTAJE_RM',
@@ -714,5 +717,273 @@ describe('plan del jugador', () => {
     renderizar('/plan')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No podés ver este plan')
+  })
+  describe('resultado de una serie', () => {
+    const RUTA_RESULTADO = '/api/jugadores/7/planes/1/series/:serieId/resultado'
+
+    /** El plan que cuenta cuántas veces se pidió. */
+    function planContado() {
+      const pedidos = { cantidad: 0 }
+      const handler = http.get('/api/jugadores/7/plan', () => {
+        pedidos.cantidad++
+        return HttpResponse.json(PLAN)
+      })
+      return { pedidos, handler }
+    }
+
+    /** El resultado que devuelve la API para un cuerpo dado. */
+    function respuestaResultado(serieId: string, cuerpo: Record<string, unknown>, rmActualizado = false) {
+      return {
+        id: 50,
+        serieId: Number(serieId),
+        fecha: '2026-11-30',
+        registradoEn: '2026-11-30T15:00:00Z',
+        ...cuerpo,
+        rmActualizado,
+      }
+    }
+
+    afterEach(() => {
+      notifications.clean()
+    })
+
+    async function abrirSerie(nombre: string) {
+      await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+      await userEvent.click(screen.getByRole('button', { name: nombre }))
+      return screen.findByRole('dialog')
+    }
+
+    async function reemplazar(campo: HTMLElement, valor: string) {
+      await userEvent.clear(campo)
+      await userEvent.type(campo, valor)
+    }
+
+    it('el alta abre el formulario con lo planificado y manda el resultado', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      const { pedidos, handler } = planContado()
+      const cuerpos: unknown[] = []
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        handler,
+        http.post(RUTA_RESULTADO, async ({ request, params }) => {
+          const cuerpo = (await request.json()) as Record<string, unknown>
+          cuerpos.push({ serieId: params.serieId, ...cuerpo })
+          return HttpResponse.json(respuestaResultado(params.serieId as string, cuerpo), { status: 201 })
+        }),
+      )
+      renderizar('/plan')
+
+      const cajon = await abrirSerie('Serie 2 de Sentadilla')
+      expect(within(cajon).getByText('Sentadilla · Serie 2')).toBeInTheDocument()
+      expect(within(cajon).getByText(/Planificado:/)).toHaveTextContent('Planificado: 5 + 3 rep · 88 kg (80 %)')
+      expect(within(cajon).getByLabelText(/Peso/)).toHaveValue('88')
+      expect(within(cajon).getByRole('textbox', { name: 'Repeticiones' })).toHaveValue('5')
+      expect(within(cajon).getByRole('textbox', { name: 'Repeticiones de la parte 2' })).toHaveValue('3')
+
+      // Validación en el cliente: no llega a la API.
+      await userEvent.clear(within(cajon).getByRole('textbox', { name: 'Repeticiones' }))
+      await reemplazar(within(cajon).getByLabelText(/Peso/), '-1')
+      await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
+      expect(within(cajon).getByText(/Ingresá un peso mayor o igual a 0/)).toBeInTheDocument()
+      expect(within(cajon).getByText(/Ingresá las repeticiones/)).toBeInTheDocument()
+      expect(cuerpos).toHaveLength(0)
+
+      // El peso con coma decimal.
+      await reemplazar(within(cajon).getByLabelText(/Peso/), '87,5')
+      await userEvent.type(within(cajon).getByRole('textbox', { name: 'Repeticiones' }), '5')
+      await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(cuerpos).toEqual([{ serieId: '1102', peso: 87.5, repeticiones: 5, repeticionesParte2: 3 }])
+      await waitFor(() => expect(pedidos.cantidad).toBe(2))
+    })
+
+    it('la edición precarga lo cargado y manda los cambios', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      const { pedidos, handler } = planContado()
+      const cuerpos: unknown[] = []
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        handler,
+        http.put(RUTA_RESULTADO, async ({ request, params }) => {
+          const cuerpo = (await request.json()) as Record<string, unknown>
+          cuerpos.push({ serieId: params.serieId, ...cuerpo })
+          return HttpResponse.json(respuestaResultado(params.serieId as string, cuerpo))
+        }),
+      )
+      renderizar('/plan')
+
+      const cajon = await abrirSerie('Serie 1 de Sentadilla')
+      expect(within(cajon).getByText('Hecho: 80 kg × 5')).toBeInTheDocument()
+      await userEvent.click(within(cajon).getByRole('button', { name: 'Editar' }))
+      expect(within(cajon).getByLabelText(/Peso/)).toHaveValue('80')
+      expect(within(cajon).getByRole('textbox', { name: 'Repeticiones' })).toHaveValue('5')
+
+      await reemplazar(within(cajon).getByLabelText(/Peso/), '82,5')
+      await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar cambios' }))
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(cuerpos).toEqual([{ serieId: '1101', peso: 82.5, repeticiones: 5 }])
+      await waitFor(() => expect(pedidos.cantidad).toBe(2))
+    })
+
+    it('borrar pide confirmación y después borra', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      const { pedidos, handler } = planContado()
+      const borrados: unknown[] = []
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        handler,
+        http.delete(RUTA_RESULTADO, ({ params }) => {
+          borrados.push(params.serieId)
+          return new HttpResponse(null, { status: 204 })
+        }),
+      )
+      renderizar('/plan')
+
+      const cajon = await abrirSerie('Serie 1 de Sentadilla')
+      await userEvent.click(within(cajon).getByRole('button', { name: 'Borrar' }))
+      expect(within(cajon).getByText('¿Borrar el resultado?')).toBeInTheDocument()
+      expect(borrados).toHaveLength(0)
+
+      // Cancelar vuelve atrás sin borrar.
+      await userEvent.click(within(cajon).getByRole('button', { name: 'Cancelar' }))
+      expect(within(cajon).queryByText('¿Borrar el resultado?')).not.toBeInTheDocument()
+      expect(borrados).toHaveLength(0)
+
+      await userEvent.click(within(cajon).getByRole('button', { name: 'Borrar' }))
+      await userEvent.click(within(cajon).getByRole('button', { name: 'Sí, borrar' }))
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(borrados).toEqual(['1101'])
+      await waitFor(() => expect(pedidos.cantidad).toBe(2))
+    })
+
+    it('un RM que sube se avisa con una notificación', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        conPlan,
+        http.post(RUTA_RESULTADO, async ({ request, params }) => {
+          const cuerpo = (await request.json()) as Record<string, unknown>
+          return HttpResponse.json(respuestaResultado(params.serieId as string, cuerpo, true), { status: 201 })
+        }),
+      )
+      renderizar('/plan')
+
+      const cajon = await abrirSerie('Serie 1 de Peso muerto')
+      expect(within(cajon).getByLabelText(/Peso/)).toHaveValue('60')
+      await reemplazar(within(cajon).getByLabelText(/Peso/), '100')
+      await reemplazar(within(cajon).getByRole('textbox', { name: 'Repeticiones' }), '1')
+      await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
+
+      expect(await screen.findByText('¡Nuevo RM en Peso muerto: 100 kg!')).toBeInTheDocument()
+    })
+
+    it('un 400 muestra el detalle en el cajón, que queda abierto', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      const { pedidos, handler } = planContado()
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        handler,
+        http.put(RUTA_RESULTADO, () =>
+          HttpResponse.json(
+            {
+              title: 'Bad Request',
+              status: 400,
+              detail: 'Pasaron más de 7 días desde la carga: el resultado ya no se puede cambiar.',
+            },
+            { status: 400 },
+          ),
+        ),
+      )
+      renderizar('/plan')
+
+      const cajon = await abrirSerie('Serie 1 de Sentadilla')
+      await userEvent.click(within(cajon).getByRole('button', { name: 'Editar' }))
+      await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar cambios' }))
+
+      expect(await within(cajon).findByRole('alert')).toHaveTextContent(
+        'Pasaron más de 7 días desde la carga: el resultado ya no se puede cambiar.',
+      )
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      expect(pedidos.cantidad).toBe(1)
+    })
+
+    it('un 409 muestra el detalle en el cajón y vuelve a pedir el plan', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      const { pedidos, handler } = planContado()
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        handler,
+        http.post(RUTA_RESULTADO, () =>
+          HttpResponse.json(
+            { title: 'Conflict', status: 409, detail: 'La serie ya tiene un resultado registrado' },
+            { status: 409 },
+          ),
+        ),
+      )
+      renderizar('/plan')
+
+      const cajon = await abrirSerie('Serie 2 de Sentadilla')
+      await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
+
+      expect(await within(cajon).findByRole('alert')).toHaveTextContent('La serie ya tiene un resultado registrado')
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      await waitFor(() => expect(pedidos.cantidad).toBe(2))
+    })
+
+    it('un día futuro no abre el formulario', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      servidor.use(refreshCon(TOKEN_JUGADOR), conPlan)
+      renderizar('/plan?dia=12')
+
+      await screen.findByRole('heading', { name: 'mié 2/12 · Torso' })
+      await userEvent.click(screen.getByRole('button', { name: 'Serie 1 de Press banca' }))
+      const cajon = await screen.findByRole('dialog')
+
+      expect(within(cajon).getByText('Vas a poder cargar resultados ese día')).toBeInTheDocument()
+      expect(within(cajon).queryByRole('textbox')).not.toBeInTheDocument()
+      expect(within(cajon).queryByRole('button', { name: /Guardar/ })).not.toBeInTheDocument()
+    })
+
+    it('una serie cargada hace más de 7 días queda en lectura', async () => {
+      // Cargada el 30/11: el 7/12 se puede editar; el 8/12 ya no.
+      ahora('2026-12-08T15:00:00Z')
+      servidor.use(refreshCon(TOKEN_JUGADOR), conPlan)
+      renderizar('/plan?dia=11')
+
+      const cajon = await abrirSerie('Serie 1 de Sentadilla')
+      expect(within(cajon).getByText('Hecho: 80 kg × 5')).toBeInTheDocument()
+      expect(within(cajon).getByText('Ya no se puede editar: pasaron 7 días')).toBeInTheDocument()
+      expect(within(cajon).queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
+      expect(within(cajon).queryByRole('button', { name: 'Borrar' })).not.toBeInTheDocument()
+    })
+
+    it('una serie por tiempo pide peso y segundos y manda repeticiones: 0', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      const cuerpos: unknown[] = []
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        conPlan,
+        http.post(RUTA_RESULTADO, async ({ request, params }) => {
+          const cuerpo = (await request.json()) as Record<string, unknown>
+          cuerpos.push({ serieId: params.serieId, ...cuerpo })
+          return HttpResponse.json(respuestaResultado(params.serieId as string, cuerpo), { status: 201 })
+        }),
+      )
+      renderizar('/plan')
+
+      const cajon = await abrirSerie('Serie 1 de Plancha')
+      expect(within(cajon).getByLabelText(/Peso/)).toHaveValue('0')
+      expect(within(cajon).getByRole('textbox', { name: 'Segundos' })).toHaveValue('30')
+      expect(within(cajon).queryByRole('textbox', { name: 'Repeticiones' })).not.toBeInTheDocument()
+
+      await reemplazar(within(cajon).getByRole('textbox', { name: 'Segundos' }), '45')
+      await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(cuerpos).toEqual([{ serieId: '1141', peso: 0, repeticiones: 0, duracionSegundos: 45 }])
+    })
   })
 })

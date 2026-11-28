@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T49. Resultados de las series del jugador en la web
+
+- **Objetivo:** que el jugador registre, edite y borre el resultado de cada serie desde la pantalla del plan, según lo acordado con `/acordar` (modo noche de `/encadenar`).
+- **Resultado:** `web/src/paginas/ResultadoSerie.tsx` (nuevo: el cajón del resultado), `Plan.tsx` (filas tocables, día futuro y plazo de 7 días en la zona de Buenos Aires, como la API), `main.tsx` (`<Notifications />`), `@mantine/notifications` 9.8.2 en `package.json` y `package-lock.json` (fijado a la versión de `@mantine/core`: el primer `npm install` traía la 9.8.3 y subía core y hooks), `rutas.test.tsx` (9 tests nuevos y `PLAN` con `registradoEn`); `PROJECT_MAP.md`; decisión 97 en `DECISIONS.md`; el acuerdo de T50 pasó de `ACUERDOS.md` a `NEXT_ACTION.md`. Un commit con código y documentos.
+- **Verificaciones:** `./mvnw clean verify` (zona de Buenos Aires): 694 tests de Java y 46 de Vitest en verde; ESLint y `tsc` sin errores. Prueba a mano en 375 px con el jar sobre un PostgreSQL descartable y `npm run dev`: alta precargada con validación y peso con coma, "Más datos", edición, borrado con confirmación, aviso "¡Nuevo RM en PESO MUERTO: 100 kg!", serie por tiempo guardada con `repeticiones = 0`, plazo vencido en lectura (resultado envejecido 10 días en la base), 409 en el cajón con el plan recargado y día futuro sin formulario. El `size="auto"` del `Drawer` lo dejaba a pantalla completa (Mantine lo toma como token); el cajón mide lo que su contenido con `styles`.
+- **Pendientes:** ninguno.
+
 ## 2026-11-29 — T48. Plan activo del jugador en la web
 
 - **Objetivo:** la primera pantalla del jugador, su plan activo por semanas con el día de hoy, según lo acordado con `/acordar` (modo noche de `/encadenar`).

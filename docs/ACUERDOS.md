@@ -2,30 +2,6 @@
 
 Lo acordado con el usuario para tareas que todavía no están en `NEXT_ACTION.md`. Al pasar una tarea a `NEXT_ACTION.md`, el cierre mueve su sección y la borra de acá.
 
-## T50. Jugador: mover un día y el comentario del día — acordado el 2026-11-29
-
-Se apoya en la pantalla de T48 y en el "hoy" de la decisión 96. Usa `POST …/planes/{planId}/dias/{diaId}/mover` (74) y `POST`, `PUT` y `DELETE …/dias/{diaId}/comentario` (77).
-
-- **Mover un día.** En la cabecera del día, un botón "Mover día" abre un cajón con un `<input type="date">` nativo (sin `@mantine/dates`), con `min` en hoy. Si `fechaActual` es distinta de `fechaOriginal` y la original no es pasada, hay un atajo: "Volver al lun 1/12".
-- **Cuándo aparece el botón.** Solo si el día no lo movió el entrenador, su `fechaActual` es hoy o posterior y ninguna serie está hecha. Si no se puede mover, el botón no aparece y no se explica por qué (salvo "Movido por tu entrenador", que ya muestra T48).
-- **Después de mover.** La respuesta (el plan completo) se guarda en la caché (`setQueryData`) y se queda en el mismo día (`?dia=` no cambia), que se reordena dentro de su semana por la fecha nueva. Un 400 o un 409 muestran el `detalle` en el cajón y vuelven a pedir el plan.
-- **Comentario del día.** Al final del día va la sección "Comentario para tu entrenador":
-  - Sin comentario y con el día no futuro: un `Textarea` con contador (1 a 1000 caracteres, no en blanco, validado en el cliente) y "Guardar".
-  - Con comentario: el texto, "Editado el 2/12" si tiene `editadoEn`, "Editar" (el mismo `Textarea`) y "Borrar" (con confirmación). Editar y borrar no tienen plazo.
-  - En un día futuro: "Vas a poder comentar este día cuando llegue".
-  - El 400 y el 409 se muestran en un `Alert` en la sección. Después de cada acción se invalida la consulta del plan.
-- **Terminado cuando.**
-  - Hay tests de Vitest con MSW para:
-    - mover un día (cuerpo `{fecha}` y día reordenado);
-    - el atajo a la fecha original;
-    - la falta del botón en un día movido por el entrenador, uno pasado y uno con series hechas;
-    - el 409;
-    - alta, edición y borrado del comentario;
-    - un comentario en blanco rechazado en el cliente;
-    - el día futuro sin comentario.
-  - `./mvnw test` y `./mvnw verify` están en verde, y se probó a mano en 375 px.
-- **Decisión nueva 98. Mover días y comentarios en la web.** El jugador mueve un día con el selector de fecha nativo del navegador (sin `@mantine/dates`), con mínimo en hoy y un atajo para volver a su fecha original. El botón solo aparece si el día no lo movió el entrenador, no es pasado y no tiene series hechas (74). El comentario va al final del día: se escribe si el día no es futuro, y se edita y borra sin plazo (77).
-
 ## T51. Jugador: sus RM — acordado el 2026-11-29
 
 Usa `GET` y `POST /api/jugadores/{id}/rm` (54), `PUT` y `DELETE …/rm/{rmId}` (79) y `GET /api/ejercicios` (lo lee cualquier rol). Toca el aviso "cargá tu RM" de T48.

@@ -2,59 +2,56 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T49. Jugador: registrar, editar y borrar el resultado de una serie (A)
+## T50. Jugador: mover un día y el comentario del día (M)
 
-Octava tarea del paso 8 (decisiones 32, 68, 75, 86 a 96; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). Sobre la pantalla del plan de T48, el jugador registra, edita y borra el resultado de cada serie.
+Novena tarea del paso 8 (decisiones 74, 77, 86 a 97; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). Sobre la pantalla del plan de T48 y T49, el jugador mueve un día (sin botón si lo movió el entrenador) y escribe, edita y borra el comentario del día.
 
 ### Acordado con el usuario (2026-11-29, con /acordar)
 
-Se apoya en la pantalla de T48 (decisión 96). Usa `POST`, `PUT` y `DELETE /api/jugadores/{jugadorId}/planes/{planId}/series/{serieId}/resultado` (decisión 75).
+Se apoya en la pantalla de T48 y en el "hoy" de la decisión 96. Usa `POST …/planes/{planId}/dias/{diaId}/mover` (74) y `POST`, `PUT` y `DELETE …/dias/{diaId}/comentario` (77).
 
-- **Cómo se carga.** Al tocar una serie se abre un `Drawer` desde abajo con el formulario ya cargado con lo planificado: peso (los kilos de la serie, o 0 en `SIN_CARGA`), repeticiones y, si la serie las tiene, repeticiones de la parte 2. El botón dice "Guardar", o "Guardar cambios" si la serie ya tiene resultado. Sin botón rápido de un toque.
-- **Series por tiempo y campos opcionales.** En una serie por segundos el formulario pide peso y segundos y manda `repeticiones: 0` (la API lo exige y acepta 0, y así no sube el RM, decisión 68). La altura de salto, y la duración en una serie por repeticiones, van plegadas en "Más datos".
-- **Qué se puede hacer y cuándo.**
-  - Un día futuro (su `fechaActual` es posterior a hoy en Buenos Aires, decisión 96) no abre el formulario y dice "Vas a poder cargar resultados ese día".
-  - Una serie con resultado muestra "Editar" y "Borrar" solo dentro de los 7 días desde `registradoEn`. Después queda en lectura, con "Ya no se puede editar: pasaron 7 días".
-  - Borrar pide confirmación en el cajón: "¿Borrar el resultado?".
-  - Validación en el cliente: peso y repeticiones mayores o iguales a 0, las repeticiones enteras y el peso con coma decimal.
-- **Respuestas.**
-  - `rmActualizado: true`: notificación verde "¡Nuevo RM en <ejercicio>: 100 kg!" con `@mantine/notifications`, que se suma.
-  - El 400 (día futuro, plazo vencido) y el 409 (serie ya registrada, plan inactivo) muestran el `detalle` en un `Alert` dentro del cajón, que queda abierto; con el 409 se vuelve a pedir el plan.
-  - Después de guardar o borrar se invalida la consulta del plan (kilos recalculados y ✓ al día).
+- **Mover un día.** En la cabecera del día, un botón "Mover día" abre un cajón con un `<input type="date">` nativo (sin `@mantine/dates`), con `min` en hoy. Si `fechaActual` es distinta de `fechaOriginal` y la original no es pasada, hay un atajo: "Volver al lun 1/12".
+- **Cuándo aparece el botón.** Solo si el día no lo movió el entrenador, su `fechaActual` es hoy o posterior y ninguna serie está hecha. Si no se puede mover, el botón no aparece y no se explica por qué (salvo "Movido por tu entrenador", que ya muestra T48).
+- **Después de mover.** La respuesta (el plan completo) se guarda en la caché (`setQueryData`) y se queda en el mismo día (`?dia=` no cambia), que se reordena dentro de su semana por la fecha nueva. Un 400 o un 409 muestran el `detalle` en el cajón y vuelven a pedir el plan.
+- **Comentario del día.** Al final del día va la sección "Comentario para tu entrenador":
+  - Sin comentario y con el día no futuro: un `Textarea` con contador (1 a 1000 caracteres, no en blanco, validado en el cliente) y "Guardar".
+  - Con comentario: el texto, "Editado el 2/12" si tiene `editadoEn`, "Editar" (el mismo `Textarea`) y "Borrar" (con confirmación). Editar y borrar no tienen plazo.
+  - En un día futuro: "Vas a poder comentar este día cuando llegue".
+  - El 400 y el 409 se muestran en un `Alert` en la sección. Después de cada acción se invalida la consulta del plan.
 - **Terminado cuando.**
   - Hay tests de Vitest con MSW para:
-    - el alta con los valores precargados;
-    - la edición;
-    - el borrado con confirmación;
-    - el aviso de RM subido;
-    - el 400 y el 409 en el cajón;
-    - el día futuro sin formulario;
-    - la serie fuera de plazo sin botones;
-    - la serie por tiempo con `repeticiones: 0`.
+    - mover un día (cuerpo `{fecha}` y día reordenado);
+    - el atajo a la fecha original;
+    - la falta del botón en un día movido por el entrenador, uno pasado y uno con series hechas;
+    - el 409;
+    - alta, edición y borrado del comentario;
+    - un comentario en blanco rechazado en el cliente;
+    - el día futuro sin comentario.
   - `./mvnw test` y `./mvnw verify` están en verde, y se probó a mano en 375 px.
-- **Decisión nueva 97. Resultados en la web.** El jugador registra, edita y borra el resultado de una serie desde un cajón con lo planificado ya cargado. En una serie por tiempo pide peso y segundos y manda `repeticiones: 0`, así no sube el RM. Un día futuro no deja cargar, y una serie con resultado deja editar y borrar solo dentro de los 7 días desde su carga (32), calculados en el cliente; la API sigue siendo la que decide. Un RM que sube se avisa con una notificación (`@mantine/notifications`). Después de cada cambio se vuelve a pedir el plan.
+- **Decisión nueva 98. Mover días y comentarios en la web.** El jugador mueve un día con el selector de fecha nativo del navegador (sin `@mantine/dates`), con mínimo en hoy y un atajo para volver a su fecha original. El botón solo aparece si el día no lo movió el entrenador, no es pasado y no tiene series hechas (74). El comentario va al final del día: se escribe si el día no es futuro, y se edita y borra sin plazo (77).
 
 ### Qué hacer
 
-1. Sumar a la pantalla del plan el cajón del resultado con `POST`, `PUT` y `DELETE /api/jugadores/{jugadorId}/planes/{planId}/series/{serieId}/resultado`, según lo acordado.
-2. Sumar `@mantine/notifications` para el aviso de RM subido.
+1. Sumar a la pantalla del plan el botón "Mover día" con su cajón, con `POST /api/jugadores/{jugadorId}/planes/{planId}/dias/{diaId}/mover`, según lo acordado.
+2. Sumar la sección "Comentario para tu entrenador" con `POST`, `PUT` y `DELETE /api/jugadores/{jugadorId}/planes/{planId}/dias/{diaId}/comentario`, según lo acordado.
 3. Escribir los tests de Vitest con MSW y probar a mano en el ancho de un celular.
-4. Al cerrar, sumar la decisión 97 a `DECISIONS.md`.
+4. Al cerrar, sumar la decisión 98 a `DECISIONS.md`.
 
 ### Archivos
 
-- `web/src/paginas/Plan.tsx` (y, si conviene, el cajón en un archivo nuevo de `web/src/paginas/`), `web/src/main.tsx` (las notificaciones de Mantine), `web/package.json` y `web/package-lock.json`, y `web/src/rutas.test.tsx` (o un test propio de la página)
+- `web/src/paginas/Plan.tsx` (y, si conviene, el cajón de mover y la sección del comentario en archivos nuevos de `web/src/paginas/`) y `web/src/rutas.test.tsx` (o un test propio de la página)
 - `docs/PROJECT_MAP.md`
 
 ### Terminado cuando
 
-- Están los tests de la lista acordada (alta precargada, edición, borrado con confirmación, aviso de RM, 400 y 409 en el cajón, día futuro, serie fuera de plazo y serie por tiempo).
+- Están los tests de la lista acordada (mover un día con el día reordenado, atajo a la fecha original, sin botón en un día movido por el entrenador, pasado o con series hechas, el 409, alta, edición y borrado del comentario, comentario en blanco rechazado y día futuro sin comentario).
 - `./mvnw test` y `./mvnw verify` están en verde (43, 89).
 - Se probó a mano en el ancho de un celular.
 
 ### Fuera de alcance
 
-- Mover días y comentarios (T50), los RM (T51) y el progreso (T52).
+- Los RM (T51) y el progreso (T52).
+- Cambiar el cajón del resultado de una serie (T49).
 - Cambiar la API: la pantalla usa los endpoints que ya existen.
 - Cambiar `deploy.yml` o `actualizar.sh`.
 

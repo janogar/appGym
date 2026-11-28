@@ -11,6 +11,7 @@ import {
   Table,
   Text,
   Title,
+  UnstyledButton,
 } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -21,6 +22,7 @@ import { ErrorApi } from '../api/errores'
 import type { components } from '../api/esquema'
 import { useSesion } from '../sesion/contexto'
 import { Inicio } from './Inicio'
+import { CajonResultado, type SerieElegida } from './ResultadoSerie'
 
 type PlanAsignado = components['schemas']['PlanAsignadoResponse']
 type Semana = components['schemas']['PlanAsignadoResponseSemana']
@@ -32,15 +34,39 @@ type Resultado = components['schemas']['PlanAsignadoResponseResultado']
 // "Hoy" es el de la API (app.zona-horaria), no el del celular (decisión 96).
 const ZONA_DE_LA_API = 'America/Argentina/Buenos_Aires'
 
-/** La fecha de hoy en la zona de la API, como "2026-12-01". */
-function hoyEnLaApi(): string {
+/** La fecha de un instante en la zona de la API, como "2026-12-01". */
+function fechaEnLaApi(instante: Date): string {
   // en-CA da el formato ISO (año-mes-día).
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: ZONA_DE_LA_API,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).format(new Date())
+  }).format(instante)
+}
+
+/** La fecha de hoy en la zona de la API. */
+function hoyEnLaApi(): string {
+  return fechaEnLaApi(new Date())
+}
+
+/** "2026-11-30" + 7 → "2026-12-07". */
+function sumarDias(fecha: string, dias: number): string {
+  const [anio, mes, dia] = fecha.split('-').map(Number)
+  return new Date(Date.UTC(anio, mes - 1, dia + dias)).toISOString().slice(0, 10)
+}
+
+const DIAS_DE_EDICION = 7
+
+/**
+ * Hasta 7 días después de la fecha de la carga en la zona de la API, como la
+ * API (decisión 32); la API sigue siendo la que decide.
+ */
+function sePuedeEditar(resultado: Resultado, hoy: string): boolean {
+  if (resultado.registradoEn == null) {
+    return true
+  }
+  return hoy <= sumarDias(fechaEnLaApi(new Date(resultado.registradoEn)), DIAS_DE_EDICION)
 }
 
 const DIAS_DE_LA_SEMANA = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
@@ -161,7 +187,30 @@ function hecho(resultado: Resultado): string {
   return resultado.duracionSegundos != null ? `Hecho: ${hizo}` : `Hecho: ${hizo} rep`
 }
 
-function TarjetaEjercicio({ ejercicio }: { ejercicio: Ejercicio }) {
+/** "5 + 3 rep · 88 kg (80 %)" o "30 s". */
+function Planificado({ serie, ejercicio }: { serie: Serie; ejercicio: Ejercicio }) {
+  const conCarga = serie.tipoCarga !== 'SIN_CARGA' && (serie.kilos != null || serie.porcentaje != null)
+  return (
+    <>
+      {volumen(serie)}
+      {serie.segundos == null && ' rep'}
+      {conCarga && (
+        <>
+          {' · '}
+          <Carga serie={serie} ejercicio={ejercicio} />
+        </>
+      )}
+    </>
+  )
+}
+
+function TarjetaEjercicio({
+  ejercicio,
+  alElegirSerie,
+}: {
+  ejercicio: Ejercicio
+  alElegirSerie: (serie: Serie, numero: number) => void
+}) {
   const lasSeries = [...(ejercicio.series ?? [])].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
   // Un aviso por ejercicio base sin RM (en % sin kilos).
   const sinRm = [
@@ -196,9 +245,13 @@ function TarjetaEjercicio({ ejercicio }: { ejercicio: Ejercicio }) {
         </Table.Thead>
         <Table.Tbody>
           {lasSeries.map((serie, indice) => (
-            <Table.Tr key={serie.id}>
+            // Tocar la fila abre el cajón del resultado; el botón es el acceso por teclado
+            // y su click también llega a la fila.
+            <Table.Tr key={serie.id} onClick={() => alElegirSerie(serie, indice + 1)} style={{ cursor: 'pointer' }}>
               <Table.Td>
-                {indice + 1}
+                <UnstyledButton aria-label={`Serie ${indice + 1} de ${ejercicio.ejercicioNombre}`}>
+                  {indice + 1}
+                </UnstyledButton>
                 {serie.hecha && (
                   <Text span c="teal" ml={4} aria-label="hecha">
                     ✓
@@ -222,7 +275,13 @@ function TarjetaEjercicio({ ejercicio }: { ejercicio: Ejercicio }) {
   )
 }
 
-function ContenidoDelDia({ dia }: { dia: Dia }) {
+function ContenidoDelDia({
+  dia,
+  alElegirSerie,
+}: {
+  dia: Dia
+  alElegirSerie: (ejercicio: Ejercicio, serie: Serie, numero: number) => void
+}) {
   const ejercicios = [...(dia.ejercicios ?? [])].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
   const movido = dia.fechaOriginal !== undefined && dia.fechaOriginal !== dia.fechaActual
   return (
@@ -245,7 +304,13 @@ function ContenidoDelDia({ dia }: { dia: Dia }) {
       {ejercicios.length === 0 ? (
         <Text>Este día no tiene ejercicios.</Text>
       ) : (
-        ejercicios.map((ejercicio) => <TarjetaEjercicio key={ejercicio.id} ejercicio={ejercicio} />)
+        ejercicios.map((ejercicio) => (
+          <TarjetaEjercicio
+            key={ejercicio.id}
+            ejercicio={ejercicio}
+            alElegirSerie={(serie, numero) => alElegirSerie(ejercicio, serie, numero)}
+          />
+        ))
       )}
     </Stack>
   )
@@ -278,8 +343,16 @@ function BotonDia({ dia, hoy, elegido, alElegir }: { dia: Dia; hoy: string; eleg
   )
 }
 
-function PlanActivo({ plan }: { plan: PlanAsignado }) {
+interface SerieDelCajon {
+  ejercicioId: number
+  serieId: number
+  numero: number
+}
+
+function PlanActivo({ plan, jugadorId }: { plan: PlanAsignado; jugadorId: number }) {
   const [parametros, setParametros] = useSearchParams()
+  // Solo los ids: la serie se busca en el plan de cada render, así el cajón ve el plan recién pedido.
+  const [delCajon, setDelCajon] = useState<SerieDelCajon | null>(null)
   // La semana elegida a mano, solo si no tiene días (con días, la da el día elegido).
   const [semanaSinDias, setSemanaSinDias] = useState<number | null>(null)
   const hoy = hoyEnLaApi()
@@ -296,6 +369,7 @@ function PlanActivo({ plan }: { plan: PlanAsignado }) {
 
   function elegirDia(dia: Dia) {
     setSemanaSinDias(null)
+    setDelCajon(null)
     setParametros({ dia: String(dia.id) })
   }
 
@@ -310,6 +384,21 @@ function PlanActivo({ plan }: { plan: PlanAsignado }) {
   }
 
   const diaVisible = semanaElegida?.dias?.some((dia) => dia.id === diaElegido?.id) ? diaElegido : undefined
+
+  const ejercicioDelCajon = diaVisible?.ejercicios?.find((ejercicio) => ejercicio.id === delCajon?.ejercicioId)
+  const serieDelCajon = ejercicioDelCajon?.series?.find((serie) => serie.id === delCajon?.serieId)
+  const elegida: SerieElegida | null =
+    delCajon === null || diaVisible === undefined || ejercicioDelCajon === undefined || serieDelCajon === undefined
+      ? null
+      : {
+          serie: serieDelCajon,
+          ejercicioNombre: ejercicioDelCajon.ejercicioNombre ?? '',
+          numero: delCajon.numero,
+          planificado: <Planificado serie={serieDelCajon} ejercicio={ejercicioDelCajon} />,
+          hecho: serieDelCajon.resultado ? hecho(serieDelCajon.resultado) : null,
+          esFuturo: (diaVisible.fechaActual ?? '') > hoy,
+          editable: serieDelCajon.resultado ? sePuedeEditar(serieDelCajon.resultado, hoy) : true,
+        }
 
   return (
     <Stack>
@@ -343,7 +432,15 @@ function PlanActivo({ plan }: { plan: PlanAsignado }) {
       {alAbrir?.esElProximo && diaVisible !== undefined && (
         <Alert color="blue">Hoy no tenés entrenamiento. El próximo es el {fechaCorta(diaVisible.fechaActual)}</Alert>
       )}
-      {diaVisible !== undefined && <ContenidoDelDia dia={diaVisible} />}
+      {diaVisible !== undefined && (
+        <ContenidoDelDia
+          dia={diaVisible}
+          alElegirSerie={(ejercicio, serie, numero) =>
+            setDelCajon({ ejercicioId: ejercicio.id ?? 0, serieId: serie.id ?? 0, numero })
+          }
+        />
+      )}
+      <CajonResultado elegida={elegida} jugadorId={jugadorId} planId={plan.id ?? 0} alCerrar={() => setDelCajon(null)} />
     </Stack>
   )
 }
@@ -374,7 +471,7 @@ export function Plan() {
       </Alert>
     )
   }
-  return <PlanActivo plan={plan.data} />
+  return <PlanActivo plan={plan.data} jugadorId={jugadorId} />
 }
 
 /** Para el JUGADOR, "/" lleva a su plan (decisión 96); los otros roles ven el Inicio. */
