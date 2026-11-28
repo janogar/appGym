@@ -35,7 +35,7 @@ public class ComentarioDiaController {
             + "jugador)";
     private static final String NO_ENCONTRADO = "Jugador, plan o día inexistente, o día de otro plan";
     private static final String INVALIDO = "Texto vacío o de más de 1000 caracteres";
-    private static final String INACTIVO = "El plan no está activo";
+    private static final String INACTIVO = "El plan no está activo, o el jugador está desactivado";
 
     private final ComentarioDiaService comentarios;
 
@@ -52,7 +52,8 @@ public class ComentarioDiaController {
     @ApiResponse(responseCode = "401", description = SIN_CREDENCIALES)
     @ApiResponse(responseCode = "403", description = PROHIBIDO)
     @ApiResponse(responseCode = "404", description = NO_ENCONTRADO)
-    @ApiResponse(responseCode = "409", description = "El día ya tiene un comentario, o el plan no está activo")
+    @ApiResponse(responseCode = "409", description = "El día ya tiene un comentario, el plan no está activo o el "
+            + "jugador está desactivado")
     public ComentarioDiaResponse crear(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int jugadorId,

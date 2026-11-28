@@ -29,9 +29,14 @@ public class AuditoriaController {
 
     @GetMapping
     @Operation(summary = "Eventos de auditoría, del más nuevo al más viejo (solo ADMIN)",
-            description = "Logins fallidos, bloqueos (automático y manual), desbloqueos, resets de contraseña "
-                    + "y altas de RM. actorId es null cuando el evento lo produjo el sistema "
-                    + "(login fallido, bloqueo automático).")
+            description = "Logins fallidos, bloqueos (automático y manual), desbloqueos y resets de contraseña; "
+                    + "altas, ediciones y borrados de RM; borrados, desactivaciones, reactivaciones y "
+                    + "unificaciones de ejercicios; desactivaciones y reactivaciones de jugadores y entrenadores; "
+                    + "reasignaciones de jugadores, y borrados de cuentas (BORRADO_CUENTA). actorId es null cuando "
+                    + "el evento lo produjo el sistema (login fallido, bloqueo automático, borrado programado). "
+                    + "Cuando se borra una cuenta, sus eventos quedan con actorId o afectadoId en null y las "
+                    + "reasignaciones que nombran a un entrenador borrado, sin su nombre; BORRADO_CUENTA no tiene "
+                    + "actor ni afectado.")
     @ApiResponse(responseCode = "200", description = "Lista de eventos")
     @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
     @ApiResponse(responseCode = "403", description = "El usuario no es ADMIN")

@@ -50,6 +50,7 @@ public class PlantillaController {
     private static final String COMPLETA = "La plantilla completa, después del cambio";
     private static final String PROHIBIDO = "Plantilla de otro entrenador, o el usuario es ADMIN o JUGADOR";
     private static final String POSICION = "Posición fuera de 1 a la cantidad de partes";
+    private static final String DESACTIVADO = "Un ejercicio o ejercicio base está desactivado";
 
     private final PlantillaService plantillaService;
     private final EdicionPlantillaService edicion;
@@ -98,6 +99,7 @@ public class PlantillaController {
     @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
     @ApiResponse(responseCode = "403", description = "El usuario no es ENTRENADOR")
     @ApiResponse(responseCode = "404", description = "Ejercicio o ejercicio base inexistente")
+    @ApiResponse(responseCode = "409", description = DESACTIVADO)
     public PlantillaResponse crear(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @Valid @RequestBody CrearPlantillaRequest request) {
@@ -184,6 +186,7 @@ public class PlantillaController {
     @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
     @ApiResponse(responseCode = "403", description = PROHIBIDO)
     @ApiResponse(responseCode = "404", description = "Plantilla, ejercicio o ejercicio base inexistente")
+    @ApiResponse(responseCode = "409", description = DESACTIVADO)
     public PlantillaResponse agregarSemana(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int id,
@@ -230,6 +233,7 @@ public class PlantillaController {
     @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
     @ApiResponse(responseCode = "403", description = PROHIBIDO)
     @ApiResponse(responseCode = "404", description = "Plantilla, semana, ejercicio o ejercicio base inexistente")
+    @ApiResponse(responseCode = "409", description = DESACTIVADO)
     public PlantillaResponse agregarDia(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int id,
@@ -290,6 +294,7 @@ public class PlantillaController {
     @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
     @ApiResponse(responseCode = "403", description = PROHIBIDO)
     @ApiResponse(responseCode = "404", description = "Plantilla, día, ejercicio o ejercicio base inexistente")
+    @ApiResponse(responseCode = "409", description = DESACTIVADO)
     public PlantillaResponse agregarEjercicio(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int id,
@@ -352,6 +357,7 @@ public class PlantillaController {
     @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
     @ApiResponse(responseCode = "403", description = PROHIBIDO)
     @ApiResponse(responseCode = "404", description = "Plantilla, ejercicio del día o ejercicio base inexistente")
+    @ApiResponse(responseCode = "409", description = DESACTIVADO)
     public PlantillaResponse agregarSerie(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int id,
@@ -397,6 +403,7 @@ public class PlantillaController {
     @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
     @ApiResponse(responseCode = "403", description = PROHIBIDO)
     @ApiResponse(responseCode = "404", description = "Plantilla, serie o ejercicio base inexistente")
+    @ApiResponse(responseCode = "409", description = DESACTIVADO)
     public PlantillaResponse reemplazarSerie(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int id,
@@ -423,7 +430,9 @@ public class PlantillaController {
     @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
     @ApiResponse(responseCode = "403", description = "Plantilla o jugador de otro entrenador, o el usuario es "
             + "ADMIN o JUGADOR")
-    @ApiResponse(responseCode = "404", description = "Plantilla o jugador inexistente")
+    @ApiResponse(responseCode = "404", description = "Plantilla o jugador inexistente, o el id no es de un jugador")
+    @ApiResponse(responseCode = "409", description = "Un ejercicio o ejercicio base de la plantilla está "
+            + "desactivado, o un jugador está desactivado")
     public List<PlanAsignadoResumenResponse> asignar(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int id,

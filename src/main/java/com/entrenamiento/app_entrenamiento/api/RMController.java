@@ -26,12 +26,14 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
-// RM del jugador (decisión 41). Lectura: el propio jugador o su entrenador.
+// RM del jugador (decisión 41). Lectura: el propio jugador, su entrenador o el ADMIN.
 // Carga, edición y borrado: solo el propio jugador (decisión 79).
 @RestController
 @RequestMapping("/api/jugadores/{jugadorId}/rm")
 @Tag(name = "RM", description = "Repetición máxima del jugador por ejercicio")
 public class RMController {
+
+    private static final String DESACTIVADO = "El jugador está desactivado: sus datos son solo de lectura";
 
     private final RegistroRMService registroRMService;
 
@@ -41,10 +43,10 @@ public class RMController {
 
     @GetMapping
     @Operation(summary = "RM vigente e historial por ejercicio",
-            description = "Lo ven el propio jugador y su entrenador.")
+            description = "Lo ven el propio jugador, su entrenador y el ADMIN.")
     @ApiResponse(responseCode = "200", description = "RM por ejercicio")
     @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
-    @ApiResponse(responseCode = "403", description = "No es el propio jugador ni su entrenador")
+    @ApiResponse(responseCode = "403", description = "No es el propio jugador, su entrenador ni el ADMIN")
     @ApiResponse(responseCode = "404", description = "Jugador inexistente")
     public List<RMEjercicioResponse> listar(
             @AuthenticationPrincipal UsuarioPrincipal principal,
@@ -60,6 +62,7 @@ public class RMController {
     @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
     @ApiResponse(responseCode = "403", description = "No es el propio jugador")
     @ApiResponse(responseCode = "404", description = "Jugador o ejercicio inexistente")
+    @ApiResponse(responseCode = "409", description = DESACTIVADO)
     public RegistroRMResponse cargar(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int jugadorId,
@@ -75,6 +78,7 @@ public class RMController {
     @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
     @ApiResponse(responseCode = "403", description = "No es el propio jugador")
     @ApiResponse(responseCode = "404", description = "Jugador inexistente, o RM inexistente o de otro jugador")
+    @ApiResponse(responseCode = "409", description = DESACTIVADO)
     public RegistroRMResponse editar(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int jugadorId,
@@ -90,6 +94,7 @@ public class RMController {
     @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
     @ApiResponse(responseCode = "403", description = "No es el propio jugador")
     @ApiResponse(responseCode = "404", description = "Jugador inexistente, o RM inexistente o de otro jugador")
+    @ApiResponse(responseCode = "409", description = DESACTIVADO)
     public void borrar(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int jugadorId,

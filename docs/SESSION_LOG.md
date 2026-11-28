@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-28 — T40. Revisión de cobertura, Swagger y merge a `main`
+
+- **Objetivo:** cerrar el paso 5: confirmar que cada endpoint está en `PROJECT_MAP.md` con tests, poner Swagger al día y mergear `desarrollo` a `main` (decisión 42).
+- **Resultado:** los 83 endpoints de `api/` figuran en la tabla, todos con tests de API (tabla nueva "Tests de API de cada endpoint"). Swagger, en 7 controllers y solo con anotaciones: los 409 de ejercicio o base desactivados (T35) y de jugador desactivado (T37), el ADMIN en la lectura de un jugador y del RM, el registro y el alta de jugador sin plan, los 404 de un id de otro rol, la auditoría con todos sus tipos y ejemplos en el resultado de una serie y en mover un día. Se hizo en modo noche de `/encadenar`. Con la aprobación del usuario: un commit, el merge a `main` por fast-forward y el push de `main` y `desarrollo`, que despliega. Paso 5 cerrado; `NEXT_ACTION.md` describe T41 (definir las tareas del paso 8).
+- **Verificaciones:** `./mvnw clean test` con 680 en verde, con `-Duser.timezone=America/Argentina/Buenos_Aires` (la Mac en CET después de las 00:00). Después de reacomodar dos líneas, `OpenApiTest` y `UsuarioControllerTest` en verde (43). Se cumple cada criterio de "Terminado cuando".
+- **Pendientes:** confirmar en el servidor que la app arrancó con V8–V21 (en "Verificación pendiente"). El README de "Despliegue" está desactualizado y los 400 de un JSON mal formado en login, refresh y logout no están documentados (los dos en "Sin paso asignado").
+
 ## 2026-11-28 — T39. Borrado programado y retención de la auditoría
 
 - **Objetivo:** borrar las cuentas desactivadas hace más de un año con sus datos, anonimizar su auditoría y purgar los eventos de más de 2 años (sección 5, decisión 17).

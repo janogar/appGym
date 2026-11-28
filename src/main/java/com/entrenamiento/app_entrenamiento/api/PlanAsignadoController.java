@@ -29,6 +29,9 @@ import com.entrenamiento.app_entrenamiento.service.MovimientoDiaService;
 import com.entrenamiento.app_entrenamiento.service.PlanAsignadoService;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -44,7 +47,9 @@ public class PlanAsignadoController {
     private static final String SIN_CREDENCIALES = "Sin credenciales o credenciales incorrectas";
     private static final String PROHIBIDO_LEER = "Jugador de otro entrenador, u otro jugador";
     private static final String PROHIBIDO = "Jugador de otro entrenador, o el usuario es ADMIN o JUGADOR";
-    private static final String INACTIVO = "El plan no está activo";
+    private static final String INACTIVO = "El plan no está activo, o el jugador está desactivado";
+    private static final String INACTIVO_O_EJERCICIO =
+            INACTIVO + ", o un ejercicio o ejercicio base está desactivado";
     private static final String POSICION = "Posición fuera de 1 a la cantidad de partes";
 
     private final PlanAsignadoService planService;
@@ -132,7 +137,7 @@ public class PlanAsignadoController {
     @ApiResponse(responseCode = "401", description = SIN_CREDENCIALES)
     @ApiResponse(responseCode = "403", description = PROHIBIDO)
     @ApiResponse(responseCode = "404", description = "Jugador, plan, ejercicio o ejercicio base inexistente")
-    @ApiResponse(responseCode = "409", description = INACTIVO)
+    @ApiResponse(responseCode = "409", description = INACTIVO_O_EJERCICIO)
     public PlanAsignadoResponse agregarSemana(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int jugadorId,
@@ -187,7 +192,7 @@ public class PlanAsignadoController {
     @ApiResponse(responseCode = "401", description = SIN_CREDENCIALES)
     @ApiResponse(responseCode = "403", description = PROHIBIDO)
     @ApiResponse(responseCode = "404", description = "Jugador, plan, semana, ejercicio o ejercicio base inexistente")
-    @ApiResponse(responseCode = "409", description = INACTIVO)
+    @ApiResponse(responseCode = "409", description = INACTIVO_O_EJERCICIO)
     public PlanAsignadoResponse agregarDia(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int jugadorId,
@@ -215,6 +220,7 @@ public class PlanAsignadoController {
     @PatchMapping("/planes/{planId}/dias/{diaId}")
     @Operation(summary = "Renombrar un día", description = "Vacío o null borra el nombre.")
     @ApiResponse(responseCode = "200", description = COMPLETO)
+    @ApiResponse(responseCode = "400", description = "Cuerpo inválido")
     @ApiResponse(responseCode = "401", description = SIN_CREDENCIALES)
     @ApiResponse(responseCode = "403", description = PROHIBIDO)
     @ApiResponse(responseCode = "404", description = "Jugador, plan o día inexistente")
@@ -234,15 +240,19 @@ public class PlanAsignadoController {
             description = "Cambia la fechaActual del día; fechaOriginal y el número no cambian. Cualquier fecha: "
                     + "dos días pueden quedar en la misma y un día puede salir de su semana. El jugador mueve solo "
                     + "días sin resultados, nunca a una fecha pasada ni desde un día pasado, y no un día que movió "
-                    + "el entrenador. El entrenador mueve a cualquier fecha y su fecha vale sobre la del jugador.")
+                    + "el entrenador. El entrenador mueve a cualquier fecha y su fecha vale sobre la del jugador.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(
+                    mediaType = "application/json",
+                    schema = @Schema(implementation = MoverDiaPlanRequest.class),
+                    examples = @ExampleObject(name = "Mover al jueves", value = "{\"fecha\": \"2026-12-10\"}"))))
     @ApiResponse(responseCode = "200", description = COMPLETO)
     @ApiResponse(responseCode = "400", description = "Sin fecha; o el jugador mueve a una fecha pasada, desde un "
             + "día pasado o un día con resultados")
     @ApiResponse(responseCode = "401", description = SIN_CREDENCIALES)
     @ApiResponse(responseCode = "403", description = "Jugador de otro entrenador, otro jugador, o el usuario es ADMIN")
     @ApiResponse(responseCode = "404", description = "Jugador, plan o día inexistente")
-    @ApiResponse(responseCode = "409", description = "El plan no está activo, o el jugador mueve un día que movió "
-            + "el entrenador")
+    @ApiResponse(responseCode = "409", description = "El plan no está activo, el jugador está desactivado, o el "
+            + "jugador mueve un día que movió el entrenador")
     public PlanAsignadoResponse moverDia(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int jugadorId,
@@ -260,7 +270,7 @@ public class PlanAsignadoController {
     @ApiResponse(responseCode = "401", description = SIN_CREDENCIALES)
     @ApiResponse(responseCode = "403", description = PROHIBIDO)
     @ApiResponse(responseCode = "404", description = "Jugador, plan, día, ejercicio o ejercicio base inexistente")
-    @ApiResponse(responseCode = "409", description = INACTIVO)
+    @ApiResponse(responseCode = "409", description = INACTIVO_O_EJERCICIO)
     public PlanAsignadoResponse agregarEjercicio(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int jugadorId,
@@ -307,6 +317,7 @@ public class PlanAsignadoController {
     @PatchMapping("/planes/{planId}/ejercicios/{ejercicioId}")
     @Operation(summary = "Cambiar la observación de un ejercicio del día", description = "Vacía o null la borra.")
     @ApiResponse(responseCode = "200", description = COMPLETO)
+    @ApiResponse(responseCode = "400", description = "Cuerpo inválido")
     @ApiResponse(responseCode = "401", description = SIN_CREDENCIALES)
     @ApiResponse(responseCode = "403", description = PROHIBIDO)
     @ApiResponse(responseCode = "404", description = "Jugador, plan o ejercicio del día inexistente")
@@ -330,7 +341,7 @@ public class PlanAsignadoController {
     @ApiResponse(responseCode = "401", description = SIN_CREDENCIALES)
     @ApiResponse(responseCode = "403", description = PROHIBIDO)
     @ApiResponse(responseCode = "404", description = "Jugador, plan, ejercicio del día o ejercicio base inexistente")
-    @ApiResponse(responseCode = "409", description = INACTIVO)
+    @ApiResponse(responseCode = "409", description = INACTIVO_O_EJERCICIO)
     public PlanAsignadoResponse agregarSerie(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int jugadorId,
@@ -381,7 +392,7 @@ public class PlanAsignadoController {
     @ApiResponse(responseCode = "401", description = SIN_CREDENCIALES)
     @ApiResponse(responseCode = "403", description = PROHIBIDO)
     @ApiResponse(responseCode = "404", description = "Jugador, plan, serie o ejercicio base inexistente")
-    @ApiResponse(responseCode = "409", description = INACTIVO)
+    @ApiResponse(responseCode = "409", description = INACTIVO_O_EJERCICIO)
     public PlanAsignadoResponse reemplazarSerie(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int jugadorId,

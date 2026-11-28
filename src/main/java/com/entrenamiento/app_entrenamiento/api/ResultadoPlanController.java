@@ -17,6 +17,9 @@ import com.entrenamiento.app_entrenamiento.security.UsuarioPrincipal;
 import com.entrenamiento.app_entrenamiento.service.ResultadoPlanService;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -33,7 +36,7 @@ public class ResultadoPlanController {
     private static final String PROHIBIDO = "El usuario no es el propio jugador (su entrenador, el ADMIN u otro "
             + "jugador)";
     private static final String NO_ENCONTRADO = "Jugador, plan o serie inexistente, o serie de otro plan";
-    private static final String INACTIVO = "El plan no está activo";
+    private static final String INACTIVO = "El plan no está activo, o el jugador está desactivado";
     private static final String RM = "Una serie de 1 repetición con más peso que el RM vigente del ejercicio sube "
             + "el RM (rmActualizado) y queda en la auditoría; las de más repeticiones no lo tocan.";
 
@@ -46,13 +49,20 @@ public class ResultadoPlanController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Registrar el resultado de una serie",
-            description = "Solo en un día de hoy o pasado (según su fechaActual). " + RM)
+            description = "Solo en un día de hoy o pasado (según su fechaActual). Peso y repeticiones son "
+                    + "obligatorios; repeticionesParte2, duracionSegundos y alturaSaltoCm, opcionales. " + RM,
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(
+                    mediaType = "application/json",
+                    schema = @Schema(implementation = ResultadoPlanRequest.class),
+                    examples = @ExampleObject(name = "Peso y repeticiones",
+                            value = "{\"peso\": 80, \"repeticiones\": 8}"))))
     @ApiResponse(responseCode = "201", description = "El resultado registrado, con rmActualizado")
     @ApiResponse(responseCode = "400", description = "Datos inválidos o un día futuro")
     @ApiResponse(responseCode = "401", description = SIN_CREDENCIALES)
     @ApiResponse(responseCode = "403", description = PROHIBIDO)
     @ApiResponse(responseCode = "404", description = NO_ENCONTRADO)
-    @ApiResponse(responseCode = "409", description = "La serie ya tiene un resultado, o el plan no está activo")
+    @ApiResponse(responseCode = "409", description = "La serie ya tiene un resultado, el plan no está activo o el "
+            + "jugador está desactivado")
     public ResultadoPlanResponse registrar(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int jugadorId,
@@ -64,7 +74,13 @@ public class ResultadoPlanController {
 
     @PutMapping
     @Operation(summary = "Editar el resultado de una serie",
-            description = "Hasta 7 días después de la carga. " + RM + " Editar nunca baja el RM.")
+            description = "Hasta 7 días después de la carga; reemplaza todos los campos. " + RM
+                    + " Editar nunca baja el RM.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(
+                    mediaType = "application/json",
+                    schema = @Schema(implementation = ResultadoPlanRequest.class),
+                    examples = @ExampleObject(name = "Peso y repeticiones",
+                            value = "{\"peso\": 80, \"repeticiones\": 8}"))))
     @ApiResponse(responseCode = "200", description = "El resultado editado, con rmActualizado")
     @ApiResponse(responseCode = "400", description = "Datos inválidos, o pasaron más de 7 días desde la carga")
     @ApiResponse(responseCode = "401", description = SIN_CREDENCIALES)

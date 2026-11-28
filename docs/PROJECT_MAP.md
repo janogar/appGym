@@ -191,7 +191,28 @@ Comentarios del plan asignado (T32, decisión 36): los escribe solo el propio ju
 
 Rutas públicas además de `/api/registro`, `/api/auth/login`, `/api/auth/refresh` y `/api/auth/logout`: `/v3/api-docs/**` y `/swagger-ui/**`. Cualquier otra ruta fuera de `/api/**` da 401 sin credenciales y 404 con credenciales, sin redirect. Con `debeCambiarPassword=true` en el access token, todo `/api/**` autenticado da 403 salvo `POST /api/yo/password` (decisión 15). En producción Swagger se apaga por propiedad (`springdoc.api-docs.enabled=false`, `springdoc.swagger-ui.enabled=false`).
 
-En Swagger cada endpoint tiene resumen, sus códigos de respuesta y los errores como `ProblemDetail` (`OpenApiConfig.erroresComoProblemDetail`). Los requests de configuración, resultado y mover llevan un ejemplo (T12).
+En Swagger cada endpoint tiene resumen, sus códigos de respuesta y los errores como `ProblemDetail` (`OpenApiConfig.erroresComoProblemDetail`). Llevan un ejemplo el alta y la asignación de plantillas, el resultado de una serie (alta y edición) y mover un día del plan (T40).
+
+Tests de API de cada endpoint (revisado en T40; el detalle de cada clase, en "Tests"):
+
+| Endpoints | Tests de API |
+|---|---|
+| `/api/auth/login`, `/refresh`, `/logout` | `AuthControllerTest`, `BloqueoControllerTest`, `PasswordControllerTest` |
+| `/api/yo`, `/api/yo/password` | `YoControllerTest`, `PasswordControllerTest` |
+| `/api/registro`, `GET` y `POST /api/jugadores`, `GET /api/jugadores/{id}` y su desactivación, reactivación y reasignación, `POST /api/entrenadores` y su baja y reactivación | `UsuarioControllerTest`; el ADMIN también en `AdminAccesoControllerTest` |
+| `/api/usuarios/{id}/reset-password` | `PasswordControllerTest` |
+| `/api/usuarios/{id}/bloquear`, `/desbloquear` | `BloqueoControllerTest` |
+| `/api/codigos-invitacion` (3) | `CodigoInvitacionControllerTest` |
+| `/api/auditoria` | `AuditoriaControllerTest` |
+| `/api/ejercicios` (8) | `EjercicioControllerTest` |
+| `/api/jugadores/{id}/rm` (4) | `RMControllerTest`; el ADMIN también en `AdminAccesoControllerTest` |
+| Alta, listado y lectura de plantillas y `…/transferir` | `PlantillaControllerTest` |
+| Borrado y edición de plantillas (17) | `EdicionPlantillaControllerTest` |
+| `/api/plantillas/{id}/asignaciones` | `AsignacionPlanControllerTest` |
+| `…/plan`, `…/planes`, `…/planes/{planId}`, su edición (15) y mover un día | `PlanAsignadoControllerTest`; el ADMIN también en `AdminAccesoControllerTest` |
+| `…/series/{serieId}/resultado` (3) | `ResultadoPlanControllerTest` |
+| `…/planes/{planId}/progreso`, `…/progreso/ejercicios/{ejercicioId}` | `ProgresoPlanControllerTest`, `EliminarEjercicioConHistorialTest` |
+| `…/dias/{diaId}/comentario` (3) | `ComentarioDiaControllerTest` |
 
 ## Tests
 

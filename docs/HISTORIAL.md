@@ -178,10 +178,97 @@ Riesgo: B = bajo, M = medio, A = alto. Alcance según la decisión 56: del rol A
 
 Decisión 56. Desactivar y reactivar jugadores (10, 14); baja de entrenador y reasignación de jugadores (11, 12); borrado `@Scheduled` de cuentas al año y anonimización de la auditoría (17, sección 5); retención de 2 años de la auditoría; unificar ejercicios (19); edición y borrado de RM con su auditoría (37).
 
+### Paso 5: tareas
+
+Riesgo: B = bajo, M = medio, A = alto. Orden: primero el modelo nuevo de planes (núcleo de la v1) y después lo administrativo. El modelo nuevo va en tablas nuevas y convivió con el viejo hasta T33, que lo borró (decisiones 69 y 78). La web (paso 8) va después del paso 5 completo (decisión 67).
+
+#### Base
+
+- [x] **T23. `UNIQUE` en `usuario.email`** (B)
+  - V8: `NOT NULL` y un índice único sobre `lower(email)`. Un alta que choca con el índice da 409, no 500.
+
+- [x] **T24. Zona horaria (decisión 5)** (M)
+  - `app.zona-horaria` (`ZONA_HORARIA`, por defecto Buenos Aires) y un bean `Clock` en `ZonaHorariaConfig`; los 10 `LocalDate.now()` pasan a `LocalDate.now(clock)`. Con una zona inválida la app no arranca.
+
+#### Modelo nuevo de planes
+
+- [x] **T25. Plantillas: esquema y lectura** (A)
+  - Tablas de `Plantilla > Semana > Día > EjercicioDelDía > Serie`, con tipo de carga (`PORCENTAJE_RM`, `KILOS_FIJOS`, `SIN_CARGA`) y ejercicio base del % (27).
+  - El entrenador crea y lee sus plantillas (privadas, 26); el ADMIN las lee.
+
+- [x] **T26. Edición de plantillas** (M)
+  - Agregar, quitar y mover semanas, días, ejercicios y series; borrar la plantilla sin afectar planes asignados (26).
+  - Hecho: 17 operaciones bajo `/api/plantillas/{id}` en `EdicionPlantillaService` (además de agregar, quitar y mover: renombrar la plantilla y un día, cambiar la observación de un ejercicio y reemplazar una serie, aprobado al empezar). Semanas, ejercicios y series se renumeran sin huecos; los días conservan su número. V10 difiere los `UNIQUE` de orden de semana, ejercicio y serie. Reglas en la decisión 71. 21 unitarios, 23 tests de API y 4 de migración nuevos; `OpenApiTest` con 55 operaciones.
+
+- [x] **T27. Asignar plantilla (`PlanAsignado`)** (A)
+  - Copia independiente con `fechaInicio`, a uno o varios jugadores de una vez; un solo plan activo por jugador (25).
+  - Hecho: `POST /api/plantillas/{id}/asignaciones` en `AsignacionPlanService`. Acordado al empezar: asignar reemplaza el plan activo anterior (queda inactivo), todo o nada, `fechaInicio` puede ser pasada y cada día ya guarda `fechaOriginal` y `fechaActual`. V11 con las tablas del plan asignado y un índice único parcial de plan activo; `plantilla_id` pasa a NULL al borrar la plantilla. Reglas en la decisión 72. 11 unitarios, 11 tests de API y 5 de migración nuevos; `OpenApiTest` con 56 operaciones.
+
+- [x] **T28. Lectura y edición del plan asignado** (A)
+  - Fecha de cada día (22), kilos según el tipo de carga y el ejercicio base, y RM según la fecha del día (29).
+  - El entrenador edita el contenido del plan asignado (24).
+  - Hecho: `PlanAsignadoService` (lectura: `GET /plan`, `/planes` y `/planes/{planId}` bajo `/api/jugadores/{id}`) y `EdicionPlanAsignadoService` (15 operaciones bajo `/planes/{planId}`, las de las plantillas salvo borrar el plan y mover un día) en `PlanAsignadoController`. Acordado al empezar: un plan inactivo se lee pero no se edita (409) y al renumerar semanas los días corren sus fechas. Kilos y RM según la fecha en `PlanAsignadoMapper`. Reglas en la decisión 73. 45 unitarios y 18 tests de API nuevos; `OpenApiTest` con 74 operaciones.
+
+- [x] **T29. Mover días** (M)
+  - `fechaOriginal` y `fechaActual`. El jugador mueve solo días sin resultados y nunca a una fecha pasada; si el entrenador cambia la fecha, vale la suya (23, 24).
+  - Hecho: `POST /api/jugadores/{id}/planes/{planId}/dias/{diaId}/mover` con `{fecha}` en `MovimientoDiaService` (nuevo), con `PlanAsignadoDia.mover` y `MoverDiaPlanRequest`. Acordado al empezar: cambia solo `fechaActual`; cualquier fecha destino; el entrenador mueve a cualquier fecha y fija el día (V12, `movido_por_entrenador`), y el jugador recibe 409 si lo intenta mover; al renumerar una semana, un día movido se corre como los demás; plan inactivo 409. El chequeo de "sin resultados" queda listo para T30. Reglas en la decisión 74. 14 unitarios y 8 tests de API nuevos; `OpenApiTest` con 75 operaciones.
+
+- [x] **T30. Resultados sobre el plan nuevo** (A)
+  - Resultado por serie del plan asignado, con `duracionSegundos` (31); nada en días futuros; edición y borrado del jugador hasta 7 días (32).
+  - "Serie ya registrada" como restricción en la base. El RM sube solo con una serie de 1 repetición (decisión 68).
+  - Hecho: `POST`, `PUT` y `DELETE …/planes/{planId}/series/{serieId}/resultado` en `ResultadoPlanService` y `ResultadoPlanController` (nuevos), con `ResultadoSeriePlan` y su repositorio. Acordado al empezar: tabla nueva `resultado_serie_plan` (V13) con `UNIQUE` y `ON DELETE SET NULL` sobre la serie; "día futuro" según la `fechaActual` del día; los 7 días corren desde la carga; plan inactivo 409; borrar un resultado no toca el RM. `MovimientoDiaService` completa el chequeo de resultados y la lectura del plan lleva `hecha` y `resultado` por serie. Reglas en la decisión 75. 17 unitarios, 14 tests de API y 4 de migración nuevos, y 2 casos más en los tests existentes; `OpenApiTest` con 78 operaciones.
+
+- [x] **T31. Progreso sobre el modelo nuevo** (M)
+  - Volumen por semana ISO, cumplimiento (las series `SIN_CARGA` cuentan) y peso máximo (33, 34, 35). Elimina el resumen que mezcla semana activa y fecha de hoy.
+  - Hecho: `GET …/planes/{planId}/progreso` y `GET …/progreso/ejercicios/{ejercicioId}` en `ProgresoPlanService`, `ProgresoPlanMapper` y `ProgresoPlanController` (nuevos), con una consulta más en `ResultadoSeriePlanRepository`. Acordado al empezar: el cumplimiento cuenta los días hasta hoy; la semana ISO del volumen sale de la `fecha` del resultado; los resultados sin serie quedan solo en el historial del ejercicio; los endpoints de progreso viejos siguen hasta T33, así que el resumen mixto no se eliminó acá. Reglas en la decisión 76. 11 unitarios y 8 tests de API nuevos; `OpenApiTest` con 80 operaciones.
+
+- [x] **T32. Comentarios por día** (B)
+  - Un comentario por día del plan; el jugador lo edita, con fecha de edición, y el entrenador lo lee (36).
+  - Hecho: `POST`, `PUT` y `DELETE …/planes/{planId}/dias/{diaId}/comentario` en `ComentarioDiaService` y `ComentarioDiaController` (nuevos), con `ComentarioDia` y su repositorio. Acordado al empezar: tabla `comentario_dia` (V14) con `UNIQUE` del día y `ON DELETE CASCADE` (se borra con el día); texto de hasta 1000 caracteres; no en un día futuro; editar y borrar sin plazo; plan inactivo 409; la lectura del plan lleva el comentario de cada día. Reglas en la decisión 77. 12 unitarios, 11 tests de API y 4 de migración nuevos, y un caso más en `PlanAsignadoServiceTest`; `OpenApiTest` con 83 operaciones.
+
+- [x] **T33. Retirar el modelo viejo** (M)
+  - Borrar `Entrenamiento`, `EjercicioEntrenamiento`, `BloqueCarga`, `SemanaEntrenamiento`, sus tablas y endpoints, los 5 días sin jugador del constructor de `EntrenamientoService` y `entrenamientos.csv`, sin migrar datos (decisión 69).
+  - Hecho (acordado con el usuario por pendiente): borradas 5 entidades (también `ResultadoSerie`), 3 repositorios, 7 services, 4 mappers, 4 controllers (13 operaciones), 16 DTO, `entrenamientos.csv` y `CalculadoraEntrenamiento.calcularPeso` y `formatearPorcentaje`; queda `redondearPeso`. V15 borra las 10 tablas de V1 y V2 en el orden de las FK. `UsuarioService` ya no crea días: el jugador nace sin plan. `AuditoriaControllerTest` (alta de RM por un resultado de 1 repetición), `AdminAccesoControllerTest` y `EliminarEjercicioConHistorialTest` pasaron al plan asignado; `MigracionFkResultadoSerieTest` y 9 tests más del modelo viejo se borraron. Reglas en la decisión 78. `MigracionBorrarModeloViejoTest` (2) nuevo; `OpenApiTest` con 70 operaciones.
+
+#### RM y ejercicios
+
+- [x] **T34. Edición y borrado de RM** (B)
+  - El jugador edita y borra sus RM; cada edición y borrado queda en la auditoría (37, 58).
+  - Hecho: `PUT` y `DELETE /api/jugadores/{id}/rm/{rmId}` en `RegistroRMService` y `RMController`, con `RegistroRM.editar`, `RegistroRMRepository.findByIdAndJugadorId` y el DTO `EditarRMRequest`. Acordado al empezar: peso y fecha obligatorios en el `PUT`, el ejercicio no cambia; reglas del alta (400); solo el propio jugador (403 al resto, también al ADMIN); 404 de un RM inexistente o ajeno; sin plazo; un RM que subió por un resultado se edita y se borra igual; `EDICION_RM` y `BORRADO_RM` con ejercicio, peso y fecha (V16 los suma al `CHECK`). Reglas en la decisión 79. 7 unitarios, 10 tests de API de RM, uno de auditoría, uno del ADMIN y 2 de migración nuevos (`MigracionAuditoriaRMTest`); `OpenApiTest` con 72 operaciones.
+
+- [x] **T35. Ciclo de vida de los ejercicios** (M)
+  - Editar (el creador o el ADMIN), borrar si no se usa y desactivar si se usa (sección 5, 20, 21).
+  - Hecho: `PUT` y `DELETE /api/ejercicios/{id}` y `POST …/desactivar` y `…/reactivar` en `EjercicioService` y `EjercicioController`; `Ejercicio` con `creadoPor` y `activo`; `EjercicioRepository` con `estaUsado` (consulta nativa sobre las seis referencias), `findByActivoTrue` y `existsByNombreIgnoreCaseAndIdNot`; `EjercicioResponse` con `activo` y `creadoPorId`; `PlantillaService.activo`, que usan la creación y edición de plantillas, la edición del plan asignado (`EdicionPlanAsignadoService`) y la asignación (`AsignacionPlanService`, con permiso del usuario). Acordado al empezar: el ADMIN también crea; editan y borran su creador o el ADMIN (uno inicial, sin creador, solo el ADMIN); desactiva y reactiva solo el ADMIN, de forma idempotente; usado 409 al borrar; listado de activos con `incluirInactivos`; 409 al agregar un ejercicio o base desactivado o asignar una plantilla que lo tiene; el RM se sigue cargando; `BORRADO_EJERCICIO`, `DESACTIVACION_EJERCICIO` y `REACTIVACION_EJERCICIO` con el actor como afectado (V17, que también suma las columnas). Reglas en la decisión 80. Tests: 38 nuevos (unitarios de ejercicios, plantillas y asignación; de API de ejercicios, plantillas, edición de plantillas, asignación, plan asignado y auditoría; 4 de `MigracionEjercicioCreadorActivoTest`); `OpenApiTest` con 76 operaciones.
+
+- [x] **T36. Unificar ejercicios** (A)
+  - Solo ADMIN: RM, resultados y series del duplicado pasan al que queda; el duplicado se desactiva; queda en la auditoría (19).
+  - Hecho: `POST /api/ejercicios/{id}/unificar` en `EjercicioController` y el service nuevo `UnificacionEjercicioService`; `UPDATE` nativos (`unificarEjercicio`, `unificarEjercicioBase`) en `PlantillaRepository`, `PlanAsignadoRepository`, `ResultadoSeriePlanRepository` y `RegistroRMRepository`; DTO `UnificarEjercicioRequest` y `UnificacionEjercicioResponse`. Acordado al empezar: `{id}` es el duplicado y `{ejercicioId}` el que queda; 200 con el que queda y las filas cambiadas en cada uno de los seis lugares; 403, 400 (falta o es el mismo), 404 y 409 (el que queda desactivado); el duplicado puede estar ya desactivado; los historiales de RM se juntan; el duplicado se desactiva y conserva su nombre; un solo evento `UNIFICACION_EJERCICIO` con el actor como afectado (V18). Reglas en la decisión 81. Tests: 14 nuevos (8 unitarios de `UnificacionEjercicioServiceTest`, 4 de API de ejercicios, uno de auditoría y uno de `MigracionAuditoriaUnificacionEjercicioTest`); `OpenApiTest` con 77 operaciones.
+
+#### Usuarios y administración
+
+- [x] **T37. Desactivar y reactivar jugadores** (M)
+  - El entrenador o el ADMIN desactivan y reactivan (`activo`, `fechaDesactivacion`); el entrenador lee al desactivado en modo lectura; queda en la auditoría (10, 14).
+  - Hecho: `POST /api/jugadores/{id}/desactivar` y `…/reactivar` en `UsuarioController` y el service nuevo `DesactivacionJugadorService`; `AccesoJugadorService.cargarParaGestion` (su entrenador o el ADMIN) y 409 en `verificarEscrituraPlan` y `verificarEscrituraPropia` sobre un desactivado; `Usuario` con `fechaDesactivacion`, `desactivar` y `reactivar`; `UsuarioResponse` con `activo`; V19 con la columna y `DESACTIVACION_JUGADOR` y `REACTIVACION_JUGADOR`. Acordado en el cierre de T36: idempotentes, 403 y 404 como los demás recursos del jugador, revocación de refresh tokens, modo lectura con 409 en plan, días, asignación, resultados, RM y comentarios, listado con los desactivados y auditoría sin detalle. Reglas en la decisión 82. Tests: 26 nuevos (unitarios de `DesactivacionJugadorServiceTest` y `AccesoJugadorServiceTest`; de API de usuarios, auth, auditoría, plan asignado, asignación, resultados, RM y comentarios; 2 de `MigracionDesactivacionJugadorTest`); `OpenApiTest` con 79 operaciones.
+
+- [x] **T38. Baja de entrenador y reasignación de jugadores** (A)
+  - El ADMIN reasigna jugadores con su historial; un entrenador con jugadores activos no se da de baja; sus códigos pendientes se revocan y sus plantillas quedan inactivas y se pueden pasar a otro (11, 12).
+  - Hecho: `POST /api/jugadores/{id}/reasignar` y `POST /api/entrenadores/{id}/desactivar` y `…/reactivar` en `UsuarioController` y el service nuevo `BajaEntrenadorService`; `POST /api/plantillas/{id}/transferir` en `PlantillaController` y `PlantillaService.transferir`; `CodigoInvitacionService.revocarPendientes` (con `CodigoInvitacionRepository.revocarPendientes`), `UsuarioRepository.existsByRolAndEntrenadorIdAndActivoTrue`, `Plantilla.isActiva` y `transferir`; DTO nuevo `EntrenadorDestinoRequest`; `UsuarioResponse.entrenadorId` y `PlantillaResponse.activa`; V20 con `DESACTIVACION_ENTRENADOR`, `REACTIVACION_ENTRENADOR` y `REASIGNACION_JUGADOR` (17 tipos). Acordado en el cierre de T37: solo el ADMIN; 400, 404 y 409 como en la decisión; los desactivados no impiden la baja y quedan con él; plantilla inactiva sin columna; el pase no se audita; la reasignación con ids y nombres de los dos entrenadores en el detalle. Reglas en la decisión 83. Tests: 32 nuevos (unitarios de `BajaEntrenadorServiceTest` y `PlantillaServiceTest`; de API de usuarios, plantillas, códigos, auth y auditoría; `MigracionBajaEntrenadorTest`); `OpenApiTest` con 83 operaciones.
+
+- [x] **T39. Borrado programado y retención de la auditoría** (A)
+  - `@Scheduled` diario, con la zona de T24: borra las cuentas desactivadas hace más de un año con sus datos, tokens y códigos; anonimiza su auditoría y borra la de más de 2 años (sección 5, 17).
+  - Hecho: service nuevo `BorradoProgramadoService` (una transacción por cuenta con `TransactionTemplate`; entrenadores antes que jugadores, así uno cuyos jugadores se borran en la corrida se borra en la siguiente) y `config/BorradoProgramadoConfig` (`@EnableScheduling`, `@Scheduled` con `app.borrado.cron`, por defecto `${BORRADO_CRON:0 0 4 * * *}`, en la zona de `app.zona-horaria`; `-` en los tests); `DELETE` y `UPDATE` JPQL nuevos en los repositorios de resultados, RM, refresh tokens, códigos y auditoría; `EventoAuditoria` con afectado nullable y `setDetalle`; `AuditoriaService.registrar` con `afectadoId` nullable; `EventoAuditoriaResponse.afectadoId` como `Integer`; V21 con `afectado_id` nullable y `BORRADO_CUENTA` (18 tipos). Acordado con /acordar: cron configurable sin endpoint, límites de 1 y 2 años con el `Clock`, sin fecha no se borra, entrenador con jugadores se saltea, borrados explícitos sin `ON DELETE CASCADE` nuevos, auditoría anonimizada, reasignaciones sin nombres y `BORRADO_CUENTA` con el rol ("Rol: JUGADOR"). Reglas en la decisión 84. Tests: 17 nuevos (unitarios de `BorradoProgramadoServiceTest` y `AuditoriaServiceTest`; integración de `BorradoProgramadoIntegracionTest`; `BorradoProgramadoConfigTest`; `MigracionBorradoProgramadoTest`; uno de API en `AuditoriaControllerTest`).
+
+#### Cierre
+
+- [x] **T40. Revisión de cobertura, Swagger y merge a `main`** (B)
+  - Recorrer endpoints y Swagger como en T12; mergear `desarrollo` a `main` con la aprobación del usuario.
+  - Hecho: los 83 endpoints de `api/` figuran en la tabla de `PROJECT_MAP.md`, todos con tests de API (tabla nueva "Tests de API de cada endpoint"). Swagger: los 409 de un ejercicio o una base desactivados (T35) y de un jugador desactivado (T37) donde faltaban, el ADMIN en la lectura de un jugador y del RM, el registro y el alta de jugador sin plan (decían "5 días"), los 404 de un id de otro rol, la auditoría con todos sus tipos de evento, 400 "Cuerpo inválido" en dos `PATCH` del plan y ejemplos en el resultado de una serie y en mover un día. Ningún endpoint cambió; `OpenApiTest` sigue con 83 operaciones. Con la aprobación del usuario, `desarrollo` se mergeó a `main` por fast-forward y se pushearon las dos ramas.
+
 ## Problemas resueltos
 
 ### Resueltos en el paso 5
 
+- **La descripción OpenAPI de `GET /api/jugadores/{id}` no nombraba al ADMIN**, que lo lee desde T18 (visto en T37). Resuelto en T40.
 - **Los kilos del modelo viejo perdían precisión.** `DiaMapper` multiplicaba el RM por el porcentaje como fracción (`CalculadoraEntrenamiento.calcularPeso`): 82,5 × 0,7 daba 57,7499… y redondeaba a 57,5 en lugar de 58. El plan asignado multiplica primero por el % (T28). Resuelto en T33: `DiaMapper` y `calcularPeso` se borraron.
 - **El RM subía con cualquier serie.** `ResultadoService` creaba un `RegistroRM` si el peso de un resultado superaba el RM vigente, sin mirar las repeticiones. El plan asignado aplica la decisión 68 (T30). Resuelto en T33: `ResultadoService` se borró.
 - **El resumen del día mezclaba dos criterios** (series por semana activa, volumen y peso máximo por fecha de hoy). El progreso del plan asignado no lo tiene (T31). Resuelto en T33: el endpoint viejo se borró.

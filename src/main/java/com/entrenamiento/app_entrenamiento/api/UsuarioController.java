@@ -59,9 +59,9 @@ public class UsuarioController {
     @ResponseStatus(HttpStatus.CREATED)
     @SecurityRequirements
     @Operation(summary = "Registrarse con un código de invitación (público)",
-            description = "Crea siempre un JUGADOR del entrenador que generó el código, con sus 5 días, "
-                    + "y el código queda usado. Pide nombre, apellido, email, contraseña de al menos "
-                    + "10 caracteres y código. El rol no se elige.")
+            description = "Crea siempre un JUGADOR del entrenador que generó el código, sin plan hasta que su "
+                    + "entrenador le asigne uno, y el código queda usado. Pide nombre, apellido, email, "
+                    + "contraseña de al menos 10 caracteres y código. El rol no se elige.")
     @ApiResponse(responseCode = "201", description = "Jugador creado")
     @ApiResponse(responseCode = "400", description = "Faltan campos, email inválido, contraseña corta "
             + "o código inexistente, vencido, usado o revocado")
@@ -84,7 +84,7 @@ public class UsuarioController {
     @PostMapping("/jugadores")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Dar de alta un jugador del entrenador autenticado",
-            description = "Crea también sus 5 días de entrenamiento. "
+            description = "Nace sin plan hasta que el entrenador le asigne uno. "
                     + "La contraseña necesita al menos 10 caracteres.")
     @ApiResponse(responseCode = "201", description = "Jugador creado")
     @ApiResponse(responseCode = "400", description = "Falta nombre, email inválido o contraseña corta")
@@ -167,11 +167,12 @@ public class UsuarioController {
     }
 
     @GetMapping("/jugadores/{id}")
-    @Operation(summary = "Datos de un jugador", description = "Lo ven el propio jugador y su entrenador.")
+    @Operation(summary = "Datos de un jugador",
+            description = "Lo ven el propio jugador, su entrenador y el ADMIN; también si está desactivado.")
     @ApiResponse(responseCode = "200", description = "El jugador")
     @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
-    @ApiResponse(responseCode = "403", description = "No es el propio jugador ni su entrenador")
-    @ApiResponse(responseCode = "404", description = "Jugador inexistente")
+    @ApiResponse(responseCode = "403", description = "No es el propio jugador, su entrenador ni el ADMIN")
+    @ApiResponse(responseCode = "404", description = "Jugador inexistente, o el id no es de un jugador")
     public UsuarioResponse jugador(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int id) {
@@ -188,7 +189,7 @@ public class UsuarioController {
     @ApiResponse(responseCode = "200", description = "El jugador desactivado")
     @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
     @ApiResponse(responseCode = "403", description = "No es su entrenador ni el ADMIN")
-    @ApiResponse(responseCode = "404", description = "Jugador inexistente")
+    @ApiResponse(responseCode = "404", description = "Jugador inexistente, o el id no es de un jugador")
     public UsuarioResponse desactivarJugador(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int id) {
@@ -202,7 +203,7 @@ public class UsuarioController {
     @ApiResponse(responseCode = "200", description = "El jugador reactivado")
     @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
     @ApiResponse(responseCode = "403", description = "No es su entrenador ni el ADMIN")
-    @ApiResponse(responseCode = "404", description = "Jugador inexistente")
+    @ApiResponse(responseCode = "404", description = "Jugador inexistente, o el id no es de un jugador")
     public UsuarioResponse reactivarJugador(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int id) {
@@ -238,7 +239,7 @@ public class UsuarioController {
     @ApiResponse(responseCode = "200", description = "El entrenador dado de baja")
     @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
     @ApiResponse(responseCode = "403", description = "El usuario no es ADMIN")
-    @ApiResponse(responseCode = "404", description = "Entrenador inexistente")
+    @ApiResponse(responseCode = "404", description = "Entrenador inexistente, o el id no es de un entrenador")
     @ApiResponse(responseCode = "409", description = "El entrenador tiene jugadores activos")
     public UsuarioResponse desactivarEntrenador(
             @AuthenticationPrincipal UsuarioPrincipal principal,
@@ -254,7 +255,7 @@ public class UsuarioController {
     @ApiResponse(responseCode = "200", description = "El entrenador reactivado")
     @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
     @ApiResponse(responseCode = "403", description = "El usuario no es ADMIN")
-    @ApiResponse(responseCode = "404", description = "Entrenador inexistente")
+    @ApiResponse(responseCode = "404", description = "Entrenador inexistente, o el id no es de un entrenador")
     public UsuarioResponse reactivarEntrenador(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int id) {
