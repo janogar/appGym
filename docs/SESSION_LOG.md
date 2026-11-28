@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-28 — T41. Definir las tareas del paso 8
+
+- **Objetivo:** acordar con el usuario el framework de la web, dónde vive y cómo se despliega, el manejo de los tokens y la lista de tareas del paso 8.
+- **Resultado:** decisiones 86 a 91 (React + Vite + TS con Mantine; `web/` construida por Maven en `prepare-package` y servida por Spring desde el mismo origen, sin CORS; refresh token solo en una cookie `HttpOnly`; Vitest en `./mvnw verify` y tipos generados del OpenAPI; listados del ADMIN; merge a `main` al cerrar el paso). Tareas T42–T63 en `CURRENT_STATE.md` y `web/` en `PROJECT_MAP.md`. Commit `docs: tareas y decisiones del paso 8 (T41)`.
+- **Verificaciones:** `./mvnw clean test` con 680 en verde. Sin `clean` falló `api.RMControllerTest`, una clase vieja que quedó en `target/` desde antes de la decisión 85.
+- **Pendientes:** confirmar en el servidor el HTTPS y la salida a internet para el build de la web (antes de T63), y si `actualizar.sh` corre los tests.
+
 ## 2026-11-28 — T40. Revisión de cobertura, Swagger y merge a `main`
 
 - **Objetivo:** cerrar el paso 5: confirmar que cada endpoint está en `PROJECT_MAP.md` con tests, poner Swagger al día y mergear `desarrollo` a `main` (decisión 42).

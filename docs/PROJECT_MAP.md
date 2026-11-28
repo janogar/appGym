@@ -290,4 +290,8 @@ Comando: `./mvnw test` (necesita Docker en ejecución).
 
 ## Módulos previstos
 
-Sin cliente de consola (decisión 67): el backend sigue siendo un solo módulo Maven. La web del paso 8 consume esta API; dónde vive en el repo se decide junto con su framework.
+Sin cliente de consola (decisión 67): el backend sigue siendo un solo módulo Maven. La web del paso 8 consume esta API.
+
+| Ruta | Qué es | Estado |
+|---|---|---|
+| `web/` | SPA en React + Vite + TypeScript con Mantine (decisión 86). Maven la construye en `prepare-package` con `frontend-maven-plugin` (baja su propio Node) y la copia a `target/classes/static`; Spring la sirve desde el mismo origen que la API, con el fallback a `index.html` (87). Refresh token en una cookie `HttpOnly` (88). Tests con Vitest (`npm test` y `./mvnw verify`) y tipos generados desde `/v3/api-docs` (89) | Prevista (T42) |
