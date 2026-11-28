@@ -9,25 +9,9 @@ import org.junit.jupiter.api.Test;
 
 import com.entrenamiento.app_entrenamiento.support.ApiTest;
 
-// Sin interfaz web (T13): fuera de /api/** y Swagger no hay nada que atender,
-// y ninguna ruta redirige a /login.
+// Sin login por formulario (T13): ninguna ruta redirige a /login. Las rutas
+// de la web (GET fuera de /api/**) las cubre SpaFallbackTest.
 class SeguridadRutasTest extends ApiTest {
-
-    @Test
-    void rutaFueraDeLaApiSinCredencialesDa401SinRedirect() throws Exception {
-        for (String ruta : new String[] { "/", "/jugadores", "/login" }) {
-            mvc.perform(get(ruta))
-                    .andExpect(status().isUnauthorized())
-                    .andExpect(header().doesNotExist("Location"));
-        }
-    }
-
-    @Test
-    void rutaFueraDeLaApiConCredencialesDa404() throws Exception {
-        mvc.perform(get("/jugadores").with(conCredenciales(datos.entrenador())))
-                .andExpect(status().isNotFound())
-                .andExpect(header().doesNotExist("Location"));
-    }
 
     @Test
     void logoutNoExisteNiRedirige() throws Exception {

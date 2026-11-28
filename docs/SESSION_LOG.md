@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-28 — T42. Base del proyecto web
+
+- **Objetivo:** armar `web/` y su integración con Maven y Spring (decisiones 86, 87 y 89), con una página de prueba.
+- **Resultado:** `web/` con Vite 8, React 19, TypeScript 6.0, Mantine 9 (tema según el sistema), React Router 8, TanStack Query 5, ESLint y Vitest + Testing Library (3 tests), con páginas `/` y `/prueba` y el proxy de `/api` a `localhost:8080`. En `pom.xml`: `frontend-maven-plugin` 2.0.2 con Node v26.13.1 (`npm ci` y `npm run build` en `prepare-package`, `npm test` en `verify`) y la copia de `web/dist` a `target/classes/static`. `SpaConfig` (nuevo) devuelve `index.html` para las rutas que no son archivos ni de `/api/**`, `/actuator/**` o Swagger; `SecurityConfig` deja públicos los GET y HEAD fuera de `/api/**` y `/actuator/**`. `SpaFallbackTest` nuevo y `SeguridadRutasTest` reducido, aprobado por el usuario porque sus tests de 401 y 404 fuera de `/api` contradecían la tarea. `.gitignore` y README (sección "Web"). Se hizo en modo noche de `/encadenar`, con las tres opciones recomendadas aprobadas (tocar `SeguridadRutasTest`, `/actuator/**` protegido, Node 26.13.1). Un commit con código y documentos.
+- **Verificaciones:** `./mvnw clean test`: 687 corridos, 1 en rojo, `RMControllerTest.sinFechaUsaLaDeHoy` (zona horaria, a las 02:00 CET), y sin tocar la web. `./mvnw clean verify -DargLine="-Duser.timezone=America/Argentina/Buenos_Aires"`: 687 en verde, build de la web y 3 tests de Vitest en verde. El jar (`java -jar`, puerto 8097) sirve `index.html` en `/`, `/prueba` y `/jugadores/7/plan`, el JS de `/assets`, y deja 401 en `/api/no-existe`, `/api/yo` y `/actuator/health` sin token y en `POST /prueba`; Swagger UI sigue en 200. `npm run lint` sin errores.
+- **Pendientes:** abrir la web en un navegador y probar `npm run dev` con la API; instalar Node 26.13.1 en la Mac. Vistos de paso: un asset que no existe devuelve `index.html` con 200, y TypeScript queda en 6.0 porque `typescript-eslint` no soporta la 7.
+
 ## 2026-11-28 — T41. Definir las tareas del paso 8
 
 - **Objetivo:** acordar con el usuario el framework de la web, dónde vive y cómo se despliega, el manejo de los tokens y la lista de tareas del paso 8.

@@ -1,6 +1,6 @@
 # App de Entrenamiento
 
-API REST en Spring Boot + Java + PostgreSQL (Flyway), con autenticación por access token JWT (`Authorization: Bearer`). Por ahora no tiene interfaz: se usa desde Swagger UI o cualquier cliente HTTP.
+API REST en Spring Boot + Java + PostgreSQL (Flyway), con autenticación por access token JWT (`Authorization: Bearer`). La web (React + Vite + TypeScript, en `web/`) está en construcción: por ahora tiene solo una página de prueba, así que la API se usa desde Swagger UI o cualquier cliente HTTP. Ver "Web".
 
 Documentación del proyecto en `docs/`: `DECISIONS.md`, `PROJECT_MAP.md`, `CURRENT_STATE.md` y `NEXT_ACTION.md`.
 
@@ -8,7 +8,8 @@ Documentación del proyecto en `docs/`: `DECISIONS.md`, `PROJECT_MAP.md`, `CURRE
 
 - Java 21
 - Docker (con Docker Compose) para la base de datos local y para los tests
-- Internet la primera vez que Maven Wrapper necesite descargar Maven
+- Internet la primera vez que Maven Wrapper necesite descargar Maven, y en cada `./mvnw package` o `./mvnw verify` que tenga que bajar Node o los paquetes npm de la web
+- Node 26.13.1 (solo para desarrollar la web; ver "Web")
 
 ## Base de datos local
 
@@ -57,7 +58,7 @@ docker compose up -d
 JWT_SECRET='un-secreto-de-al-menos-32-bytes' ./mvnw spring-boot:run
 ```
 
-La API queda en `http://localhost:8080/api/...`. Cualquier ruta fuera de `/api/**` y de Swagger responde 401 (o 404 con credenciales).
+La API queda en `http://localhost:8080/api/...`. Fuera de `/api/**`, `/actuator/**` y Swagger, los GET son de la web: un archivo que existe se sirve tal cual y cualquier otra ruta devuelve `index.html` (ver "Web"). `spring-boot:run` no arma la web: si no quedó armada de un `./mvnw package` anterior, esas rutas dan 404. Un `/api/...` que no existe da 401 sin credenciales y 404 con credenciales.
 
 ### Autenticación
 
@@ -187,6 +188,54 @@ curl -s http://localhost:8080/api/auditoria -H 'Authorization: Bearer <accessTok
 
 Devuelve la lista completa, del evento más nuevo al más viejo. Solo la lee el ADMIN: cualquier otro rol recibe 403.
 
+## Web
+
+La web es una SPA de React + Vite + TypeScript en `web/` (decisiones 86 y 87): Mantine para los componentes, React Router para las rutas y TanStack Query para los pedidos a la API. En producción no hay servidor Node: `./mvnw package` la arma y la mete en el jar, y Spring la sirve desde el mismo origen que la API.
+
+### Instalar Node en la Mac
+
+Hace falta la misma versión que usa `frontend-maven-plugin` en `pom.xml` (`nodeVersion`): **Node 26.13.1**. Por ejemplo, con [nvm](https://github.com/nvm-sh/nvm):
+
+```bash
+nvm install 26.13.1
+```
+
+```bash
+nvm use 26.13.1
+```
+
+También sirve el instalador de nodejs.org con esa versión. Maven no lo necesita: el plugin baja su propio Node a `web/node` (ignorado por git).
+
+### Desarrollo
+
+Con la API levantada en `localhost:8080` (ver "Arranque"), en otra terminal:
+
+```bash
+cd web
+```
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+La web queda en `http://localhost:5173`. Vite recarga los cambios al guardar y redirige `/api` a `http://localhost:8080`, así que no hace falta CORS.
+
+Otros scripts, dentro de `web/`:
+
+- `npm test`: los tests de la web (Vitest + Testing Library).
+- `npm run lint`: ESLint.
+- `npm run build`: chequea los tipos y arma `web/dist`.
+
+### Con Maven
+
+- `./mvnw test` no compila ni prueba la web.
+- `./mvnw package` corre `npm ci` y `npm run build` y copia `web/dist` a `target/classes/static`. El jar sirve la web en `/`, y recargar una ruta de la SPA (por ejemplo `/prueba`) devuelve `index.html`.
+- `./mvnw verify` hace lo mismo y además corre los tests de la web (`npm test`). Una tarea que toca la web pasa `./mvnw test` y también `./mvnw verify` (decisión 89).
+
 ## Despliegue
 
 Cada push a `main` despliega: `.github/workflows/deploy.yml` corre en el runner del servidor (`self-hosted`) y ejecuta `./actualizar.sh` en `/DATA/AppData/app-entrenamiento`. `actualizar.sh` no está en el repositorio. Es quien arranca la aplicación, así que tiene que definir las variables de abajo, con los valores del servidor y nunca los de desarrollo.
@@ -210,3 +259,5 @@ El servidor necesita Java 21 y un PostgreSQL al que llegue `DB_URL`. La base arr
 ```
 
 Los tests de integración usan Testcontainers: levantan su propio PostgreSQL temporal, por lo que necesitan Docker en ejecución pero no usan ni modifican la base local. Usan su propio secreto JWT (`src/test/resources/config/application.properties`), así que no hace falta definir `JWT_SECRET`.
+
+`./mvnw test` no incluye los tests de la web. Para correrlos también: `./mvnw verify` (o `npm test` dentro de `web/`, ver "Web").

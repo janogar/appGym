@@ -31,6 +31,11 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.AndRequestMatcher;
+import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 
 import com.entrenamiento.app_entrenamiento.security.JwtAUsuarioPrincipal;
 import com.entrenamiento.app_entrenamiento.security.RespuestaProblemaJson;
@@ -80,8 +85,10 @@ public class SecurityConfig {
     }
 
     // Una sola cadena: access token JWT (Bearer), sin estado, sin CSRF ni login
-    // por formulario (decisiones 1 y 57). Solo se atienden /api/** y Swagger; el
-    // resto da 401 sin credenciales y 404 con credenciales, nunca un redirect.
+    // por formulario (decisiones 1 y 57). Fuera de /api/** y /actuator/**, los
+    // GET y HEAD son públicos: son la web (archivos estáticos y rutas de la SPA,
+    // decisión 87; ver SpaConfig). Lo demás pide token y, si falta, da 401,
+    // nunca un redirect.
     // Con debeCambiarPassword=true en el token, solo el cambio de contraseña
     // (y el logout, que es público) responde; el resto da 403 (decisión 15).
     @Bean
@@ -100,6 +107,8 @@ public class SecurityConfig {
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html")
+                        .permitAll()
+                        .requestMatchers(rutasDeLaWeb())
                         .permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/yo/password")
                         .authenticated()
@@ -122,5 +131,15 @@ public class SecurityConfig {
                         .accessDeniedHandler(problema.accesoDenegado()));
 
         return http.build();
+    }
+
+    // GET y HEAD fuera de /api/** y /actuator/**. PathPatternRequestMatcher
+    // compara contra la ruta ya decodificada, igual que Spring MVC, así que una
+    // ruta codificada no puede pasar por web y llegar a un controller de /api.
+    private static RequestMatcher rutasDeLaWeb() {
+        PathPatternRequestMatcher.Builder rutas = PathPatternRequestMatcher.withDefaults();
+        return new AndRequestMatcher(
+                new OrRequestMatcher(rutas.matcher(HttpMethod.GET, "/**"), rutas.matcher(HttpMethod.HEAD, "/**")),
+                new NegatedRequestMatcher(new OrRequestMatcher(rutas.matcher("/api/**"), rutas.matcher("/actuator/**"))));
     }
 }

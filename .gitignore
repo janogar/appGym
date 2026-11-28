@@ -43,3 +43,8 @@ _viejos/
 
 # macOS
 .DS_Store
+
+# Web (T42): dependencias, Node que baja frontend-maven-plugin y build
+web/node_modules/
+web/node/
+web/dist/

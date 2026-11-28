@@ -1,0 +1,1 @@
+archivo estatico de prueba (SpaFallbackTest)
