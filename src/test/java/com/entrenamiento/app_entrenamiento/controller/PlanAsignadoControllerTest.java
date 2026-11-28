@@ -686,6 +686,27 @@ class PlanAsignadoControllerTest extends ApiTest {
         assertThat(diaDesdeLaBase(futuro).getFechaActual()).isEqualTo(hoy.plusDays(7));
     }
 
+    // movidoPorEntrenador (T47): true solo en el día que movió el entrenador;
+    // false en uno que movió el jugador y en uno sin mover.
+    @Test
+    void laLecturaMarcaLosDiasQueMovioElEntrenador() throws Exception {
+        int futuro = diaFuturo();
+        editar(entrenador, mover(plan, ids.d21(), hoy.plusDays(2)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[1].dias[0].movidoPorEntrenador").value(true));
+        editar(jugador, mover(plan, futuro, hoy.plusDays(3)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[2].dias[0].movidoPorEntrenador").value(false));
+
+        for (Usuario usuario : List.of(jugador, entrenador)) {
+            leer(usuario, "/plan")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.semanas[0].dias[0].movidoPorEntrenador").value(false))
+                    .andExpect(jsonPath("$.semanas[1].dias[0].movidoPorEntrenador").value(true))
+                    .andExpect(jsonPath("$.semanas[2].dias[0].movidoPorEntrenador").value(false));
+        }
+    }
+
     @Test
     void elJugadorRecibe400AlMoverAUnaFechaPasadaDesdeUnDiaPasadoOSinFecha() throws Exception {
         int futuro = diaFuturo();

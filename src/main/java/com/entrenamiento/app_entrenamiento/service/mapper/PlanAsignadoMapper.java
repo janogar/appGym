@@ -176,6 +176,7 @@ public final class PlanAsignadoMapper {
                 dia.getNombre(),
                 dia.getFechaOriginal(),
                 dia.getFechaActual(),
+                dia.isMovidoPorEntrenador(),
                 dia.getEjercicios().stream()
                         .map(delDia -> ejercicio(delDia, dia.getFechaActual(), rmPorEjercicio, resultadoPorSerie, hoy))
                         .toList(),

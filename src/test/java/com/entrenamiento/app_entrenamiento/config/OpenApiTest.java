@@ -25,6 +25,23 @@ class OpenApiTest extends ApiTest {
                 .andExpect(jsonPath("$.components.securitySchemes.basic").doesNotExist());
     }
 
+    // Los records anidados de los DTO llevan el nombre de su clase de afuera
+    // (decisión 95): los tres Dia son schemas distintos y el del plan asignado
+    // trae fechaActual y movidoPorEntrenador (T47).
+    @Test
+    void losRecordsAnidadosTienenSchemasPropios() throws Exception {
+        String dia = "$.components.schemas.PlanAsignadoResponseDia.properties";
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath(dia + ".fechaActual").exists())
+                .andExpect(jsonPath(dia + ".movidoPorEntrenador.type").value("boolean"))
+                .andExpect(jsonPath("$.components.schemas.PlanAsignadoResponseSemana.properties.dias.items['$ref']")
+                        .value("#/components/schemas/PlanAsignadoResponseDia"))
+                .andExpect(jsonPath("$.components.schemas.PlantillaResponseDia").exists())
+                .andExpect(jsonPath("$.components.schemas.CrearPlantillaRequestDia").exists())
+                .andExpect(jsonPath("$.components.schemas.Dia").doesNotExist())
+                .andExpect(jsonPath("$.components.schemas.PlanAsignadoResponse").exists());
+    }
+
     // El 403 por debeCambiarPassword=true rige para toda la API (decisión 15).
     @Test
     void laDescripcionDocumentaEl403PorDebeCambiarPassword() throws Exception {

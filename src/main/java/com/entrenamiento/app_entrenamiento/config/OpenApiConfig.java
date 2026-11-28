@@ -1,11 +1,17 @@
 package com.entrenamiento.app_entrenamiento.config;
 
+import java.util.Iterator;
+
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.ProblemDetail;
 
+import io.swagger.v3.core.converter.AnnotatedType;
+import io.swagger.v3.core.converter.ModelConverter;
+import io.swagger.v3.core.converter.ModelConverterContext;
 import io.swagger.v3.core.converter.ModelConverters;
+import io.swagger.v3.core.util.Json;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
@@ -23,6 +29,8 @@ public class OpenApiConfig {
     public static final String ESQUEMA_BEARER = "bearer";
 
     private static final String PROBLEM_JSON = "application/problem+json";
+
+    private static final String PAQUETE_DTO = "com.entrenamiento.app_entrenamiento.dto";
 
     @Bean
     public OpenAPI openApi() {
@@ -57,6 +65,30 @@ public class OpenApiConfig {
                             respuesta.setContent(problema);
                         }
                     })));
+        };
+    }
+
+    // Un record anidado de los DTO se publica con el nombre de su clase de
+    // afuera seguido del suyo (PlanAsignadoResponseDia), decisión 95: springdoc
+    // nombra por el nombre simple y juntaba en un solo schema records distintos
+    // con el mismo nombre (Dia, Semana, Serie…). Los de primer nivel no cambian.
+    @Bean
+    public ModelConverter nombresDeRecordsAnidados() {
+        return new ModelConverter() {
+            @Override
+            public Schema<?> resolve(AnnotatedType tipo, ModelConverterContext contexto,
+                    Iterator<ModelConverter> cadena) {
+                if (tipo.getType() != null && (tipo.getName() == null || tipo.getName().isBlank())) {
+                    Class<?> clase = Json.mapper().constructType(tipo.getType()).getRawClass();
+                    Class<?> deAfuera = clase.getEnclosingClass();
+                    if (clase.isRecord() && deAfuera != null
+                            && clase.getPackageName().equals(PAQUETE_DTO)
+                            && !clase.isAnnotationPresent(io.swagger.v3.oas.annotations.media.Schema.class)) {
+                        tipo.name(deAfuera.getSimpleName() + clase.getSimpleName());
+                    }
+                }
+                return cadena.hasNext() ? cadena.next().resolve(tipo, contexto, cadena) : null;
+            }
         };
     }
 }

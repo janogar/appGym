@@ -1317,7 +1317,7 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        Serie: {
+        CrearPlantillaRequestSerie: {
             /** @enum {string} */
             tipoCarga: "PORCENTAJE_RM" | "KILOS_FIJOS" | "SIN_CARGA";
             /** Format: int32 */
@@ -1333,18 +1333,6 @@ export interface components {
             /** Format: int32 */
             ejercicioBaseId?: number;
         };
-        Dia: {
-            /** Format: int32 */
-            numero: number;
-            nombre?: string;
-            ejercicios: components["schemas"]["Ejercicio"][];
-        };
-        Ejercicio: {
-            /** Format: int32 */
-            ejercicioId: number;
-            observacion?: string;
-            series: components["schemas"]["Serie"][];
-        };
         PlantillaResponse: {
             /** Format: int32 */
             id?: number;
@@ -1354,10 +1342,54 @@ export interface components {
             activa?: boolean;
             /** Format: date-time */
             creadaEn?: string;
-            semanas?: components["schemas"]["Semana"][];
+            semanas?: components["schemas"]["PlantillaResponseSemana"][];
         };
-        Semana: {
-            dias: components["schemas"]["Dia"][];
+        PlantillaResponseDia: {
+            /** Format: int32 */
+            id?: number;
+            /** Format: int32 */
+            numero?: number;
+            nombre?: string;
+            ejercicios?: components["schemas"]["PlantillaResponseEjercicio"][];
+        };
+        PlantillaResponseEjercicio: {
+            /** Format: int32 */
+            id?: number;
+            /** Format: int32 */
+            orden?: number;
+            /** Format: int32 */
+            ejercicioId?: number;
+            ejercicioNombre?: string;
+            observacion?: string;
+            series?: components["schemas"]["PlantillaResponseSerie"][];
+        };
+        PlantillaResponseSemana: {
+            /** Format: int32 */
+            id?: number;
+            /** Format: int32 */
+            numero?: number;
+            dias?: components["schemas"]["PlantillaResponseDia"][];
+        };
+        PlantillaResponseSerie: {
+            /** Format: int32 */
+            id?: number;
+            /** Format: int32 */
+            orden?: number;
+            /** @enum {string} */
+            tipoCarga?: "PORCENTAJE_RM" | "KILOS_FIJOS" | "SIN_CARGA";
+            /** Format: int32 */
+            repeticiones?: number;
+            /** Format: int32 */
+            repeticionesParte2?: number;
+            /** Format: int32 */
+            segundos?: number;
+            /** Format: double */
+            porcentaje?: number;
+            /** Format: double */
+            kilos?: number;
+            /** Format: int32 */
+            ejercicioBaseId?: number;
+            ejercicioBaseNombre?: string;
         };
         EditarRMRequest: {
             /** Format: double */
@@ -1389,9 +1421,43 @@ export interface components {
             activo?: boolean;
             /** Format: date-time */
             asignadoEn?: string;
-            semanas?: components["schemas"]["Semana"][];
+            semanas?: components["schemas"]["PlanAsignadoResponseSemana"][];
         };
-        Resultado: {
+        PlanAsignadoResponseComentario: {
+            /** Format: int32 */
+            id?: number;
+            texto?: string;
+            /** Format: date-time */
+            creadoEn?: string;
+            /** Format: date-time */
+            editadoEn?: string;
+        };
+        PlanAsignadoResponseDia: {
+            /** Format: int32 */
+            id?: number;
+            /** Format: int32 */
+            numero?: number;
+            nombre?: string;
+            /** Format: date */
+            fechaOriginal?: string;
+            /** Format: date */
+            fechaActual?: string;
+            movidoPorEntrenador?: boolean;
+            ejercicios?: components["schemas"]["PlanAsignadoResponseEjercicio"][];
+            comentario?: components["schemas"]["PlanAsignadoResponseComentario"];
+        };
+        PlanAsignadoResponseEjercicio: {
+            /** Format: int32 */
+            id?: number;
+            /** Format: int32 */
+            orden?: number;
+            /** Format: int32 */
+            ejercicioId?: number;
+            ejercicioNombre?: string;
+            observacion?: string;
+            series?: components["schemas"]["PlanAsignadoResponseSerie"][];
+        };
+        PlanAsignadoResponseResultado: {
             /** Format: int32 */
             id?: number;
             /** Format: date */
@@ -1408,6 +1474,36 @@ export interface components {
             duracionSegundos?: number;
             /** Format: double */
             alturaSaltoCm?: number;
+        };
+        PlanAsignadoResponseSemana: {
+            /** Format: int32 */
+            id?: number;
+            /** Format: int32 */
+            numero?: number;
+            dias?: components["schemas"]["PlanAsignadoResponseDia"][];
+        };
+        PlanAsignadoResponseSerie: {
+            /** Format: int32 */
+            id?: number;
+            /** Format: int32 */
+            orden?: number;
+            /** @enum {string} */
+            tipoCarga?: "PORCENTAJE_RM" | "KILOS_FIJOS" | "SIN_CARGA";
+            /** Format: int32 */
+            repeticiones?: number;
+            /** Format: int32 */
+            repeticionesParte2?: number;
+            /** Format: int32 */
+            segundos?: number;
+            /** Format: double */
+            porcentaje?: number;
+            /** Format: int32 */
+            ejercicioBaseId?: number;
+            ejercicioBaseNombre?: string;
+            /** Format: double */
+            kilos?: number;
+            hecha?: boolean;
+            resultado?: components["schemas"]["PlanAsignadoResponseResultado"];
         };
         ResultadoPlanRequest: {
             /** Format: double */
@@ -1505,7 +1601,22 @@ export interface components {
         };
         CrearPlantillaRequest: {
             nombre: string;
-            semanas: components["schemas"]["Semana"][];
+            semanas: components["schemas"]["CrearPlantillaRequestSemana"][];
+        };
+        CrearPlantillaRequestDia: {
+            /** Format: int32 */
+            numero: number;
+            nombre?: string;
+            ejercicios: components["schemas"]["CrearPlantillaRequestEjercicio"][];
+        };
+        CrearPlantillaRequestEjercicio: {
+            /** Format: int32 */
+            ejercicioId: number;
+            observacion?: string;
+            series: components["schemas"]["CrearPlantillaRequestSerie"][];
+        };
+        CrearPlantillaRequestSemana: {
+            dias: components["schemas"]["CrearPlantillaRequestDia"][];
         };
         EntrenadorDestinoRequest: {
             /** Format: int32 */
@@ -1620,20 +1731,20 @@ export interface components {
             /** Format: int32 */
             cantidadSemanas?: number;
         };
-        Item: {
+        RMEjercicioResponse: {
+            /** Format: int32 */
+            ejercicioId?: number;
+            ejercicioNombre?: string;
+            vigente?: components["schemas"]["RMEjercicioResponseItem"];
+            historial?: components["schemas"]["RMEjercicioResponseItem"][];
+        };
+        RMEjercicioResponseItem: {
             /** Format: int32 */
             id?: number;
             /** Format: double */
             peso?: number;
             /** Format: date */
             fecha?: string;
-        };
-        RMEjercicioResponse: {
-            /** Format: int32 */
-            ejercicioId?: number;
-            ejercicioNombre?: string;
-            vigente?: components["schemas"]["Item"];
-            historial?: components["schemas"]["Item"][];
         };
         HistorialEjercicioPlanResponse: {
             /** Format: int32 */
@@ -1643,7 +1754,27 @@ export interface components {
             cantidadSeries?: number;
             /** Format: double */
             pesoMaximo?: number;
-            resultados?: components["schemas"]["Resultado"][];
+            resultados?: components["schemas"]["HistorialEjercicioPlanResponseResultado"][];
+        };
+        HistorialEjercicioPlanResponseResultado: {
+            /** Format: int32 */
+            id?: number;
+            /** Format: int32 */
+            serieId?: number;
+            /** Format: int32 */
+            planId?: number;
+            /** Format: date */
+            fecha?: string;
+            /** Format: double */
+            peso?: number;
+            /** Format: int32 */
+            repeticiones?: number;
+            /** Format: int32 */
+            repeticionesParte2?: number;
+            /** Format: int32 */
+            duracionSegundos?: number;
+            /** Format: double */
+            alturaSaltoCm?: number;
         };
         PlanAsignadoListaResponse: {
             /** Format: int32 */
@@ -1668,7 +1799,21 @@ export interface components {
             seriesHechas?: number;
             /** Format: double */
             porcentaje?: number;
-            semanas?: components["schemas"]["Semana"][];
+            semanas?: components["schemas"]["ProgresoPlanResponseSemana"][];
+        };
+        ProgresoPlanResponseSemana: {
+            /** Format: date */
+            inicio?: string;
+            /** Format: date */
+            fin?: string;
+            /** Format: int32 */
+            seriesPlanificadas?: number;
+            /** Format: int32 */
+            seriesHechas?: number;
+            /** Format: double */
+            porcentaje?: number;
+            /** Format: double */
+            volumen?: number;
         };
         EventoAuditoriaResponse: {
             /** Format: int32 */
@@ -1717,7 +1862,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Serie"];
+                "application/json": components["schemas"]["CrearPlantillaRequestSerie"];
             };
         };
         responses: {
@@ -1969,7 +2114,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Serie"];
+                "application/json": components["schemas"]["CrearPlantillaRequestSerie"];
             };
         };
         responses: {
@@ -3174,7 +3319,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Semana"];
+                "application/json": components["schemas"]["CrearPlantillaRequestSemana"];
             };
         };
         responses: {
@@ -3309,7 +3454,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Dia"];
+                "application/json": components["schemas"]["CrearPlantillaRequestDia"];
             };
         };
         responses: {
@@ -3381,7 +3526,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Serie"];
+                "application/json": components["schemas"]["CrearPlantillaRequestSerie"];
             };
         };
         responses: {
@@ -3579,7 +3724,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Ejercicio"];
+                "application/json": components["schemas"]["CrearPlantillaRequestEjercicio"];
             };
         };
         responses: {
@@ -4013,7 +4158,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Semana"];
+                "application/json": components["schemas"]["CrearPlantillaRequestSemana"];
             };
         };
         responses: {
@@ -4159,7 +4304,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Dia"];
+                "application/json": components["schemas"]["CrearPlantillaRequestDia"];
             };
         };
         responses: {
@@ -4232,7 +4377,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Serie"];
+                "application/json": components["schemas"]["CrearPlantillaRequestSerie"];
             };
         };
         responses: {
@@ -4451,7 +4596,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Ejercicio"];
+                "application/json": components["schemas"]["CrearPlantillaRequestEjercicio"];
             };
         };
         responses: {

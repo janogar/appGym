@@ -266,6 +266,10 @@ Riesgo: B = bajo, M = medio, A = alto. Orden: primero el modelo nuevo de planes 
 
 ## Problemas resueltos
 
+### Resueltos en el paso 8
+
+- **`PlanAsignadoResponse` no exponía `movidoPorEntrenador`:** el jugador se enteraba de que no podía mover un día recién con el 409 (visto en T29). Resuelto en T47: cada `Dia` lo trae.
+
 ### Resueltos en el paso 5
 
 - **La descripción OpenAPI de `GET /api/jugadores/{id}` no nombraba al ADMIN**, que lo lee desde T18 (visto en T37). Resuelto en T40.

@@ -2,33 +2,31 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T47. API: `movidoPorEntrenador` en `PlanAsignadoResponse.Dia` (B)
+## T48. Jugador: plan activo por semanas y el día de hoy (A)
 
-Sexta tarea del paso 8 (decisiones 73 y 74; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). Resuelve el problema de "Sin paso asignado" visto en T29: el jugador se entera de que no puede mover un día recién con el 409. La web lo necesita en T50 para no mostrar el botón de mover en un día que movió el entrenador.
+Séptima tarea del paso 8 (decisiones 29, 30, 51, 73 y 86 a 94; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). Primera pantalla del jugador: su plan activo por semanas y el día de hoy, con ejercicios, series y kilos.
 
 ### Qué hacer
 
-1. Agregar `movidoPorEntrenador` al record `Dia` de `PlanAsignadoResponse`, desde `PlanAsignadoDia.isMovidoPorEntrenador()` (el campo ya existe en la entidad).
-2. Escribir el test de API: el campo es `true` en un día que movió el entrenador y `false` en uno que no (también en uno que movió el propio jugador).
-3. Regenerar los tipos de la web (`npm run tipos` con la API levantada) y comprobar que `web/src/api/esquema.ts` trae el campo.
+1. Proponer al usuario y acordar: las rutas y el menú del jugador, cómo se ven las semanas y el día de hoy en el celular (qué día se abre si hoy no hay entrenamiento), cómo se muestra cada tipo de carga y el aviso "cargá tu RM" en una serie en % sin RM, y el mensaje sin plan (404 de `GET /api/jugadores/{id}/plan`).
+2. Escribir la pantalla con `GET /api/jugadores/{id}/plan` (el id sale de la sesión), según lo acordado. Los tipos del plan son `PlanAsignadoResponse`, `PlanAsignadoResponseSemana`, `PlanAsignadoResponseDia`, `PlanAsignadoResponseEjercicio` y `PlanAsignadoResponseSerie` de `esquema.ts` (decisión 95).
+3. Escribir los tests de Vitest con MSW y probar a mano en el ancho de un celular.
 
 ### Archivos
 
-- `src/main/java/com/entrenamiento/app_entrenamiento/dto/PlanAsignadoResponse.java` y `service/mapper/PlanAsignadoMapper.java`
-- `src/test/java/com/entrenamiento/app_entrenamiento/controller/PlanAsignadoControllerTest.java` (y `service/mapper/PlanAsignadoMapperTest.java` si construye un `Dia`)
-- `web/src/api/esquema.ts` (regenerado, no se edita a mano)
-- `docs/PROJECT_MAP.md`, y en `docs/CURRENT_STATE.md` sacar el problema de "Sin paso asignado" y anotarlo en `docs/HISTORIAL.md`
+- `web/src/paginas/` (la página del plan, nueva), `web/src/rutas.tsx`, `web/src/sesion/menu.ts` y `web/src/rutas.test.tsx` (o un test propio de la página)
+- `docs/PROJECT_MAP.md`
 
 ### Terminado cuando
 
-- Hay un test de API que comprueba `movidoPorEntrenador` en un día que movió el entrenador y en uno que no.
-- Se regeneraron los tipos y `esquema.ts` trae el campo.
+- Hay tests del día con kilos, del aviso sin RM y del jugador sin plan.
 - `./mvnw test` y `./mvnw verify` están en verde (43, 89).
+- Se probó a mano en el ancho de un celular.
 
 ### Fuera de alcance
 
-- La pantalla del jugador que mueve días (T50) y cualquier otra pantalla de la web.
-- Cambiar las reglas de mover un día (decisión 74).
+- Registrar resultados (T49), mover días y comentarios (T50), los RM (T51) y el progreso (T52).
+- Cambiar la API: la pantalla usa los endpoints que ya existen.
 - Cambiar `deploy.yml` o `actualizar.sh`.
 
 ### Verificación pendiente

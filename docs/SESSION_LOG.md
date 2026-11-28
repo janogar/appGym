@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T47. `movidoPorEntrenador` en el plan asignado
+
+- **Objetivo:** exponer `movidoPorEntrenador` en cada día de `PlanAsignadoResponse` y regenerar los tipos de la web (modo noche de `/encadenar`).
+- **Resultado:** el campo en `PlanAsignadoResponse.Dia` y `PlanAsignadoMapper`, con un test de API en `PlanAsignadoControllerTest`. Al regenerar los tipos, `esquema.ts` no cambiaba: springdoc juntaba en un solo schema los records anidados con el mismo nombre simple (`Dia`, `Semana`, `Ejercicio`, `Serie`, `Resultado`, `Item`). Con la opción A aprobada por el usuario, un `ModelConverter` de `OpenApiConfig` los nombra con su clase de afuera (`PlanAsignadoResponseDia`, decisión 95), con un test en `OpenApiTest`; `esquema.ts` regenerado. `config/OpenApiConfig.java` y `OpenApiTest` no estaban en la lista de archivos (aprobado con la opción A). Un commit con código y documentos.
+- **Verificaciones:** `./mvnw clean verify` (zona de Buenos Aires): 694 tests de Java y 26 de Vitest en verde. `npm run tipos` con la API sobre un PostgreSQL descartable: `esquema.ts` trae `movidoPorEntrenador`.
+- **Pendientes:** ninguno.
+
 ## 2026-11-28 — T46. Registro con código
 
 - **Objetivo:** la página `/registro` con el código del link precargado, según lo acordado con `/acordar` (modo noche de `/encadenar`).
