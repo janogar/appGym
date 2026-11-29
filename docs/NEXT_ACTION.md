@@ -2,39 +2,38 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T75: carga más rápida de la web
+## T76: sin zoom al tocar un campo en el celular
 
-Paso 9 (decisión 116, punto 1). Hoy el JS de la web (1,3 MB) llega sin comprimir y con `no-store`, así que el celular lo baja entero en cada apertura.
+Paso 9 (decisión 116, punto 2). En el iPhone, Safari hace zoom al tocar un campo con letra de menos de 16 px, y los campos de Mantine usan 14 px (`sm`).
 
 ### Qué hacer
 
-1. Comprimir las respuestas en Spring (`server.compression.*` en `application.properties`), incluidos JS, CSS, JSON y HTML.
-2. Los archivos con hash de `/assets/` se guardan en el navegador sin vencimiento (`Cache-Control: public, max-age=31536000, immutable`). `index.html`, el fallback de la SPA y `/api/**` siguen sin caché.
-3. Ver de dónde sale hoy el `no-store` (los encabezados por defecto de Spring Security en `SecurityConfig`) y cambiarlo solo para `/assets/**`.
-4. Test que comprueba la compresión y los encabezados de caché de un asset, de `index.html` y de la API.
-5. Después del merge (T74 o un merge aparte con permiso, decisión 114), medir en el servidor que el JS llega comprimido.
+1. En el tema de Mantine (`web/src/main.tsx`, hoy `MantineProvider` sin `theme`), dar letra de 16 px a los campos (`TextInput`, `PasswordInput`, `NumberInput`, `Select`, `Textarea` y los demás inputs) en pantallas chicas, sin cambiar cómo se ven en la computadora.
+2. El viewport de `web/index.html` queda sin `maximum-scale` ni `user-scalable=no`: el zoom con dos dedos sigue funcionando.
+3. Un test de Vitest (o del tema) que fija ese tamaño.
+4. Probar en el iPhone después de publicar (merge aparte con permiso, decisión 114, o T74).
 
 ### Archivos
 
-- `src/main/resources/application.properties`
-- `src/main/java/com/entrenamiento/app_entrenamiento/config/SpaConfig.java`
-- `src/main/java/com/entrenamiento/app_entrenamiento/config/SecurityConfig.java`
-- `src/test/java/com/entrenamiento/app_entrenamiento/config/` (test nuevo o `SpaFallbackTest`) y, si hace falta, un asset de prueba en `src/test/resources/static/assets/`
+- `web/src/main.tsx` (o un archivo nuevo del tema en `web/src/`, si queda más claro)
+- `web/index.html` (solo para comprobar el viewport)
+- Un test nuevo de Vitest en `web/src/`
 
 ### Terminado cuando
 
-- Un test comprueba la compresión y los encabezados de caché de un asset, de `index.html` y de la API.
-- `./mvnw test` en verde.
-- Medido en el servidor (después de publicar), el JS llega comprimido.
+- En el iPhone, tocar un campo del login o del editor no hace zoom.
+- Un test de Vitest o del tema fija el tamaño de 16 px de los campos en pantallas chicas.
+- `./mvnw verify` en verde.
 
 ### Fuera de alcance
 
-- Service worker o caché offline (decisión 113).
-- Dividir el bundle (T73) y los cambios de T76–T79.
+- Bloquear el zoom con dos dedos (`maximum-scale`, `user-scalable`).
+- Otros cambios de estilo de la web, y T77–T79.
 - Mergear a `main` sin permiso del usuario (decisión 42).
 
 ### Verificación pendiente
 
+- **Compresión en el servidor (T75).** Después del próximo merge a `main` (T74 o uno aparte con permiso, decisión 114), medir que el JS llegue comprimido y con caché: `curl -sI -H "Accept-Encoding: gzip" https://erreme.tail7a67d4.ts.net/assets/<archivo>.js` debe mostrar `Content-Encoding: gzip` y `Cache-Control: max-age=31536000, public, immutable`, e `index.html` seguir con `no-store`.
 - **Backup semanal (T66).** El cron pasó a los domingos a las 03:30 (decisión 117). Ver que la primera corrida quede en `backups/backup.log` del servidor y que no haya más de 5 `entrenamiento-*.sql.gz`.
 - **Deploy y red del servidor hacia npm.** El 2026-11-29, `npm ci` cortó por tiempo dos veces en el deploy de `687803c`. `Dockerfile.servidor` (solo en el servidor; copia previa en `Dockerfile.servidor.antes-cache-npm`) ahora guarda la caché de npm entre deploys (BuildKit) y le da a npm más reintentos y tiempo; con eso pasó. Si vuelve a fallar, ver la conexión del servidor a `registry.npmjs.org`.
 - **Instalar en Android:** es T67. Lighthouse y "Application → Manifest" no se corrieron (el panel del navegador no tiene DevTools); en el servidor, el manifest y los íconos responden con su tipo.

@@ -1,8 +1,10 @@
 package com.entrenamiento.app_entrenamiento.config;
 
 import java.io.IOException;
+import java.time.Duration;
 
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.CacheControl;
 import org.springframework.core.io.Resource;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -19,8 +21,20 @@ public class SpaConfig implements WebMvcConfigurer {
 
     private static final String[] SIN_FALLBACK = { "api", "actuator", "v3/api-docs", "swagger-ui" };
 
+    // Los archivos de /assets/ llevan un hash en el nombre (Vite): si cambian,
+    // cambia el nombre. Se guardan en el navegador sin vencimiento (decisión
+    // 116). El resto (index.html, rutas de la SPA, /api/**) no fija
+    // Cache-Control y se queda con el no-store de Spring Security, que no pisa
+    // el que pone este handler. Un asset que no existe da 404, sin fallback.
+    private static final CacheControl CACHE_ASSETS = CacheControl.maxAge(Duration.ofDays(365))
+            .cachePublic()
+            .immutable();
+
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
+        registry.addResourceHandler("/assets/**")
+                .addResourceLocations("classpath:/static/assets/")
+                .setCacheControl(CACHE_ASSETS);
         registry.addResourceHandler("/**")
                 .addResourceLocations("classpath:/static/")
                 .resourceChain(true)

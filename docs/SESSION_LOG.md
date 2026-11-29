@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T75: carga más rápida de la web
+
+- **Objetivo:** comprimir las respuestas y guardar en el navegador los archivos con hash de `/assets/` (decisión 116, punto 1).
+- **Resultado:** `server.compression.enabled=true`; `SpaConfig` sirve `/assets/**` con `Cache-Control: max-age=31536000, public, immutable` y sin fallback (un asset que no existe da 404). `SecurityConfig` no cambió: el `no-store` sale de Spring Security, que no pisa el `Cache-Control` del handler. Test nuevo `CargaWebTest` con el servidor real.
+- **Verificaciones:** 709 tests en verde (`./mvnw clean test`).
+- **Pendientes:** medir en el servidor, después del merge, que el JS llegue comprimido y con caché.
+
 ## 2026-11-29 — T66: backups
 
 - **Objetivo:** copia de los backups fuera del servidor con prueba de restauración.
