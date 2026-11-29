@@ -4,6 +4,7 @@ import { CambiarPassword } from './paginas/CambiarPassword'
 import { Codigos } from './paginas/Codigos'
 import { EditorPlantilla } from './paginas/EditorPlantilla'
 import { Ejercicios } from './paginas/Ejercicios'
+import { PlanDeJugador, ProgresoDeJugador } from './paginas/JugadorEntrenador'
 import { Jugadores } from './paginas/Jugadores'
 import { Login } from './paginas/Login'
 import { NoEncontrada } from './paginas/NoEncontrada'
@@ -46,6 +47,8 @@ export const rutas: RouteObject[] = [
                 element: <RequiereSesion roles={['ENTRENADOR']} />,
                 children: [
                   { path: '/jugadores', element: <Jugadores /> },
+                  { path: '/jugadores/:id/plan', element: <PlanDeJugador /> },
+                  { path: '/jugadores/:id/progreso', element: <ProgresoDeJugador /> },
                   { path: '/codigos', element: <Codigos /> },
                   { path: '/plantillas', element: <Plantillas /> },
                   { path: '/plantillas/:id', element: <EditorPlantilla /> },

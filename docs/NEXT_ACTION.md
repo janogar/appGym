@@ -2,32 +2,47 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T57. Entrenador: ver el plan, los planes y el progreso de un jugador (M)
+## T58. Entrenador: editar el plan asignado (M)
 
-Decimoséptima tarea del paso 8 (decisiones 13, 14, 73, 76, 77, 86 a 94, 96, 100 y 103; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). El entrenador ve el plan de uno de sus jugadores (con los resultados y los comentarios), su lista de planes y su progreso, reusando las vistas del jugador en modo lectura.
+Decimoctava tarea del paso 8 (decisiones 13, 14, 71, 73, 74, 75, 77, 82, 86 a 94, 105 y 107; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). El entrenador edita el plan activo de uno de sus jugadores reusando el `Editor` de T55, incluido mover días (queda fijado, decisión 74).
+
+### Acordado con el usuario (2026-11-29, con /acordar)
+
+Propuesto sobre lo que deja T57 (en curso al acordar): `/jugadores/:id/plan?plan=<id>` en lectura, con pestañas Plan y Progreso.
+
+- **Ruta:** "Editar plan" en la vista de T57, solo si el plan elegido está activo y el jugador también. Lleva a `/jugadores/:id/planes/:planId/editar`, con la semana en `?semana=` y el link "← Ver plan".
+- **Encabezado:** el nombre del plan editable con el lápiz (`PATCH /planes/{planId}`), "Guardando…" o "Guardado" y el nombre del jugador. Sin borrar el plan (la API no lo tiene, 73).
+- **Días (73, 74):** el número no cambia. Cada tarjeta muestra "Día 3 · mar 8/12" y "Movido por vos" si la fecha cambió. En lugar de "Cambiar a día…" está "Mover a otra fecha…": un cajón con la fecha nativa, sin mínimo (vale una pasada) y el atajo "Volver al <fecha original>". En el `Editor`, `DiaEditable` suma `fechaActual`, `fechaOriginal` y `movidoPorEntrenador` (opcionales), y `Operaciones.moverDia` pasa a ser `{ porNumero }` o `{ porFecha }`. La plantilla no cambia.
+- **Series con resultados (75):** una serie hecha muestra ✓. Quitar una serie, un ejercicio, un día o una semana con series hechas avisa en la confirmación: "Tiene N series hechas: sus resultados quedan en el historial del jugador, pero no en el plan". Editar una serie hecha se permite sin aviso. Sumado en el cierre de T57: quitar una sola serie con resultado también pide confirmación, y quitar un día o una semana con comentario avisa que el comentario se borra (77).
+- **Lo demás, igual que la plantilla:** "+ Semana" y "Duplicar" (`POST …/semanas` con la copia; los días nuevos toman la fecha de la fórmula, 22), "+ Día" con número libre, ejercicios y series (agregar, mover, quitar y editar), el badge del ejercicio desactivado y el 409 de uno nuevo (80).
+- **Caché y errores:** la respuesta reemplaza `['plan', jugadorId, planId]`, y se invalidan `['plan', jugadorId]` (el activo), `planes` y el progreso de ese plan. Un error va en una notificación roja y se vuelve a pedir el plan (como T55). Un 409 de plan inactivo o jugador desactivado: notificación "Este plan ya no se puede editar: <detalle>" y vuelta a la vista de T57. Entrar por URL a un plan inactivo muestra "Este plan no está activo; solo se puede ver" con el link a la vista, sin editor.
+- **Terminado cuando:** hay tests en `EditorPlanAsignado.test.tsx` de renombrar el plan, agregar una serie, mover un día a una fecha pasada, "Volver al…", el aviso al quitar algo con series hechas, el 409 en una operación, el plan inactivo abierto por URL y la falta de "Editar plan" en un plan inactivo y en un jugador desactivado. Los tests de la plantilla siguen en verde. `./mvnw test` y `./mvnw verify` en verde. Probado a mano en 375 y 1440 px.
+
+**Decisión nueva 108** (T57 quedó con la 107; entra a `DECISIONS.md` al cerrar T58):
+
+> **108. Edición del plan asignado en la web.** El entrenador edita el plan activo de un jugador activo en `/jugadores/:id/planes/:planId/editar` (con la semana en `?semana=`), al que llega con "Editar plan" desde la vista del plan. Reusa el editor de plantillas (105) con las operaciones del plan (73). Los días no cambian de número: se mueven a otra fecha con el selector nativo, sin mínimo y con un atajo a la fecha original (74). Quitar algo con series hechas avisa que los resultados quedan en el historial (75), y un día o una semana con comentario, que el comentario se borra (77). Un plan inactivo o un jugador desactivado no se editan: el 409 vuelve a la vista en lectura. Aprobada el 2026-11-29 (con /acordar); se aplica en T58.
 
 ### Qué hacer
 
-1. Proponer al usuario y acordar: desde dónde se llega (la tarjeta del jugador en `/jugadores`) y las rutas (por ejemplo `/jugadores/:id/plan`, con el día en `?dia=`), cómo se reusan `Plan`, `ProgresoPlan` y `HistorialEjercicio` en modo lectura (sin el cajón del resultado, sin mover días ni comentar), cómo se ven los resultados cargados y el comentario del jugador, la lista de sus planes (`GET /api/jugadores/{id}/planes`, el activo y los anteriores) y qué ve de un jugador desactivado (14) o sin plan.
-2. Escribir las pantallas con `GET /api/jugadores/{id}/plan`, `GET …/planes`, `GET …/planes/{planId}` y el progreso, según lo acordado.
-3. Escribir los tests de Vitest con MSW y probar a mano en el ancho de un celular.
+1. Escribir la pantalla según lo acordado, con los endpoints de `/api/jugadores/{jugadorId}/planes/{planId}/…` que ya existen.
+2. Escribir los tests de Vitest con MSW (`EditorPlanAsignado.test.tsx`) y probar a mano en 375 y 1440 px.
 
 ### Archivos
 
-- `web/src/paginas/` (las páginas del entrenador, nuevas; `Plan`, `Progreso`, `ProgresoPlan`, `HistorialEjercicio` y `Jugadores`), `web/src/rutas.tsx` y sus tests
+- `web/src/paginas/EditorPlantilla.tsx` (el `Editor` y sus props), `JugadorEntrenador.tsx`, `MoverDia.tsx`, las páginas nuevas, `web/src/rutas.tsx` y sus tests
 - `docs/PROJECT_MAP.md`
 
 ### Terminado cuando
 
-- Hay tests de la lectura de un plan con resultados y comentarios.
-- `./mvnw test` y `./mvnw verify` están en verde (43, 89).
-- Se probó a mano en el ancho de un celular.
+- Hay tests de la edición y de un plan inactivo (409), con los casos de "Terminado cuando" de lo acordado.
+- Los tests de la plantilla siguen en verde; `./mvnw test` y `./mvnw verify` están en verde (43, 89).
+- Se probó a mano en 375 y 1440 px.
 
 ### Fuera de alcance
 
-- Editar el plan asignado y mover sus días (T58), y asignar desde la tarjeta de un jugador si no se acuerda acá.
 - Lo del ADMIN (T59 a T62).
 - Cambiar la API: las pantallas usan los endpoints que ya existen.
+- Asignar una plantilla desde la tarjeta de un jugador (decisión 107).
 - Cambiar `deploy.yml` o `actualizar.sh`.
 
 ### Verificación pendiente

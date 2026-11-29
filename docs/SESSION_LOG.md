@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T57: plan, planes y progreso de un jugador para el entrenador
+
+- **Objetivo:** que el entrenador vea el plan de un jugador (con resultados y comentarios), su lista de planes y su progreso, reusando las vistas del jugador en lectura.
+- **Resultado:** acordado con el usuario antes de codificar (decisión 107, aprobada): `/jugadores/:id/plan` y `/jugadores/:id/progreso` desde la tarjeta del jugador, con pestañas, el plan elegido en `?plan=`, lectura sin cajón ni mover ni comentar, la etiqueta "Desactivado" y los mensajes sin planes y sin plan activo. `JugadorEntrenador.tsx` y su test (nuevos); `Plan.tsx` (`VistaPlan` con `soloLectura`), `Progreso.tsx` (`ConPlanElegido` y `SeccionesDeProgreso`), `Jugadores.tsx` (la tarjeta lleva al plan), `rutas.tsx` y `PROJECT_MAP.md`. En el cierre se pasó a `NEXT_ACTION.md` el acuerdo de T58 que había guardado `/acordar` en `ACUERDOS.md`, con el aviso del comentario que se borra sumado por el usuario.
+- **Verificaciones:** `./mvnw test`: 695 en verde; `./mvnw verify`: 695 de Java y 145 de Vitest (9 nuevos) en verde; `tsc -b` y ESLint sin errores. Prueba a mano en 375 px con la API sobre un PostgreSQL descartable: la tarjeta lleva al plan, el resultado y el comentario se ven, tocar una serie no abre nada, el plan anterior con `?plan=` abre su último día, la pestaña Progreso conserva el plan, un jugador sin planes muestra el link y uno desactivado la etiqueta. Un `prettier` corrido por error reformateó cuatro archivos; se restauraron desde `HEAD` con el OK del usuario y se reaplicaron solo los cambios.
+- **Pendientes:** dos cosas vistas de paso (en "Sin paso asignado").
+
 ## 2026-11-29 — T56: asignar una plantilla en la web
 
 - **Objetivo:** que el entrenador asigne una plantilla a uno o varios de sus jugadores activos, con fecha de inicio, según lo acordado con /acordar (decisión 106). Sesión en modo noche de `/encadenar`.

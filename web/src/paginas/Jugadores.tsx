@@ -14,6 +14,7 @@ import {
   Text,
   TextInput,
   Title,
+  UnstyledButton,
 } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -193,26 +194,34 @@ interface Confirmar {
   jugador: Jugador
 }
 
-/** La tarjeta de un jugador con su menú "⋯". */
+/** La tarjeta de un jugador, que lleva a su plan, con su menú "⋯". */
 function Tarjeta({ jugador, alElegir }: { jugador: Jugador; alElegir: (confirmar: Confirmar) => void }) {
   const nombre = nombreDe(jugador)
   const activo = jugador.activo !== false
   return (
     <Card withBorder padding="sm" role="listitem" aria-label={nombre} style={activo ? undefined : { opacity: 0.6 }}>
       <Group justify="space-between" wrap="nowrap">
-        <Stack gap={2} style={{ minWidth: 0 }}>
-          <Group gap={6}>
-            <Text fw={600}>{nombre}</Text>
-            {!activo && (
-              <Badge color="gray" variant="light">
-                Desactivado
-              </Badge>
-            )}
-          </Group>
-          <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
-            {jugador.email}
-          </Text>
-        </Stack>
+        {/* Tocar la tarjeta lleva a su plan, en lectura (T57). */}
+        <UnstyledButton
+          component={Link}
+          to={`/jugadores/${jugador.id}/plan`}
+          aria-label={`Ver a ${nombre}`}
+          style={{ minWidth: 0, flex: 1 }}
+        >
+          <Stack gap={2}>
+            <Group gap={6}>
+              <Text fw={600}>{nombre}</Text>
+              {!activo && (
+                <Badge color="gray" variant="light">
+                  Desactivado
+                </Badge>
+              )}
+            </Group>
+            <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
+              {jugador.email}
+            </Text>
+          </Stack>
+        </UnstyledButton>
         <Menu position="bottom-end" withinPortal>
           <Menu.Target>
             <ActionIcon variant="subtle" color="gray" size="lg" aria-label={`Acciones de ${nombre}`}>

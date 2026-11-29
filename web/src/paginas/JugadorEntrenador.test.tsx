@@ -1,0 +1,378 @@
+import { MantineProvider } from '@mantine/core'
+import { Notifications } from '@mantine/notifications'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { createMemoryRouter } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { borrarToken } from '../api/sesion'
+import { rutas } from '../rutas'
+import { servidor } from '../test/setup'
+
+/** Un access token con el payload dado; la web no verifica la firma. */
+function token(payload: Record<string, unknown>): string {
+  const base64Url = (texto: string) =>
+    btoa(texto).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  return `${base64Url('{"alg":"HS256"}')}.${base64Url(JSON.stringify(payload))}.firma`
+}
+
+const sesionDeEntrenador = http.post('/api/auth/refresh', () =>
+  HttpResponse.json({ accessToken: token({ sub: '3', rol: 'ENTRENADOR' }), tipo: 'Bearer', expiraEn: 900 }),
+)
+
+function renderizar(ruta: string) {
+  const router = createMemoryRouter(rutas, { initialEntries: [ruta] })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <MantineProvider>
+      <Notifications />
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </MantineProvider>,
+  )
+  return router
+}
+
+beforeEach(() => {
+  // El lun 30/11 al mediodía de Buenos Aires, sin tocar los timers (MSW y Testing Library los usan).
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-30T15:00:00Z'))
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  borrarToken()
+})
+
+const ANA = { id: 10, nombre: 'Ana', apellido: 'Pérez', email: 'ana@ejemplo.com', rol: 'JUGADOR', activo: true }
+
+// Del más nuevo al más viejo (decisión 73).
+const PLANES = [
+  { id: 5, jugadorId: 10, nombre: 'Fuerza 2', fechaInicio: '2026-11-30', activo: true, semanas: 1 },
+  { id: 4, jugadorId: 10, nombre: 'Fuerza 1', fechaInicio: '2026-10-05', activo: false, semanas: 1 },
+]
+
+type Serie = Record<string, unknown>
+
+function serie(id: number, datos: Serie): Serie {
+  return { id, orden: id, hecha: false, ...datos }
+}
+
+// Lun 30/11 Piernas, con resultados y el comentario de Ana; jue 3/12 Torso, futuro y movido por el entrenador.
+const PLAN_ACTIVO = {
+  id: 5,
+  jugadorId: 10,
+  nombre: 'Fuerza 2',
+  fechaInicio: '2026-11-30',
+  activo: true,
+  semanas: [
+    {
+      id: 50,
+      numero: 1,
+      dias: [
+        {
+          id: 501,
+          numero: 1,
+          nombre: 'Piernas',
+          fechaOriginal: '2026-11-30',
+          fechaActual: '2026-11-30',
+          movidoPorEntrenador: false,
+          comentario: {
+            id: 1,
+            texto: 'Me costó la última serie',
+            creadoEn: '2026-11-30T13:00:00Z',
+            editadoEn: '2026-11-30T14:00:00Z',
+          },
+          ejercicios: [
+            {
+              id: 5010,
+              orden: 1,
+              ejercicioId: 1,
+              ejercicioNombre: 'Sentadilla',
+              series: [
+                serie(50101, {
+                  tipoCarga: 'PORCENTAJE_RM',
+                  repeticiones: 5,
+                  porcentaje: 75,
+                  ejercicioBaseId: 1,
+                  ejercicioBaseNombre: 'Sentadilla',
+                  kilos: 82.5,
+                  hecha: true,
+                  resultado: { id: 9, fecha: '2026-11-30', registradoEn: '2026-11-30T14:00:00Z', peso: 80, repeticiones: 5 },
+                }),
+                serie(50102, {
+                  tipoCarga: 'PORCENTAJE_RM',
+                  repeticiones: 5,
+                  porcentaje: 80,
+                  ejercicioBaseId: 1,
+                  ejercicioBaseNombre: 'Sentadilla',
+                  kilos: 88,
+                }),
+              ],
+            },
+            {
+              id: 5011,
+              orden: 2,
+              ejercicioId: 4,
+              ejercicioNombre: 'Hip thrust',
+              series: [
+                serie(50111, {
+                  tipoCarga: 'PORCENTAJE_RM',
+                  repeticiones: 10,
+                  porcentaje: 70,
+                  ejercicioBaseId: 4,
+                  ejercicioBaseNombre: 'Hip thrust',
+                  kilos: null,
+                }),
+              ],
+            },
+          ],
+        },
+        {
+          id: 502,
+          numero: 2,
+          nombre: 'Torso',
+          fechaOriginal: '2026-12-02',
+          fechaActual: '2026-12-03',
+          movidoPorEntrenador: true,
+          comentario: null,
+          ejercicios: [
+            {
+              id: 5020,
+              orden: 1,
+              ejercicioId: 3,
+              ejercicioNombre: 'Press banca',
+              series: [serie(50201, { tipoCarga: 'KILOS_FIJOS', repeticiones: 8, kilos: 40 })],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+}
+
+// Un plan terminado: el último día se abre solo.
+const PLAN_ANTERIOR = {
+  id: 4,
+  jugadorId: 10,
+  nombre: 'Fuerza 1',
+  fechaInicio: '2026-10-05',
+  activo: false,
+  semanas: [
+    {
+      id: 40,
+      numero: 1,
+      dias: [
+        {
+          id: 401,
+          numero: 1,
+          nombre: 'Básico',
+          fechaOriginal: '2026-10-05',
+          fechaActual: '2026-10-05',
+          comentario: null,
+          ejercicios: [
+            {
+              id: 4010,
+              orden: 1,
+              ejercicioId: 5,
+              ejercicioNombre: 'Peso muerto',
+              series: [
+                serie(40101, {
+                  tipoCarga: 'KILOS_FIJOS',
+                  repeticiones: 5,
+                  kilos: 60,
+                  hecha: true,
+                  resultado: { id: 7, fecha: '2026-10-05', registradoEn: '2026-10-05T14:00:00Z', peso: 65, repeticiones: 5 },
+                }),
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+}
+
+/** Los handlers de Ana con sus dos planes; cada plan completo pedido queda en `pedidos`. */
+function conAna({ jugador = ANA, planes = PLANES }: { jugador?: object; planes?: object[] } = {}) {
+  const pedidos: string[] = []
+  const completos: Record<string, object> = { 5: PLAN_ACTIVO, 4: PLAN_ANTERIOR }
+  return {
+    pedidos,
+    handlers: [
+      sesionDeEntrenador,
+      http.get('/api/jugadores/10', () => HttpResponse.json(jugador)),
+      http.get('/api/jugadores/10/planes', () => HttpResponse.json(planes)),
+      http.get('/api/jugadores/10/planes/:planId', ({ params }) => {
+        pedidos.push(String(params.planId))
+        return HttpResponse.json(completos[String(params.planId)])
+      }),
+    ],
+  }
+}
+
+/** La tarjeta de un ejercicio. */
+function tarjeta(ejercicio: string): HTMLElement {
+  return screen.getByRole('heading', { name: ejercicio }).closest('.mantine-Card-root') as HTMLElement
+}
+
+async function elegirPlan(nombre: RegExp) {
+  await userEvent.click(await screen.findByRole('combobox', { name: 'Plan' }))
+  await userEvent.click(await screen.findByRole('option', { name: nombre, hidden: true }))
+}
+
+describe('plan de un jugador para el entrenador', () => {
+  it('desde /jugadores, tocar la tarjeta lleva a su plan', async () => {
+    const { handlers } = conAna()
+    servidor.use(...handlers, http.get('/api/jugadores', () => HttpResponse.json([ANA])))
+    const router = renderizar('/jugadores')
+
+    await userEvent.click(await screen.findByRole('link', { name: 'Ver a Ana Pérez' }))
+
+    expect(router.state.location.pathname).toBe('/jugadores/10/plan')
+    expect(await screen.findByRole('heading', { name: 'Ana Pérez', level: 1 })).toBeInTheDocument()
+  })
+
+  it('muestra el plan activo en lectura, con los resultados y el comentario del jugador', async () => {
+    const { pedidos, handlers } = conAna()
+    servidor.use(...handlers)
+    renderizar('/jugadores/10/plan')
+
+    expect(await screen.findByRole('heading', { name: 'Ana Pérez', level: 1 })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Plan' })).toHaveValue('Fuerza 2 (desde 30/11/2026) · activo')
+    expect(await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })).toBeInTheDocument()
+    expect(pedidos).toEqual(['5'])
+
+    // La serie hecha con su resultado; la otra, sin.
+    const sentadilla = tarjeta('Sentadilla')
+    const filas = within(sentadilla).getAllByRole('row')
+    expect(within(filas[1]).getByLabelText('hecha')).toBeInTheDocument()
+    expect(within(filas[1]).getByText('Hecho: 80 kg × 5')).toBeInTheDocument()
+    expect(within(filas[2]).queryByText(/Hecho/)).not.toBeInTheDocument()
+
+    // Tocar una serie no abre el cajón del resultado.
+    expect(within(sentadilla).queryByRole('button')).not.toBeInTheDocument()
+    await userEvent.click(filas[2])
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    // El aviso sin RM es texto, sin link al alta.
+    const hipThrust = tarjeta('Hip thrust')
+    expect(within(hipThrust).getByText('Falta su RM de Hip thrust para ver los kilos')).toBeInTheDocument()
+    expect(within(hipThrust).queryByRole('link')).not.toBeInTheDocument()
+
+    // El comentario del jugador, sin editar.
+    const comentario = screen.getByRole('region', { name: 'Comentario del jugador' })
+    expect(within(comentario).getByText('Me costó la última serie')).toBeInTheDocument()
+    expect(within(comentario).getByText('Editado el 30/11')).toBeInTheDocument()
+    expect(within(comentario).queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Comentario' })).not.toBeInTheDocument()
+  })
+
+  it('un día movido por el entrenador no tiene "Mover día" y uno sin comentario lo dice', async () => {
+    const { handlers } = conAna()
+    servidor.use(...handlers)
+    const router = renderizar('/jugadores/10/plan?plan=5')
+
+    await userEvent.click(await screen.findByRole('button', { name: /jue 3\/12 · Torso/ }))
+
+    expect(router.state.location.search).toBe('?plan=5&dia=502')
+    expect(await screen.findByRole('heading', { name: 'jue 3/12 · Torso' })).toBeInTheDocument()
+    expect(screen.getByText('Movido por el entrenador')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Mover día' })).not.toBeInTheDocument()
+    const comentario = screen.getByRole('region', { name: 'Comentario del jugador' })
+    expect(within(comentario).getByText('Sin comentario')).toBeInTheDocument()
+  })
+
+  it('al elegir un plan anterior lo pide completo y lo deja en ?plan=', async () => {
+    const { pedidos, handlers } = conAna()
+    servidor.use(...handlers)
+    const router = renderizar('/jugadores/10/plan?dia=501')
+
+    expect(await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })).toBeInTheDocument()
+    await elegirPlan(/Fuerza 1/)
+
+    expect(await screen.findByRole('heading', { name: 'lun 5/10 · Básico' })).toBeInTheDocument()
+    expect(within(tarjeta('Peso muerto')).getByText('Hecho: 65 kg × 5')).toBeInTheDocument()
+    expect(router.state.location.search).toBe('?plan=4')
+    expect(pedidos).toEqual(['5', '4'])
+  })
+
+  it('la pestaña Progreso lleva al progreso del plan elegido', async () => {
+    const progresos: string[] = []
+    const { handlers } = conAna()
+    servidor.use(
+      ...handlers,
+      http.get('/api/jugadores/10/planes/:planId/progreso', ({ params }) => {
+        progresos.push(String(params.planId))
+        return HttpResponse.json({
+          planId: 4,
+          seriesPlanificadas: 10,
+          seriesHechas: 4,
+          porcentaje: 40,
+          semanas: [],
+        })
+      }),
+      http.get('/api/ejercicios', () => HttpResponse.json([])),
+    )
+    const router = renderizar('/jugadores/10/plan?plan=4')
+
+    await userEvent.click(await screen.findByRole('tab', { name: 'Progreso' }))
+
+    expect(router.state.location.pathname).toBe('/jugadores/10/progreso')
+    expect(router.state.location.search).toBe('?plan=4')
+    expect(await screen.findByText('40 %')).toBeInTheDocument()
+    expect(screen.getByText('4 de 10 series hasta hoy')).toBeInTheDocument()
+    expect(progresos).toEqual(['4'])
+    expect(screen.getByRole('tab', { name: 'Progreso' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('un jugador desactivado se ve igual, con la etiqueta (decisión 14)', async () => {
+    const { handlers } = conAna({ jugador: { ...ANA, activo: false } })
+    servidor.use(...handlers)
+    renderizar('/jugadores/10/plan')
+
+    expect(await screen.findByText('Desactivado')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })).toBeInTheDocument()
+  })
+
+  it('sin planes muestra el mensaje con el link a Plantillas', async () => {
+    const { pedidos, handlers } = conAna({ planes: [] })
+    servidor.use(...handlers)
+    renderizar('/jugadores/10/plan')
+
+    expect(await screen.findByText('Todavía no tiene planes')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Asignale una plantilla desde Plantillas' })).toHaveAttribute(
+      'href',
+      '/plantillas',
+    )
+    expect(screen.queryByRole('combobox', { name: 'Plan' })).not.toBeInTheDocument()
+    expect(pedidos).toEqual([])
+  })
+
+  it('sin plan activo abre el más nuevo con el aviso', async () => {
+    const { handlers } = conAna({ planes: [{ ...PLANES[1] }] })
+    servidor.use(...handlers)
+    renderizar('/jugadores/10/plan')
+
+    expect(await screen.findByText('No tiene un plan activo')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'lun 5/10 · Básico' })).toBeInTheDocument()
+  })
+
+  it('un error de la API se muestra con su detalle', async () => {
+    const { handlers } = conAna()
+    // El primero que coincide es el que responde.
+    servidor.use(
+      http.get('/api/jugadores/10/planes', () =>
+        HttpResponse.json({ title: 'Error', status: 403, detail: 'No es tu jugador' }, { status: 403 }),
+      ),
+      ...handlers,
+    )
+    renderizar('/jugadores/10/plan')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No es tu jugador')
+  })
+})

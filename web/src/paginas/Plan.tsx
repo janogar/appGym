@@ -34,6 +34,7 @@ type Dia = components['schemas']['PlanAsignadoResponseDia']
 type Ejercicio = components['schemas']['PlanAsignadoResponseEjercicio']
 type Serie = components['schemas']['PlanAsignadoResponseSerie']
 type Resultado = components['schemas']['PlanAsignadoResponseResultado']
+type Comentario = components['schemas']['PlanAsignadoResponseComentario']
 
 /** "2026-11-30" + 7 → "2026-12-07". */
 function sumarDias(fecha: string, dias: number): string {
@@ -205,9 +206,11 @@ function Planificado({ serie, ejercicio }: { serie: Serie; ejercicio: Ejercicio 
 
 function TarjetaEjercicio({
   ejercicio,
+  soloLectura,
   alElegirSerie,
 }: {
   ejercicio: Ejercicio
+  soloLectura: boolean
   alElegirSerie: (serie: Serie, numero: number) => void
 }) {
   const lasSeries = [...(ejercicio.series ?? [])].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
@@ -231,9 +234,13 @@ function TarjetaEjercicio({
       )}
       {sinRm.map(([baseId, base]) => (
         <Alert key={baseId} color="yellow" mt="xs" p="xs">
-          <Anchor component={Link} to={`/rm?cargar=${baseId}`} size="sm">
-            Cargá tu RM de {base} para ver los kilos
-          </Anchor>
+          {soloLectura ? (
+            <Text size="sm">Falta su RM de {base} para ver los kilos</Text>
+          ) : (
+            <Anchor component={Link} to={`/rm?cargar=${baseId}`} size="sm">
+              Cargá tu RM de {base} para ver los kilos
+            </Anchor>
+          )}
         </Alert>
       ))}
       <Table mt="xs" verticalSpacing={4}>
@@ -247,12 +254,20 @@ function TarjetaEjercicio({
         <Table.Tbody>
           {lasSeries.map((serie, indice) => (
             // Tocar la fila abre el cajón del resultado; el botón es el acceso por teclado
-            // y su click también llega a la fila.
-            <Table.Tr key={serie.id} onClick={() => alElegirSerie(serie, indice + 1)} style={{ cursor: 'pointer' }}>
+            // y su click también llega a la fila. En lectura no hay cajón.
+            <Table.Tr
+              key={serie.id}
+              onClick={soloLectura ? undefined : () => alElegirSerie(serie, indice + 1)}
+              style={soloLectura ? undefined : { cursor: 'pointer' }}
+            >
               <Table.Td>
-                <UnstyledButton aria-label={`Serie ${indice + 1} de ${ejercicio.ejercicioNombre}`}>
-                  {indice + 1}
-                </UnstyledButton>
+                {soloLectura ? (
+                  indice + 1
+                ) : (
+                  <UnstyledButton aria-label={`Serie ${indice + 1} de ${ejercicio.ejercicioNombre}`}>
+                    {indice + 1}
+                  </UnstyledButton>
+                )}
                 {serie.hecha && (
                   <Text span c="teal" ml={4} aria-label="hecha">
                     ✓
@@ -276,11 +291,35 @@ function TarjetaEjercicio({
   )
 }
 
+/** El comentario del jugador, sin editar: lo que ve el entrenador. */
+function ComentarioDelJugador({ comentario, editadoEl }: { comentario: Comentario | null; editadoEl: string | null }) {
+  return (
+    <Stack gap="xs" component="section" aria-label="Comentario del jugador">
+      <Title order={3} size="h4">
+        Comentario del jugador
+      </Title>
+      {comentario === null ? (
+        <Text c="dimmed">Sin comentario</Text>
+      ) : (
+        <div>
+          <Text style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{comentario.texto}</Text>
+          {editadoEl !== null && (
+            <Text size="xs" c="dimmed">
+              Editado el {editadoEl}
+            </Text>
+          )}
+        </div>
+      )}
+    </Stack>
+  )
+}
+
 function ContenidoDelDia({
   dia,
   hoy,
   jugadorId,
   planId,
+  soloLectura,
   alElegirSerie,
   alMover,
 }: {
@@ -288,12 +327,14 @@ function ContenidoDelDia({
   hoy: string
   jugadorId: number
   planId: number
+  soloLectura: boolean
   alElegirSerie: (ejercicio: Ejercicio, serie: Serie, numero: number) => void
   alMover: () => void
 }) {
   const ejercicios = [...(dia.ejercicios ?? [])].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
   const movido = dia.fechaOriginal !== undefined && dia.fechaOriginal !== dia.fechaActual
   const editadoEn = dia.comentario?.editadoEn
+  const editadoEl = editadoEn == null ? null : diaYMes(fechaEnLaApi(new Date(editadoEn)))
   return (
     <Stack gap="sm">
       <div>
@@ -301,7 +342,7 @@ function ContenidoDelDia({
           <Title order={2} size="h3">
             {fechaCorta(dia.fechaActual)} · {dia.nombre}
           </Title>
-          {sePuedeMover(dia, hoy) && (
+          {!soloLectura && sePuedeMover(dia, hoy) && (
             <Button variant="light" size="xs" onClick={alMover} style={{ flexShrink: 0 }}>
               Mover día
             </Button>
@@ -314,7 +355,7 @@ function ContenidoDelDia({
         )}
         {dia.movidoPorEntrenador && (
           <Text size="sm" c="dimmed">
-            Movido por tu entrenador
+            {soloLectura ? 'Movido por el entrenador' : 'Movido por tu entrenador'}
           </Text>
         )}
       </div>
@@ -325,20 +366,25 @@ function ContenidoDelDia({
           <TarjetaEjercicio
             key={ejercicio.id}
             ejercicio={ejercicio}
+            soloLectura={soloLectura}
             alElegirSerie={(serie, numero) => alElegirSerie(ejercicio, serie, numero)}
           />
         ))
       )}
-      <ComentarioDia
-        // Cada día arranca con su propio estado (modo y error).
-        key={dia.id}
-        jugadorId={jugadorId}
-        planId={planId}
-        diaId={dia.id ?? 0}
-        comentario={dia.comentario ?? null}
-        esFuturo={(dia.fechaActual ?? '') > hoy}
-        editadoEl={editadoEn == null ? null : diaYMes(fechaEnLaApi(new Date(editadoEn)))}
-      />
+      {soloLectura ? (
+        <ComentarioDelJugador comentario={dia.comentario ?? null} editadoEl={editadoEl} />
+      ) : (
+        <ComentarioDia
+          // Cada día arranca con su propio estado (modo y error).
+          key={dia.id}
+          jugadorId={jugadorId}
+          planId={planId}
+          diaId={dia.id ?? 0}
+          comentario={dia.comentario ?? null}
+          esFuturo={(dia.fechaActual ?? '') > hoy}
+          editadoEl={editadoEl}
+        />
+      )}
     </Stack>
   )
 }
@@ -370,13 +416,33 @@ function BotonDia({ dia, hoy, elegido, alElegir }: { dia: Dia; hoy: string; eleg
   )
 }
 
+/** Los parámetros con el día elegido en ?dia=, sin perder los demás (el ?plan= del entrenador). */
+function conDia(actuales: URLSearchParams, dia: Dia): URLSearchParams {
+  const nuevos = new URLSearchParams(actuales)
+  nuevos.set('dia', String(dia.id))
+  return nuevos
+}
+
 interface SerieDelCajon {
   ejercicioId: number
   serieId: number
   numero: number
 }
 
-function PlanActivo({ plan, jugadorId }: { plan: PlanAsignado; jugadorId: number }) {
+/**
+ * Un plan por semanas, con el día de hoy abierto (decisión 96). Con `soloLectura` es la vista
+ * del entrenador (T57): sin el cajón del resultado, sin mover días ni comentar, y sin el
+ * título, que lo da su selector de planes.
+ */
+export function VistaPlan({
+  plan,
+  jugadorId,
+  soloLectura = false,
+}: {
+  plan: PlanAsignado
+  jugadorId: number
+  soloLectura?: boolean
+}) {
   const [parametros, setParametros] = useSearchParams()
   // Solo los ids: la serie se busca en el plan de cada render, así el cajón ve el plan recién pedido.
   const [delCajon, setDelCajon] = useState<SerieDelCajon | null>(null)
@@ -400,7 +466,7 @@ function PlanActivo({ plan, jugadorId }: { plan: PlanAsignado; jugadorId: number
     setSemanaSinDias(null)
     setDelCajon(null)
     setMoviendo(false)
-    setParametros({ dia: String(dia.id) })
+    setParametros((actuales) => conDia(actuales, dia))
   }
 
   function elegirSemana(numero: string) {
@@ -448,15 +514,17 @@ function PlanActivo({ plan, jugadorId }: { plan: PlanAsignado; jugadorId: number
   function alMover() {
     setMoviendo(false)
     if (diaVisible !== undefined) {
-      setParametros({ dia: String(diaVisible.id) }, { replace: true })
+      setParametros((actuales) => conDia(actuales, diaVisible), { replace: true })
     }
   }
 
   return (
     <Stack>
-      <Title order={1} size="h2">
-        {plan.nombre}
-      </Title>
+      {!soloLectura && (
+        <Title order={1} size="h2">
+          {plan.nombre}
+        </Title>
+      )}
       {semanas.length > 1 && (
         <ScrollArea type="auto" offsetScrollbars scrollbarSize={6}>
           <SegmentedControl
@@ -482,7 +550,9 @@ function PlanActivo({ plan, jugadorId }: { plan: PlanAsignado; jugadorId: number
         )}
       </Stack>
       {alAbrir?.esElProximo && diaVisible !== undefined && (
-        <Alert color="blue">Hoy no tenés entrenamiento. El próximo es el {fechaCorta(diaVisible.fechaActual)}</Alert>
+        <Alert color="blue">
+          Hoy no {soloLectura ? 'tiene' : 'tenés'} entrenamiento. El próximo es el {fechaCorta(diaVisible.fechaActual)}
+        </Alert>
       )}
       {diaVisible !== undefined && (
         <ContenidoDelDia
@@ -490,21 +560,31 @@ function PlanActivo({ plan, jugadorId }: { plan: PlanAsignado; jugadorId: number
           hoy={hoy}
           jugadorId={jugadorId}
           planId={plan.id ?? 0}
+          soloLectura={soloLectura}
           alElegirSerie={(ejercicio, serie, numero) =>
             setDelCajon({ ejercicioId: ejercicio.id ?? 0, serieId: serie.id ?? 0, numero })
           }
           alMover={() => setMoviendo(true)}
         />
       )}
-      <CajonResultado elegida={elegida} jugadorId={jugadorId} planId={plan.id ?? 0} alCerrar={() => setDelCajon(null)} />
-      <CajonMoverDia
-        dia={aMover}
-        hoy={hoy}
-        jugadorId={jugadorId}
-        planId={plan.id ?? 0}
-        alCerrar={() => setMoviendo(false)}
-        alMover={alMover}
-      />
+      {!soloLectura && (
+        <>
+          <CajonResultado
+            elegida={elegida}
+            jugadorId={jugadorId}
+            planId={plan.id ?? 0}
+            alCerrar={() => setDelCajon(null)}
+          />
+          <CajonMoverDia
+            dia={aMover}
+            hoy={hoy}
+            jugadorId={jugadorId}
+            planId={plan.id ?? 0}
+            alCerrar={() => setMoviendo(false)}
+            alMover={alMover}
+          />
+        </>
+      )}
     </Stack>
   )
 }
@@ -535,7 +615,7 @@ export function Plan() {
       </Alert>
     )
   }
-  return <PlanActivo plan={plan.data} jugadorId={jugadorId} />
+  return <VistaPlan plan={plan.data} jugadorId={jugadorId} />
 }
 
 /** "/" lleva al JUGADOR a su plan (decisión 96) y al ENTRENADOR a sus jugadores (103); el ADMIN ve el Inicio. */
