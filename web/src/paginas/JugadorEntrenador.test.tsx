@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { borrarToken } from '../api/sesion'
 import { rutas } from '../rutas'
@@ -36,6 +36,10 @@ function renderizar(ruta: string) {
   )
   return router
 }
+
+// La página baja en su propio chunk (decisión 119), con recharts: se carga antes de los tests para
+// que el primero no pase su espera bajando el módulo.
+beforeAll(() => import('./JugadorEntrenador'))
 
 beforeEach(() => {
   // El lun 30/11 al mediodía de Buenos Aires, sin tocar los timers (MSW y Testing Library los usan).
@@ -233,8 +237,9 @@ describe('plan de un jugador para el entrenador', () => {
 
     await userEvent.click(await screen.findByRole('link', { name: 'Ver a Ana Pérez' }))
 
-    expect(router.state.location.pathname).toBe('/jugadores/10/plan')
+    // La página baja en su propio chunk (decisión 119): la ruta cambia cuando ya cargó.
     expect(await screen.findByRole('heading', { name: 'Ana Pérez', level: 1 })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/jugadores/10/plan')
   })
 
   it('muestra el plan activo en lectura, con los resultados y el comentario del jugador', async () => {
@@ -322,9 +327,10 @@ describe('plan de un jugador para el entrenador', () => {
 
     await userEvent.click(await screen.findByRole('tab', { name: 'Progreso' }))
 
+    // La página baja en su propio chunk (decisión 119): la ruta cambia cuando ya cargó.
+    expect(await screen.findByText('40 %')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/jugadores/10/progreso')
     expect(router.state.location.search).toBe('?plan=4')
-    expect(await screen.findByText('40 %')).toBeInTheDocument()
     expect(screen.getByText('4 de 10 series hasta hoy')).toBeInTheDocument()
     expect(progresos).toEqual(['4'])
     expect(screen.getByRole('tab', { name: 'Progreso' })).toHaveAttribute('aria-selected', 'true')

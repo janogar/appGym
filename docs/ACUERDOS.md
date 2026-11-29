@@ -2,27 +2,6 @@
 
 Lo acordado con el usuario para tareas que todavía no están en `NEXT_ACTION.md`. Al pasar una tarea a `NEXT_ACTION.md`, el cierre mueve su sección y la borra de acá.
 
-## T77. Buscador de ejercicios por palabras — acordado el 2026-11-29
-
-- **Filtro compartido en `web/src/busqueda.ts`:**
-  - `normalizar(texto)`: sin tildes ni mayúsculas.
-  - `coincide(texto, busqueda)`: parte la búsqueda en palabras y exige todas, en cualquier orden y dentro de las palabras ("caj" encuentra "cajón").
-  - `filtroEjercicios`: el `filter` de Mantine que usa `coincide` y respeta los grupos del historial.
-- **Busca solo en el nombre**, no en el tipo.
-- **Dónde:**
-  - Los `Select` de ejercicios: alta de RM (`CajonRM`), historial (`HistorialEjercicio`), y ejercicio y ejercicio base del editor (`EditorPlantilla`, también en el plan asignado).
-  - El buscador de `/ejercicios`: `Ejercicios.tsx` usa el `normalizar` y el `coincide` compartidos.
-  - `Usuarios`, `Auditoria` y `AsignarPlantilla` no se tocan (limpieza interna, 115).
-- **Hasta 20 resultados** (`limit` de Mantine sobre lo ya filtrado). Con la búsqueda vacía, se muestran los primeros por orden alfabético.
-- **El tipo al lado:** las opciones suman `tipo` y un `renderOption` compartido muestra el tipo atenuado a la derecha del nombre. Sin tipo, solo el nombre. El valor elegido muestra solo el nombre.
-- **Orden:** el alfabético de hoy, sin ranking.
-- **Terminado cuando:**
-  - `busqueda.test.ts` cubre tildes y mayúsculas, el orden de las palabras ("activacion cajon" y "cajon activacion"), una palabra que falta, espacios de más y la búsqueda vacía.
-  - Un test de Vitest por lugar (alta de RM, historial, editor de plantilla, editor del plan asignado y `/ejercicios`) escribe "cajon activacion" y ve solo los ejercicios con las dos palabras y su tipo al lado. También comprueba el límite de 20.
-  - `./mvnw verify` en verde.
-  - La API no cambia.
-- Sin decisión nueva: la regla es la de la 116.
-
 ## T78. Varias series de una vez — acordado el 2026-11-29
 
 - **El campo "Series × volumen":**

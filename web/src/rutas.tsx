@@ -1,26 +1,12 @@
 import type { RouteObject } from 'react-router'
 
-import { Auditoria } from './paginas/Auditoria'
-import { CambiarPassword } from './paginas/CambiarPassword'
-import { Codigos } from './paginas/Codigos'
-import { EditorPlanAsignado } from './paginas/EditorPlanAsignado'
-import { EditorPlantilla } from './paginas/EditorPlantilla'
-import { Ejercicios } from './paginas/Ejercicios'
-import { PlanDeJugador, ProgresoDeJugador } from './paginas/JugadorEntrenador'
-import { Jugadores } from './paginas/Jugadores'
 import { Login } from './paginas/Login'
 import { NoEncontrada } from './paginas/NoEncontrada'
-import { InicioSegunRol, Plan } from './paginas/Plan'
-import { PlantillasSegunRol } from './paginas/PlantillasAdmin'
-import { Progreso } from './paginas/Progreso'
-import { Registro } from './paginas/Registro'
-import { RM } from './paginas/RM'
-import { SinPermiso } from './paginas/SinPermiso'
-import { Usuarios } from './paginas/Usuarios'
 import { Marco } from './sesion/Marco'
 import { ProveedorSesion } from './sesion/ProveedorSesion'
 import { RequiereSesion } from './sesion/RequiereSesion'
 
+// Cada página baja en su propio chunk (decisión 119); el login, el marco y la 404 vienen con la app.
 // Las rutas de cada rol van dentro del Marco con su propia guardia, por ejemplo
 // { element: <RequiereSesion roles={['ADMIN']} />, children: [...] }.
 export const rutas: RouteObject[] = [
@@ -28,48 +14,96 @@ export const rutas: RouteObject[] = [
     element: <ProveedorSesion />,
     children: [
       { path: '/login', element: <Login /> },
-      { path: '/registro', element: <Registro /> },
+      {
+        path: '/registro',
+        lazy: () => import('./paginas/Registro').then((m) => ({ Component: m.Registro })),
+      },
       {
         element: <RequiereSesion />,
         children: [
           {
             element: <Marco />,
             children: [
-              { path: '/', element: <InicioSegunRol /> },
-              { path: '/cambiar-password', element: <CambiarPassword /> },
-              { path: '/sin-permiso', element: <SinPermiso /> },
+              {
+                path: '/',
+                lazy: () => import('./paginas/Plan').then((m) => ({ Component: m.InicioSegunRol })),
+              },
+              {
+                path: '/cambiar-password',
+                lazy: () => import('./paginas/CambiarPassword').then((m) => ({ Component: m.CambiarPassword })),
+              },
+              {
+                path: '/sin-permiso',
+                lazy: () => import('./paginas/SinPermiso').then((m) => ({ Component: m.SinPermiso })),
+              },
               {
                 element: <RequiereSesion roles={['JUGADOR']} />,
                 children: [
-                  { path: '/plan', element: <Plan /> },
-                  { path: '/rm', element: <RM /> },
-                  { path: '/progreso', element: <Progreso /> },
+                  {
+                    path: '/plan',
+                    lazy: () => import('./paginas/Plan').then((m) => ({ Component: m.Plan })),
+                  },
+                  { path: '/rm', lazy: () => import('./paginas/RM').then((m) => ({ Component: m.RM })) },
+                  {
+                    path: '/progreso',
+                    lazy: () => import('./paginas/Progreso').then((m) => ({ Component: m.Progreso })),
+                  },
                 ],
               },
               {
                 element: <RequiereSesion roles={['ENTRENADOR']} />,
                 children: [
-                  { path: '/jugadores', element: <Jugadores /> },
-                  { path: '/jugadores/:id/plan', element: <PlanDeJugador /> },
-                  { path: '/jugadores/:id/progreso', element: <ProgresoDeJugador /> },
-                  { path: '/jugadores/:id/planes/:planId/editar', element: <EditorPlanAsignado /> },
-                  { path: '/codigos', element: <Codigos /> },
+                  {
+                    path: '/jugadores',
+                    lazy: () => import('./paginas/Jugadores').then((m) => ({ Component: m.Jugadores })),
+                  },
+                  {
+                    path: '/jugadores/:id/plan',
+                    lazy: () => import('./paginas/JugadorEntrenador').then((m) => ({ Component: m.PlanDeJugador })),
+                  },
+                  {
+                    path: '/jugadores/:id/progreso',
+                    lazy: () => import('./paginas/JugadorEntrenador').then((m) => ({ Component: m.ProgresoDeJugador })),
+                  },
+                  {
+                    path: '/jugadores/:id/planes/:planId/editar',
+                    lazy: () => import('./paginas/EditorPlanAsignado').then((m) => ({ Component: m.EditorPlanAsignado })),
+                  },
+                  {
+                    path: '/codigos',
+                    lazy: () => import('./paginas/Codigos').then((m) => ({ Component: m.Codigos })),
+                  },
                 ],
               },
               {
                 // El ADMIN las usa con su propia lista, en solo lectura y con más acciones (decisión 111).
                 element: <RequiereSesion roles={['ENTRENADOR', 'ADMIN']} />,
                 children: [
-                  { path: '/plantillas', element: <PlantillasSegunRol /> },
-                  { path: '/plantillas/:id', element: <EditorPlantilla /> },
-                  { path: '/ejercicios', element: <Ejercicios /> },
+                  {
+                    path: '/plantillas',
+                    lazy: () => import('./paginas/PlantillasAdmin').then((m) => ({ Component: m.PlantillasSegunRol })),
+                  },
+                  {
+                    path: '/plantillas/:id',
+                    lazy: () => import('./paginas/EditorPlantilla').then((m) => ({ Component: m.EditorPlantilla })),
+                  },
+                  {
+                    path: '/ejercicios',
+                    lazy: () => import('./paginas/Ejercicios').then((m) => ({ Component: m.Ejercicios })),
+                  },
                 ],
               },
               {
                 element: <RequiereSesion roles={['ADMIN']} />,
                 children: [
-                  { path: '/usuarios', element: <Usuarios /> },
-                  { path: '/auditoria', element: <Auditoria /> },
+                  {
+                    path: '/usuarios',
+                    lazy: () => import('./paginas/Usuarios').then((m) => ({ Component: m.Usuarios })),
+                  },
+                  {
+                    path: '/auditoria',
+                    lazy: () => import('./paginas/Auditoria').then((m) => ({ Component: m.Auditoria })),
+                  },
                 ],
               },
             ],

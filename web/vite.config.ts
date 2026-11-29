@@ -3,6 +3,24 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   plugins: [react()],
+  build: {
+    rolldownOptions: {
+      output: {
+        // React, Mantine y las dependencias de recharts van en chunks aparte, sin subir el límite
+        // de 500 kB (decisión 119). recharts y @mantine/charts quedan en el chunk del progreso.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            { name: 'mantine', test: /node_modules[\\/]@mantine[\\/](core|hooks|notifications)[\\/]/ },
+            {
+              name: 'graficos',
+              test: /node_modules[\\/](d3-[^\\/]+|victory-vendor|@reduxjs[\\/]toolkit|redux|react-redux|immer|reselect|es-toolkit|decimal\.js-light|eventemitter3)[\\/]/,
+            },
+          ],
+        },
+      },
+    },
+  },
   server: {
     // En desarrollo, la API corre aparte con ./mvnw spring-boot:run (decisión 87).
     proxy: {

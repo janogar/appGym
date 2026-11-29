@@ -2,56 +2,60 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T73: dividir el bundle por rutas
+## T77: buscador de ejercicios por palabras
 
-Paso 9 (decisión 115). `vite build` avisa que el chunk principal pasa los 500 kB: toda la web, con `recharts` y `@mantine/charts`, baja en un solo archivo aunque los gráficos solo se usan en el progreso.
+Paso 9 (decisiones 115 y 116; reemplaza el criterio de T69). Los `Select` de ejercicios no comparten un filtro: hace falta uno que normalice y exija todas las palabras en cualquier orden, con pocos resultados y el tipo al lado.
 
 ### Qué hacer
 
-1. Cargar cada página de `rutas.tsx` con `lazy` de React Router, según el acuerdo de abajo.
-2. Si el chunk principal sigue pasando los 500 kB, sacar React y Mantine a chunks aparte en `vite.config.ts`.
-3. Recargar una vez ante `vite:preloadError` en `main.tsx`, con la marca en `sessionStorage`.
-4. Tests de Vitest según el acuerdo.
+1. `web/src/busqueda.ts` con `normalizar`, `coincide` y `filtroEjercicios`, según el acuerdo de abajo.
+2. Usarlo en los `Select` de ejercicios y en el buscador de `/ejercicios`, con hasta 20 resultados y el tipo al lado.
+3. Tests de Vitest según el acuerdo.
 
 ### Acordado con el usuario (2026-11-29, con /acordar)
 
-- **Cómo:** `lazy` de React Router en cada página de `rutas.tsx`, para que cada una sea su propio chunk. `ProveedorSesion`, `RequiereSesion`, `Marco`, `Login` y `NoEncontrada` se cargan desde el inicio. `recharts` y `@mantine/charts` quedan solo en el chunk del progreso.
-- **Si el chunk principal sigue pasando los 500 kB:** sacar React y Mantine a chunks aparte con la opción de Vite 8. No se sube `chunkSizeWarningLimit`.
-- **Chunk viejo después de un deploy:** `main.tsx` escucha `vite:preloadError` y recarga la página una vez (`index.html` tiene `no-store`). Una marca en `sessionStorage` evita el bucle: si vuelve a fallar, se muestra el error.
-- **Sin indicador nuevo** mientras baja un chunk: React Router mantiene la página anterior hasta que la nueva está lista.
-- **Tests:** los que renderizan con `rutas` pueden pasar a esperar la página (`findBy…`), sin cambiar lo que comprueban. Un test nuevo de `vite:preloadError` comprueba que recarga una vez y no dos.
-- **Terminado cuando:** `./mvnw verify` en verde y el log de `vite build` sin el aviso de 500 kB. El tamaño del chunk principal y el del progreso quedan anotados en `CURRENT_STATE.md`. Se prueba a mano con la app compilada que el login, el plan, el progreso con gráficos y el editor cargan.
-- **Fuera de alcance:** `SpaConfig` y la caché de T75.
-- **Decisión nueva 119. Bundle dividido por páginas.** "La web carga cada página en su propio chunk (`lazy` de React Router), y React y Mantine van en chunks aparte, así que los gráficos solo bajan en el progreso. No se sube el límite de 500 kB de Vite. Si un chunk ya no existe porque hubo un deploy con la app abierta, la web recarga la página una vez para traer el `index.html` nuevo."
+- **Filtro compartido en `web/src/busqueda.ts`:**
+  - `normalizar(texto)`: sin tildes ni mayúsculas.
+  - `coincide(texto, busqueda)`: parte la búsqueda en palabras y exige todas, en cualquier orden y dentro de las palabras ("caj" encuentra "cajón").
+  - `filtroEjercicios`: el `filter` de Mantine que usa `coincide` y respeta los grupos del historial.
+- **Busca solo en el nombre**, no en el tipo.
+- **Dónde:**
+  - Los `Select` de ejercicios: alta de RM (`CajonRM`), historial (`HistorialEjercicio`), y ejercicio y ejercicio base del editor (`EditorPlantilla`, también en el plan asignado).
+  - El buscador de `/ejercicios`: `Ejercicios.tsx` usa el `normalizar` y el `coincide` compartidos.
+  - `Usuarios`, `Auditoria` y `AsignarPlantilla` no se tocan (limpieza interna, 115).
+- **Hasta 20 resultados** (`limit` de Mantine sobre lo ya filtrado). Con la búsqueda vacía, se muestran los primeros por orden alfabético.
+- **El tipo al lado:** las opciones suman `tipo` y un `renderOption` compartido muestra el tipo atenuado a la derecha del nombre. Sin tipo, solo el nombre. El valor elegido muestra solo el nombre.
+- **Orden:** el alfabético de hoy, sin ranking.
+- **Terminado cuando:**
+  - `busqueda.test.ts` cubre tildes y mayúsculas, el orden de las palabras ("activacion cajon" y "cajon activacion"), una palabra que falta, espacios de más y la búsqueda vacía.
+  - Un test de Vitest por lugar (alta de RM, historial, editor de plantilla, editor del plan asignado y `/ejercicios`) escribe "cajon activacion" y ve solo los ejercicios con las dos palabras y su tipo al lado. También comprueba el límite de 20.
+  - `./mvnw verify` en verde.
+  - La API no cambia.
+- Sin decisión nueva: la regla es la de la 116.
 
 ### Archivos
 
-- `web/src/rutas.tsx`
-- `web/src/main.tsx`
-- `web/vite.config.ts`
-- `web/src/rutas.test.tsx` y los tests de `web/src/paginas/` que renderizan con `rutas` (solo para esperar la página con `findBy…`)
-- Un test nuevo de `vite:preloadError`
-- `docs/DECISIONS.md` (decisión 119, al cerrar)
+- `web/src/busqueda.ts` y `web/src/busqueda.test.ts` (nuevos)
+- `web/src/paginas/CajonRM.tsx`, `HistorialEjercicio.tsx`, `EditorPlantilla.tsx` y `Ejercicios.tsx`
+- Los tests de esos lugares: `web/src/rutas.test.tsx` (alta de RM e historial), `EditorPlantilla.test.tsx`, `EditorPlanAsignado.test.tsx` y `Ejercicios.test.tsx`
 
 ### Terminado cuando
 
-- El log de `vite build` no tiene el aviso de 500 kB.
-- `recharts` y `@mantine/charts` quedan solo en el chunk del progreso.
-- El test de `vite:preloadError` comprueba que recarga una vez y no dos.
+- `busqueda.test.ts` cubre tildes y mayúsculas, el orden de las palabras, una palabra que falta, espacios de más y la búsqueda vacía.
+- En cada lugar (alta de RM, historial, editor de plantilla, editor del plan asignado y `/ejercicios`), un test escribe "cajon activacion" y ve solo los ejercicios con las dos palabras y su tipo al lado, y comprueba el límite de 20.
 - `./mvnw verify` en verde.
-- El tamaño del chunk principal y el del progreso quedan anotados en `CURRENT_STATE.md`.
-- Probado a mano con la app compilada: el login, el plan, el progreso con gráficos y el editor cargan.
+- La API no cambia.
 
 ### Fuera de alcance
 
-- `SpaConfig` y la caché de T75.
-- Subir `chunkSizeWarningLimit`.
-- Un indicador de carga nuevo mientras baja un chunk.
-- Otras tareas del paso 9 (T74, T77–T79).
+- `Usuarios`, `Auditoria` y `AsignarPlantilla` (su `normalizar` copiado queda para la limpieza interna, decisión 115).
+- Buscar por tipo, ordenar por relevancia o cambiar la API.
+- Otras tareas del paso 9 (T74, T78, T79).
 - Mergear a `main` sin permiso del usuario (decisión 42).
 
 ### Verificación pendiente
 
+- **Bundle dividido (T73).** Con la app compilada (el jar sobre un PostgreSQL descartable, como en T45), ver que el login, el plan, el progreso con gráficos y el editor cargan, y en la pestaña de red que `graficos` y el chunk del progreso solo bajan en el progreso y en el plan de un jugador del entrenador. Después del próximo merge a `main`, lo mismo en el servidor.
 - **Ejercicios iniciales corregidos (T68).** Después del próximo merge a `main` (T74 o uno aparte con permiso, decisión 114), ver en el log del deploy que Flyway aplicó V22 y, en `/ejercicios`, que los 27 ejercicios que tenían comas o comillas en el CSV (por ejemplo `BANCO PLANO CON COLCHON, BODOQUE, ROLO EN EL PECHO` y `ROTACION EXTERNA "W" CON SOGA`) aparecen con su nombre completo, sin comillas sobrantes, y el filtro por tipo los encuentra en P o WU. Si alguno quedó duplicado, unificarlo (V18).
 
 - **Sin zoom en el iPhone (T76).** Después del próximo merge a `main` (T74 o uno aparte con permiso, decisión 114), tocar un campo del login y del editor en Safari del iPhone y ver que no haga zoom, y que el zoom con dos dedos siga funcionando.

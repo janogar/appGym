@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { components } from '../api/esquema'
 import { borrarToken } from '../api/sesion'
@@ -44,6 +44,10 @@ function renderizar(ruta: string) {
   )
   return router
 }
+
+// La página baja en su propio chunk (decisión 119), con recharts: se carga antes de los tests para
+// que el primero no pase su espera bajando el módulo.
+beforeAll(() => import('./JugadorEntrenador'))
 
 beforeEach(() => {
   // El lun 30/11 al mediodía de Buenos Aires, sin tocar los timers (MSW y Testing Library los usan).
@@ -413,8 +417,9 @@ describe('"Editar plan" en la vista del plan', () => {
 
     await userEvent.click(await screen.findByRole('link', { name: 'Editar plan' }))
 
-    expect(router.state.location.pathname).toBe('/jugadores/10/planes/5/editar')
+    // La página baja en su propio chunk (decisión 119): la ruta cambia cuando ya cargó.
     expect(await screen.findByRole('heading', { name: 'Fuerza 2' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/jugadores/10/planes/5/editar')
   })
 
   it('no está en un plan inactivo', async () => {

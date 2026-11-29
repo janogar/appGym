@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T73: bundle dividido por páginas
+
+- **Objetivo:** sacar el aviso de 500 kB de `vite build` cargando cada página por separado, con recharts solo en el progreso (acordado con `/acordar`; sesión de `/encadenar` noche).
+- **Resultado:** `lazy` de React Router en cada página de `rutas.tsx`; chunks `react`, `mantine` y `graficos` en `vite.config.ts`; `recargaDeChunk.ts` (recarga una vez ante `vite:preloadError`) con su test; tres tests de `JugadorEntrenador.test.tsx` y `EditorPlanAsignado.test.tsx` esperan la página antes de mirar la ruta, y esos dos archivos cargan el módulo del jugador en un `beforeAll` (si no, con la máquina cargada, el primer test se quedaba sin tiempo esperando recharts). Con React y Mantine aparte, el progreso seguía en 503 kB: el usuario aprobó sacar las dependencias de recharts a `graficos` y que el plan de un jugador del entrenador también baje los gráficos; decisión 119.
+- **Verificaciones:** `./mvnw clean verify` en verde a la tercera: 723 tests de Java y 236 de Vitest, sin el aviso de 500 kB. Las dos primeras fallaron por tests que miraban la ruta antes de que bajara la página. Principal 142,9 kB y progreso 367,4 kB. No probado a mano: el usuario pidió no seguir con pruebas.
+- **Pendientes:** probar a mano con la app compilada el login, el plan, el progreso con gráficos y el editor (en `NEXT_ACTION.md`).
+
 ## 2026-11-29 — T72: 404 para los archivos estáticos que no existen
 
 - **Objetivo:** que un archivo estático que no existe fuera de `/assets/` (`/favicon.ico`, `/icono-viejo.png`) dé 404 en lugar de `index.html`, sin cambiar el fallback de las rutas de la SPA.
