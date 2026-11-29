@@ -48,3 +48,6 @@ _viejos/
 web/node_modules/
 web/node/
 web/dist/
+
+# Material de venta (HTML y PDF para preparadores), fuera del repo
+venta/
