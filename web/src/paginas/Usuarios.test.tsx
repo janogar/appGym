@@ -511,6 +511,8 @@ describe('jugadores', () => {
     const desactivar = await screen.findByRole('dialog', { name: 'Desactivar jugador' })
     await userEvent.click(within(desactivar).getByRole('button', { name: 'Desactivar' }))
     expect(await screen.findByText('Desactivaste a Ana Pérez')).toBeInTheDocument()
+    // El aviso sale mientras el modal todavía se cierra: abrir otro menú antes puede perderlo al volver el foco.
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Desactivar jugador' })).not.toBeInTheDocument())
 
     await elegirAccion('Carla Luna', 'Reactivar')
     const reactivar = await screen.findByRole('dialog', { name: 'Reactivar jugador' })
