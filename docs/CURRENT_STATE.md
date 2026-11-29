@@ -94,7 +94,6 @@ Verificación pendiente del paso 8, antes de T63:
 - **Un archivo estático que no existe devuelve `index.html` con 200:** el fallback de `SpaConfig` no distingue `/assets/viejo.js` o `/favicon.ico` de una ruta de la SPA; un asset que falta llega al navegador como HTML en lugar de un 404 (visto en T42).
 - **TanStack Query reintenta 3 veces los pedidos que fallan:** el `QueryClient` de `main.tsx` usa los valores por defecto, así que un 403 o un 404 en una pantalla tarda unos segundos en mostrarse; convendría no reintentar los `ErrorApi` 4xx (visto en T45; en T48 retrasa también el mensaje del jugador sin plan, un 404).
 - **El build de la web avisa que el bundle pasa los 500 kB:** `vite build` deja un solo `index-*.js` de 1,18 MB (347 kB con gzip) desde que T52 sumó `recharts`; dividirlo por rutas con `import()` lo achicaría (visto en T52).
-- **"Hoy" en la zona de la API está dos veces en la web:** en `Plan.tsx` y en `formatoRM.ts`, porque ESLint (`react-refresh/only-export-components`) no deja exportar la función desde un archivo de componentes; un módulo común serviría a las dos pantallas (visto en T51).
 - **Aviso "cargá tu RM" con un ejercicio base desactivado:** `/rm?cargar=<id>` abre el alta con el selector vacío, porque el catálogo lista solo los activos, aunque su RM se puede seguir cargando (decisión 80) (visto en T51).
 - **TypeScript fijo en 6.0:** `typescript-eslint` 8 todavía no acepta TypeScript 7, que es el que trae la plantilla de Vite; hay que subirlo cuando lo soporte (visto en T42).
 

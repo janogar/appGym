@@ -21,6 +21,7 @@ import { Link, Navigate, useSearchParams } from 'react-router'
 import { cliente, pedir } from '../api/cliente'
 import { ErrorApi } from '../api/errores'
 import type { components } from '../api/esquema'
+import { fechaEnLaApi, hoyEnLaApi } from '../fechas'
 import { useSesion } from '../sesion/contexto'
 import { ComentarioDia } from './ComentarioDia'
 import { Inicio } from './Inicio'
@@ -33,25 +34,6 @@ type Dia = components['schemas']['PlanAsignadoResponseDia']
 type Ejercicio = components['schemas']['PlanAsignadoResponseEjercicio']
 type Serie = components['schemas']['PlanAsignadoResponseSerie']
 type Resultado = components['schemas']['PlanAsignadoResponseResultado']
-
-// "Hoy" es el de la API (app.zona-horaria), no el del celular (decisión 96).
-const ZONA_DE_LA_API = 'America/Argentina/Buenos_Aires'
-
-/** La fecha de un instante en la zona de la API, como "2026-12-01". */
-function fechaEnLaApi(instante: Date): string {
-  // en-CA da el formato ISO (año-mes-día).
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: ZONA_DE_LA_API,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(instante)
-}
-
-/** La fecha de hoy en la zona de la API. */
-function hoyEnLaApi(): string {
-  return fechaEnLaApi(new Date())
-}
 
 /** "2026-11-30" + 7 → "2026-12-07". */
 function sumarDias(fecha: string, dias: number): string {

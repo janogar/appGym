@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — "Hoy" de la API en un solo módulo de la web
+
+- **Objetivo:** resolver el problema de "Sin paso asignado" visto en T51: la función de "hoy" en la zona de la API estaba repetida en `Plan.tsx` y `formatoRM.ts`.
+- **Resultado:** `web/src/fechas.ts` (nuevo: `fechaEnLaApi` y `hoyEnLaApi`, con la zona en un solo lugar); `Plan.tsx`, `formatoRM.ts` y `RM.tsx` lo usan. Sin cambio de comportamiento. `PROJECT_MAP.md`, `CURRENT_STATE.md` y `HISTORIAL.md`. Un commit con código y documentos.
+- **Verificaciones:** `./mvnw clean verify` (zona de Buenos Aires): 694 tests de Java y 71 de Vitest en verde; ESLint y `tsc` sin errores. No hace falta prueba a mano: la función es la misma y los tests del plan y de los RM fijan "hoy" con `vi.setSystemTime`.
+- **Pendientes:** ninguno.
+
 ## 2026-11-29 — T52. El progreso del jugador en la web
 
 - **Objetivo:** que el jugador vea en `/progreso` el cumplimiento y el volumen por semana de sus planes y el historial por ejercicio con su peso máximo, con gráficos y tablas, según lo acordado con `/acordar` (modo noche de `/encadenar`).

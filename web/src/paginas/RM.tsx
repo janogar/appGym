@@ -6,9 +6,10 @@ import { useSearchParams } from 'react-router'
 import { cliente, pedir } from '../api/cliente'
 import { ErrorApi } from '../api/errores'
 import type { components } from '../api/esquema'
+import { hoyEnLaApi } from '../fechas'
 import { useSesion } from '../sesion/contexto'
 import { type AccionRM, CajonRM } from './CajonRM'
-import { fechaLarga, hoyEnLaApi, kilos } from './formatoRM'
+import { fechaLarga, kilos } from './formatoRM'
 
 type RMEjercicio = components['schemas']['RMEjercicioResponse']
 type Registro = components['schemas']['RMEjercicioResponseItem']
