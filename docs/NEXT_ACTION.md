@@ -45,6 +45,19 @@ Bug de la versión publicada (`9828d4a`): en Android no se puede agregar un ejer
 
 El paso 9 terminó con T74 y la hoja de ruta no tiene paso 10 (decisión 115). Proponer al usuario y acordar qué entra (lo de "Sin paso asignado", como instalar en Android y la limpieza interna, o funciones de la sección 6 según lo que pidan los jugadores), en qué orden y la lista de tareas con riesgo y criterio; con el acuerdo, la fila del paso 10 y su lista en `CURRENT_STATE.md` y la decisión nueva al final de `DECISIONS.md`. Sin código ni merge.
 
+### Ya acordado que entra al paso 10 (2026-11-29): detectar ejercicios duplicados
+
+El usuario pidió detectar ejercicios que son el mismo escrito de otra forma, también al crear uno. T80 le pone número, orden, riesgo y criterio; lo de abajo ya está decidido.
+
+- **Medido en `ejercicios.csv` (530 filas):** normalizando, 30 grupos con 65 ejercicios iguales ("ARRANQUE DE FUERZA / ARRANQUE DE FZA / ARRANQUE FZA", "ABD C/DISCO / ABDOMINALES C DISCO / ABDOMINALES CON DISCO"). Por similitud, unos 100 pares más con plurales y errores de tipeo ("ATRANQUE", "ALTOS AL CAJON"), pero también falsos parecidos: "ACT ESCAPULAR SENTADO" y "ACOSTADO", "TIRON + ARRANQUE" y "TIRON DE ARRANQUE", "SALTOS VALLAS" y "SALTOS VALLAS 4 A". Por eso nada se une solo: la app sugiere y el ADMIN unifica con lo de la decisión 81.
+- **Normalizar en `EjercicioService`:** sin tildes ni mayúsculas, signos como espacios salvo el `+` (une ejercicios: cuenta), abreviaturas del gimnasio escritas completas (ABD, FZA, C/, MANC, ACT, COLG, POT, CAB, EXT, LAT…), plural a singular y sin "de", "con", "al", "el", "la". Similitud de texto en memoria sobre el catálogo (unos 500): sin `pg_trgm` ni servicios externos.
+- **Sin IA** (elegido por el usuario): ni en la app ni para la limpieza del catálogo.
+- **Al crear y al editar se bloquea la coincidencia exacta normalizada** (elegido por el usuario): 409 como el nombre repetido de hoy, con el nombre del que ya existe. Lo que solo se parece no bloquea: se avisa.
+- **`GET /api/ejercicios/similares?nombre=…`:** los más parecidos del catálogo activo con su puntaje. La web los muestra en el cajón de alta mientras se escribe ("¿Es alguno de estos?"), con elegir el existente o crear igual.
+- **`GET /api/ejercicios/duplicados` (ADMIN):** grupos sospechosos. En el catálogo del ADMIN, "Posibles duplicados" con el botón Unificar de T61; así se limpian también los grupos actuales.
+- **Decisión nueva (número al cerrar la tarea, hoy sería la 123), amplía la 18:** el nombre de un ejercicio es único también después de normalizarlo (tildes, mayúsculas, signos salvo `+`, abreviaturas, plurales y palabras de unión); los nombres solo parecidos se avisan y no se bloquean; la detección no usa IA ni servicios externos.
+- **A revisar al implementar:** los ejercicios activos que ya chocan entre sí con la regla nueva (los 30 grupos) no se bloquean ni se renombran solos; quedan en "Posibles duplicados" hasta que el ADMIN los unifique. Un ejercicio de esos grupos tampoco se puede editar a otro nombre que choque.
+
 ## Verificación pendiente
 
 - **Bloques en el celular (T79).** No se vio a mano: las etiquetas A1, A2, B1… y el menú "Unir con el anterior" / "Separar" en el editor de la plantilla y del plan, y las etiquetas en el plan del jugador.
