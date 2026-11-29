@@ -130,7 +130,8 @@ public class PlantillaService {
     }
 
     // También lo usa EdicionPlantillaService: los ejercicios van después de los
-    // que ya tiene el día.
+    // que ya tiene el día. combinadoConAnterior se guarda salvo en el primero
+    // del día, que nunca va combinado (decisión 121).
     void agregarEjercicios(
             PlantillaDia dia,
             List<CrearPlantillaRequest.Ejercicio> ejerciciosRequest,
@@ -139,11 +140,19 @@ public class PlantillaService {
         int orden = dia.getEjercicios().size() + 1;
         for (CrearPlantillaRequest.Ejercicio ejercicioRequest : ejerciciosRequest) {
             Ejercicio ejercicio = ejercicio(ejercicioRequest.ejercicioId(), cargados);
-            PlantillaEjercicio delDia = dia.agregarEjercicio(ejercicio, orden++, limpiar(ejercicioRequest.observacion()));
+            PlantillaEjercicio delDia = dia.agregarEjercicio(ejercicio, orden, limpiar(ejercicioRequest.observacion()));
+            delDia.combinarConAnterior(combinado(ejercicioRequest, orden));
+            orden++;
             for (CrearPlantillaRequest.Serie serie : ejercicioRequest.series()) {
                 agregarSerie(delDia, serie, cargados);
             }
         }
+    }
+
+    // El ejercicio va combinado con el anterior si lo pide y no es el primero
+    // del día (decisión 121). También lo usa la edición del plan asignado.
+    static boolean combinado(CrearPlantillaRequest.Ejercicio request, int orden) {
+        return orden > 1 && Boolean.TRUE.equals(request.combinadoConAnterior());
     }
 
     // Agrega la serie al final del ejercicio, después de validarla.

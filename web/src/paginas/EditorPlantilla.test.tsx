@@ -190,6 +190,14 @@ async function abrirEditor(ruta = '/plantillas/10', ...handlers: Parameters<type
   return { router, pedidos }
 }
 
+/** El editor con otra plantilla en lugar de la de siempre. */
+async function abrirCon(otra: Plantilla, ...handlers: Parameters<typeof servidor.use>) {
+  servidor.use(sesionDeEntrenador, catalogo, http.get('/api/plantillas/10', () => HttpResponse.json(otra)), ...handlers)
+  const router = renderizar('/plantillas/10')
+  await screen.findByRole('heading', { name: 'Fuerza A' })
+  return router
+}
+
 function dia(numero: number) {
   return screen.getByRole('group', { name: `Día ${numero}` })
 }
@@ -360,11 +368,13 @@ describe('agregar', () => {
     expect(within(cajon).getByLabelText(/Series × volumen/)).toHaveValue('')
   })
 
-  it('duplica la semana completa al final y la abre', async () => {
-    const conTres = plantilla()
+  it('duplica la semana completa al final, con sus bloques, y la abre', async () => {
+    const conBloque = plantilla()
+    dias(conBloque, 0)[1].ejercicios![1].combinadoConAnterior = true
+    const conTres = structuredClone(conBloque)
     semanas(conTres).push({ ...structuredClone(semanas(conTres)[0]), id: 102, numero: 3 })
     const { recibido, handler } = cambio('post', '/semanas', conTres, 201)
-    const { router } = await abrirEditor('/plantillas/10', handler)
+    const router = await abrirCon(conBloque, handler)
 
     await elegirEnMenu('Acciones de la semana 1', 'Duplicar')
 
@@ -379,6 +389,7 @@ describe('agregar', () => {
             {
               ejercicioId: 1,
               observacion: 'Bajar lento',
+              combinadoConAnterior: false,
               series: [
                 { tipoCarga: 'PORCENTAJE_RM', repeticiones: 8, porcentaje: 75 },
                 { tipoCarga: 'KILOS_FIJOS', repeticiones: 8, repeticionesParte2: 4, kilos: 20 },
@@ -386,6 +397,7 @@ describe('agregar', () => {
             },
             {
               ejercicioId: 2,
+              combinadoConAnterior: true,
               series: [
                 { tipoCarga: 'PORCENTAJE_RM', repeticiones: 5, porcentaje: 72.5, ejercicioBaseId: 1 },
                 { tipoCarga: 'SIN_CARGA', segundos: 30 },
@@ -453,6 +465,39 @@ describe('editar', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: 'Subir', hidden: true }))
     await waitFor(() => expect(recibido.veces).toBe(1))
     expect(recibido.cuerpo).toEqual({ posicion: 1 })
+  })
+
+  it('muestra cada ejercicio con su bloque y une con el anterior desde el menú', async () => {
+    const { recibido, handler } = cambio('post', '/ejercicios/5001/unir')
+    await abrirEditor('/plantillas/10', handler)
+
+    const ejercicios = within(dia(1)).getAllByRole('listitem', { name: /SENTADILLA|Press de banca/ })
+    expect(within(ejercicios[0]).getByLabelText('Bloque A1')).toHaveTextContent('A1')
+    expect(within(ejercicios[1]).getByLabelText('Bloque B1')).toHaveTextContent('B1')
+
+    // El primero del día no tiene anterior.
+    await userEvent.click(screen.getByRole('button', { name: 'Acciones de SENTADILLA' }))
+    expect(await screen.findByRole('menuitem', { name: 'Quitar', hidden: true })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Unir con el anterior', hidden: true })).not.toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+
+    await elegirEnMenu('Acciones de Press de banca', 'Unir con el anterior')
+    await waitFor(() => expect(recibido.veces).toBe(1))
+    expect(recibido.cuerpo).toBeUndefined()
+  })
+
+  it('un ejercicio combinado se ve como A2 y se separa desde el menú', async () => {
+    const conBloque = plantilla()
+    dias(conBloque, 0)[1].ejercicios![1].combinadoConAnterior = true
+    const { recibido, handler } = cambio('post', '/ejercicios/5001/separar')
+    await abrirCon(conBloque, handler)
+
+    const ejercicios = within(dia(1)).getAllByRole('listitem', { name: /SENTADILLA|Press de banca/ })
+    expect(within(ejercicios[0]).getByLabelText('Bloque A1')).toBeInTheDocument()
+    expect(within(ejercicios[1]).getByLabelText('Bloque A2')).toBeInTheDocument()
+
+    await elegirEnMenu('Acciones de Press de banca', 'Separar')
+    await waitFor(() => expect(recibido.veces).toBe(1))
   })
 
   it('cambia el número de un día entre los libres', async () => {

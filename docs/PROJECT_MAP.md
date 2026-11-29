@@ -58,7 +58,7 @@ Dependencias permitidas: `controller → service → repository`. `controller` n
 
 El modelo viejo de días (`Entrenamiento`, `EjercicioEntrenamiento`, `BloqueCarga`, `SemanaEntrenamiento`, `ResultadoSerie`) se borró en T33 con sus tablas, sin migrar datos (decisiones 69 y 78).
 
-Modelo nuevo de planes (T25): `Plantilla` (entrenador, nombre, `creadaEn`; `isActiva` es false si su entrenador está dado de baja y `transferir` la pasa a otro, T38) > `PlantillaSemana` (número desde 1) > `PlantillaDia` (número de 1 a 7, nombre opcional) > `PlantillaEjercicio` (ejercicio, orden, observación) > `PlantillaSerie` (orden, `TipoCarga`: `PORCENTAJE_RM`, `KILOS_FIJOS` o `SIN_CARGA`; repeticiones, con `repeticionesParte2` opcional, o segundos; `porcentajeRm` en % y `ejercicioBase` en `PORCENTAJE_RM`; `kilos` en `KILOS_FIJOS`). Las partes se guardan en cascada desde `Plantilla` (`PlantillaRepository`). Los métodos de quitar y mover (T26) renumeran semanas, ejercicios y series 1, 2, … y `orphanRemoval` borra lo quitado.
+Modelo nuevo de planes (T25): `Plantilla` (entrenador, nombre, `creadaEn`; `isActiva` es false si su entrenador está dado de baja y `transferir` la pasa a otro, T38) > `PlantillaSemana` (número desde 1) > `PlantillaDia` (número de 1 a 7, nombre opcional) > `PlantillaEjercicio` (ejercicio, orden, observación y, desde T79, `combinadoConAnterior`: va en el mismo bloque que el anterior del día, decisión 121; las reglas del bloque están en los services) > `PlantillaSerie` (orden, `TipoCarga`: `PORCENTAJE_RM`, `KILOS_FIJOS` o `SIN_CARGA`; repeticiones, con `repeticionesParte2` opcional, o segundos; `porcentajeRm` en % y `ejercicioBase` en `PORCENTAJE_RM`; `kilos` en `KILOS_FIJOS`). Las partes se guardan en cascada desde `Plantilla` (`PlantillaRepository`). Los métodos de quitar y mover (T26) renumeran semanas, ejercicios y series 1, 2, … y `orphanRemoval` borra lo quitado.
 
 Plan asignado (T27, decisión 72): `PlanAsignado` (jugador, `plantillaId` de origen como columna simple, nombre, `fechaInicio`, `activo`, `asignadoEn`) > `PlanAsignadoSemana` > `PlanAsignadoDia` (número de 1 a 7, nombre, `fechaOriginal` y `fechaActual`) > `PlanAsignadoEjercicio` > `PlanAsignadoSerie`, con los mismos campos que la plantilla. `PlanAsignado.desde(...)` copia la plantilla completa y calcula la fecha de cada día (decisión 22); se guarda en cascada (`PlanAsignadoRepository`). Los métodos de edición (T28) son los de las plantillas salvo mover un día: renumeran semanas, ejercicios y series sin huecos; un día nuevo toma la fecha de la fórmula, y al renumerar una semana sus días recalculan `fechaOriginal` y corren `fechaActual` los mismos días (decisión 73), también la de un día movido. `PlanAsignadoDia.mover(fecha, porEntrenador)` cambia solo `fechaActual` (T29); si lo mueve el entrenador, marca `movidoPorEntrenador` y el jugador ya no lo mueve (decisión 24).
 
@@ -94,6 +94,7 @@ El resto del modelo objetivo de la v1 (retención y anonimización de la auditor
 | V20 | `ck_evento_auditoria_tipo` suma `DESACTIVACION_ENTRENADOR`, `REACTIVACION_ENTRENADOR` y `REASIGNACION_JUGADOR` (17 tipos); sin columnas nuevas | Hecha (T38) |
 | V21 | `evento_auditoria.afectado_id` pasa a nullable (eventos de cuentas borradas); `ck_evento_auditoria_tipo` suma `BORRADO_CUENTA` (18 tipos) | Hecha (T39) |
 | V22 | Corrige los 27 ejercicios iniciales que la carga rota dejó con comillas sobrantes o un tipo que era un pedazo del nombre: `nombre`, `tipo` y `video` correctos, solo en filas con `creado_por_id` null que siguen tal como quedaron; sin cambiar ids | Hecha (T68) |
+| V23 | Columna `combinado_con_anterior` (`boolean NOT NULL DEFAULT false`) en `plantilla_ejercicio` y `plan_asignado_ejercicio`: bloques de ejercicios combinados (decisión 121) | Hecha (T79) |
 
 ## Endpoints de la API (paso 3)
 
@@ -151,6 +152,7 @@ Los 13 endpoints del modelo viejo de días (T6–T9 y T11: `…/dias`, `…/dias
 | `POST /api/plantillas/{id}/dias/{diaId}/ejercicios` | Agregar un ejercicio al final con sus series (201) | — | T26 ✅ |
 | `DELETE /api/plantillas/{id}/ejercicios/{ejercicioId}` | Quitar; renumera | — | T26 ✅ |
 | `POST /api/plantillas/{id}/ejercicios/{ejercicioId}/mover` | `{posicion}` de 1 a n; renumera | — | T26 ✅ |
+| `POST /api/plantillas/{id}/ejercicios/{ejercicioId}/unir` y `…/separar` | Une el ejercicio al bloque del anterior o lo separa; devuelve la plantilla (400 si es el primero del día; decisión 121) | — | T79 ✅ |
 | `PATCH /api/plantillas/{id}/ejercicios/{ejercicioId}` | `{observacion}`; vacía o null la borra | — | T26 ✅ |
 | `POST /api/plantillas/{id}/ejercicios/{ejercicioId}/series` | Agregar una serie al final (201), con las reglas de la decisión 70 | — | T26 ✅ |
 | `POST /api/plantillas/{id}/ejercicios/{ejercicioId}/series/varias` | `{series}` de 1 a 20 al final, todas o ninguna (201); errores del POST de una serie (decisión 120) | — | T78 ✅ |
@@ -173,6 +175,7 @@ Los 13 endpoints del modelo viejo de días (T6–T9 y T11: `…/dias`, `…/dias
 | `POST /api/jugadores/{id}/planes/{planId}/dias/{diaId}/ejercicios` | Agregar un ejercicio al final con sus series (201) | — | T28 ✅ |
 | `DELETE /api/jugadores/{id}/planes/{planId}/ejercicios/{ejercicioId}` | Quitar; renumera | — | T28 ✅ |
 | `POST /api/jugadores/{id}/planes/{planId}/ejercicios/{ejercicioId}/mover` | `{posicion}` de 1 a n; renumera | — | T28 ✅ |
+| `POST /api/jugadores/{id}/planes/{planId}/ejercicios/{ejercicioId}/unir` y `…/separar` | Une el ejercicio al bloque del anterior o lo separa; devuelve el plan (400 si es el primero del día, 409 si el plan está inactivo; decisión 121) | — | T79 ✅ |
 | `PATCH /api/jugadores/{id}/planes/{planId}/ejercicios/{ejercicioId}` | `{observacion}`; vacía o null la borra | — | T28 ✅ |
 | `POST /api/jugadores/{id}/planes/{planId}/ejercicios/{ejercicioId}/series` | Agregar una serie al final (201), con las reglas de la decisión 70 | — | T28 ✅ |
 | `POST /api/jugadores/{id}/planes/{planId}/ejercicios/{ejercicioId}/series/varias` | `{series}` de 1 a 20 al final, todas o ninguna (201); errores del POST de una serie (decisión 120) | — | T78 ✅ |
@@ -295,6 +298,7 @@ Tests de API de cada endpoint (revisado en T40; el detalle de cada clase, en "Te
 | `MigracionComentariosDiaTest` | Flyway en un esquema aparte: V14 acepta un solo comentario por día (`UNIQUE`), la FK rechaza un día inexistente, el `CHECK` rechaza un texto en blanco y quitar el día borra su comentario |
 | `DatosInicialesTest` | Integración: sin `ADMIN_*` el arranque no crea usuarios fijos ni ADMIN; el CSV da 530 ejercicios sin comillas sobrantes y con tipo WU, P o PLIO, todos están en la base y el filtro por tipo encuentra los que tienen comas en el nombre |
 | `MigracionCorregirEjerciciosInicialesTest` | Flyway en un esquema aparte: con V21 se cargan ejercicios rotos (uno usado en un plan y un RM); V22 los corrige con el mismo id y las referencias intactas, y no toca uno roto que alguien ya editó |
+| `MigracionBloquesCombinadosTest` | Flyway en un esquema aparte: con V22 se cargan una plantilla y un plan con un ejercicio cada uno; V23 los deja con `combinado_con_anterior` en false, un ejercicio nuevo nace en false y se puede unir, y la columna es `NOT NULL` (T79) |
 | `init/LectorCsvTest` | Unitarios del lector del CSV: comas dentro de comillas, `""`, campos vacíos, BOM, líneas vacías y comilla sin cerrar |
 | `PrimerAdminTest` | Integración: con las variables crea un único ADMIN activo, con `debeCambiarPassword` y la contraseña en BCrypt; no duplica si ya hay uno; sin variables no crea nada |
 

@@ -7,7 +7,9 @@ import com.entrenamiento.app_entrenamiento.model.TipoCarga;
 
 // Plantilla completa. En cada serie, los campos que no corresponden a su tipo
 // de carga son null; ejercicioBaseId solo va en PORCENTAJE_RM. activa es false
-// si su entrenador está dado de baja (decisión 83).
+// si su entrenador está dado de baja (decisión 83). combinadoConAnterior es
+// true si el ejercicio va en el mismo bloque que el anterior del día
+// (decisión 121); el primero del día siempre va en false.
 public record PlantillaResponse(
         int id,
         String nombre,
@@ -28,6 +30,7 @@ public record PlantillaResponse(
             int ejercicioId,
             String ejercicioNombre,
             String observacion,
+            boolean combinadoConAnterior,
             List<Serie> series) {
     }
 

@@ -2,52 +2,37 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T79: bloques de ejercicios combinados
+## T74: cierre del paso 9
 
-Paso 9 (decisión 116, punto 5). Los ejercicios de un día se agrupan en bloques que se hacen combinados: el bloque se guarda en la plantilla y en el plan asignado (migración nueva), se copia al asignar y se ve como A1, A2, B1… en el editor y en el plan del jugador.
+Paso 9 (decisiones 115 y 116). Todas las tareas del paso están hechas (T65–T73 y T75–T79). Falta publicarlas y probarlas en el servidor.
 
 ### Qué hacer
 
-1. La migración (V23) sobre `plantilla_ejercicio` y `plan_asignado_ejercicio`, con los modelos y las respuestas.
-2. La copia al asignar y al duplicar una semana.
-3. Los endpoints para unir y separar, en la plantilla y en el plan asignado, con tests de API y de servicio, y `esquema.ts` regenerado.
-4. El editor ("Unir con el anterior") y el plan del jugador con A1, A2, B1…, con tests de Vitest.
-
-### Acordado con el usuario (2026-11-29, en el cierre de T78)
-
-- **Cómo se guarda:** una columna `combinado_con_anterior BOOLEAN NOT NULL DEFAULT false` en `plantilla_ejercicio` y `plan_asignado_ejercicio` (V23). Un bloque son los ejercicios seguidos del día unidos así; el primero del día siempre va en `false`.
-- **API:** `POST /api/plantillas/{id}/ejercicios/{ejercicioId}/unir` y `…/separar`, y lo mismo en `/api/jugadores/{jugadorId}/planes/{planId}/ejercicios/{ejercicioId}/…`. Devuelven el recurso completo, con los permisos y errores de las otras ediciones (403, 404, 409); unir el primero del día da 400. Las respuestas suman `combinadoConAnterior`, y `CrearPlantillaRequest.Ejercicio` lo acepta opcional, así crear y "Duplicar" conservan los bloques.
-- **Mover y quitar:** mover un ejercicio lo saca de su bloque (queda en `false`). Al quitar uno, el siguiente sigue unido al que le queda antes, o en `false` si queda primero. El primero del día siempre vuelve a `false`.
-- **Cómo se ve:** cada ejercicio con letra y número por bloque, en el orden del día: A1, A2, B1, C1, C2… (también el que va solo: B1). En el editor de la plantilla y del plan (menú "Unir con el anterior" / "Separar") y en el plan del jugador (`Plan.tsx`); la web lo calcula desde el dato.
-- **Asignar:** el dato se copia al plan con el resto del ejercicio.
-- **Decisión nueva 121. Bloques de ejercicios combinados.** "Cada ejercicio de un día de la plantilla y del plan asignado guarda si va combinado con el anterior (V23); los ejercicios seguidos combinados forman un bloque y se ven como A1, A2, B1… en el editor y en el plan del jugador. `POST …/ejercicios/{ejercicioId}/unir` y `…/separar`, en la plantilla y en el plan asignado, devuelven el recurso completo con los permisos y errores de la edición; unir el primero del día da 400. Mover un ejercicio lo saca de su bloque; el primero del día nunca va combinado. El dato se copia al asignar y al duplicar una semana."
+1. Pedir permiso explícito al usuario para mergear `desarrollo` a `main` (decisión 42) y, con el sí, mergear por fast-forward y hacer el push, que despliega con `deploy.yml`.
+2. Ver en el log del deploy que Flyway aplicó V22 y V23 y que la app arrancó.
+3. Probar a mano en el servidor lo cambiado en el paso, con la lista de "Verificación pendiente" de abajo: ejercicios iniciales corregidos (T68), compresión y caché (T75), sin zoom en el iPhone (T76), buscadores (T77), varias series (T78), bloques (T79) y bundle dividido (T73).
+4. Cerrar el paso: mover la lista de tareas del paso 9 a `docs/HISTORIAL.md` y dejar en `CURRENT_STATE.md` solo su fila de la hoja de ruta.
 
 ### Archivos
 
-- `src/main/resources/db/migration/V23__…sql` (nueva)
-- `model/PlantillaEjercicio` y `PlanAsignadoEjercicio`, sus días si renumeran, `dto/PlantillaResponse`, `PlanAsignadoResponse` y `CrearPlantillaRequest`, sus mappers
-- `service/EdicionPlantillaService`, `EdicionPlanAsignadoService`, `PlantillaService` y `AsignacionPlanService`; `controller/PlantillaController` y `PlanAsignadoController`
-- Sus tests de API y de servicio, y un test de la migración sobre una base con datos (como los `Migracion…Test`)
-- `web/src/paginas/EditorPlantilla.tsx`, `EditorPlanAsignado.tsx` y `Plan.tsx`, con sus tests
-- `web/src/api/esquema.ts` (regenerado)
+- Ninguno de código, salvo que la prueba encuentre un bug que impida usar la app: ese arreglo va en `desarrollo` como tarea propia y se publica con otro merge, con permiso (decisión 114).
+- `docs/CURRENT_STATE.md` y `docs/HISTORIAL.md` al cerrar el paso.
 
 ### Terminado cuando
 
-- Una plantilla con dos ejercicios en un bloque se asigna y el jugador los ve como A1 y A2.
-- Tests de API y de servicio de unir y separar (y de mover y quitar dentro de un bloque), y de Vitest en el editor y en el plan del jugador.
-- La migración pasa sobre una base con datos.
-- `esquema.ts` se regenera.
-- `./mvnw verify` en verde.
-- La decisión 121 entra a `DECISIONS.md` con el texto acordado.
+- `main` desplegado con el paso 9 (merge con permiso del usuario) y el log del deploy muestra V22 y V23 aplicadas.
+- Lo cambiado en el paso probado en el servidor y en el celular, o anotado como pendiente si algo no se pudo ver.
+- La lista de tareas del paso 9 pasó a `HISTORIAL.md`.
 
 ### Fuera de alcance
 
-- Cambiar las series de un ejercicio por estar en un bloque (descansos, series alternadas).
-- El cierre del paso (T74) y el merge a `main` sin permiso del usuario (decisión 42).
+- Mergear o pushear sin el permiso explícito del usuario (decisión 42).
+- Arreglar en esta tarea lo que la prueba encuentre: un bug que bloquea es una tarea propia (114); uno que no bloquea queda en "Sin paso asignado".
+- Las funciones nuevas de la sección 6 de `DECISIONS.md` y la limpieza interna (decisión 115).
 
-### Verificación pendiente
+## Verificación pendiente
 
-- **`./mvnw clean verify` en verde (T77 y T78).** T77 y T78 se commitearon con el permiso del usuario sin una corrida completa en verde: Java pasó entero (731 en T78) y Vitest falló por tiempo (en T78, 1 de 267: "desactiva y reactiva con confirmación" de `Usuarios.test.tsx`, que pasa solo). Con la máquina liviana, correrla de nuevo.
+- **Bloques en el celular (T79).** No se vio a mano: las etiquetas A1, A2, B1… y el menú "Unir con el anterior" / "Separar" en el editor de la plantilla y del plan, y las etiquetas en el plan del jugador.
 - **Varias series en el celular (T78).** No se vio a mano: el campo "Series × volumen" con lo que entendió debajo, en "+ Ejercicio" y en el cajón "+ Varias", en el editor de la plantilla y del plan.
 - **Tipo al lado en los buscadores (T77).** No se vio a mano: en el celular, que el tipo atenuado entre a la derecha del nombre en las opciones de los `Select` de ejercicios (alta de RM, historial, editor) sin cortar los nombres largos.
 

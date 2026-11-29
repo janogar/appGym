@@ -144,6 +144,22 @@ class PlantillaServiceTest {
         assertThat(delDia.series().get(3).segundos()).isEqualTo(30);
     }
 
+    @Test
+    void creaConLosBloquesPedidosYElPrimeroDelDiaNuncaVaCombinado() {
+        CrearPlantillaRequest request = new CrearPlantillaRequest("Bloques", List.of(new CrearPlantillaRequest.Semana(
+                List.of(new CrearPlantillaRequest.Dia(1, null, List.of(
+                        new CrearPlantillaRequest.Ejercicio(SENTADILLA_ID, null, List.of(), true),
+                        new CrearPlantillaRequest.Ejercicio(PRENSA_ID, null, List.of(), true),
+                        new CrearPlantillaRequest.Ejercicio(SENTADILLA_ID, null, List.of(), null),
+                        new CrearPlantillaRequest.Ejercicio(PRENSA_ID, null, List.of(), false)))))));
+
+        PlantillaResponse response = service.crear(entrenador, request);
+
+        assertThat(response.semanas().get(0).dias().get(0).ejercicios())
+                .extracting(PlantillaResponse.Ejercicio::combinadoConAnterior)
+                .containsExactly(false, true, false, false);
+    }
+
     @ParameterizedTest
     @EnumSource(value = Rol.class, names = { "ADMIN", "JUGADOR" })
     void soloUnEntrenadorCrea(Rol rol) {

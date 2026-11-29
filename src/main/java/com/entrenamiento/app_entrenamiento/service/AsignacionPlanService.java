@@ -11,6 +11,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.entrenamiento.app_entrenamiento.dto.AsignarPlantillaRequest;
 import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoResumenResponse;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignado;
+import com.entrenamiento.app_entrenamiento.model.PlanAsignadoDia;
+import com.entrenamiento.app_entrenamiento.model.PlanAsignadoEjercicio;
 import com.entrenamiento.app_entrenamiento.model.Plantilla;
 import com.entrenamiento.app_entrenamiento.model.PlantillaDia;
 import com.entrenamiento.app_entrenamiento.model.PlantillaEjercicio;
@@ -91,9 +93,26 @@ public class AsignacionPlanService {
         for (int jugadorId : jugadorIds) {
             PlanAsignado plan = PlanAsignado.desde(
                     plantilla, usuarios.getReferenceById(jugadorId), request.fechaInicio(), ahora);
+            copiarBloques(plantilla, plan);
             asignados.add(PlanAsignadoMapper.aResumen(planes.save(plan)));
         }
         return asignados;
+    }
+
+    // Los bloques de ejercicios combinados pasan al plan (decisión 121). desde
+    // copia semanas, días y ejercicios en el mismo orden que la plantilla.
+    private static void copiarBloques(Plantilla plantilla, PlanAsignado plan) {
+        for (int s = 0; s < plantilla.getSemanas().size(); s++) {
+            List<PlantillaDia> diasOrigen = plantilla.getSemanas().get(s).getDias();
+            List<PlanAsignadoDia> dias = plan.getSemanas().get(s).getDias();
+            for (int d = 0; d < diasOrigen.size(); d++) {
+                List<PlantillaEjercicio> origen = diasOrigen.get(d).getEjercicios();
+                List<PlanAsignadoEjercicio> copia = dias.get(d).getEjercicios();
+                for (int e = 0; e < origen.size(); e++) {
+                    copia.get(e).combinarConAnterior(origen.get(e).isCombinadoConAnterior());
+                }
+            }
+        }
     }
 
     // Asignar crea un plan nuevo: un ejercicio desactivado de la plantilla, del

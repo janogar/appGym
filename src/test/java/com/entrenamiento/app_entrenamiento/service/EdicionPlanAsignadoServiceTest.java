@@ -346,6 +346,52 @@ class EdicionPlanAsignadoServiceTest {
                 .isInstanceOf(DatosInvalidosException.class);
     }
 
+    // Bloques (decisión 121)
+
+    private List<Boolean> combinados() {
+        return primerDia().getEjercicios().stream().map(PlanAsignadoEjercicio::isCombinadoConAnterior).toList();
+    }
+
+    @Test
+    void unirYSepararCambianElBloqueYUnirElPrimeroDa400() {
+        service.unirEjercicio(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(1));
+        PlanAsignadoResponse response = service.unirEjercicio(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(2));
+
+        assertThat(response.semanas().get(0).dias().get(0).ejercicios())
+                .extracting(PlanAsignadoResponse.Ejercicio::combinadoConAnterior).containsExactly(false, true, true);
+
+        service.separarEjercicio(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(2));
+        assertThat(combinados()).containsExactly(false, true, false);
+
+        assertThatThrownBy(() -> service.unirEjercicio(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(0)))
+                .isInstanceOf(DatosInvalidosException.class);
+        assertThat(combinados()).containsExactly(false, true, false);
+    }
+
+    @Test
+    void quitarOMoverDentroDeUnBloqueSigueLasReglas() {
+        service.unirEjercicio(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(1));
+        service.unirEjercicio(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(2));
+
+        // Mover lo saca del bloque; el siguiente sigue unido al que le queda antes.
+        service.moverEjercicio(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(1), 3);
+        assertThat(ids(primerDia().getEjercicios())).containsExactly(301, 303, 302);
+        assertThat(combinados()).containsExactly(false, true, false);
+
+        // Al quitar el primero, el que queda primero va solo.
+        service.quitarEjercicio(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(0));
+        assertThat(ids(primerDia().getEjercicios())).containsExactly(303, 302);
+        assertThat(combinados()).containsExactly(false, false);
+    }
+
+    @Test
+    void agregarUnEjercicioCombinadoLoUneAlAnterior() {
+        service.agregarEjercicio(entrenador, JUGADOR_ID, PLAN_ID, DIAS.get(0),
+                new CrearPlantillaRequest.Ejercicio(PRENSA_ID, null, List.of(), true));
+
+        assertThat(combinados()).containsExactly(false, false, false, true);
+    }
+
     @Test
     void cambiarObservacionGuardaSinEspaciosYVaciaLaBorra() {
         service.cambiarObservacion(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(1), " Bajar lento ");
@@ -476,6 +522,8 @@ class EdicionPlanAsignadoServiceTest {
                         new CrearPlantillaRequest.Ejercicio(PRENSA_ID, null, List.of())),
                 u -> service.quitarEjercicio(u, jugadorId, planId, EJERCICIOS.get(0) + base),
                 u -> service.moverEjercicio(u, jugadorId, planId, EJERCICIOS.get(0) + base, 2),
+                u -> service.unirEjercicio(u, jugadorId, planId, EJERCICIOS.get(1) + base),
+                u -> service.separarEjercicio(u, jugadorId, planId, EJERCICIOS.get(1) + base),
                 u -> service.cambiarObservacion(u, jugadorId, planId, EJERCICIOS.get(0) + base, "Otra"),
                 u -> service.agregarSerie(u, jugadorId, planId, EJERCICIOS.get(0) + base, SIN_CARGA),
                 u -> service.agregarSeries(u, jugadorId, planId, EJERCICIOS.get(0) + base,

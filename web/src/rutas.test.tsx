@@ -722,6 +722,34 @@ describe('plan del jugador', () => {
     expect(fila('Plancha', 1)).toHaveTextContent(/^130 s$/)
   })
 
+  it('muestra cada ejercicio con su bloque: A1, A2, B1, C1, C2', async () => {
+    ahora('2026-11-30T15:00:00Z')
+    const conBloques = structuredClone(PLAN)
+    type ConBloque = { id: number; combinadoConAnterior?: boolean }
+    for (const semana of conBloques.semanas as { dias: { ejercicios: ConBloque[] }[] }[]) {
+      for (const ejercicio of semana.dias.flatMap((d) => d.ejercicios)) {
+        if (ejercicio.id === 111 || ejercicio.id === 114) {
+          ejercicio.combinadoConAnterior = true
+        }
+      }
+    }
+    servidor.use(refreshCon(TOKEN_JUGADOR), http.get('/api/jugadores/7/plan', () => HttpResponse.json(conBloques)))
+    renderizar('/plan')
+    await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+
+    const bloque = (ejercicio: string) => {
+      const tarjeta = screen.getByRole('heading', { name: ejercicio }).closest('.mantine-Card-root') as HTMLElement
+      return within(tarjeta).getByLabelText(/^Bloque /).textContent
+    }
+    expect(['Sentadilla', 'Sentadilla búlgara', 'Hip thrust', 'Peso muerto', 'Plancha'].map(bloque)).toEqual([
+      'A1',
+      'A2',
+      'B1',
+      'C1',
+      'C2',
+    ])
+  })
+
   it('en % sin RM, muestra el % y un aviso por ejercicio', async () => {
     ahora('2026-11-30T15:00:00Z')
     servidor.use(refreshCon(TOKEN_JUGADOR), conPlan)

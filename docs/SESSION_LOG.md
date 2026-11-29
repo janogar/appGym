@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T79: bloques de ejercicios combinados
+
+- **Objetivo:** agrupar los ejercicios de un día en bloques que se hacen combinados (A1, A2, B1…), guardados en la plantilla y en el plan asignado (acordado en el cierre de T78, decisión 121).
+- **Resultado:** `V23__bloques_combinados.sql`; `combinadoConAnterior` en `PlantillaEjercicio` y `PlanAsignadoEjercicio` (solo el dato) y en las respuestas; `POST …/ejercicios/{ejercicioId}/unir` y `…/separar` en la plantilla y en el plan asignado; las reglas (unir el primero da 400, mover saca del bloque, el primero del día queda en false, copia al asignar en `AsignacionPlanService`) en los services, porque el usuario pidió que la lógica vaya siempre en el service y no en `PlanAsignado.desde`; `CrearPlantillaRequest.Ejercicio` acepta el dato (crear y "Duplicar" semana conservan los bloques); en la web, A1, A2, B1… en los dos editores y en el plan del jugador y el menú "Unir con el anterior" / "Separar"; `esquema.ts` regenerado sobre un PostgreSQL descartable; `OpenApiTest` pasa a 90 endpoints. Decisión 121.
+- **Verificaciones:** `./mvnw clean verify` en verde: Java 746 y Vitest 271 de 271.
+- **Pendientes:** las etiquetas y el menú de bloques no se probaron a mano en el celular.
+
 ## 2026-11-29 — T78: varias series de una vez
 
 - **Objetivo:** un campo "series × volumen" (`3x6`, `3x30s`, `4x3+1`) para cargar series iguales al agregar un ejercicio y en uno existente, en la plantilla y en el plan asignado (acordado con `/acordar`, decisión 120).

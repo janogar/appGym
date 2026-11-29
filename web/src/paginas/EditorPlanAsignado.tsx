@@ -36,6 +36,7 @@ function aSemanas(plan: PlanAsignado): SemanaEditable[] {
           ejercicioId: ejercicio.ejercicioId ?? 0,
           ejercicioNombre: ejercicio.ejercicioNombre ?? '',
           observacion: ejercicio.observacion,
+          combinadoConAnterior: ejercicio.combinadoConAnterior ?? false,
           series: [...(ejercicio.series ?? [])]
             .sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
             .map((serie) => ({
@@ -214,6 +215,22 @@ export function EditorPlanAsignado() {
       guardar(() =>
         pedir(
           cliente.DELETE('/api/jugadores/{jugadorId}/planes/{planId}/ejercicios/{ejercicioId}', {
+            params: { path: { ...path, ejercicioId } },
+          }),
+        ),
+      ),
+    unirEjercicio: (ejercicioId) =>
+      guardar(() =>
+        pedir(
+          cliente.POST('/api/jugadores/{jugadorId}/planes/{planId}/ejercicios/{ejercicioId}/unir', {
+            params: { path: { ...path, ejercicioId } },
+          }),
+        ),
+      ),
+    separarEjercicio: (ejercicioId) =>
+      guardar(() =>
+        pedir(
+          cliente.POST('/api/jugadores/{jugadorId}/planes/{planId}/ejercicios/{ejercicioId}/separar', {
             params: { path: { ...path, ejercicioId } },
           }),
         ),

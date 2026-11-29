@@ -75,6 +75,8 @@ export interface EjercicioEditable {
   ejercicioId: number
   ejercicioNombre: string
   observacion?: string | null
+  /** Va en el mismo bloque que el ejercicio anterior del día (decisión 121). */
+  combinadoConAnterior?: boolean
   series: SerieEditable[]
 }
 
@@ -121,6 +123,9 @@ export interface Operaciones {
   cambiarObservacion: (ejercicioId: number, observacion: string) => Promise<boolean>
   moverEjercicio: (ejercicioId: number, posicion: number) => Promise<boolean>
   quitarEjercicio: (ejercicioId: number) => Promise<boolean>
+  /** Lo une al bloque del ejercicio anterior del día, o lo separa (decisión 121). */
+  unirEjercicio: (ejercicioId: number) => Promise<boolean>
+  separarEjercicio: (ejercicioId: number) => Promise<boolean>
   agregarSerie: (ejercicioId: number, serie: NuevaSerie) => Promise<boolean>
   /** Varias series al final del ejercicio, en un solo pedido (decisión 120). */
   agregarSeries: (ejercicioId: number, series: NuevaSerie[]) => Promise<boolean>
@@ -234,6 +239,29 @@ function camposDeSerie(serie: SerieEditable, ejercicioId: number): NuevaSerie {
   return campos
 }
 
+/** 0 → "A", 25 → "Z", 26 → "AA". */
+function letraDeBloque(indice: number): string {
+  const letra = String.fromCharCode(65 + (indice % 26))
+  return indice < 26 ? letra : letraDeBloque(Math.floor(indice / 26) - 1) + letra
+}
+
+/**
+ * La etiqueta de cada ejercicio del día, en orden: una letra por bloque y su número
+ * dentro del bloque (A1, A2, B1, …). Un bloque son los seguidos combinados (decisión 121).
+ */
+function etiquetasDeBloques(ejercicios: { combinadoConAnterior?: boolean | null }[]): string[] {
+  let bloque = -1
+  let numero = 0
+  return ejercicios.map((ejercicio, i) => {
+    if (i === 0 || !ejercicio.combinadoConAnterior) {
+      bloque++
+      numero = 0
+    }
+    numero++
+    return `${letraDeBloque(bloque)}${numero}`
+  })
+}
+
 /** Una copia completa de la semana, para "Duplicar". */
 function copiaDeSemana(semana: SemanaEditable): NuevaSemana {
   return {
@@ -243,6 +271,7 @@ function copiaDeSemana(semana: SemanaEditable): NuevaSemana {
       ejercicios: dia.ejercicios.map((ejercicio) => ({
         ejercicioId: ejercicio.ejercicioId,
         observacion: ejercicio.observacion ?? undefined,
+        combinadoConAnterior: ejercicio.combinadoConAnterior ?? false,
         series: ejercicio.series.map((serie) => camposDeSerie(serie, ejercicio.ejercicioId)),
       })),
     })),
@@ -883,6 +912,7 @@ interface Confirmar {
 
 function TarjetaEjercicio({
   ejercicio,
+  bloque,
   posicion,
   total,
   desactivado,
@@ -893,6 +923,8 @@ function TarjetaEjercicio({
   alConfirmar,
 }: {
   ejercicio: EjercicioEditable
+  /** A1, A2, B1… */
+  bloque: string
   posicion: number
   total: number
   desactivado: boolean
@@ -924,6 +956,9 @@ function TarjetaEjercicio({
     <Stack gap={4} role="listitem" aria-label={nombre}>
       <Group justify="space-between" wrap="nowrap" gap="xs">
         <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
+          <Text fw={700} c="blue" style={{ flexShrink: 0 }} aria-label={`Bloque ${bloque}`}>
+            {bloque}
+          </Text>
           <Text fw={500} style={{ overflowWrap: 'anywhere' }}>
             {nombre}
           </Text>
@@ -940,6 +975,12 @@ function TarjetaEjercicio({
               total={total}
               alMover={(a) => void operaciones.moverEjercicio(ejercicio.id, a)}
             />
+            {posicion > 1 &&
+              (ejercicio.combinadoConAnterior ? (
+                <Menu.Item onClick={() => void operaciones.separarEjercicio(ejercicio.id)}>Separar</Menu.Item>
+              ) : (
+                <Menu.Item onClick={() => void operaciones.unirEjercicio(ejercicio.id)}>Unir con el anterior</Menu.Item>
+              ))}
             <Menu.Item color="red" onClick={quitar}>
               Quitar
             </Menu.Item>
@@ -1040,6 +1081,7 @@ function TarjetaDia({
   alConfirmar: (confirmar: Confirmar) => void
 }) {
   const ejercicios = dia.ejercicios
+  const bloques = etiquetasDeBloques(ejercicios)
   // En el plan asignado el número no cambia: el día se mueve a otra fecha (decisión 74).
   const conFecha = dia.fechaActual !== undefined
   const movido = conFecha && dia.fechaOriginal !== undefined && dia.fechaActual !== dia.fechaOriginal
@@ -1115,6 +1157,7 @@ function TarjetaDia({
               <TarjetaEjercicio
                 key={ejercicio.id}
                 ejercicio={ejercicio}
+                bloque={bloques[i]}
                 posicion={i + 1}
                 total={ejercicios.length}
                 desactivado={activos !== null && !activos.has(ejercicio.ejercicioId)}
@@ -1502,6 +1545,7 @@ function aSemanas(plantilla: Plantilla): SemanaEditable[] {
           ejercicioId: ejercicio.ejercicioId ?? 0,
           ejercicioNombre: ejercicio.ejercicioNombre ?? '',
           observacion: ejercicio.observacion,
+          combinadoConAnterior: ejercicio.combinadoConAnterior ?? false,
           series: [...(ejercicio.series ?? [])]
             .sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
             .map((serie) => ({ ...serie, id: serie.id ?? 0, tipoCarga: serie.tipoCarga ?? 'SIN_CARGA' })),
@@ -1779,6 +1823,20 @@ function EdicionPlantilla() {
       guardar(() =>
         pedir(
           cliente.DELETE('/api/plantillas/{id}/ejercicios/{ejercicioId}', { params: { path: { id, ejercicioId } } }),
+        ),
+      ),
+    unirEjercicio: (ejercicioId) =>
+      guardar(() =>
+        pedir(
+          cliente.POST('/api/plantillas/{id}/ejercicios/{ejercicioId}/unir', { params: { path: { id, ejercicioId } } }),
+        ),
+      ),
+    separarEjercicio: (ejercicioId) =>
+      guardar(() =>
+        pedir(
+          cliente.POST('/api/plantillas/{id}/ejercicios/{ejercicioId}/separar', {
+            params: { path: { id, ejercicioId } },
+          }),
         ),
       ),
     agregarSerie: (ejercicioId, body) =>

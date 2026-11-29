@@ -333,6 +333,34 @@ public class PlantillaController {
         return edicion.moverEjercicio(principal.usuarioAutenticado(), id, ejercicioId, request.posicion());
     }
 
+    @PostMapping("/{id}/ejercicios/{ejercicioId}/unir")
+    @Operation(summary = "Unir un ejercicio al bloque del anterior",
+            description = "Los ejercicios seguidos unidos forman un bloque que se hace combinado (A1, A2, …).")
+    @ApiResponse(responseCode = "200", description = COMPLETA)
+    @ApiResponse(responseCode = "400", description = "Es el primer ejercicio del día")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Plantilla o ejercicio del día inexistente")
+    public PlantillaResponse unirEjercicio(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @PathVariable int ejercicioId) {
+        return edicion.unirEjercicio(principal.usuarioAutenticado(), id, ejercicioId);
+    }
+
+    @PostMapping("/{id}/ejercicios/{ejercicioId}/separar")
+    @Operation(summary = "Separar un ejercicio del bloque del anterior", description = "Empieza un bloque nuevo.")
+    @ApiResponse(responseCode = "200", description = COMPLETA)
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Plantilla o ejercicio del día inexistente")
+    public PlantillaResponse separarEjercicio(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @PathVariable int ejercicioId) {
+        return edicion.separarEjercicio(principal.usuarioAutenticado(), id, ejercicioId);
+    }
+
     @PatchMapping("/{id}/ejercicios/{ejercicioId}")
     @Operation(summary = "Cambiar la observación de un ejercicio del día",
             description = "Una observación vacía o null la borra.")

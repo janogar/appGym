@@ -268,6 +268,29 @@ describe('editar el plan asignado', () => {
     expect(recibido.cuerpo).toEqual({ nombre: 'Fuerza 3' })
   })
 
+  it('une con el anterior y separa un ejercicio del día, que se ve como A1, A2 o B1', async () => {
+    const conDos = plan()
+    diaDe(conDos, 1).ejercicios?.push({ id: 5011, orden: 2, ejercicioId: 3, ejercicioNombre: 'Prensa', series: [] })
+    const unido = structuredClone(conDos)
+    diaDe(unido, 1).ejercicios![1].combinadoConAnterior = true
+    const union = cambio('post', '/ejercicios/5011/unir', unido)
+    const separacion = cambio('post', '/ejercicios/5011/separar', conDos)
+    servidor.use(...conAna({ inicial: conDos }).handlers, union.handler, separacion.handler)
+    renderizar('/jugadores/10/planes/5/editar')
+    await screen.findByRole('heading', { name: 'Fuerza 2' })
+
+    const prensa = () => within(dia(1)).getByRole('listitem', { name: 'Prensa' })
+    expect(within(prensa()).getByLabelText('Bloque B1')).toBeInTheDocument()
+
+    await elegirEnMenu('Acciones de Prensa', 'Unir con el anterior')
+    await waitFor(() => expect(within(prensa()).getByLabelText('Bloque A2')).toBeInTheDocument())
+    expect(union.recibido.veces).toBe(1)
+
+    await elegirEnMenu('Acciones de Prensa', 'Separar')
+    await waitFor(() => expect(within(prensa()).getByLabelText('Bloque B1')).toBeInTheDocument())
+    expect(separacion.recibido.veces).toBe(1)
+  })
+
   it('"+ Serie" agrega una copia de la última', async () => {
     const conSerie = plan()
     diaDe(conSerie, 3).ejercicios?.[0].series?.push({ id: 50202, orden: 2, tipoCarga: 'KILOS_FIJOS', repeticiones: 8, kilos: 40 })

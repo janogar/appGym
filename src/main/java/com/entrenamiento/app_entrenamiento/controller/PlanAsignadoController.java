@@ -315,6 +315,38 @@ public class PlanAsignadoController {
                 principal.usuarioAutenticado(), jugadorId, planId, ejercicioId, request.posicion());
     }
 
+    @PostMapping("/planes/{planId}/ejercicios/{ejercicioId}/unir")
+    @Operation(summary = "Unir un ejercicio al bloque del anterior",
+            description = "Los ejercicios seguidos unidos forman un bloque que se hace combinado (A1, A2, …).")
+    @ApiResponse(responseCode = "200", description = COMPLETO)
+    @ApiResponse(responseCode = "400", description = "Es el primer ejercicio del día")
+    @ApiResponse(responseCode = "401", description = SIN_CREDENCIALES)
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Jugador, plan o ejercicio del día inexistente")
+    @ApiResponse(responseCode = "409", description = INACTIVO)
+    public PlanAsignadoResponse unirEjercicio(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int jugadorId,
+            @PathVariable int planId,
+            @PathVariable int ejercicioId) {
+        return edicion.unirEjercicio(principal.usuarioAutenticado(), jugadorId, planId, ejercicioId);
+    }
+
+    @PostMapping("/planes/{planId}/ejercicios/{ejercicioId}/separar")
+    @Operation(summary = "Separar un ejercicio del bloque del anterior", description = "Empieza un bloque nuevo.")
+    @ApiResponse(responseCode = "200", description = COMPLETO)
+    @ApiResponse(responseCode = "401", description = SIN_CREDENCIALES)
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Jugador, plan o ejercicio del día inexistente")
+    @ApiResponse(responseCode = "409", description = INACTIVO)
+    public PlanAsignadoResponse separarEjercicio(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int jugadorId,
+            @PathVariable int planId,
+            @PathVariable int ejercicioId) {
+        return edicion.separarEjercicio(principal.usuarioAutenticado(), jugadorId, planId, ejercicioId);
+    }
+
     @PatchMapping("/planes/{planId}/ejercicios/{ejercicioId}")
     @Operation(summary = "Cambiar la observación de un ejercicio del día", description = "Vacía o null la borra.")
     @ApiResponse(responseCode = "200", description = COMPLETO)

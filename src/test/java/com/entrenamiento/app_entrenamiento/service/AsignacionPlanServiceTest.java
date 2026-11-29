@@ -198,6 +198,16 @@ class AsignacionPlanServiceTest {
     }
 
     @Test
+    void copiaLosBloquesDeEjerciciosCombinados() {
+        plantilla.getSemanas().get(0).getDias().get(0).getEjercicios().get(1).combinarConAnterior(true);
+
+        service.asignar(entrenador, PLANTILLA_ID, pedido(JUGADOR_ID));
+
+        assertThat(guardado().getSemanas().get(0).getDias().get(0).getEjercicios())
+                .extracting(PlanAsignadoEjercicio::isCombinadoConAnterior).containsExactly(false, true);
+    }
+
+    @Test
     void laCopiaNoComparteObjetosConLaPlantilla() {
         service.asignar(entrenador, PLANTILLA_ID, pedido(JUGADOR_ID));
         PlanAsignado plan = guardado();

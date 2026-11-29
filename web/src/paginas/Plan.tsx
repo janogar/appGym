@@ -203,12 +203,38 @@ function Planificado({ serie, ejercicio }: { serie: Serie; ejercicio: Ejercicio 
   )
 }
 
+/** 0 → "A", 25 → "Z", 26 → "AA". */
+function letraDeBloque(indice: number): string {
+  const letra = String.fromCharCode(65 + (indice % 26))
+  return indice < 26 ? letra : letraDeBloque(Math.floor(indice / 26) - 1) + letra
+}
+
+/**
+ * La etiqueta de cada ejercicio del día, en orden: una letra por bloque y su número
+ * dentro del bloque (A1, A2, B1, …). Un bloque son los seguidos combinados (decisión 121).
+ */
+function etiquetasDeBloques(ejercicios: Ejercicio[]): string[] {
+  let bloque = -1
+  let numero = 0
+  return ejercicios.map((ejercicio, i) => {
+    if (i === 0 || !ejercicio.combinadoConAnterior) {
+      bloque++
+      numero = 0
+    }
+    numero++
+    return `${letraDeBloque(bloque)}${numero}`
+  })
+}
+
 function TarjetaEjercicio({
   ejercicio,
+  bloque,
   soloLectura,
   alElegirSerie,
 }: {
   ejercicio: Ejercicio
+  /** A1, A2, B1… */
+  bloque: string
   soloLectura: boolean
   alElegirSerie: (serie: Serie, numero: number) => void
 }) {
@@ -223,9 +249,14 @@ function TarjetaEjercicio({
   ]
   return (
     <Card withBorder padding="sm">
-      <Title order={3} size="h4">
-        {ejercicio.ejercicioNombre}
-      </Title>
+      <Group gap="xs" wrap="nowrap" align="baseline">
+        <Text fw={700} c="blue" style={{ flexShrink: 0 }} aria-label={`Bloque ${bloque}`}>
+          {bloque}
+        </Text>
+        <Title order={3} size="h4">
+          {ejercicio.ejercicioNombre}
+        </Title>
+      </Group>
       {ejercicio.observacion && (
         <Text size="sm" c="dimmed">
           {ejercicio.observacion}
@@ -331,6 +362,7 @@ function ContenidoDelDia({
   alMover: () => void
 }) {
   const ejercicios = [...(dia.ejercicios ?? [])].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
+  const bloques = etiquetasDeBloques(ejercicios)
   const movido = dia.fechaOriginal !== undefined && dia.fechaOriginal !== dia.fechaActual
   const editadoEn = dia.comentario?.editadoEn
   const editadoEl = editadoEn == null ? null : diaYMes(fechaEnLaApi(new Date(editadoEn)))
@@ -361,10 +393,11 @@ function ContenidoDelDia({
       {ejercicios.length === 0 ? (
         <Text>Este día no tiene ejercicios.</Text>
       ) : (
-        ejercicios.map((ejercicio) => (
+        ejercicios.map((ejercicio, i) => (
           <TarjetaEjercicio
             key={ejercicio.id}
             ejercicio={ejercicio}
+            bloque={bloques[i]}
             soloLectura={soloLectura}
             alElegirSerie={(serie, numero) => alElegirSerie(ejercicio, serie, numero)}
           />

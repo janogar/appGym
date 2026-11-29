@@ -137,7 +137,9 @@ public class EdicionPlanAsignadoService {
 
         PlanAsignado plan = editable(autenticado, jugadorId, planId);
         PlanAsignadoEjercicio delDia = ejercicio(plan, ejercicioId);
-        delDia.getDia().quitarEjercicio(delDia);
+        PlanAsignadoDia dia = delDia.getDia();
+        dia.quitarEjercicio(delDia);
+        primeroSinCombinar(dia);
         return planService.respuesta(plan);
     }
 
@@ -147,8 +149,41 @@ public class EdicionPlanAsignadoService {
         PlanAsignado plan = editable(autenticado, jugadorId, planId);
         PlanAsignadoEjercicio delDia = ejercicio(plan, ejercicioId);
         validarPosicion(posicion, delDia.getDia().getEjercicios());
+        delDia.combinarConAnterior(false);
         delDia.getDia().moverEjercicio(delDia, posicion);
+        primeroSinCombinar(delDia.getDia());
         return planService.respuesta(plan);
+    }
+
+    // Une el ejercicio al bloque del anterior del día (decisión 121). El
+    // primero del día no tiene anterior: 400.
+    public PlanAsignadoResponse unirEjercicio(
+            UsuarioAutenticado autenticado, int jugadorId, int planId, int ejercicioId) {
+
+        PlanAsignado plan = editable(autenticado, jugadorId, planId);
+        PlanAsignadoEjercicio delDia = ejercicio(plan, ejercicioId);
+        if (delDia.getOrden() == 1) {
+            throw new DatosInvalidosException(EdicionPlantillaService.PRIMERO_SIN_ANTERIOR);
+        }
+        delDia.combinarConAnterior(true);
+        return planService.respuesta(plan);
+    }
+
+    // Saca el ejercicio del bloque del anterior: empieza un bloque nuevo.
+    public PlanAsignadoResponse separarEjercicio(
+            UsuarioAutenticado autenticado, int jugadorId, int planId, int ejercicioId) {
+
+        PlanAsignado plan = editable(autenticado, jugadorId, planId);
+        ejercicio(plan, ejercicioId).combinarConAnterior(false);
+        return planService.respuesta(plan);
+    }
+
+    // Después de quitar o mover, el que queda primero en el día no va
+    // combinado (decisión 121).
+    private static void primeroSinCombinar(PlanAsignadoDia dia) {
+        if (!dia.getEjercicios().isEmpty()) {
+            dia.getEjercicios().get(0).combinarConAnterior(false);
+        }
     }
 
     public PlanAsignadoResponse cambiarObservacion(
@@ -289,7 +324,8 @@ public class EdicionPlanAsignadoService {
         agregarEjercicios(dia, request.ejercicios(), cargados);
     }
 
-    // Los ejercicios van después de los que ya tiene el día.
+    // Los ejercicios van después de los que ya tiene el día; el primero del día
+    // nunca va combinado (decisión 121).
     private void agregarEjercicios(
             PlanAsignadoDia dia,
             List<CrearPlantillaRequest.Ejercicio> ejerciciosRequest,
@@ -299,7 +335,9 @@ public class EdicionPlanAsignadoService {
         for (CrearPlantillaRequest.Ejercicio ejercicioRequest : ejerciciosRequest) {
             Ejercicio ejercicio = ejercicio(ejercicioRequest.ejercicioId(), cargados);
             PlanAsignadoEjercicio delDia = dia.agregarEjercicio(
-                    ejercicio, orden++, PlantillaService.limpiar(ejercicioRequest.observacion()));
+                    ejercicio, orden, PlantillaService.limpiar(ejercicioRequest.observacion()));
+            delDia.combinarConAnterior(PlantillaService.combinado(ejercicioRequest, orden));
+            orden++;
             for (CrearPlantillaRequest.Serie serie : ejercicioRequest.series()) {
                 agregarSerie(delDia, serie, cargados);
             }

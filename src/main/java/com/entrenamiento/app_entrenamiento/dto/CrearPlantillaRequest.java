@@ -35,10 +35,18 @@ public record CrearPlantillaRequest(
             @NotNull @Valid List<Ejercicio> ejercicios) {
     }
 
+    // combinadoConAnterior es opcional (null = false): true lo une al bloque
+    // del ejercicio anterior del día (decisión 121). En el primero del día se
+    // ignora.
     public record Ejercicio(
             @NotNull Integer ejercicioId,
             String observacion,
-            @NotNull @Valid List<Serie> series) {
+            @NotNull @Valid List<Serie> series,
+            Boolean combinadoConAnterior) {
+
+        public Ejercicio(Integer ejercicioId, String observacion, List<Serie> series) {
+            this(ejercicioId, observacion, series, null);
+        }
     }
 
     public record Serie(

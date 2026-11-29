@@ -276,6 +276,71 @@ class EdicionPlantillaServiceTest {
                 .isInstanceOf(DatosInvalidosException.class);
     }
 
+    // Bloques (decisión 121)
+
+    private List<Boolean> combinados() {
+        return primerEjercicio().getDia().getEjercicios().stream()
+                .map(PlantillaEjercicio::isCombinadoConAnterior).toList();
+    }
+
+    @Test
+    void uneYSeparaEjerciciosYUnirElPrimeroDa400() {
+        service.unirEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(1));
+        PlantillaResponse response = service.unirEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(2));
+
+        assertThat(response.semanas().get(0).dias().get(0).ejercicios())
+                .extracting(PlantillaResponse.Ejercicio::combinadoConAnterior).containsExactly(false, true, true);
+
+        response = service.separarEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(1));
+        assertThat(response.semanas().get(0).dias().get(0).ejercicios())
+                .extracting(PlantillaResponse.Ejercicio::combinadoConAnterior).containsExactly(false, false, true);
+
+        assertThatThrownBy(() -> service.unirEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(0)))
+                .isInstanceOf(DatosInvalidosException.class);
+        assertThat(combinados()).containsExactly(false, false, true);
+    }
+
+    @Test
+    void quitarUnoDelBloqueDejaAlSiguienteUnidoAlAnteriorOSoloSiQuedaPrimero() {
+        service.unirEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(1));
+        service.unirEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(2));
+
+        service.quitarEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(1));
+        assertThat(ids(primerEjercicio().getDia().getEjercicios())).containsExactly(301, 303);
+        assertThat(combinados()).containsExactly(false, true);
+
+        service.quitarEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(0));
+        assertThat(ids(primerEjercicio().getDia().getEjercicios())).containsExactly(303);
+        assertThat(combinados()).containsExactly(false);
+    }
+
+    @Test
+    void moverUnEjercicioLoSacaDeSuBloqueYElPrimeroQuedaSolo() {
+        service.unirEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(1));
+        service.unirEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(2));
+
+        service.moverEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(1), 3);
+        assertThat(ids(primerEjercicio().getDia().getEjercicios())).containsExactly(301, 303, 302);
+        assertThat(combinados()).containsExactly(false, true, false);
+
+        service.moverEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(0), 3);
+        assertThat(ids(primerEjercicio().getDia().getEjercicios())).containsExactly(303, 302, 301);
+        assertThat(combinados()).containsExactly(false, false, false);
+    }
+
+    @Test
+    void agregarUnEjercicioCombinadoLoUneSalvoSiEsElPrimeroDelDia() {
+        PlantillaResponse response = service.agregarEjercicio(entrenador, PLANTILLA_ID, DIAS.get(0),
+                new CrearPlantillaRequest.Ejercicio(PRENSA_ID, null, List.of(), true));
+        assertThat(response.semanas().get(0).dias().get(0).ejercicios())
+                .extracting(PlantillaResponse.Ejercicio::combinadoConAnterior).containsExactly(false, false, false, true);
+
+        response = service.agregarEjercicio(entrenador, PLANTILLA_ID, DIAS.get(1),
+                new CrearPlantillaRequest.Ejercicio(PRENSA_ID, null, List.of(), true));
+        assertThat(response.semanas().get(0).dias().get(1).ejercicios())
+                .extracting(PlantillaResponse.Ejercicio::combinadoConAnterior).containsExactly(false);
+    }
+
     @Test
     void cambiaOBorraLaObservacion() {
         service.cambiarObservacion(entrenador, PLANTILLA_ID, EJERCICIOS.get(0), " Lento ");
@@ -402,7 +467,7 @@ class EdicionPlantillaServiceTest {
 
     // Acceso
 
-    // Las 18 operaciones, sobre la parte que corresponde de la plantilla id.
+    // Las 20 operaciones, sobre la parte que corresponde de la plantilla id.
     private List<Consumer<UsuarioAutenticado>> operaciones(int id, int base) {
         int semana = base + 1;
         int dia = base + 101;
@@ -422,6 +487,8 @@ class EdicionPlantillaServiceTest {
                         new CrearPlantillaRequest.Ejercicio(SENTADILLA_ID, null, List.of())),
                 u -> service.quitarEjercicio(u, id, ejercicio),
                 u -> service.moverEjercicio(u, id, ejercicio, 1),
+                u -> service.unirEjercicio(u, id, ejercicio + 1),
+                u -> service.separarEjercicio(u, id, ejercicio + 1),
                 u -> service.cambiarObservacion(u, id, ejercicio, "X"),
                 u -> service.agregarSerie(u, id, ejercicio, SIN_CARGA),
                 u -> service.agregarSeries(u, id, ejercicio, List.of(SIN_CARGA, SIN_CARGA)),

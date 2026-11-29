@@ -30,6 +30,10 @@ public class PlanAsignadoEjercicio {
 
     private String observacion;
 
+    // true si va en el mismo bloque que el ejercicio anterior del día
+    // (decisión 121, V23). Las reglas las aplica el service.
+    private boolean combinadoConAnterior;
+
     @OneToMany(mappedBy = "ejercicioDia", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("orden")
     private List<PlanAsignadoSerie> series = new ArrayList<>();
@@ -62,6 +66,14 @@ public class PlanAsignadoEjercicio {
 
     public String getObservacion() {
         return observacion;
+    }
+
+    public boolean isCombinadoConAnterior() {
+        return combinadoConAnterior;
+    }
+
+    public void combinarConAnterior(boolean combinado) {
+        this.combinadoConAnterior = combinado;
     }
 
     public List<PlanAsignadoSerie> getSeries() {

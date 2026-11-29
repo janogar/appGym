@@ -33,6 +33,10 @@ import com.entrenamiento.app_entrenamiento.service.mapper.PlantillaMapper;
 @Transactional
 public class EdicionPlantillaService {
 
+    // Unir el primero del día (decisión 121); también lo usa la edición del
+    // plan asignado.
+    static final String PRIMERO_SIN_ANTERIOR = "El primer ejercicio del día no tiene uno anterior con el que unirse.";
+
     private final PlantillaRepository plantillas;
     private final PlantillaService plantillaService;
 
@@ -129,7 +133,9 @@ public class EdicionPlantillaService {
     public PlantillaResponse quitarEjercicio(UsuarioAutenticado autenticado, int id, int ejercicioId) {
         Plantilla plantilla = propia(autenticado, id);
         PlantillaEjercicio delDia = ejercicio(plantilla, ejercicioId);
-        delDia.getDia().quitarEjercicio(delDia);
+        PlantillaDia dia = delDia.getDia();
+        dia.quitarEjercicio(delDia);
+        primeroSinCombinar(dia);
         return PlantillaMapper.aResponse(plantilla);
     }
 
@@ -137,8 +143,37 @@ public class EdicionPlantillaService {
         Plantilla plantilla = propia(autenticado, id);
         PlantillaEjercicio delDia = ejercicio(plantilla, ejercicioId);
         validarPosicion(posicion, delDia.getDia().getEjercicios());
+        delDia.combinarConAnterior(false);
         delDia.getDia().moverEjercicio(delDia, posicion);
+        primeroSinCombinar(delDia.getDia());
         return PlantillaMapper.aResponse(plantilla);
+    }
+
+    // Une el ejercicio al bloque del anterior del día (decisión 121). El
+    // primero del día no tiene anterior: 400.
+    public PlantillaResponse unirEjercicio(UsuarioAutenticado autenticado, int id, int ejercicioId) {
+        Plantilla plantilla = propia(autenticado, id);
+        PlantillaEjercicio delDia = ejercicio(plantilla, ejercicioId);
+        if (delDia.getOrden() == 1) {
+            throw new DatosInvalidosException(PRIMERO_SIN_ANTERIOR);
+        }
+        delDia.combinarConAnterior(true);
+        return PlantillaMapper.aResponse(plantilla);
+    }
+
+    // Saca el ejercicio del bloque del anterior: empieza un bloque nuevo.
+    public PlantillaResponse separarEjercicio(UsuarioAutenticado autenticado, int id, int ejercicioId) {
+        Plantilla plantilla = propia(autenticado, id);
+        ejercicio(plantilla, ejercicioId).combinarConAnterior(false);
+        return PlantillaMapper.aResponse(plantilla);
+    }
+
+    // Después de quitar o mover, el que queda primero en el día no va
+    // combinado (decisión 121).
+    private static void primeroSinCombinar(PlantillaDia dia) {
+        if (!dia.getEjercicios().isEmpty()) {
+            dia.getEjercicios().get(0).combinarConAnterior(false);
+        }
     }
 
     public PlantillaResponse cambiarObservacion(

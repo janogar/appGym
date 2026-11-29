@@ -16,7 +16,8 @@ import com.entrenamiento.app_entrenamiento.model.TipoCarga;
 // registrado (decisión 33), que va en resultado (null si no lo tiene). Cada
 // día lleva el comentario del jugador (T32, decisión 36), null si no tiene,
 // y movidoPorEntrenador: true si lo movió el entrenador y el jugador ya no
-// lo puede mover (decisión 74).
+// lo puede mover (decisión 74). combinadoConAnterior es true si el ejercicio
+// va en el mismo bloque que el anterior del día (decisión 121).
 public record PlanAsignadoResponse(
         int id,
         int jugadorId,
@@ -50,6 +51,7 @@ public record PlanAsignadoResponse(
             int ejercicioId,
             String ejercicioNombre,
             String observacion,
+            boolean combinadoConAnterior,
             List<Serie> series) {
     }
 

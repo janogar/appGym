@@ -144,7 +144,7 @@ class EdicionPlantillaControllerTest extends ApiTest {
         em.clear();
     }
 
-    // Las 18 operaciones de edición con un cuerpo válido.
+    // Las 20 operaciones de edición con un cuerpo válido.
     private record Operacion(MockHttpServletRequestBuilder request, String cuerpo) {
     }
 
@@ -167,6 +167,8 @@ class EdicionPlantillaControllerTest extends ApiTest {
                         "{\"ejercicioId\": " + prensa.getId() + ", \"series\": []}"),
                 new Operacion(delete(base + "/ejercicios/" + ejercicio), null),
                 new Operacion(post(base + "/ejercicios/" + ejercicio + "/mover"), "{\"posicion\": 2}"),
+                new Operacion(post(base + "/ejercicios/" + ejercicios.get(1) + "/unir"), null),
+                new Operacion(post(base + "/ejercicios/" + ejercicios.get(1) + "/separar"), null),
                 new Operacion(patch(base + "/ejercicios/" + ejercicio), "{\"observacion\": \"Otra\"}"),
                 new Operacion(post(base + "/ejercicios/" + ejercicio + "/series"), SIN_CARGA),
                 new Operacion(post(base + "/ejercicios/" + ejercicio + "/series/varias"), DOS_SIN_CARGA),
@@ -376,6 +378,67 @@ class EdicionPlantillaControllerTest extends ApiTest {
                 .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[2].series", hasSize(3)));
     }
 
+    // Bloques (decisión 121)
+
+    private ResultActions unir(int ejercicio) throws Exception {
+        return enviar(post(RUTA + "/" + id + "/ejercicios/" + ejercicio + "/unir"), entrenador, null);
+    }
+
+    @Test
+    void unirYSepararGuardanElBloqueYDevuelvenLaPlantilla() throws Exception {
+        unir(ejercicios.get(1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].combinadoConAnterior",
+                        contains(false, true, false)));
+        unir(ejercicios.get(2)).andExpect(status().isOk());
+        leerDesdeLaBase()
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].combinadoConAnterior",
+                        contains(false, true, true)));
+
+        enviar(post(RUTA + "/" + id + "/ejercicios/" + ejercicios.get(1) + "/separar"), entrenador, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].combinadoConAnterior",
+                        contains(false, false, true)));
+        leerDesdeLaBase()
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].combinadoConAnterior",
+                        contains(false, false, true)));
+    }
+
+    @Test
+    void moverYQuitarDentroDeUnBloqueSiguenLasReglas() throws Exception {
+        unir(ejercicios.get(1)).andExpect(status().isOk());
+        unir(ejercicios.get(2)).andExpect(status().isOk());
+
+        // Mover lo saca de su bloque; el siguiente sigue unido al anterior.
+        enviar(post(RUTA + "/" + id + "/ejercicios/" + ejercicios.get(1) + "/mover"), entrenador,
+                "{\"posicion\": 3}")
+                .andExpect(status().isOk());
+        leerDesdeLaBase()
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].id",
+                        contains(ejercicios.get(0), ejercicios.get(2), ejercicios.get(1))))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].combinadoConAnterior",
+                        contains(false, true, false)));
+
+        // Al quitar el primero, el que queda primero va solo.
+        enviar(delete(RUTA + "/" + id + "/ejercicios/" + ejercicios.get(0)), entrenador, null)
+                .andExpect(status().isOk());
+        leerDesdeLaBase()
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].id",
+                        contains(ejercicios.get(2), ejercicios.get(1))))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].combinadoConAnterior",
+                        contains(false, false)));
+    }
+
+    @Test
+    void agregarUnEjercicioCombinadoLoUneAlAnterior() throws Exception {
+        enviar(post(RUTA + "/" + id + "/dias/" + dias.get(0) + "/ejercicios"), entrenador,
+                "{\"ejercicioId\": " + prensa.getId() + ", \"series\": [], \"combinadoConAnterior\": true}")
+                .andExpect(status().isCreated());
+        leerDesdeLaBase()
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].combinadoConAnterior",
+                        contains(false, false, false, true)));
+    }
+
     @Test
     void cambiarOBorrarLaObservacionDeUnEjercicio() throws Exception {
         enviar(patch(RUTA + "/" + id + "/ejercicios/" + ejercicios.get(1)), entrenador,
@@ -490,6 +553,7 @@ class EdicionPlantillaControllerTest extends ApiTest {
                 new Operacion(post(base + "/dias/" + dias.get(0) + "/mover"), "{\"numero\": 8}"),
                 new Operacion(post(base + "/dias/" + dias.get(0) + "/ejercicios"), "{\"series\": []}"),
                 new Operacion(post(base + "/ejercicios/" + ejercicios.get(0) + "/mover"), "{\"posicion\": 4}"),
+                new Operacion(post(base + "/ejercicios/" + ejercicios.get(0) + "/unir"), null),
                 new Operacion(post(base + "/ejercicios/" + ejercicios.get(0) + "/series"),
                         "{\"tipoCarga\": \"KILOS_FIJOS\", \"repeticiones\": 5}"),
                 new Operacion(post(base + "/ejercicios/" + ejercicios.get(0) + "/series"),
@@ -520,7 +584,9 @@ class EdicionPlantillaControllerTest extends ApiTest {
                 .andExpect(jsonPath("$.semanas[0].dias[*].numero", contains(1, 3)))
                 .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].id", contains(ejercicios.toArray())))
                 .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].series[*].id", contains(series.toArray())))
-                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].series[0].tipoCarga").value("PORCENTAJE_RM"));
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].series[0].tipoCarga").value("PORCENTAJE_RM"))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].combinadoConAnterior",
+                        contains(false, false, false)));
     }
 
     @Test
@@ -584,6 +650,10 @@ class EdicionPlantillaControllerTest extends ApiTest {
             enviar(post(base + "/ejercicios/" + ejercicio + "/series"), entrenador, SIN_CARGA)
                     .andExpect(status().isNotFound());
             enviar(post(base + "/ejercicios/" + ejercicio + "/series/varias"), entrenador, DOS_SIN_CARGA)
+                    .andExpect(status().isNotFound());
+            enviar(post(base + "/ejercicios/" + ejercicio + "/unir"), entrenador, null)
+                    .andExpect(status().isNotFound());
+            enviar(post(base + "/ejercicios/" + ejercicio + "/separar"), entrenador, null)
                     .andExpect(status().isNotFound());
         }
         for (int serie : List.of(serieAjena, 999999)) {
