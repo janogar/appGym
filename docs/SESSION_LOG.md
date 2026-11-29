@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — Deploy del arreglo de la decisión 103 y prueba de la v1
+
+- **Objetivo:** publicar `687803c` y probar a mano los tres roles en el servidor para cerrar la v1.
+- **Resultado:** el usuario hizo el push a `main`. El deploy falló dos veces en `npm ci` por la red lenta del servidor hacia npm (ETIMEDOUT); se sumó a `Dockerfile.servidor` (solo en el servidor, copia previa en `Dockerfile.servidor.antes-cache-npm`) una caché de npm de BuildKit con más reintentos y tiempo, y el tercer intento pasó. El usuario probó ADMIN, ENTRENADOR y JUGADOR en el servidor y todo anduvo, incluido el cambio obligatorio del alta directa, "Compartir" y el desplegable del cajón en el celular; desactivó las cuentas de prueba. La v1 queda cerrada.
+- **Verificaciones:** 704 tests en verde (sin cambios de código desde `687803c`). En el servidor, `687803c` corriendo, `/` 200 y `/api/yo` 401.
+- **Pendientes:** ninguno nuevo (Android sigue sin probar).
+
 ## 2026-11-29 — Revisión para cerrar la v1 y arreglo de la decisión 103
 
 - **Objetivo:** ver si la v1 se puede cerrar o hay bugs que arreglar antes.

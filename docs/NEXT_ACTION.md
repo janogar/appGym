@@ -6,7 +6,7 @@ Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md
 
 El paso 8 terminó con T63 el 2026-11-29: la web cubre los tres roles, es una PWA instalable (decisión 113) y está publicada en `https://erreme.tail7a67d4.ts.net` desde `main` (`d71b659`). La hoja de ruta de `CURRENT_STATE.md` no tiene otro paso, así que no hay una tarea siguiente definida.
 
-Después del cierre, el 2026-11-29, se arregló el alta directa de un jugador, que no dejaba el cambio obligatorio de contraseña (decisión 103), y se publicó con otro merge a `main` (decisión 114). La prueba de los tres roles de abajo se hace sobre esa versión: en el alta directa de un jugador, el jugador tiene que pedir el cambio de contraseña al entrar.
+Después del cierre, el 2026-11-29, se arregló el alta directa de un jugador, que no dejaba el cambio obligatorio de contraseña (decisión 103), y se publicó con otro merge a `main` (`687803c`, decisión 114). Sobre esa versión, el usuario probó a mano los tres roles en el servidor y todo anduvo, con "Compartir" y el desplegable del cajón en el celular: la v1 queda cerrada. Solo falta instalar en Android (abajo).
 
 ### Qué hacer
 
@@ -24,9 +24,7 @@ Después del cierre, el 2026-11-29, se arregló el alta directa de un jugador, q
 
 ### Verificación pendiente
 
-- **Los tres roles en el servidor (T63).** El usuario instaló la app en un iPhone con Safari y la sesión se recupera al reabrirla, pero cerró el paso sin probar a mano ADMIN, ENTRENADOR y JUGADOR en `https://erreme.tail7a67d4.ts.net`. La lista de prueba: alta de un entrenador de prueba y `/auditoria` (ADMIN); cambio obligatorio, código con "Compartir", plantilla con un ejercicio desde el cajón y asignación (ENTRENADOR); registro con el link, resultado de una serie, RM y progreso (JUGADOR); al final, desactivar las dos cuentas de prueba. Un bug que impida usar la app se arregla como tarea propia y se publica con otro merge (decisión 114).
-- **"Compartir" de los códigos en un celular de verdad (T53).** En el panel del navegador no hay Web Share API: el botón con `navigator.share` lo cubren solo los tests. Va en la prueba de los tres roles.
-- **Desplegable del `Select` con búsqueda dentro del cajón en un celular (T51 y T55).** En la emulación de celular del panel del navegador, el desplegable del ejercicio en el alta de `/rm` quedaba oculto (floating-ui lo ubicaba más lejos y más ancho de lo real); en escritorio y en 800 px se ve bien. Va en la prueba de los tres roles (alta de un RM y de un ejercicio en el editor de plantillas).
+- **Deploy y red del servidor hacia npm.** El 2026-11-29, `npm ci` cortó por tiempo dos veces en el deploy de `687803c`. `Dockerfile.servidor` (solo en el servidor; copia previa en `Dockerfile.servidor.antes-cache-npm`) ahora guarda la caché de npm entre deploys (BuildKit) y le da a npm más reintentos y tiempo; con eso pasó. Si vuelve a fallar, ver la conexión del servidor a `registry.npmjs.org`.
 - **Instalar en Android (decisión 113).** No se probó: si Chrome de Android no ofrece "Instalar app", se suma un `sw.js` mínimo sin caché que deja pasar todo a la red. Lighthouse y "Application → Manifest" tampoco se corrieron (el panel del navegador no tiene DevTools); en el servidor, el manifest y los íconos responden con su tipo.
 - **Copia de los backups fuera del servidor.** Desde el 2026-11-29, `backup.sh` (solo en el servidor) hace un `pg_dump` diario a las 03:30 en `backups/` (quedan los 14 más nuevos, junto con los de `actualizar.sh`), pero el servidor tiene un solo disco: falta llevar una copia a otro lado (por ejemplo, que la Mac la baje sola). Quedó para más adelante.
 - **Node en la Mac.** Sigue sin instalarse: T45 usó el que baja el plugin en `web/node` (`PATH="$PWD/node:$PATH"` dentro de `web/`). Para desarrollar la web conviene instalar Node 26.13.1 (README, "Web").
