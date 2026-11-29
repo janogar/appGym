@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T76: sin zoom al tocar un campo en el celular
+
+- **Objetivo:** que Safari del iPhone no haga zoom al tocar un campo, sin bloquear el zoom con dos dedos (decisión 116, punto 2).
+- **Resultado:** `web/src/tema.css` da 16 px a `.mantine-Input-input` debajo de `48em` (el `sm` de Mantine) y `main.tsx` lo importa después de los estilos de Mantine; no hizo falta un `theme` en JS, porque no admite media queries. El viewport de `index.html` ya estaba sin `maximum-scale` ni `user-scalable`. Test nuevo `tema.test.tsx`: la regla está solo dentro de la media query y alcanza a TextInput, PasswordInput (su `<input>` hereda del recuadro), NumberInput, Select y Textarea. En el cierre, T67 salió del paso 9 y entró la decisión 118 (acordadas con /acordar); la tarea siguiente es T68, con su acuerdo.
+- **Verificaciones:** 709 tests y 216 de Vitest en verde (`./mvnw clean verify`). La primera corrida tuvo dos fallos de `Jugadores.test.tsx`, que pasaron solos y en la corrida siguiente. Sin probar en el iPhone.
+- **Pendientes:** probar en el iPhone después del próximo merge.
+
 ## 2026-11-29 — T75: carga más rápida de la web
 
 - **Objetivo:** comprimir las respuestas y guardar en el navegador los archivos con hash de `/assets/` (decisión 116, punto 1).

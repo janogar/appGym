@@ -1,6 +1,8 @@
 import '@mantine/core/styles.css'
 import '@mantine/charts/styles.css'
 import '@mantine/notifications/styles.css'
+// Después de los estilos de Mantine: campos con 16 px en el celular (decisión 116).
+import './tema.css'
 
 import { MantineProvider } from '@mantine/core'
 import { Notifications } from '@mantine/notifications'

@@ -1,0 +1,11 @@
+/*
+ * En el celular, Safari hace zoom al tocar un campo con letra de menos de 16 px, y Mantine usa 14 px (decisión 116).
+ * Debajo del breakpoint sm de Mantine (48em), todos los campos van con 16 px; en la computadora no cambia nada.
+ * Todos los inputs de Mantine llevan la clase .mantine-Input-input. Este archivo se importa después de los
+ * estilos de Mantine, así que con la misma especificidad gana. El zoom con dos dedos sigue (index.html).
+ */
+@media (max-width: 47.99em) {
+  .mantine-Input-input {
+    font-size: 16px;
+  }
+}
