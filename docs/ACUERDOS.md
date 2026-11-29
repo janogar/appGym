@@ -2,30 +2,6 @@
 
 Lo acordado con el usuario para tareas que todavía no están en `NEXT_ACTION.md`. Al pasar una tarea a `NEXT_ACTION.md`, el cierre mueve su sección y la borra de acá.
 
-## T51. Jugador: sus RM — acordado el 2026-11-29
-
-Usa `GET` y `POST /api/jugadores/{id}/rm` (54), `PUT` y `DELETE …/rm/{rmId}` (79) y `GET /api/ejercicios` (lo lee cualquier rol). Toca el aviso "cargá tu RM" de T48.
-
-- **Ruta, menú y link desde el plan.** Ruta `/rm` y la entrada "Mis RM" en el menú del JUGADOR. El aviso "Cargá tu RM de X" de T48 pasa a ser un link a `/rm?cargar=<ejercicioBaseId>`, que abre el alta con ese ejercicio ya elegido.
-- **Lista.** Una fila por ejercicio, en el orden de la API (por nombre), con el nombre y el RM vigente ("100 kg · 12/11/2026"). Al tocarla se despliega el historial, del más nuevo al más viejo (`Accordion`): cada registro con peso, fecha, "Editar" y "Borrar", y el vigente marcado. Arriba va el botón "Cargar RM". Sin RM: "Todavía no cargaste ningún RM", con el mismo botón.
-- **Formularios.**
-  - Alta (cajón): ejercicio con un `Select` con búsqueda entre los activos del catálogo; peso mayor que 0, con coma decimal; fecha con el `<input type="date">` nativo (decisión 98), con hoy por defecto y `max` en hoy.
-  - Edición (cajón): peso y fecha, sin cambiar el ejercicio.
-  - Borrar: confirmación "¿Borrar el RM de 100 kg del 12/11?", sin plazo (79).
-  - Errores: el 400 y el 404 se muestran en un `Alert` en el cajón.
-  - Después de cada acción se invalidan las consultas de RM y del plan, porque los kilos dependen del RM vigente (29).
-- **Terminado cuando.**
-  - Hay tests de Vitest con MSW para:
-    - la lista con el vigente y el historial;
-    - el alta (cuerpo `{ejercicioId, peso, fecha}`);
-    - la edición;
-    - el borrado con confirmación;
-    - el link desde el aviso de T48, que abre el alta con el ejercicio elegido;
-    - un peso inválido rechazado en el cliente;
-    - la lista vacía.
-  - `./mvnw test` y `./mvnw verify` están en verde, y se probó a mano en 375 px.
-- **Decisión nueva 99. RM en la web.** El jugador ve sus RM en `/rm`: una fila por ejercicio con el vigente, y el historial desplegable con edición y borrado sin plazo (79). El alta elige el ejercicio entre los activos del catálogo y la fecha con el selector nativo (hoy por defecto, nunca futura). El aviso "cargá tu RM" del plan abre el alta con el ejercicio base ya elegido (`/rm?cargar=<id>`). Cada cambio vuelve a pedir el plan, porque cambia los kilos.
-
 ## T52. Progreso del jugador — acordado el 2026-11-29
 
 Usa `GET /api/jugadores/{id}/planes`, `GET …/planes/{planId}/progreso` y `GET …/progreso/ejercicios/{ejercicioId}` (76). Suma `@mantine/charts` y `recharts` (86).

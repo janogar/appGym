@@ -2,56 +2,57 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T50. Jugador: mover un día y el comentario del día (M)
+## T51. Jugador: sus RM (M)
 
-Novena tarea del paso 8 (decisiones 74, 77, 86 a 97; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). Sobre la pantalla del plan de T48 y T49, el jugador mueve un día (sin botón si lo movió el entrenador) y escribe, edita y borra el comentario del día.
+Décima tarea del paso 8 (decisiones 28, 29, 54, 79, 86 a 98; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). El jugador carga, edita y borra sus RM y ve el historial por ejercicio en una pantalla propia, y el aviso "cargá tu RM" del plan lleva ahí.
 
 ### Acordado con el usuario (2026-11-29, con /acordar)
 
-Se apoya en la pantalla de T48 y en el "hoy" de la decisión 96. Usa `POST …/planes/{planId}/dias/{diaId}/mover` (74) y `POST`, `PUT` y `DELETE …/dias/{diaId}/comentario` (77).
+Usa `GET` y `POST /api/jugadores/{id}/rm` (54), `PUT` y `DELETE …/rm/{rmId}` (79) y `GET /api/ejercicios` (lo lee cualquier rol). Toca el aviso "cargá tu RM" de T48.
 
-- **Mover un día.** En la cabecera del día, un botón "Mover día" abre un cajón con un `<input type="date">` nativo (sin `@mantine/dates`), con `min` en hoy. Si `fechaActual` es distinta de `fechaOriginal` y la original no es pasada, hay un atajo: "Volver al lun 1/12".
-- **Cuándo aparece el botón.** Solo si el día no lo movió el entrenador, su `fechaActual` es hoy o posterior y ninguna serie está hecha. Si no se puede mover, el botón no aparece y no se explica por qué (salvo "Movido por tu entrenador", que ya muestra T48).
-- **Después de mover.** La respuesta (el plan completo) se guarda en la caché (`setQueryData`) y se queda en el mismo día (`?dia=` no cambia), que se reordena dentro de su semana por la fecha nueva. Un 400 o un 409 muestran el `detalle` en el cajón y vuelven a pedir el plan.
-- **Comentario del día.** Al final del día va la sección "Comentario para tu entrenador":
-  - Sin comentario y con el día no futuro: un `Textarea` con contador (1 a 1000 caracteres, no en blanco, validado en el cliente) y "Guardar".
-  - Con comentario: el texto, "Editado el 2/12" si tiene `editadoEn`, "Editar" (el mismo `Textarea`) y "Borrar" (con confirmación). Editar y borrar no tienen plazo.
-  - En un día futuro: "Vas a poder comentar este día cuando llegue".
-  - El 400 y el 409 se muestran en un `Alert` en la sección. Después de cada acción se invalida la consulta del plan.
+- **Ruta, menú y link desde el plan.** Ruta `/rm` y la entrada "Mis RM" en el menú del JUGADOR. El aviso "Cargá tu RM de X" de T48 pasa a ser un link a `/rm?cargar=<ejercicioBaseId>`, que abre el alta con ese ejercicio ya elegido.
+- **Lista.** Una fila por ejercicio, en el orden de la API (por nombre), con el nombre y el RM vigente ("100 kg · 12/11/2026"). Al tocarla se despliega el historial, del más nuevo al más viejo (`Accordion`): cada registro con peso, fecha, "Editar" y "Borrar", y el vigente marcado. Arriba va el botón "Cargar RM". Sin RM: "Todavía no cargaste ningún RM", con el mismo botón.
+- **Formularios.**
+  - Alta (cajón): ejercicio con un `Select` con búsqueda entre los activos del catálogo; peso mayor que 0, con coma decimal; fecha con el `<input type="date">` nativo (decisión 98), con hoy por defecto y `max` en hoy.
+  - Edición (cajón): peso y fecha, sin cambiar el ejercicio.
+  - Borrar: confirmación "¿Borrar el RM de 100 kg del 12/11?", sin plazo (79).
+  - Errores: el 400 y el 404 se muestran en un `Alert` en el cajón.
+  - Después de cada acción se invalidan las consultas de RM y del plan, porque los kilos dependen del RM vigente (29).
 - **Terminado cuando.**
   - Hay tests de Vitest con MSW para:
-    - mover un día (cuerpo `{fecha}` y día reordenado);
-    - el atajo a la fecha original;
-    - la falta del botón en un día movido por el entrenador, uno pasado y uno con series hechas;
-    - el 409;
-    - alta, edición y borrado del comentario;
-    - un comentario en blanco rechazado en el cliente;
-    - el día futuro sin comentario.
+    - la lista con el vigente y el historial;
+    - el alta (cuerpo `{ejercicioId, peso, fecha}`);
+    - la edición;
+    - el borrado con confirmación;
+    - el link desde el aviso de T48, que abre el alta con el ejercicio elegido;
+    - un peso inválido rechazado en el cliente;
+    - la lista vacía.
   - `./mvnw test` y `./mvnw verify` están en verde, y se probó a mano en 375 px.
-- **Decisión nueva 98. Mover días y comentarios en la web.** El jugador mueve un día con el selector de fecha nativo del navegador (sin `@mantine/dates`), con mínimo en hoy y un atajo para volver a su fecha original. El botón solo aparece si el día no lo movió el entrenador, no es pasado y no tiene series hechas (74). El comentario va al final del día: se escribe si el día no es futuro, y se edita y borra sin plazo (77).
+- **Decisión nueva 99. RM en la web.** El jugador ve sus RM en `/rm`: una fila por ejercicio con el vigente, y el historial desplegable con edición y borrado sin plazo (79). El alta elige el ejercicio entre los activos del catálogo y la fecha con el selector nativo (hoy por defecto, nunca futura). El aviso "cargá tu RM" del plan abre el alta con el ejercicio base ya elegido (`/rm?cargar=<id>`). Cada cambio vuelve a pedir el plan, porque cambia los kilos.
 
 ### Qué hacer
 
-1. Sumar a la pantalla del plan el botón "Mover día" con su cajón, con `POST /api/jugadores/{jugadorId}/planes/{planId}/dias/{diaId}/mover`, según lo acordado.
-2. Sumar la sección "Comentario para tu entrenador" con `POST`, `PUT` y `DELETE /api/jugadores/{jugadorId}/planes/{planId}/dias/{diaId}/comentario`, según lo acordado.
-3. Escribir los tests de Vitest con MSW y probar a mano en el ancho de un celular.
-4. Al cerrar, sumar la decisión 98 a `DECISIONS.md`.
+1. Sumar la ruta `/rm` (solo JUGADOR) y "Mis RM" en el menú del JUGADOR, con la lista por ejercicio y el historial, según lo acordado.
+2. Sumar los cajones de alta y edición y el borrado con confirmación, con `POST /api/jugadores/{id}/rm`, `PUT` y `DELETE …/rm/{rmId}`, según lo acordado.
+3. Pasar el aviso "Cargá tu RM de X" de la pantalla del plan a un link a `/rm?cargar=<ejercicioBaseId>`.
+4. Escribir los tests de Vitest con MSW y probar a mano en el ancho de un celular.
+5. Al cerrar, sumar la decisión 99 a `DECISIONS.md`.
 
 ### Archivos
 
-- `web/src/paginas/Plan.tsx` (y, si conviene, el cajón de mover y la sección del comentario en archivos nuevos de `web/src/paginas/`) y `web/src/rutas.test.tsx` (o un test propio de la página)
+- Una página nueva en `web/src/paginas/` (y, si conviene, sus cajones en archivos aparte), `web/src/rutas.tsx`, `web/src/sesion/menu.ts`, `web/src/paginas/Plan.tsx` (solo el aviso sin RM) y `web/src/rutas.test.tsx` (o un test propio de la página)
 - `docs/PROJECT_MAP.md`
 
 ### Terminado cuando
 
-- Están los tests de la lista acordada (mover un día con el día reordenado, atajo a la fecha original, sin botón en un día movido por el entrenador, pasado o con series hechas, el 409, alta, edición y borrado del comentario, comentario en blanco rechazado y día futuro sin comentario).
+- Están los tests de la lista acordada (lista con el vigente y el historial, alta con su cuerpo, edición, borrado con confirmación, link desde el aviso del plan con el ejercicio elegido, peso inválido rechazado y lista vacía).
 - `./mvnw test` y `./mvnw verify` están en verde (43, 89).
 - Se probó a mano en el ancho de un celular.
 
 ### Fuera de alcance
 
-- Los RM (T51) y el progreso (T52).
-- Cambiar el cajón del resultado de una serie (T49).
+- El progreso (T52).
+- Cambiar el cajón del resultado (T49), mover un día o el comentario del día (T50), salvo el aviso sin RM del plan.
 - Cambiar la API: la pantalla usa los endpoints que ya existen.
 - Cambiar `deploy.yml` o `actualizar.sh`.
 

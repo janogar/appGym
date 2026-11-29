@@ -21,7 +21,9 @@ import { cliente, pedir } from '../api/cliente'
 import { ErrorApi } from '../api/errores'
 import type { components } from '../api/esquema'
 import { useSesion } from '../sesion/contexto'
+import { ComentarioDia } from './ComentarioDia'
 import { Inicio } from './Inicio'
+import { CajonMoverDia, type DiaAMover } from './MoverDia'
 import { CajonResultado, type SerieElegida } from './ResultadoSerie'
 
 type PlanAsignado = components['schemas']['PlanAsignadoResponse']
@@ -81,6 +83,12 @@ function fechaCorta(fecha: string | undefined): string {
   return `${DIAS_DE_LA_SEMANA[diaDeLaSemana]} ${dia}/${mes}`
 }
 
+/** "2026-12-02" → "2/12". */
+function diaYMes(fecha: string): string {
+  const [, mes, dia] = fecha.split('-').map(Number)
+  return `${dia}/${mes}`
+}
+
 const NUMERO = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 })
 
 /** Kilos y porcentajes con coma decimal (es-AR). */
@@ -131,6 +139,14 @@ function series(dia: Dia): Serie[] {
 function estaCompleto(dia: Dia): boolean {
   const todas = series(dia)
   return todas.length > 0 && todas.every((serie) => serie.hecha)
+}
+
+/**
+ * El jugador mueve un día que no movió el entrenador, que no es pasado y que no tiene
+ * series hechas (decisiones 74 y 98); la API sigue siendo la que decide.
+ */
+function sePuedeMover(dia: Dia, hoy: string): boolean {
+  return !dia.movidoPorEntrenador && (dia.fechaActual ?? '') >= hoy && !series(dia).some((serie) => serie.hecha)
 }
 
 function repeticiones(repes: number | undefined, parte2: number | undefined): string {
@@ -277,19 +293,35 @@ function TarjetaEjercicio({
 
 function ContenidoDelDia({
   dia,
+  hoy,
+  jugadorId,
+  planId,
   alElegirSerie,
+  alMover,
 }: {
   dia: Dia
+  hoy: string
+  jugadorId: number
+  planId: number
   alElegirSerie: (ejercicio: Ejercicio, serie: Serie, numero: number) => void
+  alMover: () => void
 }) {
   const ejercicios = [...(dia.ejercicios ?? [])].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
   const movido = dia.fechaOriginal !== undefined && dia.fechaOriginal !== dia.fechaActual
+  const editadoEn = dia.comentario?.editadoEn
   return (
     <Stack gap="sm">
       <div>
-        <Title order={2} size="h3">
-          {fechaCorta(dia.fechaActual)} · {dia.nombre}
-        </Title>
+        <Group justify="space-between" wrap="nowrap" align="flex-start">
+          <Title order={2} size="h3">
+            {fechaCorta(dia.fechaActual)} · {dia.nombre}
+          </Title>
+          {sePuedeMover(dia, hoy) && (
+            <Button variant="light" size="xs" onClick={alMover} style={{ flexShrink: 0 }}>
+              Mover día
+            </Button>
+          )}
+        </Group>
         {movido && (
           <Text size="sm" c="dimmed">
             Movido del {fechaCorta(dia.fechaOriginal)}
@@ -312,6 +344,16 @@ function ContenidoDelDia({
           />
         ))
       )}
+      <ComentarioDia
+        // Cada día arranca con su propio estado (modo y error).
+        key={dia.id}
+        jugadorId={jugadorId}
+        planId={planId}
+        diaId={dia.id ?? 0}
+        comentario={dia.comentario ?? null}
+        esFuturo={(dia.fechaActual ?? '') > hoy}
+        editadoEl={editadoEn == null ? null : diaYMes(fechaEnLaApi(new Date(editadoEn)))}
+      />
     </Stack>
   )
 }
@@ -355,6 +397,8 @@ function PlanActivo({ plan, jugadorId }: { plan: PlanAsignado; jugadorId: number
   const [delCajon, setDelCajon] = useState<SerieDelCajon | null>(null)
   // La semana elegida a mano, solo si no tiene días (con días, la da el día elegido).
   const [semanaSinDias, setSemanaSinDias] = useState<number | null>(null)
+  // El cajón de mover el día visible.
+  const [moviendo, setMoviendo] = useState(false)
   const hoy = hoyEnLaApi()
   const semanas = semanasOrdenadas(plan)
   const dias = semanas.flatMap((semana) => semana.dias ?? [])
@@ -370,6 +414,7 @@ function PlanActivo({ plan, jugadorId }: { plan: PlanAsignado; jugadorId: number
   function elegirDia(dia: Dia) {
     setSemanaSinDias(null)
     setDelCajon(null)
+    setMoviendo(false)
     setParametros({ dia: String(dia.id) })
   }
 
@@ -399,6 +444,28 @@ function PlanActivo({ plan, jugadorId }: { plan: PlanAsignado; jugadorId: number
           esFuturo: (diaVisible.fechaActual ?? '') > hoy,
           editable: serieDelCajon.resultado ? sePuedeEditar(serieDelCajon.resultado, hoy) : true,
         }
+
+  const original = diaVisible?.fechaOriginal
+  const aMover: DiaAMover | null =
+    !moviendo || diaVisible === undefined
+      ? null
+      : {
+          id: diaVisible.id ?? 0,
+          titulo: `${fechaCorta(diaVisible.fechaActual)} · ${diaVisible.nombre}`,
+          original:
+            original !== undefined && original !== diaVisible.fechaActual && original >= hoy
+              ? { fecha: original, etiqueta: fechaCorta(original) }
+              : null,
+        }
+
+  // Después de mover se queda en el mismo día, que se reordena en su semana por la fecha nueva.
+  // Si el día se abrió solo (sin ?dia=), se fija: si no, se abriría otro.
+  function alMover() {
+    setMoviendo(false)
+    if (diaVisible !== undefined) {
+      setParametros({ dia: String(diaVisible.id) }, { replace: true })
+    }
+  }
 
   return (
     <Stack>
@@ -435,12 +502,24 @@ function PlanActivo({ plan, jugadorId }: { plan: PlanAsignado; jugadorId: number
       {diaVisible !== undefined && (
         <ContenidoDelDia
           dia={diaVisible}
+          hoy={hoy}
+          jugadorId={jugadorId}
+          planId={plan.id ?? 0}
           alElegirSerie={(ejercicio, serie, numero) =>
             setDelCajon({ ejercicioId: ejercicio.id ?? 0, serieId: serie.id ?? 0, numero })
           }
+          alMover={() => setMoviendo(true)}
         />
       )}
       <CajonResultado elegida={elegida} jugadorId={jugadorId} planId={plan.id ?? 0} alCerrar={() => setDelCajon(null)} />
+      <CajonMoverDia
+        dia={aMover}
+        hoy={hoy}
+        jugadorId={jugadorId}
+        planId={plan.id ?? 0}
+        alCerrar={() => setMoviendo(false)}
+        alMover={alMover}
+      />
     </Stack>
   )
 }

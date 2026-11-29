@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T50. Mover un día y el comentario del día en la web
+
+- **Objetivo:** que el jugador mueva un día y escriba, edite y borre el comentario del día desde la pantalla del plan, según lo acordado con `/acordar` (modo noche de `/encadenar`).
+- **Resultado:** `web/src/paginas/MoverDia.tsx` (nuevo: el cajón de mover con el selector de fecha nativo y el atajo a la fecha original), `ComentarioDia.tsx` (nuevo: la sección del comentario), `Plan.tsx` (botón "Mover día" según las reglas acordadas, `?dia=` fijado después de mover para quedarse en el mismo día aunque se hubiera abierto sin él, y la sección al final del día) y `rutas.test.tsx` (11 tests nuevos); `PROJECT_MAP.md`; decisión 98 en `DECISIONS.md`; el acuerdo de T51 pasó de `ACUERDOS.md` a `NEXT_ACTION.md`. Un commit con código y documentos.
+- **Verificaciones:** `./mvnw clean test` y `./mvnw verify` (zona de Buenos Aires): 694 tests de Java y 57 de Vitest en verde; ESLint y `tsc` sin errores. Prueba a mano en 375 px con la API sobre un PostgreSQL descartable y `vite`: mover el día de hoy al 1/12 (se reordena en su semana y queda en `?dia=`), el atajo "Volver al sáb 28/11", sin botón en un día pasado, alta, edición ("Editado el 28/11") y borrado del comentario, y el aviso de un día futuro. El `autosize` del `Textarea` de Mantine falla en jsdom, así que el campo tiene 4 filas fijas.
+- **Pendientes:** ninguno.
+
 ## 2026-11-29 — T49. Resultados de las series del jugador en la web
 
 - **Objetivo:** que el jugador registre, edite y borre el resultado de cada serie desde la pantalla del plan, según lo acordado con `/acordar` (modo noche de `/encadenar`).

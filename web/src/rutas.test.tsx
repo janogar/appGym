@@ -1,7 +1,7 @@
 import { MantineProvider } from '@mantine/core'
 import { Notifications, notifications } from '@mantine/notifications'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, type RouteObject } from 'react-router'
@@ -984,6 +984,313 @@ describe('plan del jugador', () => {
 
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
       expect(cuerpos).toEqual([{ serieId: '1141', peso: 0, repeticiones: 0, duracionSegundos: 45 }])
+    })
+  })
+
+  /** El plan con un cambio en el día dado, sin tocar PLAN. */
+  function planConDia(diaId: number, cambios: Record<string, unknown>) {
+    const plan = structuredClone(PLAN)
+    const dias: { id: number }[] = plan.semanas.flatMap((semana) => semana.dias as { id: number }[])
+    Object.assign(dias.find((d) => d.id === diaId) as object, cambios)
+    return plan
+  }
+
+  /** Los días de la semana elegida, en el orden en que se ven. */
+  function diasVisibles(): string[] {
+    const grupo = screen.getByRole('group', { name: 'Días de la semana' })
+    return within(grupo)
+      .getAllByRole('button')
+      .map((boton) => (boton.textContent ?? '').replace(/(Hoy)?(Completo|Pendiente)$/, ''))
+  }
+
+  describe('mover un día', () => {
+    const RUTA_MOVER = '/api/jugadores/7/planes/1/dias/:diaId/mover'
+
+    it('mueve el día a la fecha elegida, se queda en él y lo reordena en su semana', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      const cuerpos: unknown[] = []
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        conPlan,
+        http.post(RUTA_MOVER, async ({ request, params }) => {
+          cuerpos.push({ diaId: params.diaId, ...((await request.json()) as Record<string, unknown>) })
+          return HttpResponse.json(planConDia(21, { fechaActual: '2026-12-10' }))
+        }),
+      )
+      const router = renderizar('/plan?dia=21')
+
+      await screen.findByRole('heading', { name: 'lun 7/12 · Piernas' })
+      expect(diasVisibles()).toEqual(['lun 7/12 · Piernas', 'mié 9/12 · Torso'])
+      await userEvent.click(screen.getByRole('button', { name: 'Mover día' }))
+      const cajon = await screen.findByRole('dialog')
+      const fecha = within(cajon).getByLabelText('Nueva fecha')
+      expect(fecha).toHaveAttribute('type', 'date')
+      expect(fecha).toHaveAttribute('min', '2026-11-30')
+      // Sin cambiar de fecha, no hay atajo.
+      expect(within(cajon).queryByRole('button', { name: /Volver al/ })).not.toBeInTheDocument()
+
+      // Una fecha pasada no llega a la API.
+      fireEvent.change(fecha, { target: { value: '2026-11-29' } })
+      await userEvent.click(within(cajon).getByRole('button', { name: 'Mover' }))
+      expect(within(cajon).getByText('Elegí hoy o una fecha posterior')).toBeInTheDocument()
+      expect(cuerpos).toHaveLength(0)
+
+      fireEvent.change(fecha, { target: { value: '2026-12-10' } })
+      await userEvent.click(within(cajon).getByRole('button', { name: 'Mover' }))
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(cuerpos).toEqual([{ diaId: '21', fecha: '2026-12-10' }])
+      expect(await screen.findByRole('heading', { name: 'jue 10/12 · Piernas' })).toBeInTheDocument()
+      expect(screen.getByText('Movido del lun 7/12')).toBeInTheDocument()
+      expect(diasVisibles()).toEqual(['mié 9/12 · Torso', 'jue 10/12 · Piernas'])
+      expect(router.state.location.search).toBe('?dia=21')
+    })
+
+    it('el atajo vuelve el día a su fecha original', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      const cuerpos: unknown[] = []
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        http.get('/api/jugadores/7/plan', () => HttpResponse.json(planConDia(22, { fechaActual: '2026-12-11' }))),
+        http.post(RUTA_MOVER, async ({ request, params }) => {
+          cuerpos.push({ diaId: params.diaId, ...((await request.json()) as Record<string, unknown>) })
+          return HttpResponse.json(PLAN)
+        }),
+      )
+      renderizar('/plan?dia=22')
+
+      await screen.findByRole('heading', { name: 'vie 11/12 · Torso' })
+      await userEvent.click(screen.getByRole('button', { name: 'Mover día' }))
+      const cajon = await screen.findByRole('dialog')
+      await userEvent.click(within(cajon).getByRole('button', { name: 'Volver al mié 9/12' }))
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(cuerpos).toEqual([{ diaId: '22', fecha: '2026-12-09' }])
+      expect(await screen.findByRole('heading', { name: 'mié 9/12 · Torso' })).toBeInTheDocument()
+    })
+
+    it('no hay botón en un día movido por el entrenador ni en uno con series hechas', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      servidor.use(refreshCon(TOKEN_JUGADOR), conPlan)
+      renderizar('/plan?dia=12')
+
+      await screen.findByRole('heading', { name: 'mié 2/12 · Torso' })
+      expect(screen.getByText('Movido por tu entrenador')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Mover día' })).not.toBeInTheDocument()
+
+      // Hoy, con una serie hecha.
+      await userEvent.click(screen.getByRole('button', { name: /lun 30\/11 · Piernas/ }))
+      await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+      expect(screen.queryByRole('button', { name: 'Mover día' })).not.toBeInTheDocument()
+    })
+
+    it('no hay botón en un día pasado', async () => {
+      ahora('2026-12-08T15:00:00Z')
+      servidor.use(refreshCon(TOKEN_JUGADOR), conPlan)
+      renderizar('/plan?dia=21')
+
+      await screen.findByRole('heading', { name: 'lun 7/12 · Piernas' })
+      expect(screen.queryByRole('button', { name: 'Mover día' })).not.toBeInTheDocument()
+
+      // El de la misma semana que todavía no llegó sí se mueve.
+      await userEvent.click(screen.getByRole('button', { name: /mié 9\/12 · Torso/ }))
+      expect(await screen.findByRole('button', { name: 'Mover día' })).toBeInTheDocument()
+    })
+
+    it('un 409 muestra el detalle en el cajón y vuelve a pedir el plan', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      let pedidos = 0
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        http.get('/api/jugadores/7/plan', () => {
+          pedidos++
+          return HttpResponse.json(PLAN)
+        }),
+        http.post(RUTA_MOVER, () =>
+          HttpResponse.json(
+            { title: 'Conflict', status: 409, detail: 'Tu entrenador movió este día: no lo podés mover' },
+            { status: 409 },
+          ),
+        ),
+      )
+      renderizar('/plan?dia=21')
+
+      await screen.findByRole('heading', { name: 'lun 7/12 · Piernas' })
+      await userEvent.click(screen.getByRole('button', { name: 'Mover día' }))
+      const cajon = await screen.findByRole('dialog')
+      fireEvent.change(within(cajon).getByLabelText('Nueva fecha'), { target: { value: '2026-12-10' } })
+      await userEvent.click(within(cajon).getByRole('button', { name: 'Mover' }))
+
+      expect(await within(cajon).findByRole('alert')).toHaveTextContent(
+        'Tu entrenador movió este día: no lo podés mover',
+      )
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      await waitFor(() => expect(pedidos).toBe(2))
+    })
+  })
+
+  describe('comentario del día', () => {
+    const RUTA_COMENTARIO = '/api/jugadores/7/planes/1/dias/:diaId/comentario'
+
+    function seccion(): HTMLElement {
+      return screen.getByRole('region', { name: 'Comentario para tu entrenador' })
+    }
+
+    /** El plan, que cuenta cuántas veces se pidió. */
+    function planContado(plan: object = PLAN) {
+      const pedidos = { cantidad: 0 }
+      const handler = http.get('/api/jugadores/7/plan', () => {
+        pedidos.cantidad++
+        return HttpResponse.json(plan)
+      })
+      return { pedidos, handler }
+    }
+
+    const CON_COMENTARIO = planConDia(11, {
+      comentario: {
+        id: 5,
+        texto: 'Me costó la última serie',
+        creadoEn: '2026-11-30T15:00:00Z',
+        // 02:00 UTC del 3/12 son las 23:00 del 2/12 en Buenos Aires.
+        editadoEn: '2026-12-03T02:00:00Z',
+      },
+    })
+
+    it('el alta manda el texto y vuelve a pedir el plan', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      const { pedidos, handler } = planContado()
+      const cuerpos: unknown[] = []
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        handler,
+        http.post(RUTA_COMENTARIO, async ({ request, params }) => {
+          const cuerpo = (await request.json()) as Record<string, unknown>
+          cuerpos.push({ diaId: params.diaId, ...cuerpo })
+          return HttpResponse.json({ id: 5, diaId: 11, ...cuerpo, creadoEn: '2026-11-30T15:00:00Z' }, { status: 201 })
+        }),
+      )
+      renderizar('/plan')
+
+      await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+      expect(within(seccion()).getByText('0/1000')).toBeInTheDocument()
+      await userEvent.type(within(seccion()).getByRole('textbox', { name: 'Comentario' }), 'Todo bien')
+      expect(within(seccion()).getByText('9/1000')).toBeInTheDocument()
+      await userEvent.click(within(seccion()).getByRole('button', { name: 'Guardar' }))
+
+      await waitFor(() => expect(pedidos.cantidad).toBe(2))
+      expect(cuerpos).toEqual([{ diaId: '11', texto: 'Todo bien' }])
+    })
+
+    it('un comentario en blanco no llega a la API', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      const cuerpos: unknown[] = []
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        conPlan,
+        http.post(RUTA_COMENTARIO, () => {
+          cuerpos.push('post')
+          return HttpResponse.json({}, { status: 201 })
+        }),
+      )
+      renderizar('/plan')
+
+      await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+      await userEvent.type(within(seccion()).getByRole('textbox', { name: 'Comentario' }), '   ')
+      await userEvent.click(within(seccion()).getByRole('button', { name: 'Guardar' }))
+
+      expect(within(seccion()).getByText('Escribí un comentario')).toBeInTheDocument()
+      expect(cuerpos).toHaveLength(0)
+    })
+
+    it('la edición precarga el texto y manda el cambio', async () => {
+      ahora('2026-12-03T15:00:00Z')
+      const { pedidos, handler } = planContado(CON_COMENTARIO)
+      const cuerpos: unknown[] = []
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        handler,
+        http.put(RUTA_COMENTARIO, async ({ request, params }) => {
+          const cuerpo = (await request.json()) as Record<string, unknown>
+          cuerpos.push({ diaId: params.diaId, ...cuerpo })
+          return HttpResponse.json({ id: 5, diaId: 11, ...cuerpo })
+        }),
+      )
+      renderizar('/plan?dia=11')
+
+      await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+      expect(within(seccion()).getByText('Me costó la última serie')).toBeInTheDocument()
+      expect(within(seccion()).getByText('Editado el 2/12')).toBeInTheDocument()
+      expect(within(seccion()).queryByRole('textbox')).not.toBeInTheDocument()
+
+      await userEvent.click(within(seccion()).getByRole('button', { name: 'Editar' }))
+      const texto = within(seccion()).getByRole('textbox', { name: 'Comentario' })
+      expect(texto).toHaveValue('Me costó la última serie')
+      await userEvent.clear(texto)
+      await userEvent.type(texto, 'Me costó la última')
+      await userEvent.click(within(seccion()).getByRole('button', { name: 'Guardar cambios' }))
+
+      await waitFor(() => expect(within(seccion()).queryByRole('textbox')).not.toBeInTheDocument())
+      expect(cuerpos).toEqual([{ diaId: '11', texto: 'Me costó la última' }])
+      expect(pedidos.cantidad).toBe(2)
+    })
+
+    it('borrar pide confirmación y después borra', async () => {
+      ahora('2026-12-03T15:00:00Z')
+      const { pedidos, handler } = planContado(CON_COMENTARIO)
+      const borrados: unknown[] = []
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        handler,
+        http.delete(RUTA_COMENTARIO, ({ params }) => {
+          borrados.push(params.diaId)
+          return new HttpResponse(null, { status: 204 })
+        }),
+      )
+      renderizar('/plan?dia=11')
+
+      await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+      await userEvent.click(within(seccion()).getByRole('button', { name: 'Borrar' }))
+      expect(within(seccion()).getByText('¿Borrar el comentario?')).toBeInTheDocument()
+      await userEvent.click(within(seccion()).getByRole('button', { name: 'Cancelar' }))
+      expect(borrados).toHaveLength(0)
+
+      await userEvent.click(within(seccion()).getByRole('button', { name: 'Borrar' }))
+      await userEvent.click(within(seccion()).getByRole('button', { name: 'Sí, borrar' }))
+
+      await waitFor(() => expect(pedidos.cantidad).toBe(2))
+      expect(borrados).toEqual(['11'])
+    })
+
+    it('un 409 se muestra en la sección', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        conPlan,
+        http.post(RUTA_COMENTARIO, () =>
+          HttpResponse.json(
+            { title: 'Conflict', status: 409, detail: 'El día ya tiene un comentario' },
+            { status: 409 },
+          ),
+        ),
+      )
+      renderizar('/plan')
+
+      await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+      await userEvent.type(within(seccion()).getByRole('textbox', { name: 'Comentario' }), 'Hola')
+      await userEvent.click(within(seccion()).getByRole('button', { name: 'Guardar' }))
+
+      expect(await within(seccion()).findByRole('alert')).toHaveTextContent('El día ya tiene un comentario')
+    })
+
+    it('un día futuro sin comentario no deja escribir', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      servidor.use(refreshCon(TOKEN_JUGADOR), conPlan)
+      renderizar('/plan?dia=12')
+
+      await screen.findByRole('heading', { name: 'mié 2/12 · Torso' })
+      expect(within(seccion()).getByText('Vas a poder comentar este día cuando llegue')).toBeInTheDocument()
+      expect(within(seccion()).queryByRole('textbox')).not.toBeInTheDocument()
+      expect(within(seccion()).queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument()
     })
   })
 })
