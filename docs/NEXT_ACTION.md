@@ -2,50 +2,31 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T70: no reintentar los 4xx
+## T71: menú marcado en las páginas de un jugador
 
-Paso 9 (decisión 115). Hoy `web/src/main.tsx` crea `new QueryClient()` sin opciones, así que TanStack Query reintenta 3 veces, con espera creciente, cualquier error: un 403 o un 404 tarda en mostrarse.
+Paso 9 (decisión 115). Hoy `Marco` (`web/src/sesion/Marco.tsx`) marca una entrada del menú solo si `pathname === entrada.ruta`, así que en `/jugadores/:id/plan` y `/jugadores/:id/progreso` ninguna entrada queda marcada (visto en T57).
 
 ### Qué hacer
 
-1. Una función `reintentar(fallos, error)` que no reintente los `ErrorApi` 4xx y sí los errores de red y los 5xx.
-2. Un `crearQueryClient()` que la use para las consultas, y que `main.tsx` lo use.
-3. Tests de Vitest (ver el acuerdo).
-
-### Acordado con el usuario (2026-11-29, con /acordar)
-
-Hoy `main.tsx` crea `new QueryClient()` sin opciones: TanStack reintenta 3 veces con espera creciente cualquier error.
-
-1. **Qué se reintenta:** `reintentar(fallos, error)` en `web/src/api/errores.ts`. Un `ErrorApi` con status 400–499 → `false`; el status 0 (sin red), los 5xx y cualquier otro error, hasta 3 veces como hoy. El 408 y el 429 no tienen excepción (la API no los devuelve).
-2. **Dónde:** `crearQueryClient()` en `web/src/api/`, con `defaultOptions.queries.retry: reintentar`; la usa `main.tsx`. Las mutaciones quedan como están (sin reintentos). Los tests que ya ponen `retry: false` no se tocan.
-3. **El 401:** sin cambios. `cliente.ts` ya hace el refresh antes; si falla, el 401 que queda no se reintenta.
-4. **Tests de Vitest:**
-   - `reintentar`: 400, 403 y 404 → `false`; 0, 500 y 503 → `true` mientras `fallos < 3`, `false` en el cuarto.
-   - Con `crearQueryClient()` y un `fetch` simulado: un 403 queda en error después de un solo pedido; un 503 vuelve a pedir.
-   - `./mvnw verify` en verde.
-5. **Terminado cuando:** un 403 o un 404 se muestra sin esperar reintentos, con test.
-
-Sin decisión nueva (la 115 la cubre).
+1. Que una entrada quede marcada también en las rutas que cuelgan de ella: `/jugadores/:id/...` marca "Jugadores" (el plan, el progreso y el editor del plan asignado, `web/src/rutas.tsx`).
+2. Que no se marquen dos entradas a la vez ni una entrada por un prefijo que no es suyo (por ejemplo, `/jugadoresX` no marca "Jugadores").
+3. Tests de Vitest.
 
 ### Archivos
 
-- `web/src/api/errores.ts` (`reintentar`)
-- Un archivo nuevo en `web/src/api/` con `crearQueryClient()`
-- `web/src/main.tsx`
-- Tests nuevos de Vitest junto a esos archivos
+- `web/src/sesion/Marco.tsx` (y `web/src/sesion/menu.ts` si las entradas necesitan un dato más)
+- `web/src/rutas.test.tsx` o un test nuevo junto a `Marco.tsx`
 
 ### Terminado cuando
 
-- Un 403 o un 404 se muestra sin esperar reintentos, con test.
-- Los errores de red y los 5xx se siguen reintentando, con test.
+- En el plan y en el progreso de un jugador queda marcada "Jugadores", con test de Vitest.
+- Las demás páginas siguen marcando su entrada, sin dos marcadas a la vez.
 - `./mvnw verify` en verde.
 
 ### Fuera de alcance
 
-- Reintentos de las mutaciones.
-- Cambiar el refresh del 401 en `cliente.ts`.
-- Tocar los tests que ya ponen `retry: false`.
-- Otras tareas del paso 9 (T71–T79).
+- Cambiar las entradas del menú, sus textos o su orden.
+- Otras tareas del paso 9 (T72–T79).
 - Mergear a `main` sin permiso del usuario (decisión 42).
 
 ### Verificación pendiente

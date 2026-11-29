@@ -303,6 +303,7 @@ Verificaciones del servidor para el paso 8, hechas el 2026-11-29: tiene HTTPS po
 
 ### Resueltos en el paso 9
 
+- **TanStack Query reintentaba 3 veces los pedidos que fallaban:** el `QueryClient` de `main.tsx` usaba los valores por defecto, así que un 403 o un 404 tardaba unos segundos en mostrarse (visto en T45; en T48 retrasaba también el mensaje del jugador sin plan, un 404). Resuelto en T70: `crearQueryClient()` con `retry: reintentar`, que no reintenta los `ErrorApi` 4xx.
 - **Ejercicios iniciales con nombre y tipo rotos:** `DatosIniciales` cortaba cada línea de `ejercicios.csv` por coma sin entender las comillas; 27 de las 530 filas quedaban con comillas sobrantes (`"ACT ESCAPULAR ""T"" C/BANDA 1 BRAZO"`) o con un tipo que era un pedazo del nombre (`PARADO"`, `BODOQUE`, `SILLON CUADRICEPS`, …), y el filtro por tipo no los mostraba (visto en T54). Resuelto en T68: lector propio `init/LectorCsv` y `V22__corregir_ejercicios_iniciales.sql`, que corrige las filas ya cargadas sin cambiar ids.
 - **`DatosIniciales` cargaba los 530 ejercicios sin una transacción única:** un `save` por fila; si fallaba a mitad de camino, dejaba la carga incompleta. Resuelto en T68: `@Transactional` y `saveAll`; si algo falla, no carga ninguno y el error queda en el log.
 

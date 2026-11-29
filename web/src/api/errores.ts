@@ -46,3 +46,17 @@ export async function errorDeRespuesta(respuesta: Response): Promise<ErrorApi> {
     detalleProblema ?? tituloProblema ?? DETALLE_GENERICO,
   )
 }
+
+const MAXIMO_DE_REINTENTOS = 3
+
+/**
+ * Para el retry de las consultas de TanStack Query: un ErrorApi 4xx no se
+ * reintenta (se muestra enseguida); los errores de red (status 0), los 5xx y
+ * cualquier otro error se reintentan hasta 3 veces, como hace TanStack por defecto.
+ */
+export function reintentar(fallos: number, error: unknown): boolean {
+  if (error instanceof ErrorApi && error.status >= 400 && error.status <= 499) {
+    return false
+  }
+  return fallos < MAXIMO_DE_REINTENTOS
+}

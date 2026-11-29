@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T70: no reintentar los 4xx
+
+- **Objetivo:** que un 403 o un 404 se muestre sin esperar los reintentos de TanStack Query (modo noche de `/encadenar`, con el acuerdo de `/acordar`).
+- **Resultado:** `reintentar(fallos, error)` en `web/src/api/errores.ts` y `crearQueryClient()` en `web/src/api/consultas.ts`, que usa `main.tsx`; las mutaciones y los tests con `retry: false` quedan como estaban. `NEXT_ACTION.md` pasa a T71.
+- **Verificaciones:** `./mvnw clean verify` en verde: 721 tests de Maven y 227 de Vitest (11 nuevos en `errores.test.ts` y `consultas.test.tsx`: 403 y 404 con un solo pedido, 503 que vuelve a pedir). No probado a mano en el navegador.
+- **Pendientes:** ninguno.
+
 ## 2026-11-29 — T68: ejercicios iniciales con nombre y tipo rotos
 
 - **Objetivo:** leer bien `ejercicios.csv` (comas y comillas dentro de los campos), cargarlo en una sola transacción y corregir con una migración los ejercicios ya cargados en el servidor (decisión 115, con el acuerdo de /acordar).
