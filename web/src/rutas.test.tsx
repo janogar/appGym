@@ -1788,7 +1788,7 @@ describe('inicio del ADMIN', () => {
     expect(screen.queryByRole('link', { name: 'Jugadores' })).not.toBeInTheDocument()
   })
 
-  it('el menú del ADMIN es "Usuarios · Plantillas · Ejercicios · Cambiar contraseña" (decisión 111)', async () => {
+  it('el menú del ADMIN es "Usuarios · Plantillas · Ejercicios · Auditoría · Cambiar contraseña" (decisiones 111 y 112)', async () => {
     servidor.use(refreshCon(TOKEN_ADMIN), usuariosDelAdmin)
     renderizar('/usuarios')
 
@@ -1798,8 +1798,17 @@ describe('inicio del ADMIN', () => {
       ['Usuarios', '/usuarios'],
       ['Plantillas', '/plantillas'],
       ['Ejercicios', '/ejercicios'],
+      ['Auditoría', '/auditoria'],
       ['Cambiar contraseña', '/cambiar-password'],
     ])
+  })
+
+  it('un ENTRENADOR que entra a /auditoria va a /sin-permiso', async () => {
+    servidor.use(refreshCon(TOKEN_ENTRENADOR))
+    const router = renderizar('/auditoria')
+
+    expect(await screen.findByRole('heading', { name: 'No tenés permiso para ver esto' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/sin-permiso')
   })
 
   it('un JUGADOR que entra a /plantillas o /ejercicios va a /sin-permiso', async () => {

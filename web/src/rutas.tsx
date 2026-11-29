@@ -1,5 +1,6 @@
 import type { RouteObject } from 'react-router'
 
+import { Auditoria } from './paginas/Auditoria'
 import { CambiarPassword } from './paginas/CambiarPassword'
 import { Codigos } from './paginas/Codigos'
 import { EditorPlanAsignado } from './paginas/EditorPlanAsignado'
@@ -66,7 +67,10 @@ export const rutas: RouteObject[] = [
               },
               {
                 element: <RequiereSesion roles={['ADMIN']} />,
-                children: [{ path: '/usuarios', element: <Usuarios /> }],
+                children: [
+                  { path: '/usuarios', element: <Usuarios /> },
+                  { path: '/auditoria', element: <Auditoria /> },
+                ],
               },
             ],
           },

@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T62: auditoría del ADMIN en la web
+
+- **Objetivo:** la auditoría del ADMIN en una lista legible sobre `GET /api/auditoria`, según lo acordado con /acordar (decisión 112). Sesión abierta por `/encadenar` en modo noche.
+- **Resultado:** `Auditoria.tsx` y `Auditoria.test.tsx` (nuevos), en `/auditoria`: agrupada por día con la hora en Buenos Aires, el tipo en palabras con el badge de su grupo, actor y afectado con sus nombres ("Sistema" y "Cuenta borrada"), el detalle de los RM con el nombre del ejercicio, el filtro por grupo en `?grupo=`, el buscador por persona, 50 por vez, el error con "Reintentar" y los ids si fallan los nombres. `rutas.tsx`, `menu.ts` ("Auditoría" después de "Ejercicios") y `rutas.test.tsx`. La API no cambió. Decisión 112 en `DECISIONS.md`; el acuerdo de T63 pasó de `ACUERDOS.md` a `NEXT_ACTION.md`.
+- **Verificaciones:** `./mvnw clean verify` (zona de Buenos Aires): 703 tests de Java y 210 de Vitest (11 nuevos) en verde; ESLint y `tsc -b` sin errores. Probado a mano con el jar sobre un PostgreSQL descartable en 375 px: eventos de los cuatro grupos, los RM traducidos (también el de un ejercicio desactivado), el filtro por grupo, el buscador sin tildes, "No hay eventos con ese filtro", el menú y sin scroll horizontal. El `SegmentedControl` de cinco opciones entra en 375 px.
+- **Pendientes:** ninguno.
+
 ## 2026-11-29 — T61: plantillas y catálogo del ADMIN en la web
 
 - **Objetivo:** las pantallas del ADMIN para las plantillas (lectura y pase de una inactiva) y el catálogo (editar, desactivar, reactivar, unificar y borrar) sobre los endpoints existentes, según lo acordado con /acordar (decisión 111). Sesión en modo noche de `/encadenar`.
