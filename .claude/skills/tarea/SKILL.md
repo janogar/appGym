@@ -63,9 +63,16 @@ El plan (con esta revisión) es informativo: **no esperes respuesta** y seguí, 
 - **Respetá `docs/DECISIONS.md`.** Si la tarea parece pedir algo que la contradice, pará y preguntá.
 - No propongas tareas siguientes ni adelantes trabajo de otras tareas.
 
+### Tests y comprobaciones (para no gastar de más)
+
+- **Mientras trabajás**, corré solo los tests de lo que tocaste: `./mvnw test -Dtest=<Clase>` en el backend, o `npm test -- <archivo>` dentro de `web/`. Nunca la suite completa en el medio.
+- **Al final**, una sola corrida completa (punto 1 de "Terminar"): `./mvnw clean verify` si la tarea tocó `web/`, `./mvnw clean test` si no. Mandá la salida a un archivo y leé solo el resumen (`grep` de `Tests run`, `BUILD` y los errores).
+- Si esa corrida falla, corregí y corré solo los tests que fallaron; después, una sola corrida completa más. No la repitas si después no cambió código (editar documentos de `docs/` no cuenta).
+- **Navegador, servidor y GitHub:** no abras el navegador, no entres por `ssh` al servidor ni mires `gh run`, salvo que "Terminado cuando" lo pida con esas palabras. Los tests son la comprobación. Si algo solo se puede ver a mano, anotalo en el reporte como "no probado a mano" y seguí.
+
 ## 4. Terminar
 
-1. Corré `./mvnw test` y verificá cada punto de "Terminado cuando" de NEXT_ACTION.
+1. Hacé la corrida completa final (ver "Tests y comprobaciones") y verificá cada punto de "Terminado cuando" de NEXT_ACTION.
 2. Reportá de forma breve:
    - qué cambiaste (archivos);
    - el resultado de los tests (cuántos, en verde o no);

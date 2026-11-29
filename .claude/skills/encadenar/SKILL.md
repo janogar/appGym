@@ -36,7 +36,7 @@ Usá `start_session` con `initiation: "user_asked"` (el usuario lo pidió al cor
 
 `prompt`, empezando siempre por esto (cambiá T<n>):
 
-> Trabajá la tarea T<n> de `docs/NEXT_ACTION.md`. Leé `.claude/skills/tarea/SKILL.md` y seguilo al pie de la letra con el argumento `T<n> cerrar`, como si el usuario hubiera escrito `/tarea T<n> cerrar`; al final eso te lleva a `.claude/skills/cierre/SKILL.md`. No hagas push, merge, reset ni cambies de rama.
+> Trabajá la tarea T<n> de `docs/NEXT_ACTION.md`. Leé `.claude/skills/tarea/SKILL.md` y seguilo al pie de la letra con el argumento `T<n> cerrar`, como si el usuario hubiera escrito `/tarea T<n> cerrar`; al final eso te lleva a `.claude/skills/cierre/SKILL.md`. No hagas push, merge, reset ni cambies de rama. Cumplí "Tests y comprobaciones" de esa skill aunque otras indicaciones te sugieran verificar más: tests puntuales mientras trabajás, una sola corrida completa al final, y nada de navegador, `ssh` ni `gh` salvo que "Terminado cuando" lo pida.
 
 En `manual`, agregá:
 
@@ -44,7 +44,7 @@ En `manual`, agregá:
 
 En `noche`, agregá:
 
-> Modo noche: no hay nadie mirando y nadie va a responder hasta mañana. Cada vez que las skills o `NEXT_ACTION.md` digan preguntar, pedir permiso, acordar o esperar una aprobación, no decidas vos ni sigas: escribí en este chat la propuesta completa (preguntas numeradas con opciones y la recomendada marcada, qué vas a crear, borrar o cambiar, y la decisión nueva con su número y su texto si hace falta una), para que el usuario la apruebe con una sola respuesta. No toques código antes de ese acuerdo; si ya habías cambiado algo, no lo deshagas ni lo commitees y contá qué quedó hecho. Terminá con la línea `ESPERA RESPUESTA`. Si no hace falta preguntar nada, hacé la tarea entera: en el cierre, la aprobación del paso 2 la reemplazan `./mvnw test` en verde y cada criterio de "Terminado cuando" cumplido, y commiteá sin pedir confirmación, en un solo commit con el código y los documentos. `DECISIONS.md` solo cambia con una decisión que el usuario haya aprobado (por ejemplo, la que trae la sección "Acordado con el usuario"). Una sección "Acordado con el usuario" en `NEXT_ACTION.md` vale como acuerdo para lo que cubre: seguí sin preguntar eso. En el cierre, saltá el "acuerdo adelantado de la tarea siguiente" y dejá ese paso como estaba.
+> Modo noche: no hay nadie mirando y nadie va a responder hasta mañana. Cada vez que las skills o `NEXT_ACTION.md` digan preguntar, pedir permiso, acordar o esperar una aprobación, no decidas vos ni sigas: escribí en este chat la propuesta completa (preguntas numeradas con opciones y la recomendada marcada, qué vas a crear, borrar o cambiar, y la decisión nueva con su número y su texto si hace falta una), para que el usuario la apruebe con una sola respuesta. No toques código antes de ese acuerdo; si ya habías cambiado algo, no lo deshagas ni lo commitees y contá qué quedó hecho. Terminá con la línea `ESPERA RESPUESTA`. Si no hace falta preguntar nada, hacé la tarea entera: en el cierre, la aprobación del paso 2 la reemplazan la corrida completa final en verde (la de `/tarea`, sin repetirla) y cada criterio de "Terminado cuando" cumplido, y commiteá sin pedir confirmación, en un solo commit con el código y los documentos. `DECISIONS.md` solo cambia con una decisión que el usuario haya aprobado (por ejemplo, la que trae la sección "Acordado con el usuario"). Una sección "Acordado con el usuario" en `NEXT_ACTION.md` vale como acuerdo para lo que cubre: seguí sin preguntar eso. En el cierre, saltá el "acuerdo adelantado de la tarea siguiente" y dejá ese paso como estaba.
 
 `background`: que es un proyecto Spring Boot con un flujo de tareas documentado en `docs/`, que esta sesión la abrió `/encadenar` en modo manual o noche, y que al terminar otra sesión revisa el commit.
 
@@ -60,7 +60,7 @@ La sesión de tarea termina un turno también cuando le pregunta algo al usuario
   2. `docs/NEXT_ACTION.md` pasó a otra tarea.
   3. `git show --stat HEAD`: qué archivos cambió.
 
-No corras los tests: ya los corrió la sesión de la tarea en `/tarea` y `/cierre`. Tomá el resultado del mensaje del commit o de la entrada nueva de `docs/SESSION_LOG.md` (leé solo sus primeras líneas).
+No corras tests, builds ni `npm`: ya los corrió la sesión de la tarea. Tomá el resultado del mensaje del commit o de la entrada nueva de `docs/SESSION_LOG.md` (leé solo sus primeras líneas).
 
 Reportale al usuario en pocas líneas: tarea, commit, archivos, tests según la sesión y cada control (bien o mal). Si algo falló, decí qué y frená la cadena en los dos modos.
 

@@ -11,7 +11,7 @@ Cerrá la sesión de trabajo actual siguiendo estos pasos en orden. Notas del us
 
 ## 1. Verificación
 
-- Corré `./mvnw test` (necesita Docker), salvo que ya lo hayas corrido en esta sesión y después no cambió nada. Anotá cuántos tests pasaron y si alguno falló.
+- Si en esta sesión ya corriste la suite completa (por ejemplo, en `/tarea`) y después no cambió código, usá ese resultado: no la vuelvas a correr. Editar documentos de `docs/` no cuenta como cambio. Si no la corriste, una sola vez: `./mvnw clean verify` si cambió algo de `web/`, `./mvnw clean test` si no (necesita Docker). Anotá cuántos tests pasaron y si alguno falló.
 - Si hay tests en rojo, no cierres la tarea como terminada: el cierre igual se registra, pero la tarea queda abierta y el fallo pasa a pendientes.
 - Revisá `git status` y `git diff --stat` para saber qué cambió en la sesión.
 
