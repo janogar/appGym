@@ -27,9 +27,12 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { cliente, pedir } from '../api/cliente'
 import { ErrorApi } from '../api/errores'
 import type { components } from '../api/esquema'
+import { useSesion } from '../sesion/contexto'
 import { AsignarPlantilla } from './AsignarPlantilla'
 import { Confirmacion } from './Jugadores'
 import { FormularioMoverDia } from './MoverDia'
+import { nombreDeUsuario, useEntrenadores } from './entrenadores'
+import { PasarPlantilla } from './PasarPlantilla'
 
 type Plantilla = components['schemas']['PlantillaResponse']
 
@@ -737,6 +740,7 @@ function TarjetaEjercicio({
   posicion,
   total,
   desactivado,
+  soloLectura,
   operaciones,
   alAbrirSerie,
   alConfirmar,
@@ -745,6 +749,7 @@ function TarjetaEjercicio({
   posicion: number
   total: number
   desactivado: boolean
+  soloLectura: boolean
   operaciones: Operaciones
   alAbrirSerie: (serieId: number | null) => void
   alConfirmar: (confirmar: Confirmar) => void
@@ -780,47 +785,69 @@ function TarjetaEjercicio({
             </Badge>
           )}
         </Group>
-        <MenuAcciones etiqueta={`Acciones de ${nombre}`}>
-          <SubirBajar
-            posicion={posicion}
-            total={total}
-            alMover={(a) => void operaciones.moverEjercicio(ejercicio.id, a)}
-          />
-          <Menu.Item color="red" onClick={quitar}>
-            Quitar
-          </Menu.Item>
-        </MenuAcciones>
+        {!soloLectura && (
+          <MenuAcciones etiqueta={`Acciones de ${nombre}`}>
+            <SubirBajar
+              posicion={posicion}
+              total={total}
+              alMover={(a) => void operaciones.moverEjercicio(ejercicio.id, a)}
+            />
+            <Menu.Item color="red" onClick={quitar}>
+              Quitar
+            </Menu.Item>
+          </MenuAcciones>
+        )}
       </Group>
-      <TextoEnLinea
-        valor={ejercicio.observacion ?? ''}
-        etiqueta={`la observación de ${nombre}`}
-        vacio="Agregar observación"
-        dimmed
-        alGuardar={(texto) => void operaciones.cambiarObservacion(ejercicio.id, texto)}
-      />
+      {soloLectura ? (
+        ejercicio.observacion && (
+          <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
+            {ejercicio.observacion}
+          </Text>
+        )
+      ) : (
+        <TextoEnLinea
+          valor={ejercicio.observacion ?? ''}
+          etiqueta={`la observación de ${nombre}`}
+          vacio="Agregar observación"
+          dimmed
+          alGuardar={(texto) => void operaciones.cambiarObservacion(ejercicio.id, texto)}
+        />
+      )}
       <Stack gap={0} role="list" aria-label={`Series de ${nombre}`}>
-        {series.map((serie, i) => (
-          <Group key={serie.id} justify="space-between" wrap="nowrap" gap="xs" role="listitem">
-            <UnstyledButton onClick={() => alAbrirSerie(serie.id)} style={{ flex: 1, minWidth: 0 }}>
-              <Text size="sm">
-                {i + 1}. {textoSerie(serie, ejercicio)}
-                {serie.hecha && (
-                  <Text span c="green" fw={700} ml={6} role="img" aria-label="Hecha">
-                    ✓
-                  </Text>
-                )}
-              </Text>
-            </UnstyledButton>
-            <MenuAcciones etiqueta={`Acciones de la serie ${i + 1} de ${nombre}`}>
-              <SubirBajar
-                posicion={i + 1}
-                total={series.length}
-                alMover={(a) => void operaciones.moverSerie(serie.id, a)}
-              />
-            </MenuAcciones>
-          </Group>
-        ))}
+        {series.map((serie, i) => {
+          const texto = (
+            <Text size="sm">
+              {i + 1}. {textoSerie(serie, ejercicio)}
+              {serie.hecha && (
+                <Text span c="green" fw={700} ml={6} role="img" aria-label="Hecha">
+                  ✓
+                </Text>
+              )}
+            </Text>
+          )
+          return (
+            <Group key={serie.id} justify="space-between" wrap="nowrap" gap="xs" role="listitem">
+              {soloLectura ? (
+                texto
+              ) : (
+                <>
+                  <UnstyledButton onClick={() => alAbrirSerie(serie.id)} style={{ flex: 1, minWidth: 0 }}>
+                    {texto}
+                  </UnstyledButton>
+                  <MenuAcciones etiqueta={`Acciones de la serie ${i + 1} de ${nombre}`}>
+                    <SubirBajar
+                      posicion={i + 1}
+                      total={series.length}
+                      alMover={(a) => void operaciones.moverSerie(serie.id, a)}
+                    />
+                  </MenuAcciones>
+                </>
+              )}
+            </Group>
+          )
+        })}
       </Stack>
+      {!soloLectura && (
       <Group>
         <Button
           variant="subtle"
@@ -835,6 +862,7 @@ function TarjetaEjercicio({
           + Serie
         </Button>
       </Group>
+      )}
     </Stack>
   )
 }
@@ -842,6 +870,7 @@ function TarjetaEjercicio({
 function TarjetaDia({
   dia,
   activos,
+  soloLectura,
   operaciones,
   alAgregarEjercicio,
   alAbrirSerie,
@@ -850,6 +879,7 @@ function TarjetaDia({
 }: {
   dia: DiaEditable
   activos: Set<number> | null
+  soloLectura: boolean
   operaciones: Operaciones
   alAgregarEjercicio: () => void
   alAbrirSerie: (ejercicioId: number, serieId: number | null) => void
@@ -878,7 +908,11 @@ function TarjetaDia({
     })
   }
 
-  const nombre = (
+  const nombre = soloLectura ? (
+    <Text size="sm" style={{ overflowWrap: 'anywhere' }}>
+      {dia.nombre ?? ''}
+    </Text>
+  ) : (
     <TextoEnLinea
       valor={dia.nombre ?? ''}
       etiqueta={`el nombre del día ${dia.numero}`}
@@ -913,12 +947,14 @@ function TarjetaDia({
               {nombre}
             </Group>
           )}
-          <MenuAcciones etiqueta={`Acciones del día ${dia.numero}`}>
-            <Menu.Item onClick={alCambiarNumero}>{conFecha ? 'Mover a otra fecha…' : 'Cambiar a día…'}</Menu.Item>
-            <Menu.Item color="red" onClick={quitar}>
-              Quitar
-            </Menu.Item>
-          </MenuAcciones>
+          {!soloLectura && (
+            <MenuAcciones etiqueta={`Acciones del día ${dia.numero}`}>
+              <Menu.Item onClick={alCambiarNumero}>{conFecha ? 'Mover a otra fecha…' : 'Cambiar a día…'}</Menu.Item>
+              <Menu.Item color="red" onClick={quitar}>
+                Quitar
+              </Menu.Item>
+            </MenuAcciones>
+          )}
         </Group>
         {ejercicios.length > 0 && (
           <Stack gap="md" role="list" aria-label={`Ejercicios del día ${dia.numero}`}>
@@ -929,6 +965,7 @@ function TarjetaDia({
                 posicion={i + 1}
                 total={ejercicios.length}
                 desactivado={activos !== null && !activos.has(ejercicio.ejercicioId)}
+                soloLectura={soloLectura}
                 operaciones={operaciones}
                 alAbrirSerie={(serieId) => alAbrirSerie(ejercicio.id, serieId)}
                 alConfirmar={alConfirmar}
@@ -936,11 +973,13 @@ function TarjetaDia({
             ))}
           </Stack>
         )}
-        <Group>
-          <Button variant="light" size="compact-sm" aria-label={`Agregar un ejercicio al día ${dia.numero}`} onClick={alAgregarEjercicio}>
-            + Ejercicio
-          </Button>
-        </Group>
+        {!soloLectura && (
+          <Group>
+            <Button variant="light" size="compact-sm" aria-label={`Agregar un ejercicio al día ${dia.numero}`} onClick={alAgregarEjercicio}>
+              + Ejercicio
+            </Button>
+          </Group>
+        )}
       </Stack>
     </Card>
   )
@@ -1002,10 +1041,13 @@ export function Editor({
   semanas: sinOrdenar,
   operaciones,
   sinSemanas = 'La plantilla no tiene semanas',
+  soloLectura = false,
 }: {
   semanas: SemanaEditable[]
   operaciones: Operaciones
   sinSemanas?: string
+  /** Lo mismo sin botones de edición, "+" ni cajones (la lectura del ADMIN, decisión 111). */
+  soloLectura?: boolean
 }) {
   const semanas = ordenar(sinOrdenar)
   const [parametros, setParametros] = useSearchParams()
@@ -1098,6 +1140,7 @@ export function Editor({
           />
         </ScrollArea>
       )}
+      {!soloLectura && (
       <Group gap="xs">
         <Button
           variant="default"
@@ -1123,6 +1166,7 @@ export function Editor({
           </MenuAcciones>
         )}
       </Group>
+      )}
       {semana === undefined ? (
         <Text c="dimmed">{sinSemanas}</Text>
       ) : (
@@ -1134,6 +1178,7 @@ export function Editor({
                 key={dia.id}
                 dia={dia}
                 activos={activos}
+                soloLectura={soloLectura}
                 operaciones={operaciones}
                 alAgregarEjercicio={() => setAgregandoEn(dia.id)}
                 alAbrirSerie={(ejercicioId, serieId) => setSerieAbierta({ ejercicioId, serieId })}
@@ -1142,6 +1187,7 @@ export function Editor({
               />
             ))}
           </SimpleGrid>
+          {!soloLectura && (
           <Group>
             <Menu position="bottom-start" withinPortal>
               <Menu.Target>
@@ -1158,6 +1204,7 @@ export function Editor({
               </Menu.Dropdown>
             </Menu>
           </Group>
+          )}
         </>
       )}
 
@@ -1362,8 +1409,87 @@ export function NombrePlantilla({
   )
 }
 
-/** /plantillas/:id: la cabecera de la plantilla y el editor con sus operaciones (decisión 105). */
+/** Las operaciones de la lectura: no se llaman, porque no hay botones de edición. */
+const SIN_OPERACIONES: Operaciones = new Proxy({} as Operaciones, { get: () => () => Promise.resolve(false) })
+
+/**
+ * /plantillas/:id para el ADMIN: la plantilla de cualquier entrenador, en solo lectura, y el
+ * pase a otro entrenador si está inactiva (decisiones 83 y 111).
+ */
+function LecturaPlantilla() {
+  const plantillaId = Number(useParams().id)
+  const plantilla = useQuery({
+    queryKey: ['plantilla', plantillaId],
+    queryFn: () => pedir(cliente.GET('/api/plantillas/{id}', { params: { path: { id: plantillaId } } })),
+  })
+  const entrenadores = useEntrenadores()
+  const [pasando, setPasando] = useState(false)
+
+  const volver = (
+    <Group>
+      <Button variant="subtle" size="compact-sm" component={Link} to="/plantillas">
+        ← Plantillas
+      </Button>
+    </Group>
+  )
+
+  if (plantilla.isPending) {
+    return <Loader aria-label="Cargando" />
+  }
+  if (plantilla.isError) {
+    return (
+      <Stack align="flex-start">
+        {volver}
+        <Alert color="red" role="alert">
+          {mensajeDeError(plantilla.error)}
+        </Alert>
+      </Stack>
+    )
+  }
+
+  const datos = plantilla.data
+  const inactiva = datos.activa === false
+  const entrenador = entrenadores.data?.find((usuario) => usuario.id === datos.entrenadorId)
+  return (
+    <Stack>
+      <Stack gap={4}>
+        {volver}
+        <Title order={1} size="h2" style={{ overflowWrap: 'anywhere' }}>
+          {datos.nombre}
+        </Title>
+        <Group gap="xs">
+          <Text size="sm">de {entrenador === undefined ? '…' : nombreDeUsuario(entrenador)}</Text>
+          {inactiva && (
+            <Badge color="gray" variant="light">
+              Inactiva
+            </Badge>
+          )}
+        </Group>
+      </Stack>
+      {inactiva && (
+        <Group>
+          <Button variant="light" onClick={() => setPasando(true)}>
+            Pasar a otro entrenador
+          </Button>
+        </Group>
+      )}
+      <Editor semanas={aSemanas(datos)} operaciones={SIN_OPERACIONES} soloLectura />
+      <PasarPlantilla plantilla={pasando ? datos : null} alCerrar={() => setPasando(false)} />
+    </Stack>
+  )
+}
+
+/** /plantillas/:id: el editor del entrenador o la lectura del ADMIN. */
 export function EditorPlantilla() {
+  const { sesion } = useSesion()
+  if (sesion.estado !== 'con-sesion') {
+    return null
+  }
+  return sesion.usuario.rol === 'ADMIN' ? <LecturaPlantilla /> : <EdicionPlantilla />
+}
+
+/** /plantillas/:id del entrenador: la cabecera de la plantilla y el editor con sus operaciones (decisión 105). */
+function EdicionPlantilla() {
   const plantillaId = Number(useParams().id)
   const queryClient = useQueryClient()
   const navegar = useNavigate()

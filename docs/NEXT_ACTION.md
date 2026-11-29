@@ -2,49 +2,49 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T61. ADMIN, plantillas y catálogo (M)
+## T62. ADMIN: auditoría en una lista legible (B)
 
-Vigesimoprimera tarea del paso 8 (decisiones 13, 19, 80, 81, 83, 86 a 94, 104, 105, 109 y 110; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). Las pantallas del ADMIN para las plantillas (en lectura, con el pase a otro entrenador de una plantilla inactiva) y el catálogo de ejercicios (editar, desactivar, reactivar, unificar y borrar), sobre los endpoints que ya existen.
+Vigesimosegunda tarea del paso 8 (decisiones 66, 84, 86 a 94, 109 y 110; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). La auditoría del ADMIN en la web, en una lista legible, sobre `GET /api/auditoria`.
 
 ### Acordado con el usuario (2026-11-29, con /acordar)
 
-Todo sobre endpoints que ya existen: `GET /api/plantillas` le devuelve al ADMIN todas (con `activa`, 109), `GET /api/plantillas/{id}` se la deja leer, `POST /api/plantillas/{id}/transferir` (83) y, en ejercicios, `PUT`, `DELETE`, `desactivar`, `reactivar` (80) y `unificar` (81).
+Sobre `GET /api/auditoria`, que ya existe (del más nuevo al más viejo, con `tipo`, `actorId`, `afectadoId`, `fecha` y `detalle`). La API no cambia.
 
-- **Rutas y menú:** las mismas del entrenador, `/plantillas`, `/plantillas/:id` y `/ejercicios`, con `roles: ['ENTRENADOR', 'ADMIN']`. Menú del ADMIN: "Usuarios · Plantillas · Ejercicios · Cambiar contraseña". La lista de plantillas cambia según el rol (un componente aparte para el ADMIN); el editor y el catálogo son los mismos componentes con opciones según el rol.
-- **Lista de plantillas del ADMIN:** una tarjeta por plantilla con el nombre, "de <entrenador>", "N semanas · Creada el d/m" y el badge "Inactiva" si su entrenador está dado de baja. Los nombres salen de `GET /api/usuarios?rol=ENTRENADOR`. Arriba, un `Select` "Entrenador" (Todos por defecto, en `?entrenador=`) y el interruptor "Solo inactivas". Las inactivas van primero. Sin plantillas: "Todavía no hay plantillas". Sin "Nueva plantilla" ni "Asignar".
-- **Una plantilla en lectura:** `Editor` (T55) recibe `soloLectura`, como `VistaPlan` en T57. Muestra lo mismo (semanas en `?semana=`, días en grilla, series en renglones cortos, el badge "Desactivado") sin ningún botón de edición, sin "+" y sin cajones. Arriba: "← Plantillas", el nombre sin lápiz, "de <entrenador>" y el badge "Inactiva". Sin "Borrar plantilla".
-- **Pase a otro entrenador:** "Pasar a otro entrenador" en el menú "⋯" de la tarjeta y en la cabecera de la lectura, solo en una inactiva. Abre un cajón con un `Select` de los entrenadores activos y la nota "Los planes ya asignados desde esta plantilla no cambian". Después del 200: la notificación "La plantilla pasó a <nombre>" y se vuelven a pedir `['plantillas']` y la plantilla. El 400, el 404 y el 409 van en un `Alert` del cajón; un 409 también vuelve a pedir la lista. Además, "Ver plantillas" en el menú "⋯" de un entrenador en `/usuarios` lleva a `/plantillas?entrenador=<id>`.
-- **Catálogo del ADMIN (`/ejercicios`, el componente de T54):** pide `?incluirInactivos=true`; en lugar de "Solo los míos", un `SegmentedControl` "Activos / Desactivados / Todos" (Activos por defecto). Los desactivados van atenuados con el badge "Desactivado". Menú "⋯" en todos: Editar, Desactivar o Reactivar, "Unificar con otro…" y Borrar.
-  - Desactivar confirma en un modal: "No se va a poder agregar a plantillas ni planes; lo que ya lo usa no cambia y su RM se sigue cargando". Reactivar va directo, con una notificación.
-  - Borrar, como en T54 (el 409 de uno usado en el modal), con el agregado "Podés desactivarlo o unificarlo con otro".
-- **Unificar (19, 81):** desde el duplicado, un cajón "Unificar <X> en…" con un `Select` con búsqueda entre los activos sin X, que explica que RM, resultados y series pasan al elegido, que X queda desactivado y que no se puede deshacer; el botón dice "Unificar X en Y". Después del 200 el cajón muestra el resumen sin cerrarse: "X quedó unificado en Y" y solo las filas distintas de 0 ("En plantillas: 3 ejercicios y 12 series · En planes: 5 ejercicios y 20 series · 40 resultados · 2 RM"); si todo es 0, "No había nada que pasar"; y "Cerrar". Se vuelve a pedir `['ejercicios']`. El 400, el 404 y el 409 van en un `Alert` del cajón.
-- **Terminado cuando:** hay tests de Vitest con MSW de la lista del ADMIN (filtro y badge), la lectura sin botones, el pase (correcto y 409), desactivar y reactivar, unificar con el resumen (también todo en 0) y su 409, el borrado de uno usado y el menú del ADMIN. `./mvnw test` y `./mvnw verify` en verde. Probado a mano en 375 px.
+- **Ruta y menú:** `/auditoria`, solo ADMIN, con "Auditoría" en el menú después de "Ejercicios".
+- **Cada evento:** un renglón, agrupados por día con encabezados ("Hoy", "Ayer", "lun 23/11", y el año si no es el actual), con la hora en Buenos Aires.
+  - El tipo en palabras: "Login fallido", "Bloqueo automático", "Bloqueo", "Desbloqueo", "Reset de contraseña", "RM cargado", "RM editado", "RM borrado", "Ejercicio borrado", "Ejercicio desactivado", "Ejercicio reactivado", "Ejercicios unificados", "Jugador desactivado", "Jugador reactivado", "Entrenador dado de baja", "Entrenador reactivado", "Jugador reasignado" y "Cuenta borrada".
+  - Quién y a quién: "Ana Pérez → Juan Gómez", o "Sistema → Juan Gómez" con `actorId` null; si el afectado es el mismo actor (los ejercicios), solo el actor. Los nombres salen de `GET /api/usuarios`; un id que no está, o un null de una cuenta borrada, es "Cuenta borrada".
+  - Un badge de color por grupo (accesos, RM, ejercicios y cuentas) y el detalle abajo, en texto chico.
+- **Detalle de RM legible:** la web reconoce los tres formatos de RM ("Ejercicio 12, 100.0 kg (carga)", "… del 2026-11-20 → …" y "… kg del 2026-11-20"), cambia "Ejercicio 12" por el nombre (de `GET /api/ejercicios?incluirInactivos=true`) y muestra "100 kg" y "20/11/2026". Si el texto no tiene el formato esperado, va tal cual. Los demás detalles ya traen nombres.
+- **Filtros:** un `SegmentedControl` (o un `Select` si no entra en 375 px) "Todos / Accesos / RM / Ejercicios / Cuentas" en `?grupo=`, y un buscador por nombre de persona (actor o afectado) sin mayúsculas ni tildes, filtrados en el cliente sobre un único pedido. 50 por vez, con "Mostrando 50 de N" y "Ver más", como en T54. Sin eventos: "Todavía no hay eventos"; con un filtro que no deja ninguno: "No hay eventos con ese filtro".
+- **Errores:** un error de la auditoría va en un `Alert` arriba con "Reintentar". Si fallan solo los nombres (usuarios o ejercicios), la lista se muestra igual, con los ids ("Usuario 7" o el detalle tal cual).
+- **Terminado cuando:** hay tests de Vitest con MSW de la lista con eventos de varios tipos (texto del tipo, nombres, "Sistema", "Cuenta borrada" y el agrupado por día), del detalle de RM traducido y de uno con otro formato que queda tal cual, del filtro por grupo y el buscador, y del menú del ADMIN. `./mvnw test` y `./mvnw verify` en verde. Probado a mano en 375 px.
 
-**Decisión nueva 111** (entra a `DECISIONS.md` al cerrar T61):
+**Decisión nueva 112** (entra a `DECISIONS.md` al cerrar T62):
 
-> **111. Plantillas y catálogo del ADMIN en la web.** El ADMIN usa las mismas rutas que el entrenador: `/plantillas`, `/plantillas/:id` y `/ejercicios`. Ve las plantillas de todos los entrenadores, filtradas por entrenador y por inactivas, y las lee con el editor de T55 en modo solo lectura. Pasa una plantilla inactiva a un entrenador activo desde la tarjeta o desde la lectura. En el catálogo ve también los desactivados, y edita, desactiva, reactiva, unifica y borra cualquier ejercicio. Al unificar, ve un resumen de las filas que cambiaron. Aprobada el 2026-11-29 (con /acordar); se aplica en T61.
+> **112. Auditoría del ADMIN en la web.** El ADMIN ve la auditoría en `/auditoria`, agrupada por día y del más nuevo al más viejo, con el tipo en palabras, los nombres del actor y del afectado ("Sistema" o "Cuenta borrada" cuando no hay), y filtros por grupo y por persona sobre un único pedido, mostrando 50 por vez. En los eventos de RM, la web cambia el id del ejercicio por su nombre, y muestra el texto tal cual si no lo reconoce. La API no cambia. Aprobada el 2026-11-29 (con /acordar); se aplica en T62.
 
 ### Qué hacer
 
-1. Escribir las pantallas según lo acordado: la lista de plantillas del ADMIN, `soloLectura` en `Editor`, el cajón del pase, las opciones del ADMIN en `Ejercicios` con el cajón de unificar, "Ver plantillas" en `/usuarios`, y las rutas y el menú.
+1. Escribir la pantalla `/auditoria` según lo acordado, con la ruta y la entrada del menú.
 2. Escribir los tests de Vitest con MSW y probar a mano en 375 px.
 
 ### Archivos
 
-- `web/src/paginas/` (la lista de plantillas del ADMIN, nueva; `Plantillas`, `EditorPlantilla`, `Ejercicios` y `Usuarios`, ampliadas, con sus tests), `web/src/rutas.tsx`, `web/src/sesion/menu.ts` y `web/src/rutas.test.tsx`
+- `web/src/paginas/` (la auditoría, nueva, con su test), `web/src/rutas.tsx`, `web/src/sesion/menu.ts` y `web/src/rutas.test.tsx`
 - `docs/PROJECT_MAP.md`
 
 ### Terminado cuando
 
-- Hay tests del pase y de unificar (con el resumen de las filas cambiadas), y los demás casos de "Terminado cuando" de lo acordado.
+- Hay tests de la lista y los demás casos de "Terminado cuando" de lo acordado.
 - `./mvnw test` y `./mvnw verify` están en verde (43, 89).
 - Se probó a mano en 375 px.
 
 ### Fuera de alcance
 
-- La auditoría del ADMIN (T62).
-- Las acciones sobre usuarios (T60, hecha).
 - Cambiar la API: si falta algo, se anota y se pregunta.
+- Las pantallas de usuarios (T60), plantillas y catálogo (T61), ya hechas.
+- La PWA y el cierre del paso (T63).
 - Cambiar `deploy.yml` o `actualizar.sh`.
 
 ### Verificación pendiente

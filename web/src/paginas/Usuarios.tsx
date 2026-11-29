@@ -575,6 +575,11 @@ function Tarjeta({
               ) : (
                 <Menu.Item onClick={() => alElegir({ tipo: 'reactivarEntrenador', usuario })}>Reactivar</Menu.Item>
               ))}
+            {usuario.rol === 'ENTRENADOR' && (
+              <Menu.Item component={Link} to={`/plantillas?entrenador=${usuario.id}`}>
+                Ver plantillas
+              </Menu.Item>
+            )}
             {usuario.rol === 'JUGADOR' && (
               <>
                 {activo ? (

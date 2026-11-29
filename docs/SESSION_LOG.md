@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T61: plantillas y catálogo del ADMIN en la web
+
+- **Objetivo:** las pantallas del ADMIN para las plantillas (lectura y pase de una inactiva) y el catálogo (editar, desactivar, reactivar, unificar y borrar) sobre los endpoints existentes, según lo acordado con /acordar (decisión 111). Sesión en modo noche de `/encadenar`.
+- **Resultado:** `PlantillasAdmin.tsx`, `PasarPlantilla.tsx`, `entrenadores.ts` y `formatoPlantillas.ts` (nuevos); `EditorPlantilla.tsx` (`soloLectura` y la lectura del ADMIN), `Ejercicios.tsx` (opciones del ADMIN y cajón de unificar con el resumen), `Plantillas.tsx`, `Usuarios.tsx` ("Ver plantillas"), `rutas.tsx` y `menu.ts`; tests en `PlantillasAdmin.test.tsx` (nuevo), `Ejercicios.test.tsx` y `rutas.test.tsx`. Decisión 111 en `DECISIONS.md`; `PROJECT_MAP.md` y `CURRENT_STATE.md` actualizados; `NEXT_ACTION.md` pasa a T62 con su acuerdo, movido desde `ACUERDOS.md`.
+- **Verificaciones:** `./mvnw clean test` y `./mvnw verify`: 703 tests de Java y 199 de Vitest (19 nuevos) en verde; ESLint y `tsc -b` sin errores. Probado a mano con el jar sobre un PostgreSQL descartable en 375 px: la lista con la inactiva primero, la lectura sin botones y con el desactivado, el pase desde la lectura, "Ver plantillas" desde `/usuarios`, unificar (con el resumen), reactivar y desactivar. Ahí se vio que el botón "Unificar X en Y" se cortaba y pasó a su propio renglón. Los menús "⋯" de Mantine a veces no son accesibles a tiempo en jsdom: los tests nuevos usan `hidden: true`, como `EditorPlantilla.test.tsx`.
+- **Pendientes:** visto de paso (en "Sin paso asignado"): "series" en el resumen de unificar cuenta solo las series cuya base cambió.
+
 ## 2026-11-29 — T60: usuarios del ADMIN en la web
 
 - **Objetivo:** la pantalla de usuarios del ADMIN (entrenadores, jugadores y administradores, con sus acciones) sobre el `GET /api/usuarios` de T59, según lo acordado con /acordar (decisión 110). Sesión en modo noche de `/encadenar`.

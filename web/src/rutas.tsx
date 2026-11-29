@@ -10,7 +10,7 @@ import { Jugadores } from './paginas/Jugadores'
 import { Login } from './paginas/Login'
 import { NoEncontrada } from './paginas/NoEncontrada'
 import { InicioSegunRol, Plan } from './paginas/Plan'
-import { Plantillas } from './paginas/Plantillas'
+import { PlantillasSegunRol } from './paginas/PlantillasAdmin'
 import { Progreso } from './paginas/Progreso'
 import { Registro } from './paginas/Registro'
 import { RM } from './paginas/RM'
@@ -53,7 +53,13 @@ export const rutas: RouteObject[] = [
                   { path: '/jugadores/:id/progreso', element: <ProgresoDeJugador /> },
                   { path: '/jugadores/:id/planes/:planId/editar', element: <EditorPlanAsignado /> },
                   { path: '/codigos', element: <Codigos /> },
-                  { path: '/plantillas', element: <Plantillas /> },
+                ],
+              },
+              {
+                // El ADMIN las usa con su propia lista, en solo lectura y con más acciones (decisión 111).
+                element: <RequiereSesion roles={['ENTRENADOR', 'ADMIN']} />,
+                children: [
+                  { path: '/plantillas', element: <PlantillasSegunRol /> },
                   { path: '/plantillas/:id', element: <EditorPlantilla /> },
                   { path: '/ejercicios', element: <Ejercicios /> },
                 ],

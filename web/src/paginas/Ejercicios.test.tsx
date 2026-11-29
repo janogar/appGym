@@ -342,3 +342,241 @@ describe('borrado', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Borrar ejercicio' })).not.toBeInTheDocument())
   })
 })
+
+describe('catálogo del ADMIN', () => {
+  // El ADMIN de los tests tiene el id 1.
+  const sesionDeAdmin = http.post('/api/auth/refresh', () =>
+    HttpResponse.json({ accessToken: token({ sub: '1', rol: 'ADMIN' }), tipo: 'Bearer', expiraEn: 900 }),
+  )
+  const REMO = { id: 6, nombre: 'Remo viejo', tipo: 'P', activo: false, creadoPorId: 5 }
+  const SENTADILLA_BIS = { id: 7, nombre: 'Sentadilla bis', tipo: 'P', activo: true, creadoPorId: 5 }
+  const CON_INACTIVOS = [...CATALOGO, REMO, SENTADILLA_BIS]
+
+  /** El catálogo con los desactivados, contando los pedidos y si vino con ?incluirInactivos=true. */
+  function catalogoDelAdmin() {
+    const pedidos = { cantidad: 0, conInactivos: true }
+    const handler = http.get('/api/ejercicios', ({ request }) => {
+      pedidos.cantidad++
+      pedidos.conInactivos &&= new URL(request.url).searchParams.get('incluirInactivos') === 'true'
+      return HttpResponse.json(CON_INACTIVOS)
+    })
+    return { pedidos, handler }
+  }
+
+  async function opcionesDelMenu(nombre: string): Promise<string[]> {
+    await nombresEnLaLista()
+    await userEvent.click(screen.getByRole('button', { name: `Acciones de ${nombre}` }))
+    const items = await screen.findAllByRole('menuitem', { hidden: true })
+    return items.map((item) => item.textContent ?? '')
+  }
+
+  async function elegir(nombre: string, accion: string) {
+    await nombresEnLaLista()
+    await userEvent.click(screen.getByRole('button', { name: `Acciones de ${nombre}` }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: accion, hidden: true }))
+  }
+
+  it('pide también los desactivados y los filtra por estado, con su badge', async () => {
+    const { pedidos, handler } = catalogoDelAdmin()
+    servidor.use(sesionDeAdmin, handler)
+    renderizar('/ejercicios')
+
+    expect(await nombresEnLaLista()).toEqual([
+      'Movilidad de cadera',
+      'Peso muerto rumano',
+      'Press de banca',
+      'Salto al cajón',
+      'SENTADILLA',
+      'Sentadilla bis',
+    ])
+    expect(pedidos.conInactivos).toBe(true)
+    expect(screen.queryByRole('switch', { name: 'Solo los míos' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Desactivados' }))
+    expect(await nombresEnLaLista()).toEqual(['Remo viejo'])
+    const remo = screen.getByRole('listitem', { name: 'Remo viejo' })
+    expect(within(remo).getByText('Desactivado')).toBeInTheDocument()
+
+    await userEvent.click(within(screen.getByRole('radiogroup', { name: 'Estado' })).getByRole('radio', { name: 'Todos' }))
+    expect(await nombresEnLaLista()).toHaveLength(7)
+  })
+
+  it('tiene el menú en todos: Desactivar en un activo y Reactivar en uno desactivado', async () => {
+    servidor.use(sesionDeAdmin, catalogoDelAdmin().handler)
+    renderizar('/ejercicios')
+
+    // Uno de otro entrenador también.
+    expect(await opcionesDelMenu('Movilidad de cadera')).toEqual(['Editar', 'Desactivar', 'Unificar con otro…', 'Borrar'])
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(screen.getByRole('radio', { name: 'Desactivados' }))
+    expect(await opcionesDelMenu('Remo viejo')).toEqual(['Editar', 'Reactivar', 'Unificar con otro…', 'Borrar'])
+  })
+
+  it('desactivar confirma en un modal, avisa y vuelve a pedir la lista', async () => {
+    const { pedidos, handler } = catalogoDelAdmin()
+    let desactivado = false
+    servidor.use(
+      sesionDeAdmin,
+      handler,
+      http.post('/api/ejercicios/4/desactivar', () => {
+        desactivado = true
+        return HttpResponse.json({ ...MOVILIDAD, activo: false })
+      }),
+    )
+    renderizar('/ejercicios')
+
+    await elegir('Movilidad de cadera', 'Desactivar')
+    const modal = await screen.findByRole('dialog', { name: 'Desactivar ejercicio' })
+    expect(
+      within(modal).getByText(
+        'No se va a poder agregar a plantillas ni planes; lo que ya lo usa no cambia y su RM se sigue cargando',
+      ),
+    ).toBeInTheDocument()
+    expect(desactivado).toBe(false)
+    await userEvent.click(within(modal).getByRole('button', { name: 'Desactivar' }))
+
+    expect(await screen.findByText('Desactivaste Movilidad de cadera')).toBeInTheDocument()
+    expect(desactivado).toBe(true)
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Desactivar ejercicio' })).not.toBeInTheDocument())
+    await waitFor(() => expect(pedidos.cantidad).toBe(2))
+  })
+
+  it('reactivar va directo, avisa y vuelve a pedir la lista', async () => {
+    const { pedidos, handler } = catalogoDelAdmin()
+    servidor.use(
+      sesionDeAdmin,
+      handler,
+      http.post('/api/ejercicios/6/reactivar', () => HttpResponse.json({ ...REMO, activo: true })),
+    )
+    renderizar('/ejercicios')
+
+    await nombresEnLaLista()
+    await userEvent.click(screen.getByRole('radio', { name: 'Desactivados' }))
+    await elegir('Remo viejo', 'Reactivar')
+
+    expect(await screen.findByText('Reactivaste Remo viejo')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(pedidos.cantidad).toBe(2))
+  })
+
+  async function abrirUnificar(): Promise<HTMLElement> {
+    await elegir('Sentadilla bis', 'Unificar con otro…')
+    return screen.findByRole('dialog', { name: 'Unificar Sentadilla bis en…' })
+  }
+
+  async function elegirDestino(cajon: HTMLElement, nombre: string): Promise<string[]> {
+    const select = within(cajon).getByRole('combobox', { name: 'Ejercicio que queda' })
+    await userEvent.click(select)
+    const lista = document.getElementById(select.getAttribute('aria-controls') ?? '') as HTMLElement
+    const opciones = within(lista)
+      .getAllByRole('option', { hidden: true })
+      .map((opcion) => opcion.textContent ?? '')
+    await userEvent.click(within(lista).getByRole('option', { name: nombre, hidden: true }))
+    return opciones
+  }
+
+  it('unifica entre los activos y muestra el resumen de lo que cambió, sin cerrar el cajón', async () => {
+    const { pedidos, handler } = catalogoDelAdmin()
+    let cuerpo: unknown
+    servidor.use(
+      sesionDeAdmin,
+      handler,
+      http.post('/api/ejercicios/7/unificar', async ({ request }) => {
+        cuerpo = await request.json()
+        return HttpResponse.json({
+          ejercicio: SENTADILLA,
+          ejerciciosPlantilla: 3,
+          seriesPlantilla: 12,
+          ejerciciosPlan: 0,
+          seriesPlan: 0,
+          resultados: 40,
+          rm: 1,
+        })
+      }),
+    )
+    renderizar('/ejercicios')
+
+    const cajon = await abrirUnificar()
+    expect(within(cajon).getByText(/pasan al elegido, y Sentadilla bis queda desactivado. No se puede deshacer/)).toBeInTheDocument()
+    expect(within(cajon).getByRole('button', { name: 'Unificar' })).toBeDisabled()
+    // Sin él mismo ni los desactivados.
+    expect(await elegirDestino(cajon, 'SENTADILLA')).toEqual([
+      'Movilidad de cadera',
+      'Peso muerto rumano',
+      'Press de banca',
+      'Salto al cajón',
+      'SENTADILLA',
+    ])
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Unificar Sentadilla bis en SENTADILLA' }))
+
+    expect(await within(cajon).findByText('Sentadilla bis quedó unificado en SENTADILLA')).toBeInTheDocument()
+    expect(within(cajon).getByText('En plantillas: 3 ejercicios y 12 series · 40 resultados · 1 RM')).toBeInTheDocument()
+    expect(cuerpo).toEqual({ ejercicioId: 1 })
+    await waitFor(() => expect(pedidos.cantidad).toBe(2))
+
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Cerrar' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Unificar Sentadilla bis en…' })).not.toBeInTheDocument(),
+    )
+  })
+
+  it('con todo en 0 dice que no había nada que pasar', async () => {
+    servidor.use(
+      sesionDeAdmin,
+      catalogoDelAdmin().handler,
+      http.post('/api/ejercicios/7/unificar', () =>
+        HttpResponse.json({
+          ejercicio: SENTADILLA,
+          ejerciciosPlantilla: 0,
+          seriesPlantilla: 0,
+          ejerciciosPlan: 0,
+          seriesPlan: 0,
+          resultados: 0,
+          rm: 0,
+        }),
+      ),
+    )
+    renderizar('/ejercicios')
+
+    const cajon = await abrirUnificar()
+    await elegirDestino(cajon, 'SENTADILLA')
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Unificar Sentadilla bis en SENTADILLA' }))
+
+    expect(await within(cajon).findByText('No había nada que pasar')).toBeInTheDocument()
+  })
+
+  it('el 409 de unificar va en un Alert del cajón', async () => {
+    servidor.use(
+      sesionDeAdmin,
+      catalogoDelAdmin().handler,
+      http.post('/api/ejercicios/7/unificar', () => problema(409, 'El ejercicio que queda está desactivado.')),
+    )
+    renderizar('/ejercicios')
+
+    const cajon = await abrirUnificar()
+    await elegirDestino(cajon, 'Press de banca')
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Unificar Sentadilla bis en Press de banca' }))
+
+    expect(await within(cajon).findByRole('alert')).toHaveTextContent('El ejercicio que queda está desactivado.')
+    expect(within(cajon).queryByText(/quedó unificado/)).not.toBeInTheDocument()
+  })
+
+  it('el borrado de uno usado (409) sugiere desactivarlo o unificarlo', async () => {
+    servidor.use(
+      sesionDeAdmin,
+      catalogoDelAdmin().handler,
+      http.delete('/api/ejercicios/4', () =>
+        problema(409, 'El ejercicio está en uso: no se puede borrar, solo desactivar.'),
+      ),
+    )
+    renderizar('/ejercicios')
+
+    await elegir('Movilidad de cadera', 'Borrar')
+    const modal = await screen.findByRole('dialog', { name: 'Borrar ejercicio' })
+    await userEvent.click(within(modal).getByRole('button', { name: 'Borrar' }))
+
+    expect(await within(modal).findByRole('alert')).toHaveTextContent(
+      'No se puede borrar: ya está en una plantilla, un plan o un RM. Podés desactivarlo o unificarlo con otro',
+    )
+  })
+})

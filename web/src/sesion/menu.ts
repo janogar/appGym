@@ -19,8 +19,8 @@ export const MENU: readonly EntradaMenu[] = [
   { etiqueta: 'Progreso', ruta: '/progreso', roles: ['JUGADOR'] },
   { etiqueta: 'Jugadores', ruta: '/jugadores', roles: ['ENTRENADOR'] },
   { etiqueta: 'Invitaciones', ruta: '/codigos', roles: ['ENTRENADOR'] },
-  { etiqueta: 'Plantillas', ruta: '/plantillas', roles: ['ENTRENADOR'] },
-  { etiqueta: 'Ejercicios', ruta: '/ejercicios', roles: ['ENTRENADOR'] },
+  { etiqueta: 'Plantillas', ruta: '/plantillas', roles: ['ENTRENADOR', 'ADMIN'] },
+  { etiqueta: 'Ejercicios', ruta: '/ejercicios', roles: ['ENTRENADOR', 'ADMIN'] },
   { etiqueta: 'Cambiar contraseña', ruta: '/cambiar-password', roles: TODOS },
 ]
 

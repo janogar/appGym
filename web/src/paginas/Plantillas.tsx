@@ -6,9 +6,9 @@ import { Link, useNavigate } from 'react-router'
 import { cliente, pedir } from '../api/cliente'
 import { ErrorApi } from '../api/errores'
 import type { components } from '../api/esquema'
-import { fechaEnLaApi } from '../fechas'
 import { AsignarPlantilla } from './AsignarPlantilla'
 import { MenuAcciones } from './EditorPlantilla'
+import { diaYMes, semanas } from './formatoPlantillas'
 
 type Resumen = components['schemas']['PlantillaResumenResponse']
 
@@ -16,19 +16,6 @@ const ERROR_INESPERADO = 'Ocurrió un error inesperado. Probá de nuevo en un ra
 
 function mensajeDeError(e: Error): string {
   return e instanceof ErrorApi ? e.detalle : ERROR_INESPERADO
-}
-
-/** "2026-11-29T15:00:00Z" → "29/11", el día en la zona de la API. */
-function diaYMes(instante: string | undefined): string {
-  if (instante === undefined) {
-    return ''
-  }
-  const [, mes, dia] = fechaEnLaApi(new Date(instante)).split('-').map(Number)
-  return `${dia}/${mes}`
-}
-
-function semanas(cantidad: number): string {
-  return cantidad === 1 ? '1 semana' : `${cantidad} semanas`
 }
 
 /** El cajón del alta: solo el nombre; la plantilla nace con una semana vacía. */
