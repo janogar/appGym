@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — Buscador de ejercicios corrido en Android (T81 propuesta)
+
+- **Objetivo:** entender por qué, en Android, el cajón "Agregar ejercicio" se corta a la derecha y la lista de ejercicios no se ve (captura y video del usuario).
+- **Resultado:** reproducido con la app local a 375 px (PostgreSQL descartable). El `Select` de Mantine ubica la lista centrada con 0 de ancho antes de darle el ancho del campo (`left: 187.5px`), se sale de la pantalla, Android ensancha la página (530 px) y el cajón se ensancha con ella; con el teclado la lista queda fuera de la pantalla. Sin cambios de código. T81 (`position: 'bottom-start'` en un tema de Mantine) pasa a `NEXT_ACTION.md`, antes de T80.
+- **Verificaciones:** `./mvnw clean test`, 753 en verde (Vitest no se corrió: no cambió la web).
+- **Pendientes:** T81 y su prueba en el Android del usuario.
+
 ## 2026-11-29 — T74: cierre del paso 9
 
 - **Objetivo:** publicar el paso 9 en el servidor, probar lo cambiado y cerrar el paso.

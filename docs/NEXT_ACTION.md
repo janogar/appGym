@@ -2,27 +2,42 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T80: definir el paso 10
+## T81: la lista de los buscadores sale corrida en Android
 
-El paso 9 terminó con T74 el 2026-11-29 y la hoja de ruta no tiene un paso 10. Las funciones de la sección 6 de `DECISIONS.md` se deciden después de usar la app con jugadores reales (decisión 115).
+Bug de la versión publicada (`9828d4a`): en Android no se puede agregar un ejercicio a una plantilla. Por la decisión 114 se arregla en `desarrollo` como tarea propia y se publica con otro merge a `main`, con permiso del usuario. Va antes de T80. Riesgo bajo: cambia dónde aparece la lista de los `Select`, no qué muestra ni cómo se elige.
+
+### Causa (vista el 2026-11-29 con la app local a 375 px y en un video del usuario)
+
+- Los `Select` de Mantine 9.8.2 ubican la lista en `bottom` (centrada bajo el campo). `use-popover.mjs` calcula la posición (offset, flip, shift) antes de que el middleware `size` le dé el ancho del campo (`width: 'target'`), con la lista todavía en 0 de ancho: queda con `left` en el centro del campo (`187.5px` a 375 px) y termina en 530 px.
+- En Android ese desborde ensancha la página (`innerWidth` pasó de 375 a 530), y el cajón (`width: 100%`) se ensancha con ella: se cortan la X, el campo y las opciones.
+- Con el teclado abierto la posición queda fuera de la pantalla (se midió `top: 2848px`) y la lista no se ve; al salir del campo sin elegir, el `Select` borra lo escrito y queda "Elegí un ejercicio".
 
 ### Qué hacer
 
-1. Proponer al usuario y acordar el contenido del paso 10: qué entra (por ejemplo, lo de "Sin paso asignado" de `CURRENT_STATE.md`, como instalar en Android y la limpieza interna, o funciones de la sección 6 según lo que pidan los jugadores), en qué orden, y la lista de tareas con riesgo y criterio de terminado.
-2. Con el acuerdo, agregar la fila del paso 10 a la hoja de ruta y su lista de tareas en `CURRENT_STATE.md`, y la decisión nueva que lo define al final de `DECISIONS.md`.
+1. Crear un tema de Mantine (en `main.tsx`, o en un `web/src/tema.ts` que importe `main.tsx`; hoy `MantineProvider` no recibe `theme`) con el valor por defecto de `Select`: `comboboxProps: { position: 'bottom-start' }`. La lista arranca en el borde izquierdo del campo y, con su mismo ancho, no se sale de la pantalla. Cubre todos los `Select` (ejercicios en el editor, el alta de RM, el historial y el catálogo; usuarios, plantillas, progreso).
+2. Un test que compruebe que un `Select` renderizado con el tema usa `bottom-start` (jsdom no mide el layout: el test cubre la configuración, no la posición).
+3. Probar en la web local a 375 px: "+ Ejercicio", escribir "Activación escapular"; la lista alineada con el campo e `innerWidth` en 375.
+4. Con permiso del usuario, merge a `main` y deploy (decisiones 42 y 114). `desarrollo` tiene `a72a44e` (reemplazar y crear ejercicios, bloques en recuadros, series por tiempo) sin publicar: un fast-forward lo publicaría también. Preguntar al usuario si va junto.
 
 ### Archivos
 
-- `docs/CURRENT_STATE.md` y `docs/DECISIONS.md`. Ninguno de código.
+- `web/src/main.tsx` (o `web/src/tema.ts` nuevo) y su test.
+- `docs/CURRENT_STATE.md` y `docs/NEXT_ACTION.md` al cerrar.
 
 ### Terminado cuando
 
-- El paso 10 está en la hoja de ruta con su lista de tareas (riesgo y criterio) y el usuario aprobó la decisión que lo define.
+- A 375 px, la lista de "+ Ejercicio" queda alineada con el campo y la página no se ensancha.
+- `./mvnw clean verify` en verde.
+- El usuario lo prueba en su Android sobre el servidor: con el teclado abierto ve la lista y elige "Activación escapular". Si con el teclado sigue sin verse, eso pasa a una tarea aparte.
 
 ### Fuera de alcance
 
-- Hacer cualquiera de las tareas del paso 10.
-- Mergear o pushear a `main` (decisión 42).
+- Que el `Select` no borre lo escrito al salir sin elegir, o cambiar el aviso "Elegí un ejercicio".
+- Lo de "Sin paso asignado" y el paso 10.
+
+## Después: T80, definir el paso 10
+
+El paso 9 terminó con T74 y la hoja de ruta no tiene paso 10 (decisión 115). Proponer al usuario y acordar qué entra (lo de "Sin paso asignado", como instalar en Android y la limpieza interna, o funciones de la sección 6 según lo que pidan los jugadores), en qué orden y la lista de tareas con riesgo y criterio; con el acuerdo, la fila del paso 10 y su lista en `CURRENT_STATE.md` y la decisión nueva al final de `DECISIONS.md`. Sin código ni merge.
 
 ## Verificación pendiente
 
