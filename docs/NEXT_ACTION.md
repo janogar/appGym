@@ -2,31 +2,42 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## Sin tarea definida: acordar qué sigue
+## T75: carga más rápida de la web
 
-El paso 8 terminó con T63 el 2026-11-29: la web cubre los tres roles, es una PWA instalable (decisión 113) y está publicada en `https://erreme.tail7a67d4.ts.net` desde `main` (`d71b659`). La hoja de ruta de `CURRENT_STATE.md` no tiene otro paso, así que no hay una tarea siguiente definida.
-
-Después del cierre, el 2026-11-29, se arregló el alta directa de un jugador, que no dejaba el cambio obligatorio de contraseña (decisión 103), y se publicó con otro merge a `main` (`687803c`, decisión 114). Sobre esa versión, el usuario probó a mano los tres roles en el servidor y todo anduvo, con "Compartir" y el desplegable del cajón en el celular: la v1 queda cerrada. Solo falta instalar en Android (abajo).
+Paso 9 (decisión 116, punto 1). Hoy el JS de la web (1,3 MB) llega sin comprimir y con `no-store`, así que el celular lo baja entero en cada apertura.
 
 ### Qué hacer
 
-1. Proponer al usuario y acordar qué sigue, antes de tocar código. Puede ser un paso nuevo en la hoja de ruta (con su lista de tareas, como T41 para el paso 8), las verificaciones pendientes de abajo o tareas sueltas tomadas de "Sin paso asignado" en `CURRENT_STATE.md`.
-2. Anotar lo acordado: el paso nuevo y sus tareas en `CURRENT_STATE.md`, la decisión nueva si hace falta una (115 en adelante) y la primera tarea en este archivo.
+1. Comprimir las respuestas en Spring (`server.compression.*` en `application.properties`), incluidos JS, CSS, JSON y HTML.
+2. Los archivos con hash de `/assets/` se guardan en el navegador sin vencimiento (`Cache-Control: public, max-age=31536000, immutable`). `index.html`, el fallback de la SPA y `/api/**` siguen sin caché.
+3. Ver de dónde sale hoy el `no-store` (los encabezados por defecto de Spring Security en `SecurityConfig`) y cambiarlo solo para `/assets/**`.
+4. Test que comprueba la compresión y los encabezados de caché de un asset, de `index.html` y de la API.
+5. Después del merge (T74 o un merge aparte con permiso, decisión 114), medir en el servidor que el JS llega comprimido.
+
+### Archivos
+
+- `src/main/resources/application.properties`
+- `src/main/java/com/entrenamiento/app_entrenamiento/config/SpaConfig.java`
+- `src/main/java/com/entrenamiento/app_entrenamiento/config/SecurityConfig.java`
+- `src/test/java/com/entrenamiento/app_entrenamiento/config/` (test nuevo o `SpaFallbackTest`) y, si hace falta, un asset de prueba en `src/test/resources/static/assets/`
 
 ### Terminado cuando
 
-- El usuario aprobó qué sigue y `NEXT_ACTION.md` tiene la primera tarea con su criterio de terminado.
+- Un test comprueba la compresión y los encabezados de caché de un asset, de `index.html` y de la API.
+- `./mvnw test` en verde.
+- Medido en el servidor (después de publicar), el JS llega comprimido.
 
 ### Fuera de alcance
 
-- Cambiar código antes de ese acuerdo.
-- Mergear a `main` sin el permiso explícito del usuario (42 y 114).
+- Service worker o caché offline (decisión 113).
+- Dividir el bundle (T73) y los cambios de T76–T79.
+- Mergear a `main` sin permiso del usuario (decisión 42).
 
 ### Verificación pendiente
 
+- **Backup semanal (T66).** El cron pasó a los domingos a las 03:30 (decisión 117). Ver que la primera corrida quede en `backups/backup.log` del servidor y que no haya más de 5 `entrenamiento-*.sql.gz`.
 - **Deploy y red del servidor hacia npm.** El 2026-11-29, `npm ci` cortó por tiempo dos veces en el deploy de `687803c`. `Dockerfile.servidor` (solo en el servidor; copia previa en `Dockerfile.servidor.antes-cache-npm`) ahora guarda la caché de npm entre deploys (BuildKit) y le da a npm más reintentos y tiempo; con eso pasó. Si vuelve a fallar, ver la conexión del servidor a `registry.npmjs.org`.
-- **Instalar en Android (decisión 113).** No se probó: si Chrome de Android no ofrece "Instalar app", se suma un `sw.js` mínimo sin caché que deja pasar todo a la red. Lighthouse y "Application → Manifest" tampoco se corrieron (el panel del navegador no tiene DevTools); en el servidor, el manifest y los íconos responden con su tipo.
-- **Copia de los backups fuera del servidor.** Desde el 2026-11-29, `backup.sh` (solo en el servidor) hace un `pg_dump` diario a las 03:30 en `backups/` (quedan los 14 más nuevos, junto con los de `actualizar.sh`), pero el servidor tiene un solo disco: falta llevar una copia a otro lado (por ejemplo, que la Mac la baje sola). Quedó para más adelante.
+- **Instalar en Android:** es T67. Lighthouse y "Application → Manifest" no se corrieron (el panel del navegador no tiene DevTools); en el servidor, el manifest y los íconos responden con su tipo.
 - **Node en la Mac.** Sigue sin instalarse: T45 usó el que baja el plugin en `web/node` (`PATH="$PWD/node:$PATH"` dentro de `web/`). Para desarrollar la web conviene instalar Node 26.13.1 (README, "Web").
 - **Prueba a mano sin tocar la base de desarrollo.** En T45 se levantó un PostgreSQL descartable (`docker run --rm -p 5544:5432 postgres:18`) y la API con `DB_URL=jdbc:postgresql://localhost:5544/entrenamiento`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` y `JWT_SECRET` de prueba; el primer ADMIN nace con cambio obligatorio.
 - `docker` no está en el PATH del shell de Claude Code: usar `PATH="$PATH:/Applications/Docker.app/Contents/Resources/bin"`.

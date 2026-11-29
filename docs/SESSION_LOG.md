@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T66: backups
+
+- **Objetivo:** copia de los backups fuera del servidor con prueba de restauración.
+- **Resultado:** el usuario eligió dejarlos solo en el servidor (decisión 117). `backup.sh` pasa a semanal (cron `30 3 * * 0`) con los 5 más nuevos; `actualizar.sh` guarda aparte solo el último `antes-deploy-*`. Copias previas `*.antes-semanal` y `crontab.antes-semanal` en el servidor. Los dumps viejos de deploys se renombraron y quedó el último. README "Despliegue" con la restauración.
+- **Verificaciones:** 704 tests en verde. Corrida forzada de `backup.sh`, borrado a 5 probado con archivos de prueba, y el dump más nuevo restaurado en un PostgreSQL descartable (Flyway V1–V21, usuarios, plantillas y planes con filas).
+- **Pendientes:** ver el domingo que la corrida del cron quede en `backups/backup.log`.
+
 ## 2026-11-29 — Deploy del arreglo de la decisión 103 y prueba de la v1
 
 - **Objetivo:** publicar `687803c` y probar a mano los tres roles en el servidor para cerrar la v1.

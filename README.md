@@ -257,7 +257,18 @@ El servidor necesita Java 21 y un PostgreSQL al que llegue `DB_URL`. La base arr
 
 El jar trae la web: el `./mvnw package` del despliegue también la arma, y la primera vez baja Node a `web/node` (decisión 87). La app queda en `https://erreme.tail7a67d4.ts.net` (decisión 101): Tailscale Funnel termina el HTTPS, con un certificado de Let's Encrypt que Tailscale renueva solo, y pasa el tráfico a `127.0.0.1:8081`, el único puerto de la app, que no escucha en otras interfaces. En el servidor, `tailscale funnel status` muestra si está activo, `tailscale funnel --bg 8081` lo prende (queda prendido después de reiniciar) y `tailscale funnel --https=443 off` lo apaga. El HTTPS hace falta para la cookie `Secure` y para instalar la web como app (decisión 91).
 
-Backups: `actualizar.sh` hace un `pg_dump` antes de cada despliegue y `backup.sh` (también solo en el servidor) otro todos los días a las 03:30, los dos en `backups/`, donde se guardan los 14 más nuevos. Todavía no hay una copia fuera del servidor, que tiene un solo disco.
+Backups (decisión 117): quedan solo en el servidor, en `backups/`, sin copia en otra máquina. `backup.sh` (solo en el servidor) hace un `pg_dump` por semana, los domingos a las 03:30 (cron del usuario `jano`, log en `backups/backup.log`), y se guardan los 5 más nuevos (`entrenamiento-*.sql.gz`). Aparte, `actualizar.sh` hace uno antes de cada despliegue (`antes-deploy-*.sql.gz`) y queda solo el último. Para forzar un backup: `./backup.sh` en `/DATA/AppData/app-entrenamiento`. El servidor tiene un solo disco: si falla, se pierden los datos y los backups.
+
+Para restaurar un backup en una base descartable (por ejemplo, para revisarlo en la Mac):
+
+```bash
+scp servidor:/DATA/AppData/app-entrenamiento/backups/entrenamiento-AAAAMMDD-HHMMSS.sql.gz .
+docker run --rm -d --name restaurar -e POSTGRES_USER=entrenamiento -e POSTGRES_PASSWORD=prueba -e POSTGRES_DB=entrenamiento -p 5544:5432 postgres:18
+gunzip -c entrenamiento-AAAAMMDD-HHMMSS.sql.gz | docker exec -i restaurar psql -q -U entrenamiento -d entrenamiento
+docker exec restaurar psql -U entrenamiento -d entrenamiento -c "select max(version) from flyway_schema_history"
+```
+
+El dump trae el esquema y las filas de Flyway, así que la app puede arrancar contra esa base (`DB_URL=jdbc:postgresql://localhost:5544/entrenamiento`). Para restaurarlo en el servidor, hay que vaciar antes la base del contenedor `postgres` (con la app parada) y pasarle el dump con el mismo `psql`. `docker stop restaurar` borra la base descartable.
 
 | Variable | Obligatoria | Si falta |
 |---|---|---|
