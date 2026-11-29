@@ -2,32 +2,52 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T72: 404 para los archivos estáticos que no existen
+## T73: dividir el bundle por rutas
 
-Paso 9 (decisiones 87 y 115). Hoy un archivo estático que no existe fuera de `/assets/` (por ejemplo, `/favicon.ico` o `/icono-viejo.png`) recibe `index.html` por el fallback de la SPA, en lugar de un 404. Desde T75, `/assets/**` ya da 404 sin fallback (lo cubre `CargaWebTest`).
+Paso 9 (decisión 115). `vite build` avisa que el chunk principal pasa los 500 kB: toda la web, con `recharts` y `@mantine/charts`, baja en un solo archivo aunque los gráficos solo se usan en el progreso.
 
 ### Qué hacer
 
-1. Que un pedido de un archivo que no existe (una ruta cuyo último tramo tiene extensión, como `/favicon.ico` o `/icono-viejo.png`) dé 404 y no `index.html`.
-2. Que las rutas de la SPA (`/`, `/login`, `/jugadores/9/plan`, …) sigan devolviendo `index.html`, y que los archivos que existen se sigan sirviendo tal cual.
-3. Tests en `SpaFallbackTest`.
+1. Cargar cada página de `rutas.tsx` con `lazy` de React Router, según el acuerdo de abajo.
+2. Si el chunk principal sigue pasando los 500 kB, sacar React y Mantine a chunks aparte en `vite.config.ts`.
+3. Recargar una vez ante `vite:preloadError` en `main.tsx`, con la marca en `sessionStorage`.
+4. Tests de Vitest según el acuerdo.
+
+### Acordado con el usuario (2026-11-29, con /acordar)
+
+- **Cómo:** `lazy` de React Router en cada página de `rutas.tsx`, para que cada una sea su propio chunk. `ProveedorSesion`, `RequiereSesion`, `Marco`, `Login` y `NoEncontrada` se cargan desde el inicio. `recharts` y `@mantine/charts` quedan solo en el chunk del progreso.
+- **Si el chunk principal sigue pasando los 500 kB:** sacar React y Mantine a chunks aparte con la opción de Vite 8. No se sube `chunkSizeWarningLimit`.
+- **Chunk viejo después de un deploy:** `main.tsx` escucha `vite:preloadError` y recarga la página una vez (`index.html` tiene `no-store`). Una marca en `sessionStorage` evita el bucle: si vuelve a fallar, se muestra el error.
+- **Sin indicador nuevo** mientras baja un chunk: React Router mantiene la página anterior hasta que la nueva está lista.
+- **Tests:** los que renderizan con `rutas` pueden pasar a esperar la página (`findBy…`), sin cambiar lo que comprueban. Un test nuevo de `vite:preloadError` comprueba que recarga una vez y no dos.
+- **Terminado cuando:** `./mvnw verify` en verde y el log de `vite build` sin el aviso de 500 kB. El tamaño del chunk principal y el del progreso quedan anotados en `CURRENT_STATE.md`. Se prueba a mano con la app compilada que el login, el plan, el progreso con gráficos y el editor cargan.
+- **Fuera de alcance:** `SpaConfig` y la caché de T75.
+- **Decisión nueva 119. Bundle dividido por páginas.** "La web carga cada página en su propio chunk (`lazy` de React Router), y React y Mantine van en chunks aparte, así que los gráficos solo bajan en el progreso. No se sube el límite de 500 kB de Vite. Si un chunk ya no existe porque hubo un deploy con la app abierta, la web recarga la página una vez para traer el `index.html` nuevo."
 
 ### Archivos
 
-- `src/main/java/com/entrenamiento/app_entrenamiento/config/SpaConfig.java`
-- `src/test/java/com/entrenamiento/app_entrenamiento/config/SpaFallbackTest.java`
+- `web/src/rutas.tsx`
+- `web/src/main.tsx`
+- `web/vite.config.ts`
+- `web/src/rutas.test.tsx` y los tests de `web/src/paginas/` que renderizan con `rutas` (solo para esperar la página con `findBy…`)
+- Un test nuevo de `vite:preloadError`
+- `docs/DECISIONS.md` (decisión 119, al cerrar)
 
 ### Terminado cuando
 
-- `SpaFallbackTest` cubre los dos casos: un archivo estático que no existe da 404 y una ruta de la SPA sigue dando `index.html`.
-- `CargaWebTest` y `SpaFallbackTest` siguen en verde, sin cambiar lo que ya comprobaban.
-- `./mvnw test` en verde.
+- El log de `vite build` no tiene el aviso de 500 kB.
+- `recharts` y `@mantine/charts` quedan solo en el chunk del progreso.
+- El test de `vite:preloadError` comprueba que recarga una vez y no dos.
+- `./mvnw verify` en verde.
+- El tamaño del chunk principal y el del progreso quedan anotados en `CURRENT_STATE.md`.
+- Probado a mano con la app compilada: el login, el plan, el progreso con gráficos y el editor cargan.
 
 ### Fuera de alcance
 
-- Cambiar `SecurityConfig`, la caché o la compresión de T75.
-- Agregar un `favicon.ico` a `web/public`.
-- Otras tareas del paso 9 (T73–T79).
+- `SpaConfig` y la caché de T75.
+- Subir `chunkSizeWarningLimit`.
+- Un indicador de carga nuevo mientras baja un chunk.
+- Otras tareas del paso 9 (T74, T77–T79).
 - Mergear a `main` sin permiso del usuario (decisión 42).
 
 ### Verificación pendiente

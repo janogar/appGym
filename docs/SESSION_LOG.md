@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T72: 404 para los archivos estáticos que no existen
+
+- **Objetivo:** que un archivo estático que no existe fuera de `/assets/` (`/favicon.ico`, `/icono-viejo.png`) dé 404 en lugar de `index.html`, sin cambiar el fallback de las rutas de la SPA.
+- **Resultado:** en `SpaConfig.tieneFallback`, una ruta cuyo último tramo tiene extensión no tiene fallback (ninguna ruta de la SPA tiene puntos). Dos tests nuevos en `SpaFallbackTest`. `NEXT_ACTION.md` pasa a T73, con el acuerdo de `ACUERDOS.md`. Sesión en modo noche de `/encadenar`.
+- **Verificaciones:** `./mvnw clean test` en verde: 723 tests (`SpaFallbackTest` 11, `CargaWebTest` 5). No probado a mano en el navegador ni en el servidor.
+- **Pendientes:** ninguno.
+
 ## 2026-11-29 — T71: menú marcado en las páginas de un jugador
 
 - **Objetivo:** que "Jugadores" quede marcada en el plan, el progreso y el editor del plan de un jugador (`/jugadores/:id/...`), sin marcar dos entradas ni una por un prefijo ajeno.

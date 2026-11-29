@@ -14,8 +14,10 @@ import org.springframework.web.servlet.resource.PathResourceResolver;
 // web/dist (decisión 87). Un archivo que existe se sirve tal cual; cualquier
 // otra ruta devuelve index.html, para que recargar una ruta de la SPA
 // funcione. /api/**, /actuator/** y Swagger no tienen fallback: lo que no
-// existe ahí sigue dando 404. Sin index.html (./mvnw test o la API sola en
-// desarrollo) no hay fallback.
+// existe ahí sigue dando 404. Tampoco lo tiene una ruta cuyo último tramo
+// tiene extensión (/favicon.ico, /icono-viejo.png): es un archivo que falta,
+// no una ruta de la SPA, y da 404. Sin index.html (./mvnw test o la API sola
+// en desarrollo) no hay fallback.
 @Configuration
 public class SpaConfig implements WebMvcConfigurer {
 
@@ -47,7 +49,12 @@ public class SpaConfig implements WebMvcConfigurer {
                 return false;
             }
         }
-        return true;
+        return !tieneExtension(ruta);
+    }
+
+    private static boolean tieneExtension(String ruta) {
+        String ultimoTramo = ruta.substring(ruta.lastIndexOf('/') + 1);
+        return ultimoTramo.contains(".");
     }
 
     private static class FallbackIndexResolver extends PathResourceResolver {

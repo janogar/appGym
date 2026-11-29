@@ -2,17 +2,6 @@
 
 Lo acordado con el usuario para tareas que todavía no están en `NEXT_ACTION.md`. Al pasar una tarea a `NEXT_ACTION.md`, el cierre mueve su sección y la borra de acá.
 
-## T73. Dividir el bundle por rutas — acordado el 2026-11-29
-
-- **Cómo:** `lazy` de React Router en cada página de `rutas.tsx`, para que cada una sea su propio chunk. `ProveedorSesion`, `RequiereSesion`, `Marco`, `Login` y `NoEncontrada` se cargan desde el inicio. `recharts` y `@mantine/charts` quedan solo en el chunk del progreso.
-- **Si el chunk principal sigue pasando los 500 kB:** sacar React y Mantine a chunks aparte con la opción de Vite 8. No se sube `chunkSizeWarningLimit`.
-- **Chunk viejo después de un deploy:** `main.tsx` escucha `vite:preloadError` y recarga la página una vez (`index.html` tiene `no-store`). Una marca en `sessionStorage` evita el bucle: si vuelve a fallar, se muestra el error.
-- **Sin indicador nuevo** mientras baja un chunk: React Router mantiene la página anterior hasta que la nueva está lista.
-- **Tests:** los que renderizan con `rutas` pueden pasar a esperar la página (`findBy…`), sin cambiar lo que comprueban. Un test nuevo de `vite:preloadError` comprueba que recarga una vez y no dos.
-- **Terminado cuando:** `./mvnw verify` en verde y el log de `vite build` sin el aviso de 500 kB. El tamaño del chunk principal y el del progreso quedan anotados en `CURRENT_STATE.md`. Se prueba a mano con la app compilada que el login, el plan, el progreso con gráficos y el editor cargan.
-- **Fuera de alcance:** `SpaConfig` y la caché de T75.
-- **Decisión nueva 119. Bundle dividido por páginas.** "La web carga cada página en su propio chunk (`lazy` de React Router), y React y Mantine van en chunks aparte, así que los gráficos solo bajan en el progreso. No se sube el límite de 500 kB de Vite. Si un chunk ya no existe porque hubo un deploy con la app abierta, la web recarga la página una vez para traer el `index.html` nuevo."
-
 ## T77. Buscador de ejercicios por palabras — acordado el 2026-11-29
 
 - **Filtro compartido en `web/src/busqueda.ts`:**

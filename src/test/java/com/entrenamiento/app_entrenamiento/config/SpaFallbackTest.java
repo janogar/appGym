@@ -15,7 +15,8 @@ import com.entrenamiento.app_entrenamiento.support.ApiTest;
 
 // La web (decisión 87): con el index.html de prueba de src/test/resources/static,
 // las rutas de la SPA devuelven index.html sin credenciales, los archivos que
-// existen se sirven tal cual y /api/** sigue como antes.
+// existen se sirven tal cual, los que no existen dan 404 y /api/** sigue como
+// antes.
 class SpaFallbackTest extends ApiTest {
 
     private static final String INDEX = "index de prueba (SpaFallbackTest)";
@@ -51,6 +52,22 @@ class SpaFallbackTest extends ApiTest {
         mvc.perform(get("/archivo-de-prueba.txt"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("archivo estatico de prueba")));
+    }
+
+    @Test
+    void unArchivoEstaticoQueNoExisteDa404SinIndex() throws Exception {
+        for (String ruta : new String[] { "/favicon.ico", "/icono-viejo.png", "/jugadores/9/icono.png" }) {
+            mvc.perform(get(ruta))
+                    .andExpect(status().isNotFound())
+                    .andExpect(content().string(not(containsString(INDEX))));
+        }
+    }
+
+    @Test
+    void unaRutaDeLaSpaSinExtensionSigueDandoIndex() throws Exception {
+        mvc.perform(get("/jugadores/9/plan"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(INDEX)));
     }
 
     @Test
