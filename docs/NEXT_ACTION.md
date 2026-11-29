@@ -2,56 +2,55 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T68: ejercicios iniciales con nombre y tipo rotos
+## T70: no reintentar los 4xx
 
-Paso 9 (decisión 115). `DatosIniciales` lee `ejercicios.csv` cortando cada línea por coma, sin entender las comillas, y carga fila por fila sin una transacción.
+Paso 9 (decisión 115). Hoy `web/src/main.tsx` crea `new QueryClient()` sin opciones, así que TanStack Query reintenta 3 veces, con espera creciente, cualquier error: un 403 o un 404 tarda en mostrarse.
 
 ### Qué hacer
 
-1. Leer bien el CSV de `DatosIniciales` (comas y comillas dentro de los campos) y cargarlo en una sola transacción.
-2. Una migración que corrija los ejercicios ya cargados en el servidor sin tocar ids, planes, resultados ni RM.
-3. Tests del lector, de la carga y de la migración (ver el acuerdo).
+1. Una función `reintentar(fallos, error)` que no reintente los `ErrorApi` 4xx y sí los errores de red y los 5xx.
+2. Un `crearQueryClient()` que la use para las consultas, y que `main.tsx` lo use.
+3. Tests de Vitest (ver el acuerdo).
 
 ### Acordado con el usuario (2026-11-29, con /acordar)
 
-Hoy `DatosIniciales` corta cada línea de `ejercicios.csv` por coma, sin entender las comillas. De las 530 filas, 27 tienen comillas y quedan mal: las que tienen comas dentro del nombre quedan con el nombre cortado, un tipo que es un pedazo del nombre y un `video` que es otro pedazo; las que tienen `""` conservan las comillas sobrantes.
+Hoy `main.tsx` crea `new QueryClient()` sin opciones: TanStack reintenta 3 veces con espera creciente cualquier error.
 
-1. **Lector del CSV:** uno chico propio en `init/` (comillas, `""`, comas dentro de comillas, BOM), con tests unitarios. Sin dependencias nuevas.
-2. **Carga en una sola transacción:** `@Transactional` y `saveAll`. Si una fila falla, no se carga nada y el error queda en el log. Se mantiene la condición de arranque (`count() > 3` → no carga).
-3. **Migración `V22__corregir_ejercicios_iniciales.sql`:** SQL fijo, generado una vez desde el CSV, con 27 `UPDATE`. Cada uno pone `nombre`, `tipo` y `video` correctos (`video` en `NULL` si el CSV no lo trae), con el filtro `WHERE creado_por_id IS NULL AND nombre = '<roto>' AND tipo = '<roto>'`. Solo toca las filas que siguen tal como las dejó la carga rota; no cambia ids, planes, resultados ni RM.
-4. **Nombres duplicados:** `ejercicio.nombre` no tiene `UNIQUE`; si queda un duplicado, el entrenador lo unifica con la herramienta que ya existe (V18). Nada especial en la migración.
-5. **Tests:**
-   - Lector: comas dentro de comillas, `""`, campo vacío, BOM.
-   - `DatosInicialesTest`: ningún nombre con `"`, todos los tipos en `{WU, P, PLIO}`, 530 ejercicios.
-   - `MigracionCorregirEjerciciosInicialesTest`: base hasta V21 con 2 o 3 filas rotas (una referida por un plan y un RM); en V22 quedan corregidas con el mismo id y las referencias intactas; una fila rota que alguien ya editó no se toca.
-   - `./mvnw test` en verde.
-6. **Terminado cuando:** ningún ejercicio inicial tiene comillas sobrantes ni un tipo que sea un pedazo del nombre; el filtro por tipo los encuentra; la migración pasa en una base con los datos rotos. En el servidor se comprueba después del próximo merge (T74 o uno aparte con permiso, decisión 114).
+1. **Qué se reintenta:** `reintentar(fallos, error)` en `web/src/api/errores.ts`. Un `ErrorApi` con status 400–499 → `false`; el status 0 (sin red), los 5xx y cualquier otro error, hasta 3 veces como hoy. El 408 y el 429 no tienen excepción (la API no los devuelve).
+2. **Dónde:** `crearQueryClient()` en `web/src/api/`, con `defaultOptions.queries.retry: reintentar`; la usa `main.tsx`. Las mutaciones quedan como están (sin reintentos). Los tests que ya ponen `retry: false` no se tocan.
+3. **El 401:** sin cambios. `cliente.ts` ya hace el refresh antes; si falla, el 401 que queda no se reintenta.
+4. **Tests de Vitest:**
+   - `reintentar`: 400, 403 y 404 → `false`; 0, 500 y 503 → `true` mientras `fallos < 3`, `false` en el cuarto.
+   - Con `crearQueryClient()` y un `fetch` simulado: un 403 queda en error después de un solo pedido; un 503 vuelve a pedir.
+   - `./mvnw verify` en verde.
+5. **Terminado cuando:** un 403 o un 404 se muestra sin esperar reintentos, con test.
 
 Sin decisión nueva (la 115 la cubre).
 
 ### Archivos
 
-- `src/main/java/com/entrenamiento/app_entrenamiento/init/DatosIniciales.java` y un lector nuevo del CSV en `init/`
-- `src/main/resources/ejercicios.csv` (solo para leerlo y generar la migración)
-- `src/main/resources/db/migration/V22__corregir_ejercicios_iniciales.sql` (nueva)
-- `src/test/java/com/entrenamiento/app_entrenamiento/DatosInicialesTest.java`
-- Tests nuevos: el del lector y `MigracionCorregirEjerciciosInicialesTest` (como `MigracionComentariosDiaTest`)
+- `web/src/api/errores.ts` (`reintentar`)
+- Un archivo nuevo en `web/src/api/` con `crearQueryClient()`
+- `web/src/main.tsx`
+- Tests nuevos de Vitest junto a esos archivos
 
 ### Terminado cuando
 
-- Ningún ejercicio inicial tiene comillas sobrantes ni un tipo que sea un pedazo del nombre, y el filtro por tipo los encuentra.
-- La migración pasa en una base con los datos rotos, sin cambiar ids ni referencias.
-- `./mvnw test` en verde.
-- Comprobado en el servidor después del próximo merge (T74 o uno aparte con permiso, decisión 114).
+- Un 403 o un 404 se muestra sin esperar reintentos, con test.
+- Los errores de red y los 5xx se siguen reintentando, con test.
+- `./mvnw verify` en verde.
 
 ### Fuera de alcance
 
-- Cambiar la condición de arranque (`count() > 3`) o el contenido del CSV.
-- Un `UNIQUE` en `ejercicio.nombre` o unificar duplicados en la migración.
-- Otras tareas del paso 9 (T70–T79).
+- Reintentos de las mutaciones.
+- Cambiar el refresh del 401 en `cliente.ts`.
+- Tocar los tests que ya ponen `retry: false`.
+- Otras tareas del paso 9 (T71–T79).
 - Mergear a `main` sin permiso del usuario (decisión 42).
 
 ### Verificación pendiente
+
+- **Ejercicios iniciales corregidos (T68).** Después del próximo merge a `main` (T74 o uno aparte con permiso, decisión 114), ver en el log del deploy que Flyway aplicó V22 y, en `/ejercicios`, que los 27 ejercicios que tenían comas o comillas en el CSV (por ejemplo `BANCO PLANO CON COLCHON, BODOQUE, ROLO EN EL PECHO` y `ROTACION EXTERNA "W" CON SOGA`) aparecen con su nombre completo, sin comillas sobrantes, y el filtro por tipo los encuentra en P o WU. Si alguno quedó duplicado, unificarlo (V18).
 
 - **Sin zoom en el iPhone (T76).** Después del próximo merge a `main` (T74 o uno aparte con permiso, decisión 114), tocar un campo del login y del editor en Safari del iPhone y ver que no haga zoom, y que el zoom con dos dedos siga funcionando.
 - **Compresión en el servidor (T75).** Después del próximo merge a `main` (T74 o uno aparte con permiso, decisión 114), medir que el JS llegue comprimido y con caché: `curl -sI -H "Accept-Encoding: gzip" https://erreme.tail7a67d4.ts.net/assets/<archivo>.js` debe mostrar `Content-Encoding: gzip` y `Cache-Control: max-age=31536000, public, immutable`, e `index.html` seguir con `no-store`.

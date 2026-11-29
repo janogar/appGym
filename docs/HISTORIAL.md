@@ -301,6 +301,11 @@ Verificaciones del servidor para el paso 8, hechas el 2026-11-29: tiene HTTPS po
 
 ## Problemas resueltos
 
+### Resueltos en el paso 9
+
+- **Ejercicios iniciales con nombre y tipo rotos:** `DatosIniciales` cortaba cada línea de `ejercicios.csv` por coma sin entender las comillas; 27 de las 530 filas quedaban con comillas sobrantes (`"ACT ESCAPULAR ""T"" C/BANDA 1 BRAZO"`) o con un tipo que era un pedazo del nombre (`PARADO"`, `BODOQUE`, `SILLON CUADRICEPS`, …), y el filtro por tipo no los mostraba (visto en T54). Resuelto en T68: lector propio `init/LectorCsv` y `V22__corregir_ejercicios_iniciales.sql`, que corrige las filas ya cargadas sin cambiar ids.
+- **`DatosIniciales` cargaba los 530 ejercicios sin una transacción única:** un `save` por fila; si fallaba a mitad de camino, dejaba la carga incompleta. Resuelto en T68: `@Transactional` y `saveAll`; si algo falla, no carga ninguno y el error queda en el log.
+
 ### Resueltos en el paso 8
 
 - **El alta directa de un jugador no dejaba el cambio obligatorio de contraseña:** la decisión 103 lo pide y la web lo avisa, pero `POST /api/jugadores` dejaba `debeCambiarPassword` en `false` (visto en T60). Resuelto el 2026-11-29, después del paso 8: `UsuarioService.crearJugador` lo marca y `UsuarioControllerTest` lo comprueba; publicado con otro merge (decisión 114).

@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T68: ejercicios iniciales con nombre y tipo rotos
+
+- **Objetivo:** leer bien `ejercicios.csv` (comas y comillas dentro de los campos), cargarlo en una sola transacción y corregir con una migración los ejercicios ya cargados en el servidor (decisión 115, con el acuerdo de /acordar).
+- **Resultado:** lector propio `init/LectorCsv` (comillas, `""`, comas dentro, BOM, CRLF; una comilla sin cerrar es un error); `DatosIniciales` arma la lista entera y la guarda con `saveAll` dentro de `@Transactional` (si algo falla, marca rollback y lo deja en el log). `V22__corregir_ejercicios_iniciales.sql`: 27 `UPDATE` generados una vez desde el CSV, con el filtro `creado_por_id IS NULL AND nombre = <roto> AND tipo = <roto>`. Tests nuevos `LectorCsvTest` y `MigracionCorregirEjerciciosInicialesTest`, y `DatosInicialesTest` ampliado. El acuerdo pedía "ningún nombre con `"`", pero 22 nombres correctos llevan `"` (segundos, "T", "W"): el test comprueba que no queden comillas sobrantes (ninguno empieza con `"` ni tiene `""`), como dice "Terminado cuando". Sesión de `/encadenar` noche; la tarea siguiente es T70, con su acuerdo.
+- **Verificaciones:** 721 tests en verde (`./mvnw clean test`). Sin comprobar en el servidor.
+- **Pendientes:** comprobar V22 en el servidor después del próximo merge; README con V1–V21 (a "Sin paso asignado").
+
 ## 2026-11-29 — T76: sin zoom al tocar un campo en el celular
 
 - **Objetivo:** que Safari del iPhone no haga zoom al tocar un campo, sin bloquear el zoom con dos dedos (decisión 116, punto 2).
