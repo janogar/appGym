@@ -68,6 +68,7 @@ El plan (con esta revisión) es informativo: **no esperes respuesta** y seguí, 
 - **Mientras trabajás**, corré solo los tests de lo que tocaste: `./mvnw test -Dtest=<Clase>` en el backend, o `npm test -- <archivo>` dentro de `web/`. Nunca la suite completa en el medio.
 - **Al final**, una sola corrida completa (punto 1 de "Terminar"): `./mvnw clean verify` si la tarea tocó `web/`, `./mvnw clean test` si no. Mandá la salida a un archivo y leé solo el resumen (`grep` de `Tests run`, `BUILD` y los errores).
 - Si esa corrida falla, corregí y corré solo los tests que fallaron; después, una sola corrida completa más. No la repitas si después no cambió código (editar documentos de `docs/` no cuenta).
+- **Builds y mediciones:** si un criterio pide medir algo (tamaños del build, tiempos), un solo `npx vite build` (o el comando que corresponda) por intento, y leé solo las líneas que importan. No crees tests ni scripts temporales para medir. Si después de 2 o 3 intentos el criterio no se cumple, no sigas probando: frená y preguntá (en modo noche, dejá la propuesta escrita), con lo que probaste y lo que midió cada intento.
 - **Navegador, servidor y GitHub:** no abras el navegador, no entres por `ssh` al servidor ni mires `gh run`, salvo que "Terminado cuando" lo pida con esas palabras. Los tests son la comprobación. Si algo solo se puede ver a mano, anotalo en el reporte como "no probado a mano" y seguí.
 
 ## 4. Terminar
