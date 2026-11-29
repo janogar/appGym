@@ -1,4 +1,4 @@
-import { Alert, Anchor, Button, Container, PasswordInput, Stack, TextInput, Title } from '@mantine/core'
+import { Alert, Anchor, Button, Container, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core'
 import { type FormEvent, useState } from 'react'
 import { Navigate, Link as LinkRouter, useNavigate, useSearchParams } from 'react-router'
 
@@ -80,6 +80,9 @@ export function Registro() {
 
   return (
     <Container size={420} py="xl">
+      <Text fw={700} c="blue">
+        Erreme
+      </Text>
       <Title order={1} mb="lg">
         Registrarse
       </Title>

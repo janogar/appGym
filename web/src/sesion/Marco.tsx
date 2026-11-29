@@ -53,7 +53,7 @@ export function Marco() {
         <Group h="100%" px="md" justify="space-between" wrap="nowrap">
           <Group gap="sm" wrap="nowrap">
             <Burger opened={abierto} onClick={toggle} hiddenFrom="sm" size="sm" aria-label="Menú" />
-            <Title order={4}>App de Entrenamiento</Title>
+            <Title order={4}>Erreme</Title>
           </Group>
           <BotonTema />
         </Group>

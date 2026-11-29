@@ -17,7 +17,7 @@
     <version>0.0.1-SNAPSHOT</version>
 
     <name>app-entrenamiento</name>
-    <description>App de entrenamiento</description>
+    <description>Erreme</description>
 
     <properties>
         <java.version>21</java.version>

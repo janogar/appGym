@@ -146,6 +146,29 @@ describe('login', () => {
   })
 })
 
+describe('nombre de la app', () => {
+  // La app se llama Erreme (decisión 102).
+  it('el login y el registro muestran "Erreme" arriba del título', async () => {
+    servidor.use(refreshSinSesion)
+    const router = renderizar('/login')
+
+    await screen.findByRole('heading', { name: 'Entrar' })
+    expect(screen.getByText('Erreme')).toBeInTheDocument()
+
+    await router.navigate('/registro')
+    await screen.findByRole('heading', { name: 'Registrarse' })
+    expect(screen.getByText('Erreme')).toBeInTheDocument()
+  })
+
+  it('el encabezado de las páginas con sesión muestra "Erreme"', async () => {
+    servidor.use(refreshCon(TOKEN_ADMIN), yoAna)
+    renderizar('/')
+
+    await screen.findByRole('heading', { name: 'Hola, Ana' })
+    expect(screen.getByRole('heading', { name: 'Erreme' })).toBeInTheDocument()
+  })
+})
+
 describe('recuperar la sesión al recargar', () => {
   it('un refresh con 200 entra sin login a la ruta pedida', async () => {
     let refreshes = 0

@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T64: nombre de la app Erreme
+
+- **Objetivo:** que la app se llame "Erreme" en la pestaña, el encabezado, el login, el registro, Swagger, el README y el `pom.xml`, según lo acordado con /acordar (decisión 102). Sesión en modo noche de `/encadenar`.
+- **Resultado:** "Erreme" en `web/index.html`, `Marco`, `Login` y `Registro` (texto chico en negrita y azul arriba del título), `OpenApiConfig` (título y descripción), el README (`# Erreme` con la línea descriptiva) y el `pom.xml` (`<description>`). Tests nuevos en `rutas.test.tsx` y `OpenApiTest`. `NEXT_ACTION.md` pasa a T54 con su acuerdo de `ACUERDOS.md`. Un commit con código y documentos.
+- **Verificaciones:** `./mvnw clean verify` (zona de Buenos Aires): 695 tests de Java (1 nuevo) y 93 de Vitest (2 nuevos) en verde; ESLint y `tsc -b` sin errores. `git grep -i "app de entrenamiento"` sobre `web/`, `README.md`, `src/main` y `pom.xml` solo encuentra la línea descriptiva del README.
+- **Pendientes:** ninguno.
+
 ## 2026-11-29 — T53: jugadores y códigos de invitación del entrenador
 
 - **Objetivo:** la primera pantalla del entrenador en la web: sus jugadores (alta directa, desactivar y reactivar) y los códigos de invitación (generar, compartir el link y revocar), según lo acordado con /acordar (decisión 103). Sesión en modo noche de `/encadenar`.

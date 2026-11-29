@@ -36,8 +36,8 @@ public class OpenApiConfig {
     public OpenAPI openApi() {
         return new OpenAPI()
                 .info(new Info()
-                        .title("App de entrenamiento")
-                        .description("API REST de la app de entrenamiento. Un usuario con debeCambiarPassword=true "
+                        .title("Erreme")
+                        .description("API REST de Erreme. Un usuario con debeCambiarPassword=true "
                                 + "(primer ADMIN, entrenador nuevo o contraseña reseteada) recibe 403 en todo "
                                 + "/api/** salvo POST /api/yo/password y POST /api/auth/logout, hasta cambiar "
                                 + "la contraseña.")

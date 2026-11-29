@@ -25,6 +25,13 @@ class OpenApiTest extends ApiTest {
                 .andExpect(jsonPath("$.components.securitySchemes.basic").doesNotExist());
     }
 
+    // La app se llama Erreme (decisión 102).
+    @Test
+    void elTituloEsErreme() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.info.title").value("Erreme"));
+    }
+
     // Los records anidados de los DTO llevan el nombre de su clase de afuera
     // (decisión 95): los tres Dia son schemas distintos y el del plan asignado
     // trae fechaActual y movidoPorEntrenador (T47).

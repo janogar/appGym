@@ -2,35 +2,6 @@
 
 Lo acordado con el usuario para tareas que todavía no están en `NEXT_ACTION.md`. Al pasar una tarea a `NEXT_ACTION.md`, el cierre mueve su sección y la borra de acá.
 
-## T54. Catálogo de ejercicios — acordado el 2026-11-29
-
-- **Ruta y menú.** `/ejercicios`, "Ejercicios" en el menú del ENTRENADOR (después de "Invitaciones"; T55 suma "Plantillas" entre las dos), guardada con `roles={['ENTRENADOR']}`. Lo del ADMIN se decide en T61.
-- **Lista y búsqueda.**
-  - Un único `GET /api/ejercicios` (solo activos, 18), filtrado en el cliente con:
-    - un buscador que ignora mayúsculas y tildes y busca dentro del nombre;
-    - un `SegmentedControl` "Todos / P / WU / PLIO";
-    - un interruptor "Solo los míos" (`creadoPorId` igual al `sub` del token).
-  - Lista compacta: nombre y `Badge` del tipo. Los propios tienen un menú "⋯" con "Editar" y "Borrar"; los ajenos, ninguno.
-  - Se muestran 50 por vez, con "Mostrando 50 de N. Buscá para encontrar más" y un botón "Ver más".
-- **Tipo.** Un `SegmentedControl` obligatorio con P, WU y PLIO, y la ayuda "P: con peso; calcula los kilos con el RM", "WU: entrada en calor", "PLIO: pliometría". Si un ejercicio propio tiene otro tipo, la edición lo muestra como cuarta opción para no perderlo.
-- **Alta y edición.**
-  - "Nuevo ejercicio" abre un `Drawer` desde abajo con nombre y tipo; "Editar" abre el mismo cajón precargado (`PUT`).
-  - El nombre se guarda tal cual lo escribe el entrenador, sin pasarlo a mayúsculas.
-  - El 409 va en el campo nombre: "Ya existe un ejercicio con ese nombre".
-  - El 400 va en un `Alert`, y el 403 o el 404 en una notificación roja que vuelve a pedir la lista.
-  - Después de guardar: notificación, se vuelve a pedir la lista y el buscador se llena con el nombre nuevo.
-- **Borrado.** Un modal "¿Borrar <nombre>?". El 409 se muestra en el mismo modal: "No se puede borrar: ya está en una plantilla, un plan o un RM. Si querés que no se use más, pedíselo al administrador" (desactivar es solo del ADMIN).
-- **Tests.** Vitest y MSW en `paginas/Ejercicios.test.tsx`:
-  - la búsqueda sin tildes y los filtros;
-  - el alta con `{nombre, tipo}`;
-  - el nombre repetido (409 en el campo);
-  - la edición de uno propio;
-  - que uno ajeno no tiene menú;
-  - el borrado y el borrado de uno usado (409 en el modal).
-
-  Además, `./mvnw test` y `./mvnw verify` en verde, y una prueba a mano en 375 px.
-- **Decisión nueva 104.** 104. **Catálogo de ejercicios en la web.** El entrenador ve el catálogo activo en `/ejercicios`, con búsqueda sin mayúsculas ni tildes y filtros por tipo y por los propios, filtrados en el cliente sobre un único pedido, mostrando 50 por vez. Crea ejercicios y edita y borra los suyos desde un cajón. El tipo se elige entre P, WU y PLIO, y conserva otro valor que ya tenga. El 409 del nombre se muestra en el campo, y el de un borrado de uno usado, en la confirmación. Desactivar queda para el ADMIN (T61). Aprobada el 2026-11-29 (con /acordar); se aplica en T54.
-
 ## T55. Plantillas: listado, alta y editor — acordado el 2026-11-29
 
 - **Rutas y menú.** `/plantillas` (la lista) y `/plantillas/:id` (el editor, con la semana en `?semana=`), con "Plantillas" en el menú del ENTRENADOR, entre "Invitaciones" y "Ejercicios". Guardadas con `roles={['ENTRENADOR']}`.

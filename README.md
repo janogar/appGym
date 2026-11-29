@@ -1,4 +1,6 @@
-# App de Entrenamiento
+# Erreme
+
+App de entrenamiento para jugadores y entrenadores.
 
 API REST en Spring Boot + Java + PostgreSQL (Flyway), con autenticación por access token JWT (`Authorization: Bearer`). La web (React + Vite + TypeScript, en `web/`) está en construcción: por ahora tiene solo una página de prueba, así que la API se usa desde Swagger UI o cualquier cliente HTTP. Ver "Web".
 

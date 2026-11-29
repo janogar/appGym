@@ -47,6 +47,9 @@ export function Login() {
 
   return (
     <Container size={420} py="xl">
+      <Text fw={700} c="blue">
+        Erreme
+      </Text>
       <Title order={1} mb="lg">
         Entrar
       </Title>

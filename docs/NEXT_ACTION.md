@@ -2,49 +2,61 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T64. Nombre de la app: Erreme (B)
+## T54. Catálogo de ejercicios (B)
 
-Decimotercera tarea del paso 8 (decisión 102; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). Se sumó el 2026-11-29 y va después de T53. La app pasa a llamarse "Erreme" en la pestaña del navegador, en el encabezado del `Marco`, arriba del título del login y del registro, y en el título del README y de Swagger.
+Decimocuarta tarea del paso 8 (decisiones 18, 20, 21, 50, 80 y 86 a 94; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). El entrenador busca en el catálogo de ejercicios, crea ejercicios y edita y borra los suyos (409 si se usa).
 
 ### Acordado con el usuario (2026-11-29, con /acordar)
 
-Sin decisión nueva: la cubre la 102.
+- **Ruta y menú.** `/ejercicios`, "Ejercicios" en el menú del ENTRENADOR (después de "Invitaciones"; T55 suma "Plantillas" entre las dos), guardada con `roles={['ENTRENADOR']}`. Lo del ADMIN se decide en T61.
+- **Lista y búsqueda.**
+  - Un único `GET /api/ejercicios` (solo activos, 18), filtrado en el cliente con:
+    - un buscador que ignora mayúsculas y tildes y busca dentro del nombre;
+    - un `SegmentedControl` "Todos / P / WU / PLIO";
+    - un interruptor "Solo los míos" (`creadoPorId` igual al `sub` del token).
+  - Lista compacta: nombre y `Badge` del tipo. Los propios tienen un menú "⋯" con "Editar" y "Borrar"; los ajenos, ninguno.
+  - Se muestran 50 por vez, con "Mostrando 50 de N. Buscá para encontrar más" y un botón "Ver más".
+- **Tipo.** Un `SegmentedControl` obligatorio con P, WU y PLIO, y la ayuda "P: con peso; calcula los kilos con el RM", "WU: entrada en calor", "PLIO: pliometría". Si un ejercicio propio tiene otro tipo, la edición lo muestra como cuarta opción para no perderlo.
+- **Alta y edición.**
+  - "Nuevo ejercicio" abre un `Drawer` desde abajo con nombre y tipo; "Editar" abre el mismo cajón precargado (`PUT`).
+  - El nombre se guarda tal cual lo escribe el entrenador, sin pasarlo a mayúsculas.
+  - El 409 va en el campo nombre: "Ya existe un ejercicio con ese nombre".
+  - El 400 va en un `Alert`, y el 403 o el 404 en una notificación roja que vuelve a pedir la lista.
+  - Después de guardar: notificación, se vuelve a pedir la lista y el buscador se llena con el nombre nuevo.
+- **Borrado.** Un modal "¿Borrar <nombre>?". El 409 se muestra en el mismo modal: "No se puede borrar: ya está en una plantilla, un plan o un RM. Si querés que no se use más, pedíselo al administrador" (desactivar es solo del ADMIN).
+- **Tests.** Vitest y MSW en `paginas/Ejercicios.test.tsx`:
+  - la búsqueda sin tildes y los filtros;
+  - el alta con `{nombre, tipo}`;
+  - el nombre repetido (409 en el campo);
+  - la edición de uno propio;
+  - que uno ajeno no tiene menú;
+  - el borrado y el borrado de uno usado (409 en el modal).
 
-- **Login y registro.** "Erreme" va en un texto chico arriba del `Title`, en negrita y con el color del tema (`Text fw={700} c="blue"` o similar), como marca. Abajo sigue el título actual. Sin logo (los íconos llegan en T63).
-- **Encabezado del `Marco`.** "Erreme", con el mismo `Title order={4}`.
-- **Pestaña.** `<title>Erreme</title>` en `web/index.html`, igual en todas las páginas; títulos por página, fuera de alcance.
-- **Swagger, README y `pom.xml`.**
-  - En `OpenApiConfig`, título "Erreme" y descripción "API REST de Erreme. …".
-  - En el README, `# Erreme` y abajo la línea "App de entrenamiento para jugadores y entrenadores".
-  - En el `pom.xml`, `<description>Erreme</description>` (el `artifactId` no cambia).
-- **Tests y criterio.**
-  - Vitest: el encabezado, el login y el registro muestran "Erreme".
-  - `OpenApiTest`: el título de `/v3/api-docs` es "Erreme".
-  - `git grep -i "app de entrenamiento"` sobre `web/`, `README.md`, `src/main` y `pom.xml` no encuentra nada, salvo la línea descriptiva del README.
-  - `./mvnw test` y `./mvnw verify` en verde.
+  Además, `./mvnw test` y `./mvnw verify` en verde, y una prueba a mano en 375 px.
+- **Decisión nueva 104.** 104. **Catálogo de ejercicios en la web.** El entrenador ve el catálogo activo en `/ejercicios`, con búsqueda sin mayúsculas ni tildes y filtros por tipo y por los propios, filtrados en el cliente sobre un único pedido, mostrando 50 por vez. Crea ejercicios y edita y borra los suyos desde un cajón. El tipo se elige entre P, WU y PLIO, y conserva otro valor que ya tenga. El 409 del nombre se muestra en el campo, y el de un borrado de uno usado, en la confirmación. Desactivar queda para el ADMIN (T61). Aprobada el 2026-11-29 (con /acordar); se aplica en T54.
 
 ### Qué hacer
 
-1. Cambiar el nombre en la web (`index.html`, `Marco`, `Login` y `Registro`), en `OpenApiConfig`, en el README y en el `pom.xml`, según lo acordado.
-2. Sumar los tests de Vitest y el de `OpenApiTest`, y revisar con `git grep -i "app de entrenamiento"` que no quede el nombre viejo.
+1. Escribir la pantalla `/ejercicios` con `GET` y `POST /api/ejercicios`, `PUT` y `DELETE /api/ejercicios/{id}`, según lo acordado.
+2. Escribir los tests de Vitest con MSW y probar a mano en el ancho de un celular.
+3. Agregar la decisión 104 al final de `DECISIONS.md`.
 
 ### Archivos
 
-- `web/index.html`, `web/src/sesion/Marco.tsx`, `web/src/paginas/Login.tsx`, `web/src/paginas/Registro.tsx` y `web/src/rutas.test.tsx`
-- `src/main/java/com/entrenamiento/app_entrenamiento/config/OpenApiConfig.java` y `src/test/java/com/entrenamiento/app_entrenamiento/config/OpenApiTest.java`
-- `README.md` y `pom.xml`
-- `docs/PROJECT_MAP.md`
+- `web/src/paginas/` (`Ejercicios` y `Ejercicios.test.tsx`, nuevos), `web/src/rutas.tsx` y `web/src/sesion/menu.ts`
+- `docs/DECISIONS.md` y `docs/PROJECT_MAP.md`
 
 ### Terminado cuando
 
-- Hay tests de que el encabezado, el login y el registro muestran "Erreme", y de que el título de `/v3/api-docs` es "Erreme".
-- `git grep -i "app de entrenamiento"` sobre `web/`, `README.md`, `src/main` y `pom.xml` no encuentra nada, salvo la línea descriptiva del README.
+- Hay tests de la búsqueda y los filtros, del alta, del nombre repetido (409), de la edición de uno propio, de que uno ajeno no tiene menú y del borrado, incluido el de uno usado (409).
 - `./mvnw test` y `./mvnw verify` están en verde (43, 89).
+- Se probó a mano en el ancho de un celular.
 
 ### Fuera de alcance
 
-- El manifest y los íconos de la PWA (T63) y los títulos por página.
-- Cambiar el paquete Java, el `artifactId`, la carpeta del repo, la base de datos o la dirección del servidor (102).
+- Desactivar, reactivar, unificar y borrar ejercicios de otros (ADMIN, T61); las plantillas (T55), la asignación (T56) y el plan de un jugador (T57, T58).
+- Cambiar la API: la pantalla usa los endpoints que ya existen.
+- Las fotos y los videos de los ejercicios (46).
 - Cambiar `deploy.yml` o `actualizar.sh`.
 
 ### Verificación pendiente
