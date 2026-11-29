@@ -6,15 +6,40 @@ Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md
 
 Duodécima tarea del paso 8 (decisiones 10, 14, 16, 62, 82 y 86 a 94; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). Primera pantalla del entrenador: la lista de sus jugadores (con los desactivados), el alta directa, desactivar y reactivar, y los códigos de invitación (generar, compartir el link y revocar).
 
+### Acordado con el usuario (2026-11-29, con /acordar)
+
+- **Rutas y menú.** `/jugadores` y `/codigos`, guardadas con `roles={['ENTRENADOR']}`. Para el ENTRENADOR, `/` redirige a `/jugadores` (como el JUGADOR a `/plan`). Su menú: "Jugadores", "Invitaciones" y "Cambiar contraseña". El `Inicio` provisorio queda solo para el ADMIN hasta T60.
+- **Lista de jugadores.** Una tarjeta por jugador con nombre y email. Primero los activos; después los desactivados, bajo el título "Desactivados", atenuados y con un `Badge` "Desactivado". Cada tarjeta tiene un menú "⋯" con "Desactivar" o "Reactivar" (T57 le suma "Ver plan"). Sin jugadores: "Todavía no tenés jugadores", con los botones "Agregar jugador" e "Invitar".
+- **Alta directa.** "Agregar jugador" abre un `Drawer` desde abajo con nombre, email y contraseña (`PasswordInput`, con el botón de ver, para poder dictarla). La validación en el cliente es la de la API: nombre no vacío, email válido y contraseña de 10 o más. Abajo, la nota "Va a tener que cambiarla al entrar". El 409 va en el campo email ("Ya existe un usuario con ese email."); el 400, en un `Alert` del cajón. Después del alta: se cierra el cajón, notificación "Agregaste a X" y se vuelve a pedir la lista.
+- **Desactivar y reactivar.** Con un modal de confirmación:
+  - Desactivar: "¿Desactivar a X? No va a poder entrar. Vas a seguir viendo sus datos, y su cuenta se borra al año si no la reactivás.", con el botón rojo "Desactivar".
+  - Reactivar: "¿Reactivar a X?".
+  - Después: notificación y se vuelve a pedir la lista. El 403 y el 404 van en una notificación roja.
+- **Códigos (`/codigos`, "Invitaciones").**
+  - "Generar código" crea el código y abre un cajón con el código grande y el link `${window.location.origin}/registro?codigo=XXXX`. El botón "Compartir" usa `navigator.share` con el texto "Te invito a Erreme: <link>". Si el navegador no lo tiene, el botón es "Copiar link" (portapapeles) y avisa "Link copiado".
+  - Lista en tarjetas, en el orden de la API: el código, un `Badge` del estado y el dato que corresponde:
+    - Pendiente: "Vence el d/m".
+    - Usado: "Lo usó <nombre>", cruzando `usadoPorId` con la lista de jugadores; si no está, "Usado el d/m".
+    - Vencido o revocado: la fecha.
+  - Los pendientes tienen "Compartir" y "Revocar". Revocar pide confirmación: "¿Revocar el código X? El link deja de servir". El 409 (ya se usó) va en una notificación y vuelve a pedir la lista.
+  - Sin códigos: "Todavía no generaste códigos".
+- **Tests.** Vitest y MSW en archivos propios (`paginas/Jugadores.test.tsx` y `paginas/Codigos.test.tsx`); en `rutas.test.tsx`, solo la redirección y el menú. Cubren:
+  - la lista con activos y desactivados;
+  - el alta correcta, el 409 en el email y el 400;
+  - desactivar y reactivar con confirmación;
+  - generar y compartir: el link, con `navigator.share` simulado y con el portapapeles como alternativa;
+  - revocar y el 409 al revocar;
+  - que `/` del ENTRENADOR lleva a `/jugadores` y que un JUGADOR que entra a `/jugadores` va a `/sin-permiso`.
+- **Decisión nueva 103 (entra a `DECISIONS.md` al cerrar la tarea).** 103. **Jugadores e invitaciones en la web.** El entrenador ve sus jugadores en `/jugadores` y, para él, `/` redirige ahí. Los activos van primero y los desactivados aparte, con desactivar y reactivar desde cada tarjeta, previa confirmación. El alta directa va en un cajón; el 409 se muestra en el email y el jugador queda con cambio obligatorio de contraseña. En `/codigos` genera, comparte y revoca códigos. El link `/registro?codigo=…` se arma con el origen de la página y se comparte con la Web Share API, o se copia al portapapeles si no está. Aprobada el 2026-11-29 (con /acordar); se aplica en T53.
+
 ### Qué hacer
 
-1. Proponer al usuario y acordar: las rutas y el menú del ENTRENADOR (qué pasa con su "Inicio"), cómo se ve la lista de jugadores en el celular y cómo se distinguen los desactivados, el formulario del alta directa (`POST /api/jugadores`) y sus errores (409 de email repetido), la confirmación de desactivar y reactivar, y la pantalla de códigos: generar, el link `/registro?codigo=…` compartido con el botón del celular (Web Share API, con copiar al portapapeles si no está), el estado de cada código y revocar.
-2. Escribir las pantallas con `GET` y `POST /api/jugadores`, `POST /api/jugadores/{id}/desactivar` y `…/reactivar`, y `GET`, `POST /api/codigos-invitacion` y `POST …/{id}/revocar`, según lo acordado.
-3. Escribir los tests de Vitest con MSW y probar a mano en el ancho de un celular.
+1. Escribir las pantallas con `GET` y `POST /api/jugadores`, `POST /api/jugadores/{id}/desactivar` y `…/reactivar`, y `GET`, `POST /api/codigos-invitacion` y `POST …/{id}/revocar`, según lo acordado.
+2. Escribir los tests de Vitest con MSW y probar a mano en el ancho de un celular.
 
 ### Archivos
 
-- `web/src/paginas/` (las páginas del entrenador, nuevas), `web/src/rutas.tsx`, `web/src/sesion/menu.ts` y `web/src/rutas.test.tsx` (o un test propio de las páginas)
+- `web/src/paginas/` (`Jugadores`, `Codigos` y sus tests, nuevos), `web/src/rutas.tsx`, `web/src/sesion/menu.ts`, `web/src/paginas/Plan.tsx` (`InicioSegunRol`) y `web/src/rutas.test.tsx`
 - `docs/PROJECT_MAP.md`
 
 ### Terminado cuando
