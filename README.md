@@ -235,6 +235,14 @@ Otros scripts, dentro de `web/`:
 - `npm run build`: chequea los tipos y arma `web/dist`.
 - `npm run tipos`: regenera `src/api/esquema.ts`, los tipos de la API, desde `http://localhost:8080/v3/api-docs` (decisión 89). Necesita la API levantada con `./mvnw spring-boot:run` (ver "Arranque") y Swagger encendido, como en desarrollo. Se corre cada vez que cambia un DTO o un endpoint, y `esquema.ts` se commitea con ese cambio; no se edita a mano.
 
+### Instalarla como app
+
+La web es una PWA sin modo offline (decisiones 86 y 113): `web/public/manifest.webmanifest` y los íconos, generados desde `web/iconos/erreme.svg`. No hay botón "Instalar" en la app; se instala desde el navegador, con la web abierta en `https://erreme.tail7a67d4.ts.net`:
+
+- **Android (Chrome):** menú ⋮ → "Instalar app" (o "Agregar a la pantalla principal").
+- **iPhone (Safari):** botón Compartir → "Agregar a inicio".
+- **Computadora (Chrome o Edge):** el ícono de instalar en la barra de direcciones, o menú → "Instalar Erreme".
+
 ### Con Maven
 
 - `./mvnw test` no compila ni prueba la web.
@@ -245,7 +253,11 @@ Otros scripts, dentro de `web/`:
 
 Cada push a `main` despliega: `.github/workflows/deploy.yml` corre en el runner del servidor (`self-hosted`) y ejecuta `./actualizar.sh` en `/DATA/AppData/app-entrenamiento`. `actualizar.sh` no está en el repositorio. Es quien arranca la aplicación, así que tiene que definir las variables de abajo, con los valores del servidor y nunca los de desarrollo.
 
-El servidor necesita Java 21 y un PostgreSQL al que llegue `DB_URL`. La base arranca vacía: al primer arranque, Flyway aplica las migraciones (V1–V15; V15 borra las tablas del modelo viejo de días) y Hibernate solo valida el esquema (`ddl-auto=validate`). Los datos de la versión anterior (SQLite) no se migran (decisiones 2 y 48).
+El servidor necesita Java 21 y un PostgreSQL al que llegue `DB_URL`. La base arranca vacía: al primer arranque, Flyway aplica las migraciones (V1–V21; V15 borra las tablas del modelo viejo de días) y Hibernate solo valida el esquema (`ddl-auto=validate`). Los datos de la versión anterior (SQLite) no se migran (decisiones 2 y 48).
+
+El jar trae la web: el `./mvnw package` del despliegue también la arma, y la primera vez baja Node a `web/node` (decisión 87). La app queda en `https://erreme.tail7a67d4.ts.net` (decisión 101): Tailscale Funnel termina el HTTPS, con un certificado de Let's Encrypt que Tailscale renueva solo, y pasa el tráfico a `127.0.0.1:8081`, el único puerto de la app, que no escucha en otras interfaces. En el servidor, `tailscale funnel status` muestra si está activo, `tailscale funnel --bg 8081` lo prende (queda prendido después de reiniciar) y `tailscale funnel --https=443 off` lo apaga. El HTTPS hace falta para la cookie `Secure` y para instalar la web como app (decisión 91).
+
+Backups: `actualizar.sh` hace un `pg_dump` antes de cada despliegue y `backup.sh` (también solo en el servidor) otro todos los días a las 03:30, los dos en `backups/`, donde se guardan los 14 más nuevos. Todavía no hay una copia fuera del servidor, que tiene un solo disco.
 
 | Variable | Obligatoria | Si falta |
 |---|---|---|
@@ -253,6 +265,7 @@ El servidor necesita Java 21 y un PostgreSQL al que llegue `DB_URL`. La base arr
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | Sí | Se usan los valores de desarrollo (`localhost:5433`, usuario y contraseña `entrenamiento`). Si ahí no hay una base con esas credenciales, la aplicación no arranca. |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Solo para el primer arranque | Arranca igual, pero no crea el primer ADMIN y deja un aviso en el log. Sin ADMIN no se pueden dar de alta entrenadores. Una vez creado, las variables ya no tienen efecto (ver "Usuarios iniciales"). |
 | `ZONA_HORARIA` | No | Se usa `America/Argentina/Buenos_Aires`. Define el día de "hoy" (fecha de resultados, RM y semanas), sin depender de la zona del servidor. Con un identificador inválido la aplicación no arranca (propiedad `app.zona-horaria`). |
+| `BORRADO_CRON` | No | Se usa `0 0 4 * * *`: todos los días a las 04:00 (en la zona de `ZONA_HORARIA`) se borran las cuentas desactivadas hace más de 1 año y los eventos de auditoría de más de 2 años (decisión 84). Es un cron de Spring (segundo, minuto, hora, día, mes, día de la semana); con `-` no se borra nada (propiedad `app.borrado.cron`). |
 | `SPRINGDOC_API_DOCS_ENABLED=false`, `SPRINGDOC_SWAGGER_UI_ENABLED=false` | Sí, en producción | Swagger UI y `/v3/api-docs` quedan publicados. Por defecto están encendidos; en producción se apagan con estas dos variables (propiedades `springdoc.api-docs.enabled` y `springdoc.swagger-ui.enabled`). |
 
 `DB_NAME` y `DB_PORT` los usa solo `docker-compose.yml`: hacen falta en el servidor únicamente si el PostgreSQL se levanta con ese compose.

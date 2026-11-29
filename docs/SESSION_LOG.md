@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T63: PWA y acuerdo del cierre del paso 8
+
+- **Objetivo:** la PWA según lo acordado con /acordar (decisión 113) y acordar el cierre del paso 8. Sesión abierta por `/encadenar` en modo noche; el cierre del paso se propuso y el usuario aprobó las opciones recomendadas al día siguiente.
+- **Resultado:** `web/public/` (manifest e íconos, generados con `sips` desde `web/iconos/erreme.svg`), `web/index.html`, `web/src/manifest.test.ts`, `ManifestPwaTest` (servidor real) con su manifest de prueba, `server.mime-mappings.webmanifest` en `application.properties` (Spring y Tomcat no conocían el tipo) y README ("Instalarla como app" y "Despliegue" al día). Decisiones 113 y 114 en `DECISIONS.md`. T63 sigue abierta: faltan el merge, la prueba real y el commit `docs: cierre del paso 8` (acuerdo en `NEXT_ACTION.md`). Dos problemas de "Sin paso asignado" pasan a `HISTORIAL.md`.
+- **Verificaciones:** `./mvnw clean verify`: 704 tests de Java y 214 de Vitest en verde. Build de producción en el panel del navegador: manifest con su tipo, íconos con su tamaño y sin avisos (sin Lighthouse: el panel no tiene DevTools). HTTPS del servidor confirmado desde afuera (certificado de Let's Encrypt hasta el 27/02/2027, Funnel activo, Swagger apagado).
+- **Pendientes:** la instalabilidad con Lighthouse queda para la prueba real en Android.
+
 ## 2026-11-29 — T62: auditoría del ADMIN en la web
 
 - **Objetivo:** la auditoría del ADMIN en una lista legible sobre `GET /api/auditoria`, según lo acordado con /acordar (decisión 112). Sesión abierta por `/encadenar` en modo noche.

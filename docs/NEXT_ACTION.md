@@ -4,7 +4,7 @@ Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md
 
 ## T63. PWA y cierre del paso 8 (M)
 
-Vigesimotercera y última tarea del paso 8 (decisiones 86, 87, 91, 101 y 102; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). La web instalable como PWA y el cierre del paso: prueba en un celular real con los tres roles en el servidor, README de despliegue al día, HTTPS confirmado y merge a `main`.
+Vigesimotercera y última tarea del paso 8 (decisiones 86, 87, 91, 101, 102, 113 y 114; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). La web instalable como PWA y el cierre del paso: prueba en un celular real con los tres roles en el servidor, README de despliegue al día, HTTPS confirmado y merge a `main`.
 
 ### Acordado con el usuario (2026-11-29, con /acordar)
 
@@ -18,26 +18,44 @@ Solo la parte de la PWA. El cierre del paso (prueba en un celular real con los t
 - **Sin botón "Instalar" en la app:** se instala desde el menú del navegador, y el README lo explica en una línea por plataforma.
 - **Cómo se comprueba la PWA:** un test de Vitest lee `public/manifest.webmanifest` (`name` y `short_name` "Erreme", `display` standalone y que cada ícono exista con su tamaño); un test de Spring con un estático de prueba (como `SpaFallbackTest`) comprueba que `/manifest.webmanifest` vuelve con 200 y `application/manifest+json`, no con `index.html` (si Spring no conoce el tipo, se agrega el mapeo); `./mvnw test` y `./mvnw verify` en verde; en el panel del navegador, "Application → Manifest" o Lighthouse sin errores de instalabilidad. La instalación real queda para el cierre.
 
-**Decisión nueva 113** (entra a `DECISIONS.md` al cerrar T63):
+La decisión 113 ya está en `DECISIONS.md` (entró con el commit de la PWA).
 
-> **113. PWA sin service worker.** La web es instalable con un `manifest.webmanifest` estático en `web/public/` ("Erreme", `display: standalone`, `theme_color` `#228be6`) y los íconos generados desde un SVG versionado, sin plugins ni service worker. Si Chrome de Android no ofrece instalarla en la prueba real, se suma un `sw.js` mínimo sin caché que deja pasar todo a la red. No hay botón "Instalar" en la app: se instala desde el menú del navegador. Concreta la decisión 86. Aprobada el 2026-11-29 (con /acordar); se aplica en T63.
+### Acordado con el usuario (2026-11-29, en la sesión de T63)
+
+El cierre del paso, con las opciones recomendadas de la propuesta:
+
+1. **Orden:** commit de la PWA en `desarrollo` (hecho) → merge a `main` → deploy → prueba en un celular real → un commit solo de documentos, `docs: cierre del paso 8`, que marca T63 y el paso 8 como terminados. Ese commit se queda en `desarrollo` y llega a `main` con el próximo merge.
+2. **Merge (42 y 91):** `git push origin desarrollo:main`, un fast-forward sin cambiar de rama (`main` es ancestro de `desarrollo`). **Solo con el permiso explícito del usuario dado en ese momento**; la aprobación del plan no lo reemplaza. Después se sigue la corrida de `deploy.yml` hasta que termine: es el primer build de la imagen con la web (`frontend-maven-plugin` baja Node dentro del contenedor).
+3. **HTTPS (101):** lo confirma Claude desde la Mac con `curl --resolve` contra el DNS público y `ssh servidor 'tailscale funnel status'`. Antes del merge ya se confirmó (ver "Avance"); después del merge se repite con `/` (200 con `index.html`), `/manifest.webmanifest` (200 y `application/manifest+json`) y un ícono.
+4. **Prueba en el celular (la hace el usuario)** con una cuenta ENTRENADOR y otra JUGADOR de prueba, que al final se desactivan:
+   - Instalar la app en Android (Chrome) y/o iPhone (Safari) según el README; que abra sin barra del navegador y con el ícono de la "E".
+   - ADMIN: login, `/usuarios`, alta del entrenador de prueba con contraseña temporal, `/auditoria`.
+   - ENTRENADOR de prueba: cambio obligatorio de contraseña, generar un código de invitación y "Compartir" con `navigator.share` (pendiente de T53), crear una plantilla y agregar un ejercicio desde el cajón (`Select` con búsqueda, pendiente de T51/T55), asignarla al jugador.
+   - JUGADOR de prueba: registro con el link del código, ver el plan, cargar el resultado de una serie, cargar un RM desde `/rm` (el `Select` en el cajón), ver el progreso.
+   - Cerrar y volver a abrir la app instalada: la sesión se recupera (cookie `Secure` sobre HTTPS).
+5. **README:** "Despliegue" al día (hecho).
+6. **Un bug en la prueba real:** se anota y se pregunta (fuera de alcance). Si impide usar la app, se arregla en `desarrollo` como tarea propia y se publica con otro merge, con permiso (decisión 114, ya en `DECISIONS.md`); si no, va al paso siguiente.
+
+### Avance (2026-11-29)
+
+- **Hecho y commiteado:** la PWA según lo acordado (`web/public/` con el manifest y los íconos generados con `sips` desde `web/iconos/erreme.svg`, `web/index.html`, `web/src/manifest.test.ts`); `server.mime-mappings.webmanifest=application/manifest+json` en `application.properties`, porque Spring y Tomcat servían el manifest como `application/octet-stream`; `ManifestPwaTest` con el servidor real; README con "Instalarla como app" y "Despliegue" al día; decisiones 113 y 114. `./mvnw clean verify`: 704 tests de Java y 214 de Vitest en verde.
+- **Revisado en el navegador** (build de producción con `vite preview`): el manifest con 200 y `application/manifest+json`, los tres íconos con su tamaño, los `theme-color` y sin avisos del manifest en la consola. Lighthouse y "Application → Manifest" no se pudieron correr: el panel no tiene DevTools.
+- **HTTPS antes del merge:** certificado de Let's Encrypt para `erreme.tail7a67d4.ts.net` válido hasta el 27/02/2027, Funnel activo hacia `127.0.0.1:8081`, `/api/yo` con 401 y Swagger apagado (404; `SPRINGDOC_*=false` en `docker-compose.servidor.yml`). `/` y el manifest dan 401 porque `main` está en T40, sin web.
+- **Falta:** pasos 2, 3 (después del merge), 4 y el commit de documentos del paso 1.
 
 ### Qué hacer
 
-1. Armar la PWA según lo acordado (manifest, íconos e `index.html`), con sus tests.
-2. Proponer al usuario y acordar el cierre del paso, que no está en lo acordado: cómo se prueba en un celular real con los tres roles en el servidor, qué cambia en el README de despliegue, cómo se confirma el HTTPS (101) y cuándo se hace el merge de `desarrollo` a `main` (91), que necesita el permiso explícito del usuario (42).
-3. Hacer el cierre del paso según lo acordado.
+1. Pedir al usuario el permiso del merge y hacerlo (punto 2 del acuerdo); seguir el deploy.
+2. Repetir la verificación de HTTPS con la web (punto 3).
+3. Pasarle al usuario la lista de prueba (punto 4) y anotar lo que encuentre.
+4. Cerrar: marcar T63 y el paso 8 como terminados (mover su lista de tareas a `HISTORIAL.md`) en el commit `docs: cierre del paso 8`.
 
 ### Archivos
 
-- `web/public/` (`manifest.webmanifest` y los íconos, nuevos), `web/iconos/erreme.svg` (nuevo), `web/index.html` y un test de Vitest del manifest
-- `src/test/java/com/entrenamiento/app_entrenamiento/config/` (el test del estático, junto a `SpaFallbackTest`) y, si Spring no conoce el tipo, el mapeo de `application/manifest+json`
-- `README.md`
-- `docs/PROJECT_MAP.md`
+- `docs/` (el cierre); ningún archivo de código salvo un `sw.js` mínimo si Chrome de Android no ofrece instalarla (decisión 113)
 
 ### Terminado cuando
 
-- Se cumplen los criterios de la PWA de lo acordado (test del manifest, test del estático, y Manifest o Lighthouse sin errores de instalabilidad).
 - La web se instala en un celular, los tres roles se probaron a mano en el servidor y `main` está desplegado.
 - `./mvnw test` y `./mvnw verify` están en verde (43, 89).
 
@@ -50,6 +68,7 @@ Solo la parte de la PWA. El cierre del paso (prueba en un celular real con los t
 
 ### Verificación pendiente
 
+- **Instalabilidad de la PWA con Lighthouse o "Application → Manifest".** En el panel del navegador no hay DevTools; se revisaron el manifest y los íconos a mano (ver "Avance"). La prueba real en Android (que Chrome ofrezca "Instalar app") lo cubre.
 - **"Compartir" de los códigos en un celular de verdad (T53).** En el panel del navegador no hay Web Share API, así que se probó a mano el "Copiar link" (en 375 px); el botón "Compartir" con `navigator.share` lo cubren solo los tests con el navegador simulado.
 - **Copia de los backups fuera del servidor.** Desde el 2026-11-29, `backup.sh` (solo en el servidor) hace un `pg_dump` diario a las 03:30 en `backups/` (quedan los 14 más nuevos, junto con los de `actualizar.sh`), pero el servidor tiene un solo disco: falta llevar una copia a otro lado (por ejemplo, que la Mac la baje sola). Quedó para más adelante.
 - **Desplegable del `Select` con búsqueda dentro del cajón en un celular (T51, también en el alta de un ejercicio del editor de plantillas, T55).** En la emulación de celular del panel del navegador (ancho menor a 768 px, con UA de Android y táctil), el desplegable del ejercicio en el alta de `/rm` quedaba oculto: floating-ui lo ubicaba 4 veces más lejos y más ancho de lo real. En escritorio y en 800 px emulados se ve bien, y el alta desde el aviso del plan (con el ejercicio ya elegido) anda en 375 px. Falta probarlo en un celular de verdad.

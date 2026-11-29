@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Ícono de Erreme (decisión 113): una "E" blanca en negrita sobre un cuadrado azul. Los PNG de web/public se generan desde acá. -->
+  <rect width="512" height="512" fill="#228be6"/>
+  <path fill="#ffffff" d="M156 106h200v70H236v45h100v70H236v45h120v70H156z"/>
+</svg>
