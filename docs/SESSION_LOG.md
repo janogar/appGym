@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T53: jugadores y códigos de invitación del entrenador
+
+- **Objetivo:** la primera pantalla del entrenador en la web: sus jugadores (alta directa, desactivar y reactivar) y los códigos de invitación (generar, compartir el link y revocar), según lo acordado con /acordar (decisión 103). Sesión en modo noche de `/encadenar`.
+- **Resultado:** `Jugadores.tsx` y `Codigos.tsx` (nuevos, con sus tests), `/jugadores` y `/codigos` solo para el ENTRENADOR, su menú ("Jugadores", "Invitaciones" y "Cambiar contraseña") y `/` que lo lleva a `/jugadores`; el `Inicio` queda para el ADMIN y sus tests en `rutas.test.tsx` pasaron a un ADMIN. Decisión 103 en `DECISIONS.md`. `NEXT_ACTION.md` pasa a T64 con su acuerdo de `ACUERDOS.md`. Un commit con código y documentos.
+- **Verificaciones:** `./mvnw clean verify` (zona de Buenos Aires): 694 tests de Java y 91 de Vitest (20 nuevos) en verde; ESLint y `tsc -b` sin errores. Probado a mano en 375 px con la API sobre un PostgreSQL descartable: redirección, lista con desactivados, alta con 409 y correcta, desactivar con confirmación, generar, copiar el link y revocar.
+- **Pendientes:** probar "Compartir" con `navigator.share` en un celular de verdad (en "Verificación pendiente" de `NEXT_ACTION.md`); helpers de los tests de la web repetidos en tres archivos (en "Sin paso asignado").
+
 ## 2026-11-29 — HTTPS y puesta a punto del servidor
 
 - **Objetivo:** revisar si el servidor estaba listo para publicar la app y dejarle HTTPS gratis, que piden la cookie `Secure` y la PWA (decisión 91).

@@ -2,61 +2,54 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T53. Entrenador: jugadores y códigos de invitación (M)
+## T64. Nombre de la app: Erreme (B)
 
-Duodécima tarea del paso 8 (decisiones 10, 14, 16, 62, 82 y 86 a 94; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). Primera pantalla del entrenador: la lista de sus jugadores (con los desactivados), el alta directa, desactivar y reactivar, y los códigos de invitación (generar, compartir el link y revocar).
+Decimotercera tarea del paso 8 (decisión 102; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). Se sumó el 2026-11-29 y va después de T53. La app pasa a llamarse "Erreme" en la pestaña del navegador, en el encabezado del `Marco`, arriba del título del login y del registro, y en el título del README y de Swagger.
 
 ### Acordado con el usuario (2026-11-29, con /acordar)
 
-- **Rutas y menú.** `/jugadores` y `/codigos`, guardadas con `roles={['ENTRENADOR']}`. Para el ENTRENADOR, `/` redirige a `/jugadores` (como el JUGADOR a `/plan`). Su menú: "Jugadores", "Invitaciones" y "Cambiar contraseña". El `Inicio` provisorio queda solo para el ADMIN hasta T60.
-- **Lista de jugadores.** Una tarjeta por jugador con nombre y email. Primero los activos; después los desactivados, bajo el título "Desactivados", atenuados y con un `Badge` "Desactivado". Cada tarjeta tiene un menú "⋯" con "Desactivar" o "Reactivar" (T57 le suma "Ver plan"). Sin jugadores: "Todavía no tenés jugadores", con los botones "Agregar jugador" e "Invitar".
-- **Alta directa.** "Agregar jugador" abre un `Drawer` desde abajo con nombre, email y contraseña (`PasswordInput`, con el botón de ver, para poder dictarla). La validación en el cliente es la de la API: nombre no vacío, email válido y contraseña de 10 o más. Abajo, la nota "Va a tener que cambiarla al entrar". El 409 va en el campo email ("Ya existe un usuario con ese email."); el 400, en un `Alert` del cajón. Después del alta: se cierra el cajón, notificación "Agregaste a X" y se vuelve a pedir la lista.
-- **Desactivar y reactivar.** Con un modal de confirmación:
-  - Desactivar: "¿Desactivar a X? No va a poder entrar. Vas a seguir viendo sus datos, y su cuenta se borra al año si no la reactivás.", con el botón rojo "Desactivar".
-  - Reactivar: "¿Reactivar a X?".
-  - Después: notificación y se vuelve a pedir la lista. El 403 y el 404 van en una notificación roja.
-- **Códigos (`/codigos`, "Invitaciones").**
-  - "Generar código" crea el código y abre un cajón con el código grande y el link `${window.location.origin}/registro?codigo=XXXX`. El botón "Compartir" usa `navigator.share` con el texto "Te invito a Erreme: <link>". Si el navegador no lo tiene, el botón es "Copiar link" (portapapeles) y avisa "Link copiado".
-  - Lista en tarjetas, en el orden de la API: el código, un `Badge` del estado y el dato que corresponde:
-    - Pendiente: "Vence el d/m".
-    - Usado: "Lo usó <nombre>", cruzando `usadoPorId` con la lista de jugadores; si no está, "Usado el d/m".
-    - Vencido o revocado: la fecha.
-  - Los pendientes tienen "Compartir" y "Revocar". Revocar pide confirmación: "¿Revocar el código X? El link deja de servir". El 409 (ya se usó) va en una notificación y vuelve a pedir la lista.
-  - Sin códigos: "Todavía no generaste códigos".
-- **Tests.** Vitest y MSW en archivos propios (`paginas/Jugadores.test.tsx` y `paginas/Codigos.test.tsx`); en `rutas.test.tsx`, solo la redirección y el menú. Cubren:
-  - la lista con activos y desactivados;
-  - el alta correcta, el 409 en el email y el 400;
-  - desactivar y reactivar con confirmación;
-  - generar y compartir: el link, con `navigator.share` simulado y con el portapapeles como alternativa;
-  - revocar y el 409 al revocar;
-  - que `/` del ENTRENADOR lleva a `/jugadores` y que un JUGADOR que entra a `/jugadores` va a `/sin-permiso`.
-- **Decisión nueva 103 (entra a `DECISIONS.md` al cerrar la tarea).** 103. **Jugadores e invitaciones en la web.** El entrenador ve sus jugadores en `/jugadores` y, para él, `/` redirige ahí. Los activos van primero y los desactivados aparte, con desactivar y reactivar desde cada tarjeta, previa confirmación. El alta directa va en un cajón; el 409 se muestra en el email y el jugador queda con cambio obligatorio de contraseña. En `/codigos` genera, comparte y revoca códigos. El link `/registro?codigo=…` se arma con el origen de la página y se comparte con la Web Share API, o se copia al portapapeles si no está. Aprobada el 2026-11-29 (con /acordar); se aplica en T53.
+Sin decisión nueva: la cubre la 102.
+
+- **Login y registro.** "Erreme" va en un texto chico arriba del `Title`, en negrita y con el color del tema (`Text fw={700} c="blue"` o similar), como marca. Abajo sigue el título actual. Sin logo (los íconos llegan en T63).
+- **Encabezado del `Marco`.** "Erreme", con el mismo `Title order={4}`.
+- **Pestaña.** `<title>Erreme</title>` en `web/index.html`, igual en todas las páginas; títulos por página, fuera de alcance.
+- **Swagger, README y `pom.xml`.**
+  - En `OpenApiConfig`, título "Erreme" y descripción "API REST de Erreme. …".
+  - En el README, `# Erreme` y abajo la línea "App de entrenamiento para jugadores y entrenadores".
+  - En el `pom.xml`, `<description>Erreme</description>` (el `artifactId` no cambia).
+- **Tests y criterio.**
+  - Vitest: el encabezado, el login y el registro muestran "Erreme".
+  - `OpenApiTest`: el título de `/v3/api-docs` es "Erreme".
+  - `git grep -i "app de entrenamiento"` sobre `web/`, `README.md`, `src/main` y `pom.xml` no encuentra nada, salvo la línea descriptiva del README.
+  - `./mvnw test` y `./mvnw verify` en verde.
 
 ### Qué hacer
 
-1. Escribir las pantallas con `GET` y `POST /api/jugadores`, `POST /api/jugadores/{id}/desactivar` y `…/reactivar`, y `GET`, `POST /api/codigos-invitacion` y `POST …/{id}/revocar`, según lo acordado.
-2. Escribir los tests de Vitest con MSW y probar a mano en el ancho de un celular.
+1. Cambiar el nombre en la web (`index.html`, `Marco`, `Login` y `Registro`), en `OpenApiConfig`, en el README y en el `pom.xml`, según lo acordado.
+2. Sumar los tests de Vitest y el de `OpenApiTest`, y revisar con `git grep -i "app de entrenamiento"` que no quede el nombre viejo.
 
 ### Archivos
 
-- `web/src/paginas/` (`Jugadores`, `Codigos` y sus tests, nuevos), `web/src/rutas.tsx`, `web/src/sesion/menu.ts`, `web/src/paginas/Plan.tsx` (`InicioSegunRol`) y `web/src/rutas.test.tsx`
+- `web/index.html`, `web/src/sesion/Marco.tsx`, `web/src/paginas/Login.tsx`, `web/src/paginas/Registro.tsx` y `web/src/rutas.test.tsx`
+- `src/main/java/com/entrenamiento/app_entrenamiento/config/OpenApiConfig.java` y `src/test/java/com/entrenamiento/app_entrenamiento/config/OpenApiTest.java`
+- `README.md` y `pom.xml`
 - `docs/PROJECT_MAP.md`
 
 ### Terminado cuando
 
-- Hay tests de la lista, del alta, de la desactivación y de los códigos (incluido el link).
+- Hay tests de que el encabezado, el login y el registro muestran "Erreme", y de que el título de `/v3/api-docs` es "Erreme".
+- `git grep -i "app de entrenamiento"` sobre `web/`, `README.md`, `src/main` y `pom.xml` no encuentra nada, salvo la línea descriptiva del README.
 - `./mvnw test` y `./mvnw verify` están en verde (43, 89).
-- Se probó a mano en el ancho de un celular.
 
 ### Fuera de alcance
 
-- El catálogo de ejercicios (T54), las plantillas (T55), la asignación (T56) y ver o editar el plan y el progreso de un jugador (T57, T58).
-- Cambiar la API: las pantallas usan los endpoints que ya existen.
-- El nombre Erreme en la web, el README y Swagger (T64, decisión 102), que va después de esta tarea.
+- El manifest y los íconos de la PWA (T63) y los títulos por página.
+- Cambiar el paquete Java, el `artifactId`, la carpeta del repo, la base de datos o la dirección del servidor (102).
 - Cambiar `deploy.yml` o `actualizar.sh`.
 
 ### Verificación pendiente
 
+- **"Compartir" de los códigos en un celular de verdad (T53).** En el panel del navegador no hay Web Share API, así que se probó a mano el "Copiar link" (en 375 px); el botón "Compartir" con `navigator.share` lo cubren solo los tests con el navegador simulado.
 - **Copia de los backups fuera del servidor.** Desde el 2026-11-29, `backup.sh` (solo en el servidor) hace un `pg_dump` diario a las 03:30 en `backups/` (quedan los 14 más nuevos, junto con los de `actualizar.sh`), pero el servidor tiene un solo disco: falta llevar una copia a otro lado (por ejemplo, que la Mac la baje sola). Quedó para más adelante.
 - **Desplegable del `Select` con búsqueda dentro del cajón en un celular (T51).** En la emulación de celular del panel del navegador (ancho menor a 768 px, con UA de Android y táctil), el desplegable del ejercicio en el alta de `/rm` quedaba oculto: floating-ui lo ubicaba 4 veces más lejos y más ancho de lo real. En escritorio y en 800 px emulados se ve bien, y el alta desde el aviso del plan (con el ejercicio ya elegido) anda en 375 px. Falta probarlo en un celular de verdad.
 - **Node en la Mac.** Sigue sin instalarse: T45 usó el que baja el plugin en `web/node` (`PATH="$PWD/node:$PATH"` dentro de `web/`). Para desarrollar la web conviene instalar Node 26.13.1 (README, "Web").

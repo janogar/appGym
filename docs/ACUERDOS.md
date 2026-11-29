@@ -2,23 +2,6 @@
 
 Lo acordado con el usuario para tareas que todavía no están en `NEXT_ACTION.md`. Al pasar una tarea a `NEXT_ACTION.md`, el cierre mueve su sección y la borra de acá.
 
-## T64. Nombre de la app: Erreme — acordado el 2026-11-29
-
-Sin decisión nueva: la cubre la 102.
-
-- **Login y registro.** "Erreme" va en un texto chico arriba del `Title`, en negrita y con el color del tema (`Text fw={700} c="blue"` o similar), como marca. Abajo sigue el título actual. Sin logo (los íconos llegan en T63).
-- **Encabezado del `Marco`.** "Erreme", con el mismo `Title order={4}`.
-- **Pestaña.** `<title>Erreme</title>` en `web/index.html`, igual en todas las páginas; títulos por página, fuera de alcance.
-- **Swagger, README y `pom.xml`.**
-  - En `OpenApiConfig`, título "Erreme" y descripción "API REST de Erreme. …".
-  - En el README, `# Erreme` y abajo la línea "App de entrenamiento para jugadores y entrenadores".
-  - En el `pom.xml`, `<description>Erreme</description>` (el `artifactId` no cambia).
-- **Tests y criterio.**
-  - Vitest: el encabezado, el login y el registro muestran "Erreme".
-  - `OpenApiTest`: el título de `/v3/api-docs` es "Erreme".
-  - `git grep -i "app de entrenamiento"` sobre `web/`, `README.md`, `src/main` y `pom.xml` no encuentra nada, salvo la línea descriptiva del README.
-  - `./mvnw test` y `./mvnw verify` en verde.
-
 ## T54. Catálogo de ejercicios — acordado el 2026-11-29
 
 - **Ruta y menú.** `/ejercicios`, "Ejercicios" en el menú del ENTRENADOR (después de "Invitaciones"; T55 suma "Plantillas" entre las dos), guardada con `roles={['ENTRENADOR']}`. Lo del ADMIN se decide en T61.

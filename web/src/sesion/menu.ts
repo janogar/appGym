@@ -11,11 +11,14 @@ const TODOS: readonly Rol[] = ['JUGADOR', 'ENTRENADOR', 'ADMIN']
 // El menú por rol (decisión 94): cada tarea suma sus entradas. "Salir" va siempre
 // aparte, al final.
 export const MENU: readonly EntradaMenu[] = [
-  // Para el JUGADOR, "/" lleva a /plan (decisión 96): su menú empieza en "Mi plan".
-  { etiqueta: 'Inicio', ruta: '/', roles: ['ENTRENADOR', 'ADMIN'] },
+  // "/" lleva al JUGADOR a /plan (decisión 96) y al ENTRENADOR a /jugadores (103): el
+  // Inicio provisorio queda solo para el ADMIN.
+  { etiqueta: 'Inicio', ruta: '/', roles: ['ADMIN'] },
   { etiqueta: 'Mi plan', ruta: '/plan', roles: ['JUGADOR'] },
   { etiqueta: 'Mis RM', ruta: '/rm', roles: ['JUGADOR'] },
   { etiqueta: 'Progreso', ruta: '/progreso', roles: ['JUGADOR'] },
+  { etiqueta: 'Jugadores', ruta: '/jugadores', roles: ['ENTRENADOR'] },
+  { etiqueta: 'Invitaciones', ruta: '/codigos', roles: ['ENTRENADOR'] },
   { etiqueta: 'Cambiar contraseña', ruta: '/cambiar-password', roles: TODOS },
 ]
 

@@ -538,11 +538,14 @@ export function Plan() {
   return <PlanActivo plan={plan.data} jugadorId={jugadorId} />
 }
 
-/** Para el JUGADOR, "/" lleva a su plan (decisión 96); los otros roles ven el Inicio. */
+/** "/" lleva al JUGADOR a su plan (decisión 96) y al ENTRENADOR a sus jugadores (103); el ADMIN ve el Inicio. */
 export function InicioSegunRol() {
   const { sesion } = useSesion()
   if (sesion.estado === 'con-sesion' && sesion.usuario.rol === 'JUGADOR') {
     return <Navigate to="/plan" replace />
+  }
+  if (sesion.estado === 'con-sesion' && sesion.usuario.rol === 'ENTRENADOR') {
+    return <Navigate to="/jugadores" replace />
   }
   return <Inicio />
 }
