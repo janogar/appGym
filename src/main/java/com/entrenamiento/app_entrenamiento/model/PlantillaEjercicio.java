@@ -96,6 +96,12 @@ public class PlantillaEjercicio {
         return serie;
     }
 
+    // Otro ejercicio del catálogo en el mismo lugar; el service decide qué
+    // pasa con las series.
+    public void cambiarEjercicio(Ejercicio ejercicio) {
+        this.ejercicio = ejercicio;
+    }
+
     public void cambiarObservacion(String observacion) {
         this.observacion = observacion;
     }

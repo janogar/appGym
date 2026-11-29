@@ -301,7 +301,7 @@ describe('agregar', () => {
     const opciones = document.getElementById(ejercicio.getAttribute('aria-controls') ?? '') as HTMLElement
     await userEvent.click(await within(opciones).findByRole('option', { name: 'Salto al cajón PLIO', hidden: true }))
     await userEvent.type(within(cajon).getByLabelText(/Observación/), 'Explosivo')
-    await userEvent.type(within(cajon).getByLabelText(/Series × volumen/), '3x6')
+    await userEvent.type(within(cajon).getByLabelText(/Series × repeticiones/), '3x6')
     expect(within(cajon).getByText('3 series de 6 repeticiones')).toBeInTheDocument()
     await userEvent.click(within(cajon).getByRole('radio', { name: 'Kilos fijos' }))
     await userEvent.type(within(cajon).getByRole('textbox', { name: /^Kilos/ }), '42,5')
@@ -332,7 +332,7 @@ describe('agregar', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Agregar varias series a SENTADILLA' }))
     const cajon = await screen.findByRole('dialog', { name: 'Agregar series a SENTADILLA' })
-    const campo = within(cajon).getByLabelText(/Series × volumen/)
+    const campo = within(cajon).getByLabelText(/Series × repeticiones/)
     expect(campo).toHaveValue('1x8+4')
     expect(within(cajon).getByText('1 serie de 8 + 4 repeticiones')).toBeInTheDocument()
     expect(within(cajon).getByRole('radio', { name: 'Kilos fijos' })).toBeChecked()
@@ -365,7 +365,7 @@ describe('agregar', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Agregar una serie a Salto al cajón' }))
     const cajon = await screen.findByRole('dialog', { name: 'Agregar series a Salto al cajón' })
-    expect(within(cajon).getByLabelText(/Series × volumen/)).toHaveValue('')
+    expect(within(cajon).getByLabelText(/Series × repeticiones/)).toHaveValue('')
   })
 
   it('duplica la semana completa al final, con sus bloques, y la abre', async () => {
@@ -467,13 +467,11 @@ describe('editar', () => {
     expect(recibido.cuerpo).toEqual({ posicion: 1 })
   })
 
-  it('muestra cada ejercicio con su bloque y une con el anterior desde el menú', async () => {
+  it('sin ejercicios combinados no hay recuadros, y une con el anterior desde el menú', async () => {
     const { recibido, handler } = cambio('post', '/ejercicios/5001/unir')
     await abrirEditor('/plantillas/10', handler)
 
-    const ejercicios = within(dia(1)).getAllByRole('listitem', { name: /SENTADILLA|Press de banca/ })
-    expect(within(ejercicios[0]).getByLabelText('Bloque A1')).toHaveTextContent('A1')
-    expect(within(ejercicios[1]).getByLabelText('Bloque B1')).toHaveTextContent('B1')
+    expect(within(dia(1)).queryByRole('group', { name: 'Ejercicios combinados' })).not.toBeInTheDocument()
 
     // El primero del día no tiene anterior.
     await userEvent.click(screen.getByRole('button', { name: 'Acciones de SENTADILLA' }))
@@ -486,15 +484,19 @@ describe('editar', () => {
     expect(recibido.cuerpo).toBeUndefined()
   })
 
-  it('un ejercicio combinado se ve como A2 y se separa desde el menú', async () => {
+  it('un ejercicio combinado va en un recuadro con el anterior y se separa desde el menú', async () => {
     const conBloque = plantilla()
     dias(conBloque, 0)[1].ejercicios![1].combinadoConAnterior = true
     const { recibido, handler } = cambio('post', '/ejercicios/5001/separar')
     await abrirCon(conBloque, handler)
 
-    const ejercicios = within(dia(1)).getAllByRole('listitem', { name: /SENTADILLA|Press de banca/ })
-    expect(within(ejercicios[0]).getByLabelText('Bloque A1')).toBeInTheDocument()
-    expect(within(ejercicios[1]).getByLabelText('Bloque A2')).toBeInTheDocument()
+    const recuadro = within(dia(1)).getByRole('group', { name: 'Ejercicios combinados' })
+    expect(within(recuadro).getByText('Combinados · 2 ejercicios')).toBeInTheDocument()
+    expect(
+      within(recuadro)
+        .getAllByRole('listitem', { name: /SENTADILLA|Press de banca/ })
+        .map((ejercicio) => ejercicio.getAttribute('aria-label')),
+    ).toEqual(['SENTADILLA', 'Press de banca'])
 
     await elegirEnMenu('Acciones de Press de banca', 'Separar')
     await waitFor(() => expect(recibido.veces).toBe(1))
@@ -677,5 +679,90 @@ describe('buscador de ejercicios', () => {
       expect(await opcionesAlBuscar(combobox, '')).toHaveLength(20)
       await userEvent.keyboard('{Escape}')
     }
+  })
+})
+
+describe('reemplazar, crear un ejercicio y series por tiempo', () => {
+  async function elegirOpcion(combobox: HTMLElement, busqueda: string, opcion: string) {
+    await userEvent.click(combobox)
+    await userEvent.type(combobox, busqueda)
+    const lista = document.getElementById(combobox.getAttribute('aria-controls') ?? '') as HTMLElement
+    await userEvent.click(await within(lista).findByRole('option', { name: opcion, hidden: true }))
+  }
+
+  it('"+ Ejercicio" por tiempo agrega 3 series de 30 segundos con 3x30', async () => {
+    const { recibido, handler } = cambio('post', '/dias/1001/ejercicios', plantilla(), 201)
+    await abrirEditor('/plantillas/10', handler)
+
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Agregar un ejercicio al día 3' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Agregar ejercicio' })
+    await elegirOpcion(within(cajon).getByRole('combobox', { name: 'Ejercicio' }), 'salto', 'Salto al cajón PLIO')
+    await userEvent.click(within(cajon).getByRole('radio', { name: 'Por tiempo' }))
+    await userEvent.type(within(cajon).getByLabelText(/Series × segundos/), '3x30')
+    expect(within(cajon).getByText('3 series de 30 segundos')).toBeInTheDocument()
+    await userEvent.click(within(cajon).getByRole('radio', { name: 'Sin carga' }))
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Agregar' }))
+
+    await waitFor(() => expect(recibido.veces).toBe(1))
+    const serie = { tipoCarga: 'SIN_CARGA', segundos: 30 }
+    expect(recibido.cuerpo).toEqual({ ejercicioId: 3, series: [serie, serie, serie] })
+  })
+
+  it('crea un ejercicio nuevo desde el buscador y lo deja elegido para agregarlo', async () => {
+    const lista = [
+      { id: 1, nombre: 'SENTADILLA', tipo: 'P', activo: true },
+      { id: 2, nombre: 'Press de banca', tipo: 'P', activo: true },
+    ]
+    const alta: { cuerpo?: unknown } = {}
+    const { recibido, handler } = cambio('post', '/dias/1001/ejercicios', plantilla(), 201)
+    await abrirEditor('/plantillas/10', handler)
+    servidor.use(
+      http.get('/api/ejercicios', () => HttpResponse.json(lista)),
+      http.post('/api/ejercicios', async ({ request }) => {
+        alta.cuerpo = await request.json()
+        const nuevo = { id: 50, nombre: 'Plancha lateral', tipo: 'WU', activo: true }
+        lista.push(nuevo)
+        return HttpResponse.json(nuevo, { status: 201 })
+      }),
+    )
+
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Agregar un ejercicio al día 3' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Agregar ejercicio' })
+    const ejercicio = within(cajon).getByRole('combobox', { name: 'Ejercicio' })
+    await userEvent.type(ejercicio, 'Plancha lateral')
+    await userEvent.click(within(cajon).getByRole('button', { name: '+ Crear "Plancha lateral"' }))
+    const nuevo = within(cajon).getByRole('group', { name: 'Ejercicio nuevo' })
+    expect(within(nuevo).getByRole('textbox', { name: /Nombre del ejercicio nuevo/ })).toHaveValue('Plancha lateral')
+    await userEvent.click(within(nuevo).getByRole('radio', { name: 'WU' }))
+    await userEvent.click(within(nuevo).getByRole('button', { name: 'Crear' }))
+
+    await waitFor(() => expect(ejercicio).toHaveValue('Plancha lateral'))
+    expect(alta.cuerpo).toEqual({ nombre: 'Plancha lateral', tipo: 'WU' })
+    expect(within(cajon).queryByRole('group', { name: 'Ejercicio nuevo' })).not.toBeInTheDocument()
+
+    await userEvent.type(within(cajon).getByLabelText(/Series × repeticiones/), '2x10')
+    await userEvent.click(within(cajon).getByRole('radio', { name: 'Sin carga' }))
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Agregar' }))
+    await waitFor(() => expect(recibido.veces).toBe(1))
+    const serie = { tipoCarga: 'SIN_CARGA', repeticiones: 10 }
+    expect(recibido.cuerpo).toEqual({ ejercicioId: 50, series: [serie, serie] })
+  })
+
+  it('reemplaza un ejercicio por otro del catálogo desde su menú', async () => {
+    const { recibido, handler } = cambio('post', '/ejercicios/5000/reemplazar')
+    await abrirEditor('/plantillas/10', handler)
+
+    await elegirEnMenu('Acciones de SENTADILLA', 'Reemplazar…')
+    const cajon = await screen.findByRole('dialog', { name: 'Reemplazar SENTADILLA' })
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Reemplazar' }))
+    expect(within(cajon).getByText('Elegí un ejercicio')).toBeInTheDocument()
+    expect(recibido.veces).toBe(0)
+
+    await elegirOpcion(within(cajon).getByRole('combobox', { name: 'Nuevo ejercicio' }), 'press', 'Press de banca P')
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Reemplazar' }))
+
+    await waitFor(() => expect(recibido.veces).toBe(1))
+    expect(recibido.cuerpo).toEqual({ ejercicioId: 2 })
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Reemplazar SENTADILLA' })).not.toBeInTheDocument())
   })
 })

@@ -37,6 +37,7 @@ import com.entrenamiento.app_entrenamiento.repository.PlantillaRepository;
 import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
 import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
 import com.entrenamiento.app_entrenamiento.service.excepcion.AccesoDenegadoException;
+import com.entrenamiento.app_entrenamiento.service.excepcion.ConflictoException;
 import com.entrenamiento.app_entrenamiento.service.excepcion.DatosInvalidosException;
 import com.entrenamiento.app_entrenamiento.service.excepcion.RecursoNoEncontradoException;
 
@@ -298,6 +299,38 @@ class EdicionPlantillaServiceTest {
         assertThatThrownBy(() -> service.unirEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(0)))
                 .isInstanceOf(DatosInvalidosException.class);
         assertThat(combinados()).containsExactly(false, false, true);
+    }
+
+    // Reemplazar un ejercicio
+
+    @Test
+    void reemplazarConservaSeriesYBloqueYPasaLaBaseDelMismoEjercicioAlNuevo() {
+        primerEjercicio().getSeries().get(2).cambiarBase(prensa);
+        service.unirEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(1));
+        Ejercicio remo = new Ejercicio(12, "Remo", "P");
+        when(ejercicios.findById(12)).thenReturn(Optional.of(remo));
+
+        PlantillaResponse response = service.reemplazarEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(0), 12);
+
+        PlantillaResponse.Ejercicio reemplazado = response.semanas().get(0).dias().get(0).ejercicios().get(0);
+        assertThat(reemplazado.id()).isEqualTo(EJERCICIOS.get(0));
+        assertThat(reemplazado.ejercicioId()).isEqualTo(12);
+        assertThat(reemplazado.series()).extracting(PlantillaResponse.Serie::id).containsExactlyElementsOf(SERIES);
+        assertThat(reemplazado.series()).extracting(PlantillaResponse.Serie::ejercicioBaseId)
+                .containsExactly(12, 12, PRENSA_ID);
+        assertThat(combinados()).containsExactly(false, true, false);
+    }
+
+    @Test
+    void reemplazarPorUnoInexistenteDa404YPorUnoDesactivado409() {
+        assertThatThrownBy(() -> service.reemplazarEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(0), 99))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+        prensa.setActivo(false);
+        assertThatThrownBy(() -> service.reemplazarEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(0), PRENSA_ID))
+                .isInstanceOf(ConflictoException.class);
+        assertThatThrownBy(() -> service.reemplazarEjercicio(otroEntrenador, PLANTILLA_ID, EJERCICIOS.get(0), 12))
+                .isInstanceOf(AccesoDenegadoException.class);
+        assertThat(primerEjercicio().getEjercicio()).isSameAs(sentadilla);
     }
 
     @Test

@@ -30,6 +30,10 @@ public interface ResultadoSeriePlanRepository extends JpaRepository<ResultadoSer
     @Query("SELECT count(r) > 0 FROM ResultadoSeriePlan r WHERE r.serie.ejercicioDia.dia.id = :diaId")
     boolean existsByDiaId(@Param("diaId") int diaId);
 
+    // Si alguna serie del ejercicio del día tiene resultado (no se reemplaza).
+    @Query("SELECT count(r) > 0 FROM ResultadoSeriePlan r WHERE r.serie.ejercicioDia.id = :ejercicioDiaId")
+    boolean existsByEjercicioDiaId(@Param("ejercicioDiaId") int ejercicioDiaId);
+
     // Unificar (decisión 81): solo cambia el ejercicio; peso, repeticiones y fecha no.
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = "UPDATE resultado_serie_plan SET ejercicio_id = :queda "

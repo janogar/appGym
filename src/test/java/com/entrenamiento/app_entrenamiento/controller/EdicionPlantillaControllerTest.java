@@ -144,7 +144,7 @@ class EdicionPlantillaControllerTest extends ApiTest {
         em.clear();
     }
 
-    // Las 20 operaciones de edición con un cuerpo válido.
+    // Las 21 operaciones de edición con un cuerpo válido.
     private record Operacion(MockHttpServletRequestBuilder request, String cuerpo) {
     }
 
@@ -169,6 +169,8 @@ class EdicionPlantillaControllerTest extends ApiTest {
                 new Operacion(post(base + "/ejercicios/" + ejercicio + "/mover"), "{\"posicion\": 2}"),
                 new Operacion(post(base + "/ejercicios/" + ejercicios.get(1) + "/unir"), null),
                 new Operacion(post(base + "/ejercicios/" + ejercicios.get(1) + "/separar"), null),
+                new Operacion(post(base + "/ejercicios/" + ejercicios.get(1) + "/reemplazar"),
+                        "{\"ejercicioId\": " + sentadilla.getId() + "}"),
                 new Operacion(patch(base + "/ejercicios/" + ejercicio), "{\"observacion\": \"Otra\"}"),
                 new Operacion(post(base + "/ejercicios/" + ejercicio + "/series"), SIN_CARGA),
                 new Operacion(post(base + "/ejercicios/" + ejercicio + "/series/varias"), DOS_SIN_CARGA),
@@ -405,6 +407,23 @@ class EdicionPlantillaControllerTest extends ApiTest {
     }
 
     @Test
+    void reemplazarCambiaElEjercicioYConservaObservacionBloqueYSeries() throws Exception {
+        unir(ejercicios.get(1)).andExpect(status().isOk());
+        enviar(post(RUTA + "/" + id + "/ejercicios/" + ejercicios.get(0) + "/reemplazar"), entrenador,
+                "{\"ejercicioId\": " + prensa.getId() + "}")
+                .andExpect(status().isOk());
+        leerDesdeLaBase()
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].id", contains(ejercicios.toArray())))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].ejercicioId").value(prensa.getId()))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].observacion").value("Bajar lento"))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].series[*].id", contains(series.toArray())))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].series[*].ejercicioBaseId",
+                        contains(prensa.getId(), prensa.getId(), prensa.getId())))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].combinadoConAnterior",
+                        contains(false, true, false)));
+    }
+
+    @Test
     void moverYQuitarDentroDeUnBloqueSiguenLasReglas() throws Exception {
         unir(ejercicios.get(1)).andExpect(status().isOk());
         unir(ejercicios.get(2)).andExpect(status().isOk());
@@ -554,6 +573,7 @@ class EdicionPlantillaControllerTest extends ApiTest {
                 new Operacion(post(base + "/dias/" + dias.get(0) + "/ejercicios"), "{\"series\": []}"),
                 new Operacion(post(base + "/ejercicios/" + ejercicios.get(0) + "/mover"), "{\"posicion\": 4}"),
                 new Operacion(post(base + "/ejercicios/" + ejercicios.get(0) + "/unir"), null),
+                new Operacion(post(base + "/ejercicios/" + ejercicios.get(0) + "/reemplazar"), "{}"),
                 new Operacion(post(base + "/ejercicios/" + ejercicios.get(0) + "/series"),
                         "{\"tipoCarga\": \"KILOS_FIJOS\", \"repeticiones\": 5}"),
                 new Operacion(post(base + "/ejercicios/" + ejercicios.get(0) + "/series"),

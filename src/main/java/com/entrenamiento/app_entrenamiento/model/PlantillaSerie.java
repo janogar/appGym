@@ -128,6 +128,10 @@ public class PlantillaSerie {
         this.ejercicioBase = ejercicioBase;
     }
 
+    public void cambiarBase(Ejercicio ejercicioBase) {
+        this.ejercicioBase = ejercicioBase;
+    }
+
     void ordenar(int orden) {
         this.orden = orden;
     }

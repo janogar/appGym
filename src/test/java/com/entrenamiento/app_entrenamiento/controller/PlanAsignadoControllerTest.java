@@ -235,6 +235,8 @@ class PlanAsignadoControllerTest extends ApiTest {
                         "{\"ejercicioId\": " + prensa.getId() + ", \"series\": []}"),
                 post(base + "/ejercicios/" + partes.e2() + "/unir"),
                 post(base + "/ejercicios/" + partes.e2() + "/separar"),
+                conCuerpo(post(base + "/ejercicios/" + partes.e2() + "/reemplazar"),
+                        "{\"ejercicioId\": " + sentadilla.getId() + "}"),
                 delete(base + "/ejercicios/" + partes.e2()),
                 conCuerpo(post(base + "/ejercicios/" + partes.e1() + "/mover"), "{\"posicion\": 2}"),
                 conCuerpo(patch(base + "/ejercicios/" + partes.e1()), "{\"observacion\": \"Otra\"}"),
@@ -490,6 +492,43 @@ class PlanAsignadoControllerTest extends ApiTest {
         editar(entrenador, post(base + "/ejercicios/" + ids.e1() + "/unir")).andExpect(status().isOk());
         editar(entrenador, delete(base + "/ejercicios/" + ids.e2())).andExpect(status().isOk());
         assertThat(combinadosDelPrimerDia()).containsExactly(false);
+    }
+
+    // Reemplazar un ejercicio
+
+    @Test
+    void reemplazarCambiaElEjercicioYLaBaseDeSusSeriesSinTocarLasDemas() throws Exception {
+        String base = rutaJugador(jugador) + "/planes/" + plan;
+        editar(entrenador, conCuerpo(post(base + "/ejercicios/" + ids.e1() + "/reemplazar"),
+                "{\"ejercicioId\": " + prensa.getId() + "}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].id").value(ids.e1()))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].ejercicioId").value(prensa.getId()))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].observacion").value("Bajar lento"));
+
+        PlanAsignadoEjercicio reemplazado = desdeLaBase().getSemanas().get(0).getDias().get(0).getEjercicios().get(0);
+        assertThat(reemplazado.getEjercicio().getId()).isEqualTo(prensa.getId());
+        assertThat(reemplazado.getSeries()).extracting(PlanAsignadoSerie::getId).containsExactlyElementsOf(ids.series());
+        assertThat(reemplazado.getSeries()).extracting(serie -> serie.getEjercicioBase() == null
+                ? null : serie.getEjercicioBase().getId())
+                .containsExactly(prensa.getId(), null, null, prensa.getId());
+    }
+
+    @Test
+    void reemplazarConUnaSerieHechaOSinEjercicioDa409O400() throws Exception {
+        String base = rutaJugador(jugador) + "/planes/" + plan;
+        editar(jugador, conCuerpo(post(base + "/series/" + ids.series().get(0) + "/resultado"),
+                "{\"peso\": 50, \"repeticiones\": 5}"))
+                .andExpect(status().isCreated());
+
+        editar(entrenador, conCuerpo(post(base + "/ejercicios/" + ids.e1() + "/reemplazar"),
+                "{\"ejercicioId\": " + prensa.getId() + "}"))
+                .andExpect(status().isConflict());
+        editar(entrenador, conCuerpo(post(base + "/ejercicios/" + ids.e2() + "/reemplazar"), "{}"))
+                .andExpect(status().isBadRequest());
+        assertThat(desdeLaBase().getSemanas().get(0).getDias().get(0).getEjercicios())
+                .extracting(delDia -> delDia.getEjercicio().getId())
+                .containsExactly(sentadilla.getId(), prensa.getId());
     }
 
     @Test

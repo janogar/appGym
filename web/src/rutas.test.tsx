@@ -722,7 +722,7 @@ describe('plan del jugador', () => {
     expect(fila('Plancha', 1)).toHaveTextContent(/^130 s$/)
   })
 
-  it('muestra cada ejercicio con su bloque: A1, A2, B1, C1, C2', async () => {
+  it('muestra cada bloque de ejercicios combinados en un recuadro', async () => {
     ahora('2026-11-30T15:00:00Z')
     const conBloques = structuredClone(PLAN)
     type ConBloque = { id: number; combinadoConAnterior?: boolean }
@@ -737,17 +737,18 @@ describe('plan del jugador', () => {
     renderizar('/plan')
     await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
 
-    const bloque = (ejercicio: string) => {
-      const tarjeta = screen.getByRole('heading', { name: ejercicio }).closest('.mantine-Card-root') as HTMLElement
-      return within(tarjeta).getByLabelText(/^Bloque /).textContent
-    }
-    expect(['Sentadilla', 'Sentadilla búlgara', 'Hip thrust', 'Peso muerto', 'Plancha'].map(bloque)).toEqual([
-      'A1',
-      'A2',
-      'B1',
-      'C1',
-      'C2',
+    const recuadros = screen.getAllByRole('group', { name: 'Ejercicios combinados' })
+    expect(
+      recuadros.map((recuadro) =>
+        within(recuadro)
+          .getAllByRole('heading', { level: 3 })
+          .map((titulo) => titulo.textContent),
+      ),
+    ).toEqual([
+      ['Sentadilla', 'Sentadilla búlgara'],
+      ['Peso muerto', 'Plancha'],
     ])
+    expect(screen.getByRole('heading', { name: 'Hip thrust' }).closest('[aria-label="Ejercicios combinados"]')).toBeNull()
   })
 
   it('en % sin RM, muestra el % y un aviso por ejercicio', async () => {

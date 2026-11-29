@@ -176,6 +176,32 @@ public class EdicionPlantillaService {
         }
     }
 
+    // Pone otro ejercicio del catálogo (activo) en el lugar de uno del día;
+    // conserva la observación, el bloque y las series. Las series en % que
+    // tomaban el RM del ejercicio reemplazado pasan a tomar el del nuevo; las
+    // de otro ejercicio base no cambian.
+    public PlantillaResponse reemplazarEjercicio(
+            UsuarioAutenticado autenticado, int id, int ejercicioId, int nuevoId) {
+
+        Plantilla plantilla = propia(autenticado, id);
+        PlantillaEjercicio delDia = ejercicio(plantilla, ejercicioId);
+        Ejercicio anterior = delDia.getEjercicio();
+        Ejercicio nuevo = plantillaService.ejercicio(nuevoId, new HashMap<>());
+        for (PlantillaSerie serie : delDia.getSeries()) {
+            if (mismoEjercicio(serie.getEjercicioBase(), anterior)) {
+                serie.cambiarBase(nuevo);
+            }
+        }
+        delDia.cambiarEjercicio(nuevo);
+        return PlantillaMapper.aResponse(plantilla);
+    }
+
+    // Si la base de una serie es el ejercicio dado; también lo usa la edición
+    // del plan asignado.
+    static boolean mismoEjercicio(Ejercicio base, Ejercicio ejercicio) {
+        return base != null && base.getId() == ejercicio.getId();
+    }
+
     public PlantillaResponse cambiarObservacion(
             UsuarioAutenticado autenticado, int id, int ejercicioId, String observacion) {
 

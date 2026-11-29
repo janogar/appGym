@@ -35,6 +35,7 @@ import {
   opcionEjercicio,
   porNombre,
 } from '../busqueda'
+import { agruparEnBloques } from '../bloques'
 import {
   describirSeriesVolumen,
   leerSeriesVolumen,
@@ -47,8 +48,11 @@ import { Confirmacion } from './Jugadores'
 import { FormularioMoverDia } from './MoverDia'
 import { nombreDeUsuario, useEntrenadores } from './entrenadores'
 import { PasarPlantilla } from './PasarPlantilla'
+import { RecuadroBloque } from './RecuadroBloque'
+import { TIPOS } from './tiposEjercicio'
 
 type Plantilla = components['schemas']['PlantillaResponse']
+type Ejercicio = components['schemas']['EjercicioResponse']
 
 // ---------------------------------------------------------------------------
 // La forma común del editor (decisión 105): T55 la arma desde la plantilla y T58,
@@ -123,6 +127,8 @@ export interface Operaciones {
   cambiarObservacion: (ejercicioId: number, observacion: string) => Promise<boolean>
   moverEjercicio: (ejercicioId: number, posicion: number) => Promise<boolean>
   quitarEjercicio: (ejercicioId: number) => Promise<boolean>
+  /** Otro ejercicio del catálogo en su lugar, con las mismas series. */
+  reemplazarEjercicio: (ejercicioId: number, nuevoId: number) => Promise<boolean>
   /** Lo une al bloque del ejercicio anterior del día, o lo separa (decisión 121). */
   unirEjercicio: (ejercicioId: number) => Promise<boolean>
   separarEjercicio: (ejercicioId: number) => Promise<boolean>
@@ -237,29 +243,6 @@ function camposDeSerie(serie: SerieEditable, ejercicioId: number): NuevaSerie {
     campos.kilos = serie.kilos ?? undefined
   }
   return campos
-}
-
-/** 0 → "A", 25 → "Z", 26 → "AA". */
-function letraDeBloque(indice: number): string {
-  const letra = String.fromCharCode(65 + (indice % 26))
-  return indice < 26 ? letra : letraDeBloque(Math.floor(indice / 26) - 1) + letra
-}
-
-/**
- * La etiqueta de cada ejercicio del día, en orden: una letra por bloque y su número
- * dentro del bloque (A1, A2, B1, …). Un bloque son los seguidos combinados (decisión 121).
- */
-function etiquetasDeBloques(ejercicios: { combinadoConAnterior?: boolean | null }[]): string[] {
-  let bloque = -1
-  let numero = 0
-  return ejercicios.map((ejercicio, i) => {
-    if (i === 0 || !ejercicio.combinadoConAnterior) {
-      bloque++
-      numero = 0
-    }
-    numero++
-    return `${letraDeBloque(bloque)}${numero}`
-  })
 }
 
 /** Una copia completa de la semana, para "Duplicar". */
@@ -416,14 +399,17 @@ interface ErroresVarias extends ErroresSerie {
   seriesVolumen?: string
 }
 
-/** Las series iguales de "series × volumen" con la carga elegida, o null y los errores. */
+/**
+ * Las series iguales de "series × volumen" con la carga elegida, o null y los errores. Con
+ * "Por tiempo" elegido (valores.volumen), el volumen son segundos.
+ */
 function seriesIguales(
   texto: string,
   valores: ValoresSerie,
   ejercicioId: number | null,
 ): { series: NuevaSerie[] | null; errores: ErroresVarias } {
   const errores: ErroresVarias = validarCarga(valores)
-  const leido = leerSeriesVolumen(texto)
+  const leido = leerSeriesVolumen(texto, valores.volumen === 'tiempo')
   if ('error' in leido) {
     errores.seriesVolumen = leido.error
   }
@@ -448,22 +434,43 @@ function conBaseDesactivado(
     : opciones
 }
 
-/** "Series × volumen", con lo que entendió debajo (decisión 120). */
+/** Por repeticiones o por tiempo. */
+function ElegirVolumen({ valor, alCambiar }: { valor: Volumen; alCambiar: (volumen: Volumen) => void }) {
+  return (
+    <SegmentedControl
+      aria-label="Volumen"
+      fullWidth
+      value={valor}
+      onChange={(elegido) => alCambiar(elegido as Volumen)}
+      data={[
+        { value: 'reps', label: 'Por repeticiones' },
+        { value: 'tiempo', label: 'Por tiempo' },
+      ]}
+    />
+  )
+}
+
+/**
+ * "Series × repeticiones" o "Series × segundos" (por tiempo), con lo que entendió debajo
+ * (decisión 120).
+ */
 function CampoSeriesVolumen({
   valor,
+  porTiempo,
   error,
   alCambiar,
 }: {
   valor: string
+  porTiempo: boolean
   error?: string
   alCambiar: (valor: string) => void
 }) {
-  const leido = leerSeriesVolumen(valor)
+  const leido = leerSeriesVolumen(valor, porTiempo)
   return (
     <TextInput
-      label="Series × volumen"
+      label={porTiempo ? 'Series × segundos' : 'Series × repeticiones'}
       required
-      placeholder="3x6"
+      placeholder={porTiempo ? '3x30' : '3x6'}
       autoComplete="off"
       value={valor}
       description={'valor' in leido ? describirSeriesVolumen(leido.valor) : undefined}
@@ -471,6 +478,165 @@ function CampoSeriesVolumen({
       inputWrapperOrder={['label', 'input', 'description', 'error']}
       onChange={(evento) => alCambiar(evento.currentTarget.value)}
     />
+  )
+}
+
+/** Los campos de "series × volumen": por repeticiones o por tiempo, y el campo. */
+function CamposSeriesVolumen({
+  texto,
+  valores,
+  error,
+  alCambiarTexto,
+  alCambiarValores,
+}: {
+  texto: string
+  valores: ValoresSerie
+  error?: string
+  alCambiarTexto: (texto: string) => void
+  alCambiarValores: (valores: ValoresSerie) => void
+}) {
+  return (
+    <>
+      <ElegirVolumen valor={valores.volumen} alCambiar={(volumen) => alCambiarValores({ ...valores, volumen })} />
+      <CampoSeriesVolumen
+        valor={texto}
+        porTiempo={valores.volumen === 'tiempo'}
+        error={error}
+        alCambiar={alCambiarTexto}
+      />
+    </>
+  )
+}
+
+/**
+ * El buscador de ejercicios del catálogo, con el alta rápida de uno nuevo (nombre y tipo) sin
+ * salir del editor: el nuevo queda elegido.
+ */
+function SelectorEjercicio({
+  opciones,
+  valor,
+  error,
+  label = 'Ejercicio',
+  alCambiar,
+}: {
+  opciones: Opcion[]
+  valor: string | null
+  error?: string
+  label?: string
+  alCambiar: (valor: string | null) => void
+}) {
+  // Lo que tipeó la persona: el evento input no llega cuando el Select borra la búsqueda al
+  // perder el foco (por ejemplo, al tocar "+ Crear"), así que el nombre no se pierde.
+  const [escrito, setEscrito] = useState('')
+  const [creando, setCreando] = useState<string | null>(null)
+  // Sin un ejercicio elegido, lo escrito es el nombre del nuevo.
+  const nombreBuscado = valor === null ? escrito.trim() : ''
+
+  return (
+    <Stack gap={4}>
+      <Select
+        label={label}
+        placeholder="Buscá un ejercicio"
+        searchable
+        required
+        filter={filtroEjercicios}
+        limit={LIMITE_EJERCICIOS}
+        renderOption={opcionConTipo}
+        nothingFoundMessage="No hay ejercicios con ese nombre"
+        data={opciones}
+        value={valor}
+        error={error}
+        onInput={(evento) => setEscrito(evento.currentTarget.value)}
+        onChange={alCambiar}
+      />
+      {creando === null ? (
+        <Group>
+          <Button variant="subtle" size="compact-sm" onClick={() => setCreando(nombreBuscado)}>
+            {nombreBuscado === '' ? '+ Crear ejercicio nuevo' : `+ Crear "${nombreBuscado}"`}
+          </Button>
+        </Group>
+      ) : (
+        <AltaRapidaEjercicio
+          nombreInicial={creando}
+          alCrear={(id) => {
+            setCreando(null)
+            alCambiar(String(id))
+          }}
+          alCancelar={() => setCreando(null)}
+        />
+      )}
+    </Stack>
+  )
+}
+
+/**
+ * El alta de un ejercicio del catálogo dentro de un formulario del editor: nombre y tipo, con
+ * P elegido. No es un <form> porque va dentro de otro; Enter en el nombre lo crea.
+ */
+function AltaRapidaEjercicio({
+  nombreInicial,
+  alCrear,
+  alCancelar,
+}: {
+  nombreInicial: string
+  alCrear: (id: number) => void
+  alCancelar: () => void
+}) {
+  const queryClient = useQueryClient()
+  const [nombre, setNombre] = useState(nombreInicial)
+  const [tipo, setTipo] = useState(TIPOS[0])
+  const [error, setError] = useState<string | null>(null)
+
+  const crear = useMutation({
+    mutationFn: (body: { nombre: string; tipo: string }) => pedir(cliente.POST('/api/ejercicios', { body })),
+    onSuccess: (nuevo) => {
+      // El nuevo entra ya en las opciones, para que el buscador lo muestre elegido.
+      queryClient.setQueryData<Ejercicio[]>(['ejercicios'], (lista) => (lista === undefined ? lista : [...lista, nuevo]))
+      void queryClient.invalidateQueries({ queryKey: ['ejercicios'] })
+      notifications.show({ color: 'green', message: `Creaste ${nuevo.nombre ?? ''}` })
+      alCrear(nuevo.id ?? 0)
+    },
+    onError: (e) =>
+      setError(e instanceof ErrorApi && e.status === 409 ? 'Ya existe un ejercicio con ese nombre' : mensajeDeError(e)),
+  })
+
+  function enviar() {
+    if (nombre.trim() === '') {
+      setError('Ingresá el nombre')
+      return
+    }
+    setError(null)
+    crear.mutate({ nombre: nombre.trim(), tipo })
+  }
+
+  return (
+    <Card withBorder padding="xs" role="group" aria-label="Ejercicio nuevo">
+      <Stack gap="xs">
+        <TextInput
+          label="Nombre del ejercicio nuevo"
+          required
+          autoFocus
+          value={nombre}
+          error={error}
+          onChange={(evento) => setNombre(evento.currentTarget.value)}
+          onKeyDown={(evento) => {
+            if (evento.key === 'Enter') {
+              evento.preventDefault()
+              enviar()
+            }
+          }}
+        />
+        <SegmentedControl aria-label="Tipo del ejercicio nuevo" data={TIPOS} value={tipo} onChange={setTipo} fullWidth />
+        <Group grow>
+          <Button variant="default" size="compact-sm" onClick={alCancelar}>
+            Cancelar
+          </Button>
+          <Button size="compact-sm" loading={crear.isPending} onClick={enviar}>
+            Crear
+          </Button>
+        </Group>
+      </Stack>
+    </Card>
   )
 }
 
@@ -488,16 +654,7 @@ function CamposSerie({
   const cambiar = (parcial: Partial<ValoresSerie>) => alCambiar({ ...valores, ...parcial })
   return (
     <>
-      <SegmentedControl
-        aria-label="Volumen"
-        fullWidth
-        value={valores.volumen}
-        onChange={(valor) => cambiar({ volumen: valor as Volumen })}
-        data={[
-          { value: 'reps', label: 'Por repeticiones' },
-          { value: 'tiempo', label: 'Por tiempo' },
-        ]}
-      />
+      <ElegirVolumen valor={valores.volumen} alCambiar={(volumen) => cambiar({ volumen })} />
       {valores.volumen === 'reps' ? (
         <Group grow align="flex-start">
           <TextInput
@@ -651,26 +808,19 @@ function FormularioEjercicio({
   return (
     <form onSubmit={(evento) => void enviar(evento)} noValidate>
       <Stack gap="sm">
-        <Select
-          label="Ejercicio"
-          placeholder="Buscá un ejercicio"
-          searchable
-          required
-          filter={filtroEjercicios}
-          limit={LIMITE_EJERCICIOS}
-          renderOption={opcionConTipo}
-          nothingFoundMessage="No hay ejercicios con ese nombre"
-          data={opciones}
-          value={ejercicioId}
-          error={errores.ejercicio}
-          onChange={setEjercicioId}
-        />
+        <SelectorEjercicio opciones={opciones} valor={ejercicioId} error={errores.ejercicio} alCambiar={setEjercicioId} />
         <TextInput
           label="Observación (opcional)"
           value={observacion}
           onChange={(evento) => setObservacion(evento.currentTarget.value)}
         />
-        <CampoSeriesVolumen valor={seriesVolumen} error={errores.seriesVolumen} alCambiar={setSeriesVolumen} />
+        <CamposSeriesVolumen
+          texto={seriesVolumen}
+          valores={valores}
+          error={errores.seriesVolumen}
+          alCambiarTexto={setSeriesVolumen}
+          alCambiarValores={setValores}
+        />
         <CamposCarga valores={valores} errores={errores} opciones={opciones} alCambiar={setValores} />
         <Botones enviando={enviando} boton="Agregar" alCerrar={alCerrar} />
       </Stack>
@@ -691,7 +841,7 @@ function FormularioVarias({
   alCerrar: () => void
 }) {
   const ultima = ejercicio.series.at(-1) ?? null
-  const [seriesVolumen, setSeriesVolumen] = useState(ultima === null ? '' : textoSeriesVolumen(1, ultima))
+  const [seriesVolumen, setSeriesVolumen] = useState(ultima === null ? '' : textoSeriesVolumen(1, ultima, true))
   const [valores, setValores] = useState(ultima === null ? SERIE_NUEVA : desdeSerie(ultima, ejercicio.ejercicioId))
   const [errores, setErrores] = useState<ErroresVarias>({})
   const [enviando, setEnviando] = useState(false)
@@ -714,7 +864,13 @@ function FormularioVarias({
   return (
     <form onSubmit={(evento) => void enviar(evento)} noValidate>
       <Stack gap="sm">
-        <CampoSeriesVolumen valor={seriesVolumen} error={errores.seriesVolumen} alCambiar={setSeriesVolumen} />
+        <CamposSeriesVolumen
+          texto={seriesVolumen}
+          valores={valores}
+          error={errores.seriesVolumen}
+          alCambiarTexto={setSeriesVolumen}
+          alCambiarValores={setValores}
+        />
         <CamposCarga
           valores={valores}
           errores={errores}
@@ -722,6 +878,56 @@ function FormularioVarias({
           alCambiar={setValores}
         />
         <Botones enviando={enviando} boton="Agregar" alCerrar={alCerrar} />
+      </Stack>
+    </form>
+  )
+}
+
+/** "Reemplazar…": otro ejercicio del catálogo en su lugar, con la observación, el bloque y las series. */
+function FormularioReemplazo({
+  ejercicio,
+  opciones,
+  operaciones,
+  alCerrar,
+}: {
+  ejercicio: EjercicioEditable
+  opciones: Opcion[]
+  operaciones: Operaciones
+  alCerrar: () => void
+}) {
+  const [nuevoId, setNuevoId] = useState<string | null>(null)
+  const [error, setError] = useState<string | undefined>()
+  const [enviando, setEnviando] = useState(false)
+
+  async function enviar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault()
+    if (nuevoId === null || Number(nuevoId) === ejercicio.ejercicioId) {
+      setError(nuevoId === null ? 'Elegí un ejercicio' : 'Elegí otro ejercicio')
+      return
+    }
+    setEnviando(true)
+    const guardado = await operaciones.reemplazarEjercicio(ejercicio.id, Number(nuevoId))
+    setEnviando(false)
+    if (guardado) {
+      alCerrar()
+    }
+  }
+
+  return (
+    <form onSubmit={(evento) => void enviar(evento)} noValidate>
+      <Stack gap="sm">
+        <SelectorEjercicio
+          label="Nuevo ejercicio"
+          opciones={opciones.filter((opcion) => Number(opcion.value) !== ejercicio.ejercicioId)}
+          valor={nuevoId}
+          error={error}
+          alCambiar={setNuevoId}
+        />
+        <Text size="sm" c="dimmed">
+          Las series y la observación quedan igual. Las series en % del RM de {ejercicio.ejercicioNombre} pasan a
+          usar el RM del nuevo.
+        </Text>
+        <Botones enviando={enviando} boton="Reemplazar" alCerrar={alCerrar} />
       </Stack>
     </form>
   )
@@ -912,7 +1118,6 @@ interface Confirmar {
 
 function TarjetaEjercicio({
   ejercicio,
-  bloque,
   posicion,
   total,
   desactivado,
@@ -920,11 +1125,10 @@ function TarjetaEjercicio({
   operaciones,
   alAbrirSerie,
   alAbrirVarias,
+  alReemplazar,
   alConfirmar,
 }: {
   ejercicio: EjercicioEditable
-  /** A1, A2, B1… */
-  bloque: string
   posicion: number
   total: number
   desactivado: boolean
@@ -932,6 +1136,7 @@ function TarjetaEjercicio({
   operaciones: Operaciones
   alAbrirSerie: (serieId: number | null) => void
   alAbrirVarias: () => void
+  alReemplazar: () => void
   alConfirmar: (confirmar: Confirmar) => void
 }) {
   const nombre = ejercicio.ejercicioNombre
@@ -956,9 +1161,6 @@ function TarjetaEjercicio({
     <Stack gap={4} role="listitem" aria-label={nombre}>
       <Group justify="space-between" wrap="nowrap" gap="xs">
         <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
-          <Text fw={700} c="blue" style={{ flexShrink: 0 }} aria-label={`Bloque ${bloque}`}>
-            {bloque}
-          </Text>
           <Text fw={500} style={{ overflowWrap: 'anywhere' }}>
             {nombre}
           </Text>
@@ -975,6 +1177,12 @@ function TarjetaEjercicio({
               total={total}
               alMover={(a) => void operaciones.moverEjercicio(ejercicio.id, a)}
             />
+            {/* Con series hechas, la API lo rechaza (el resultado es del ejercicio que hizo). */}
+            {hechasDe([ejercicio]) > 0 ? (
+              <Menu.Item disabled>Reemplazar… (tiene series hechas)</Menu.Item>
+            ) : (
+              <Menu.Item onClick={alReemplazar}>Reemplazar…</Menu.Item>
+            )}
             {posicion > 1 &&
               (ejercicio.combinadoConAnterior ? (
                 <Menu.Item onClick={() => void operaciones.separarEjercicio(ejercicio.id)}>Separar</Menu.Item>
@@ -1067,6 +1275,7 @@ function TarjetaDia({
   alAgregarEjercicio,
   alAbrirSerie,
   alAbrirVarias,
+  alReemplazar,
   alCambiarNumero,
   alConfirmar,
 }: {
@@ -1077,11 +1286,12 @@ function TarjetaDia({
   alAgregarEjercicio: () => void
   alAbrirSerie: (ejercicioId: number, serieId: number | null) => void
   alAbrirVarias: (ejercicioId: number) => void
+  alReemplazar: (ejercicioId: number) => void
   alCambiarNumero: () => void
   alConfirmar: (confirmar: Confirmar) => void
 }) {
   const ejercicios = dia.ejercicios
-  const bloques = etiquetasDeBloques(ejercicios)
+  const bloques = agruparEnBloques(ejercicios)
   // En el plan asignado el número no cambia: el día se mueve a otra fecha (decisión 74).
   const conFecha = dia.fechaActual !== undefined
   const movido = conFecha && dia.fechaOriginal !== undefined && dia.fechaActual !== dia.fechaOriginal
@@ -1153,20 +1363,24 @@ function TarjetaDia({
         </Group>
         {ejercicios.length > 0 && (
           <Stack gap="md" role="list" aria-label={`Ejercicios del día ${dia.numero}`}>
-            {ejercicios.map((ejercicio, i) => (
-              <TarjetaEjercicio
-                key={ejercicio.id}
-                ejercicio={ejercicio}
-                bloque={bloques[i]}
-                posicion={i + 1}
-                total={ejercicios.length}
-                desactivado={activos !== null && !activos.has(ejercicio.ejercicioId)}
-                soloLectura={soloLectura}
-                operaciones={operaciones}
-                alAbrirSerie={(serieId) => alAbrirSerie(ejercicio.id, serieId)}
-                alAbrirVarias={() => alAbrirVarias(ejercicio.id)}
-                alConfirmar={alConfirmar}
-              />
+            {bloques.map((bloque) => (
+              <RecuadroBloque key={bloque[0].id} cantidad={bloque.length}>
+                {bloque.map((ejercicio) => (
+                  <TarjetaEjercicio
+                    key={ejercicio.id}
+                    ejercicio={ejercicio}
+                    posicion={ejercicios.indexOf(ejercicio) + 1}
+                    total={ejercicios.length}
+                    desactivado={activos !== null && !activos.has(ejercicio.ejercicioId)}
+                    soloLectura={soloLectura}
+                    operaciones={operaciones}
+                    alAbrirSerie={(serieId) => alAbrirSerie(ejercicio.id, serieId)}
+                    alAbrirVarias={() => alAbrirVarias(ejercicio.id)}
+                    alReemplazar={() => alReemplazar(ejercicio.id)}
+                    alConfirmar={alConfirmar}
+                  />
+                ))}
+              </RecuadroBloque>
             ))}
           </Stack>
         )}
@@ -1255,6 +1469,7 @@ export function Editor({
   const [agregandoEn, setAgregandoEn] = useState<number | null>(null)
   const [serieAbierta, setSerieAbierta] = useState<{ ejercicioId: number; serieId: number | null } | null>(null)
   const [variasEn, setVariasEn] = useState<number | null>(null)
+  const [reemplazandoEn, setReemplazandoEn] = useState<number | null>(null)
   const [cambiandoDia, setCambiandoDia] = useState<number | null>(null)
   const [aConfirmar, setAConfirmar] = useState<Confirmar | null>(null)
   const [confirmando, setConfirmando] = useState(false)
@@ -1320,6 +1535,7 @@ export function Editor({
     ejercicioDeLaSerie !== undefined && (serieAbierta?.serieId == null || serieElegida !== null)
   const numeroSerie = serieElegida === null ? 0 : (ejercicioDeLaSerie?.series.indexOf(serieElegida) ?? 0) + 1
   const ejercicioDeVarias = todosLosEjercicios.find((e) => e.id === variasEn)
+  const ejercicioAReemplazar = todosLosEjercicios.find((e) => e.id === reemplazandoEn)
 
   const diaACambiar = semana?.dias.find((d) => d.id === cambiandoDia && d.fechaActual === undefined)
   const diaAMover = semana?.dias.find((d) => d.id === cambiandoDia && d.fechaActual !== undefined)
@@ -1380,6 +1596,7 @@ export function Editor({
                 alAgregarEjercicio={() => setAgregandoEn(dia.id)}
                 alAbrirSerie={(ejercicioId, serieId) => setSerieAbierta({ ejercicioId, serieId })}
                 alAbrirVarias={setVariasEn}
+                alReemplazar={setReemplazandoEn}
                 alCambiarNumero={() => setCambiandoDia(dia.id)}
                 alConfirmar={setAConfirmar}
               />
@@ -1460,6 +1677,24 @@ export function Editor({
             opciones={opciones}
             operaciones={operaciones}
             alCerrar={() => setVariasEn(null)}
+          />
+        )}
+      </Drawer>
+
+      <Drawer
+        opened={ejercicioAReemplazar !== undefined}
+        onClose={() => setReemplazandoEn(null)}
+        position="bottom"
+        styles={CAJON}
+        title={`Reemplazar ${ejercicioAReemplazar?.ejercicioNombre ?? ''}`}
+      >
+        {ejercicioAReemplazar !== undefined && (
+          <FormularioReemplazo
+            key={ejercicioAReemplazar.id}
+            ejercicio={ejercicioAReemplazar}
+            opciones={opciones}
+            operaciones={operaciones}
+            alCerrar={() => setReemplazandoEn(null)}
           />
         )}
       </Drawer>
@@ -1823,6 +2058,15 @@ function EdicionPlantilla() {
       guardar(() =>
         pedir(
           cliente.DELETE('/api/plantillas/{id}/ejercicios/{ejercicioId}', { params: { path: { id, ejercicioId } } }),
+        ),
+      ),
+    reemplazarEjercicio: (ejercicioId, nuevoId) =>
+      guardar(() =>
+        pedir(
+          cliente.POST('/api/plantillas/{id}/ejercicios/{ejercicioId}/reemplazar', {
+            params: { path: { id, ejercicioId } },
+            body: { ejercicioId: nuevoId },
+          }),
         ),
       ),
     unirEjercicio: (ejercicioId) =>

@@ -25,6 +25,7 @@ import com.entrenamiento.app_entrenamiento.dto.ObservacionEjercicioPlantillaRequ
 import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoResumenResponse;
 import com.entrenamiento.app_entrenamiento.dto.PlantillaResponse;
 import com.entrenamiento.app_entrenamiento.dto.PlantillaResumenResponse;
+import com.entrenamiento.app_entrenamiento.dto.ReemplazarEjercicioRequest;
 import com.entrenamiento.app_entrenamiento.dto.RenombrarDiaPlantillaRequest;
 import com.entrenamiento.app_entrenamiento.dto.RenombrarPlantillaRequest;
 import com.entrenamiento.app_entrenamiento.security.UsuarioPrincipal;
@@ -359,6 +360,24 @@ public class PlantillaController {
             @PathVariable int id,
             @PathVariable int ejercicioId) {
         return edicion.separarEjercicio(principal.usuarioAutenticado(), id, ejercicioId);
+    }
+
+    @PostMapping("/{id}/ejercicios/{ejercicioId}/reemplazar")
+    @Operation(summary = "Reemplazar un ejercicio del día por otro del catálogo",
+            description = "Conserva la observación, el bloque y las series. Las series en % que tomaban el RM "
+                    + "del ejercicio reemplazado pasan a tomar el del nuevo.")
+    @ApiResponse(responseCode = "200", description = COMPLETA)
+    @ApiResponse(responseCode = "400", description = "Cuerpo inválido")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Plantilla, ejercicio del día o ejercicio nuevo inexistente")
+    @ApiResponse(responseCode = "409", description = DESACTIVADO)
+    public PlantillaResponse reemplazarEjercicio(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @PathVariable int ejercicioId,
+            @Valid @RequestBody ReemplazarEjercicioRequest request) {
+        return edicion.reemplazarEjercicio(principal.usuarioAutenticado(), id, ejercicioId, request.ejercicioId());
     }
 
     @PatchMapping("/{id}/ejercicios/{ejercicioId}")

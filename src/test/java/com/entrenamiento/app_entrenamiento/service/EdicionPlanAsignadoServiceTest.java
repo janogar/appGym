@@ -103,7 +103,7 @@ class EdicionPlanAsignadoServiceTest {
     @BeforeEach
     void preparar() {
         service = new EdicionPlanAsignadoService(planes, ejercicios,
-                new PlanAsignadoService(planes, registrosRM, resultados, mock(ComentarioDiaRepository.class), acceso, RELOJ), acceso);
+                new PlanAsignadoService(planes, registrosRM, resultados, mock(ComentarioDiaRepository.class), acceso, RELOJ), acceso, resultados);
         sentadilla = new Ejercicio(SENTADILLA_ID, "Sentadilla", "P");
         prensa = new Ejercicio(PRENSA_ID, "Prensa", "P");
         plan = plan(PLAN_ID, JUGADOR_ID, true, 0);
@@ -382,6 +382,43 @@ class EdicionPlanAsignadoServiceTest {
         service.quitarEjercicio(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(0));
         assertThat(ids(primerDia().getEjercicios())).containsExactly(303, 302);
         assertThat(combinados()).containsExactly(false, false);
+    }
+
+    // Reemplazar un ejercicio
+
+    @Test
+    void reemplazarConservaSeriesYBloqueYPasaLaBaseDelMismoEjercicioAlNuevo() {
+        PlanAsignadoEjercicio primero = primerDia().getEjercicios().get(0);
+        primero.getSeries().get(2).cambiarBase(prensa);
+        service.unirEjercicio(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(1));
+        Ejercicio remo = new Ejercicio(12, "Remo", "P");
+        when(ejercicios.findById(12)).thenReturn(Optional.of(remo));
+
+        PlanAsignadoResponse response = service.reemplazarEjercicio(entrenador, JUGADOR_ID, PLAN_ID,
+                EJERCICIOS.get(0), 12);
+
+        PlanAsignadoResponse.Ejercicio reemplazado = response.semanas().get(0).dias().get(0).ejercicios().get(0);
+        assertThat(reemplazado.id()).isEqualTo(EJERCICIOS.get(0));
+        assertThat(reemplazado.ejercicioId()).isEqualTo(12);
+        assertThat(reemplazado.series()).extracting(PlanAsignadoResponse.Serie::id).containsExactlyElementsOf(SERIES);
+        assertThat(reemplazado.series()).extracting(PlanAsignadoResponse.Serie::ejercicioBaseId)
+                .containsExactly(12, 12, PRENSA_ID);
+        assertThat(combinados()).containsExactly(false, true, false);
+    }
+
+    @Test
+    void reemplazarConSeriesHechasOPorUnoDesactivadoDa409() {
+        when(resultados.existsByEjercicioDiaId(EJERCICIOS.get(0))).thenReturn(true);
+        assertThatThrownBy(() -> service.reemplazarEjercicio(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(0),
+                PRENSA_ID)).isInstanceOf(ConflictoException.class);
+
+        prensa.setActivo(false);
+        assertThatThrownBy(() -> service.reemplazarEjercicio(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(1),
+                PRENSA_ID)).isInstanceOf(ConflictoException.class);
+        assertThatThrownBy(() -> service.reemplazarEjercicio(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(1),
+                99)).isInstanceOf(RecursoNoEncontradoException.class);
+        assertThat(primerDia().getEjercicios()).extracting(e -> e.getEjercicio().getId())
+                .containsExactly(SENTADILLA_ID, PRENSA_ID, SENTADILLA_ID);
     }
 
     @Test

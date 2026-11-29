@@ -268,7 +268,33 @@ describe('editar el plan asignado', () => {
     expect(recibido.cuerpo).toEqual({ nombre: 'Fuerza 3' })
   })
 
-  it('une con el anterior y separa un ejercicio del día, que se ve como A1, A2 o B1', async () => {
+  it('reemplaza un ejercicio sin series hechas; con series hechas, la opción está deshabilitada', async () => {
+    const { recibido, handler } = cambio('post', '/ejercicios/5020/reemplazar')
+    servidor.use(...conAna().handlers, handler)
+    renderizar('/jugadores/10/planes/5/editar')
+    await screen.findByRole('heading', { name: 'Fuerza 2' })
+
+    // Sentadilla tiene una serie hecha.
+    await userEvent.click(screen.getByRole('button', { name: 'Acciones de Sentadilla' }))
+    expect(
+      await screen.findByRole('menuitem', { name: 'Reemplazar… (tiene series hechas)', hidden: true }),
+    ).toBeDisabled()
+    await userEvent.keyboard('{Escape}')
+
+    await elegirEnMenu('Acciones de Press banca', 'Reemplazar…')
+    const cajon = await screen.findByRole('dialog', { name: 'Reemplazar Press banca' })
+    const nuevo = within(cajon).getByRole('combobox', { name: 'Nuevo ejercicio' })
+    await userEvent.click(nuevo)
+    await userEvent.type(nuevo, 'sentadilla')
+    const lista = document.getElementById(nuevo.getAttribute('aria-controls') ?? '') as HTMLElement
+    await userEvent.click(await within(lista).findByRole('option', { name: 'Sentadilla P', hidden: true }))
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Reemplazar' }))
+
+    await waitFor(() => expect(recibido.veces).toBe(1))
+    expect(recibido.cuerpo).toEqual({ ejercicioId: 1 })
+  })
+
+  it('une con el anterior y separa un ejercicio del día, que entra o sale del recuadro del bloque', async () => {
     const conDos = plan()
     diaDe(conDos, 1).ejercicios?.push({ id: 5011, orden: 2, ejercicioId: 3, ejercicioNombre: 'Prensa', series: [] })
     const unido = structuredClone(conDos)
@@ -279,15 +305,16 @@ describe('editar el plan asignado', () => {
     renderizar('/jugadores/10/planes/5/editar')
     await screen.findByRole('heading', { name: 'Fuerza 2' })
 
-    const prensa = () => within(dia(1)).getByRole('listitem', { name: 'Prensa' })
-    expect(within(prensa()).getByLabelText('Bloque B1')).toBeInTheDocument()
+    const combinada = () =>
+      within(dia(1)).getByRole('listitem', { name: 'Prensa' }).closest('[aria-label="Ejercicios combinados"]')
+    expect(combinada()).toBeNull()
 
     await elegirEnMenu('Acciones de Prensa', 'Unir con el anterior')
-    await waitFor(() => expect(within(prensa()).getByLabelText('Bloque A2')).toBeInTheDocument())
+    await waitFor(() => expect(combinada()).not.toBeNull())
     expect(union.recibido.veces).toBe(1)
 
     await elegirEnMenu('Acciones de Prensa', 'Separar')
-    await waitFor(() => expect(within(prensa()).getByLabelText('Bloque B1')).toBeInTheDocument())
+    await waitFor(() => expect(combinada()).toBeNull())
     expect(separacion.recibido.veces).toBe(1)
   })
 
@@ -322,7 +349,7 @@ describe('editar el plan asignado', () => {
     await userEvent.click(ejercicio)
     const opciones = document.getElementById(ejercicio.getAttribute('aria-controls') ?? '') as HTMLElement
     await userEvent.click(await within(opciones).findByRole('option', { name: 'Sentadilla P', hidden: true }))
-    await userEvent.type(within(cajon).getByLabelText(/Series × volumen/), '3x6')
+    await userEvent.type(within(cajon).getByLabelText(/Series × repeticiones/), '3x6')
     expect(within(cajon).getByText('3 series de 6 repeticiones')).toBeInTheDocument()
     await userEvent.click(within(cajon).getByRole('radio', { name: 'Sin carga' }))
     await userEvent.click(within(cajon).getByRole('button', { name: 'Agregar' }))
@@ -342,7 +369,7 @@ describe('editar el plan asignado', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Agregar varias series a Press banca' }))
     const cajon = await screen.findByRole('dialog', { name: 'Agregar series a Press banca' })
-    const campo = within(cajon).getByLabelText(/Series × volumen/)
+    const campo = within(cajon).getByLabelText(/Series × repeticiones/)
     expect(campo).toHaveValue('1x8')
     await userEvent.clear(campo)
     await userEvent.type(campo, '3x6')

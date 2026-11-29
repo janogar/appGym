@@ -22,6 +22,7 @@ import com.entrenamiento.app_entrenamiento.dto.MoverPosicionRequest;
 import com.entrenamiento.app_entrenamiento.dto.ObservacionEjercicioPlantillaRequest;
 import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoListaResponse;
 import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoResponse;
+import com.entrenamiento.app_entrenamiento.dto.ReemplazarEjercicioRequest;
 import com.entrenamiento.app_entrenamiento.dto.RenombrarDiaPlantillaRequest;
 import com.entrenamiento.app_entrenamiento.dto.RenombrarPlantillaRequest;
 import com.entrenamiento.app_entrenamiento.security.UsuarioPrincipal;
@@ -345,6 +346,27 @@ public class PlanAsignadoController {
             @PathVariable int planId,
             @PathVariable int ejercicioId) {
         return edicion.separarEjercicio(principal.usuarioAutenticado(), jugadorId, planId, ejercicioId);
+    }
+
+    @PostMapping("/planes/{planId}/ejercicios/{ejercicioId}/reemplazar")
+    @Operation(summary = "Reemplazar un ejercicio del día por otro del catálogo",
+            description = "Conserva la observación, el bloque y las series. Las series en % que tomaban el RM "
+                    + "del ejercicio reemplazado pasan a tomar el del nuevo. Con alguna serie hecha no se reemplaza.")
+    @ApiResponse(responseCode = "200", description = COMPLETO)
+    @ApiResponse(responseCode = "400", description = "Cuerpo inválido")
+    @ApiResponse(responseCode = "401", description = SIN_CREDENCIALES)
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Jugador, plan, ejercicio del día o ejercicio nuevo inexistente")
+    @ApiResponse(responseCode = "409",
+            description = INACTIVO + ", el ejercicio nuevo está desactivado o el del día tiene series hechas")
+    public PlanAsignadoResponse reemplazarEjercicio(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int jugadorId,
+            @PathVariable int planId,
+            @PathVariable int ejercicioId,
+            @Valid @RequestBody ReemplazarEjercicioRequest request) {
+        return edicion.reemplazarEjercicio(
+                principal.usuarioAutenticado(), jugadorId, planId, ejercicioId, request.ejercicioId());
     }
 
     @PatchMapping("/planes/{planId}/ejercicios/{ejercicioId}")

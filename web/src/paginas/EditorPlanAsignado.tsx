@@ -219,6 +219,15 @@ export function EditorPlanAsignado() {
           }),
         ),
       ),
+    reemplazarEjercicio: (ejercicioId, nuevoId) =>
+      guardar(() =>
+        pedir(
+          cliente.POST('/api/jugadores/{jugadorId}/planes/{planId}/ejercicios/{ejercicioId}/reemplazar', {
+            params: { path: { ...path, ejercicioId } },
+            body: { ejercicioId: nuevoId },
+          }),
+        ),
+      ),
     unirEjercicio: (ejercicioId) =>
       guardar(() =>
         pedir(

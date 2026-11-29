@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { AYUDA_SERIES_VOLUMEN, describirSeriesVolumen, leerSeriesVolumen, textoSeriesVolumen } from './seriesVolumen'
+import {
+  AYUDA_SERIES_SEGUNDOS,
+  AYUDA_SERIES_VOLUMEN,
+  describirSeriesVolumen,
+  leerSeriesVolumen,
+  textoSeriesVolumen,
+} from './seriesVolumen'
 
 describe('leerSeriesVolumen', () => {
   it('lee series de repeticiones con x, X o ×, con espacios o sin ellos', () => {
@@ -12,6 +18,14 @@ describe('leerSeriesVolumen', () => {
   it('lee series de segundos', () => {
     expect(leerSeriesVolumen('3x30s')).toEqual({ valor: { series: 3, segundos: 30 } })
     expect(leerSeriesVolumen('3 x 30 S')).toEqual({ valor: { series: 3, segundos: 30 } })
+  })
+
+  it('por tiempo, el volumen son segundos con la s o sin ella', () => {
+    expect(leerSeriesVolumen('3x30', true)).toEqual({ valor: { series: 3, segundos: 30 } })
+    expect(leerSeriesVolumen('3 x 30s', true)).toEqual({ valor: { series: 3, segundos: 30 } })
+    for (const texto of ['3x3+1', '3x0', '3x', '']) {
+      expect(leerSeriesVolumen(texto, true)).toEqual({ error: AYUDA_SERIES_SEGUNDOS })
+    }
   })
 
   it('lee series de repeticiones combinadas', () => {
@@ -49,5 +63,6 @@ describe('textoSeriesVolumen', () => {
     expect(textoSeriesVolumen(1, { repeticiones: 6 })).toBe('1x6')
     expect(textoSeriesVolumen(1, { segundos: 30, repeticiones: null })).toBe('1x30s')
     expect(textoSeriesVolumen(2, { repeticiones: 3, repeticionesParte2: 1 })).toBe('2x3+1')
+    expect(textoSeriesVolumen(1, { segundos: 30 }, true)).toBe('1x30')
   })
 })

@@ -18,6 +18,7 @@ import com.entrenamiento.app_entrenamiento.model.PlanAsignadoSerie;
 import com.entrenamiento.app_entrenamiento.model.TipoCarga;
 import com.entrenamiento.app_entrenamiento.repository.EjercicioRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
+import com.entrenamiento.app_entrenamiento.repository.ResultadoSeriePlanRepository;
 import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
 import com.entrenamiento.app_entrenamiento.service.excepcion.ConflictoException;
 import com.entrenamiento.app_entrenamiento.service.excepcion.DatosInvalidosException;
@@ -40,17 +41,20 @@ public class EdicionPlanAsignadoService {
     private final EjercicioRepository ejercicios;
     private final PlanAsignadoService planService;
     private final AccesoJugadorService acceso;
+    private final ResultadoSeriePlanRepository resultados;
 
     public EdicionPlanAsignadoService(
             PlanAsignadoRepository planes,
             EjercicioRepository ejercicios,
             PlanAsignadoService planService,
-            AccesoJugadorService acceso) {
+            AccesoJugadorService acceso,
+            ResultadoSeriePlanRepository resultados) {
 
         this.planes = planes;
         this.ejercicios = ejercicios;
         this.planService = planService;
         this.acceso = acceso;
+        this.resultados = resultados;
     }
 
     public PlanAsignadoResponse renombrar(UsuarioAutenticado autenticado, int jugadorId, int planId, String nombre) {
@@ -184,6 +188,28 @@ public class EdicionPlanAsignadoService {
         if (!dia.getEjercicios().isEmpty()) {
             dia.getEjercicios().get(0).combinarConAnterior(false);
         }
+    }
+
+    // Pone otro ejercicio del catálogo (activo) en el lugar de uno del día,
+    // como en la plantilla. Con alguna serie hecha, 409: el resultado guarda el
+    // ejercicio que hizo el jugador (decisión 75) y no debe quedar bajo otro.
+    public PlanAsignadoResponse reemplazarEjercicio(
+            UsuarioAutenticado autenticado, int jugadorId, int planId, int ejercicioId, int nuevoId) {
+
+        PlanAsignado plan = editable(autenticado, jugadorId, planId);
+        PlanAsignadoEjercicio delDia = ejercicio(plan, ejercicioId);
+        if (resultados.existsByEjercicioDiaId(delDia.getId())) {
+            throw new ConflictoException("El ejercicio tiene series hechas: no se puede reemplazar.");
+        }
+        Ejercicio anterior = delDia.getEjercicio();
+        Ejercicio nuevo = ejercicio(nuevoId, new HashMap<>());
+        for (PlanAsignadoSerie serie : delDia.getSeries()) {
+            if (EdicionPlantillaService.mismoEjercicio(serie.getEjercicioBase(), anterior)) {
+                serie.cambiarBase(nuevo);
+            }
+        }
+        delDia.cambiarEjercicio(nuevo);
+        return planService.respuesta(plan);
     }
 
     public PlanAsignadoResponse cambiarObservacion(

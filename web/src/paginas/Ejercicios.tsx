@@ -26,14 +26,13 @@ import { ErrorApi } from '../api/errores'
 import type { components } from '../api/esquema'
 import { coincide, filtroEjercicios, LIMITE_EJERCICIOS, opcionConTipo, opcionEjercicio, porNombre } from '../busqueda'
 import { useSesion } from '../sesion/contexto'
+import { AYUDA_TIPOS, TIPOS } from './tiposEjercicio'
 
 type Ejercicio = components['schemas']['EjercicioResponse']
 type Unificacion = components['schemas']['UnificacionEjercicioResponse']
 
 const ERROR_INESPERADO = 'Ocurrió un error inesperado. Probá de nuevo en un rato.'
 const POR_VEZ = 50
-const TIPOS = ['P', 'WU', 'PLIO']
-const AYUDA_TIPOS = ['P: con peso; calcula los kilos con el RM', 'WU: entrada en calor', 'PLIO: pliometría']
 const NOMBRE_REPETIDO = 'Ya existe un ejercicio con ese nombre'
 const EN_USO =
   'No se puede borrar: ya está en una plantilla, un plan o un RM. Si querés que no se use más, pedíselo al administrador'
