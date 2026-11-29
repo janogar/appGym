@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Group, Loader, Stack, Tabs, Text, Title } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Group, Loader, Stack, Tabs, Text, Title } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 
@@ -95,6 +95,13 @@ function PlanElegido({
   planes: PlanDeLaLista[]
 }) {
   const planId = plan.id ?? 0
+  // La misma clave que el Encabezado: ya está en la caché.
+  const jugador = useQuery({
+    queryKey: ['jugador', jugadorId],
+    queryFn: () => pedir(cliente.GET('/api/jugadores/{id}', { params: { path: { id: jugadorId } } })),
+  })
+  // Solo el plan activo de un jugador activo se edita (decisiones 14, 73 y 108).
+  const editable = plan.activo === true && jugador.data?.activo === true
   // La misma clave que el historial por ejercicio (HistorialEjercicio).
   const completo = useQuery({
     queryKey: ['plan', jugadorId, planId],
@@ -107,6 +114,13 @@ function PlanElegido({
   return (
     <>
       {!planes.some((p) => p.activo) && <Alert color="blue">No tiene un plan activo</Alert>}
+      {editable && (
+        <Group>
+          <Button variant="light" component={Link} to={`/jugadores/${jugadorId}/planes/${planId}/editar`}>
+            Editar plan
+          </Button>
+        </Group>
+      )}
       {completo.isPending && <Loader aria-label="Cargando el plan" />}
       {completo.isError && (
         <Alert color="red" role="alert">

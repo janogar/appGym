@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T58: el entrenador edita el plan asignado
+
+- **Objetivo:** que el entrenador edite el plan activo de un jugador activo reusando el editor de T55, incluido mover días, según lo acordado con /acordar (decisión 108). Sesión en modo noche de `/encadenar`.
+- **Resultado:** `EditorPlanAsignado.tsx` y su test (nuevos), en `/jugadores/:id/planes/:planId/editar`; "Editar plan" en `JugadorEntrenador.tsx`; el `Editor` de `EditorPlantilla.tsx` suma lo opcional del plan (fechas, "Movido por vos", "Mover a otra fecha…", ✓ y los avisos al quitar algo con series hechas o con comentario), y `moverDia` pasa a `{porNumero}` o `{porFecha}`; `MoverDia.tsx` exporta `FormularioMoverDia`. `rutas.tsx` y `PROJECT_MAP.md`. Decisión 108 en `DECISIONS.md`; `NEXT_ACTION.md` pasa a T59 con su acuerdo de `ACUERDOS.md`. Un agregado fuera del texto acordado: un día que movió el jugador dice "Movido por el jugador" en lugar de "Movido por vos".
+- **Verificaciones:** `./mvnw clean verify` (zona de Buenos Aires): 695 tests de Java y 159 de Vitest (14 nuevos) en verde; ESLint y `tsc -b` sin errores. Probado a mano con el jar sobre un PostgreSQL descartable en 375 y 1440 px: "Editar plan", el ✓, mover el día 3 a una fecha pasada con "Movido por vos" y "Volver al mié 18/11", el aviso al quitar un día con una serie hecha y comentario, el 409 real (otra asignación con el editor abierto) que vuelve a la vista con la notificación, y el plan inactivo por URL.
+- **Pendientes:** `fechaCorta` repetida (en "Sin paso asignado").
+
 ## 2026-11-29 — T57: plan, planes y progreso de un jugador para el entrenador
 
 - **Objetivo:** que el entrenador vea el plan de un jugador (con resultados y comentarios), su lista de planes y su progreso, reusando las vistas del jugador en lectura.

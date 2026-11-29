@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router'
 
 import { CambiarPassword } from './paginas/CambiarPassword'
 import { Codigos } from './paginas/Codigos'
+import { EditorPlanAsignado } from './paginas/EditorPlanAsignado'
 import { EditorPlantilla } from './paginas/EditorPlantilla'
 import { Ejercicios } from './paginas/Ejercicios'
 import { PlanDeJugador, ProgresoDeJugador } from './paginas/JugadorEntrenador'
@@ -49,6 +50,7 @@ export const rutas: RouteObject[] = [
                   { path: '/jugadores', element: <Jugadores /> },
                   { path: '/jugadores/:id/plan', element: <PlanDeJugador /> },
                   { path: '/jugadores/:id/progreso', element: <ProgresoDeJugador /> },
+                  { path: '/jugadores/:id/planes/:planId/editar', element: <EditorPlanAsignado /> },
                   { path: '/codigos', element: <Codigos /> },
                   { path: '/plantillas', element: <Plantillas /> },
                   { path: '/plantillas/:id', element: <EditorPlantilla /> },

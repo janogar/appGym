@@ -29,6 +29,7 @@ import { ErrorApi } from '../api/errores'
 import type { components } from '../api/esquema'
 import { AsignarPlantilla } from './AsignarPlantilla'
 import { Confirmacion } from './Jugadores'
+import { FormularioMoverDia } from './MoverDia'
 
 type Plantilla = components['schemas']['PlantillaResponse']
 
@@ -48,6 +49,8 @@ export interface SerieEditable {
   kilos?: number | null
   ejercicioBaseId?: number | null
   ejercicioBaseNombre?: string | null
+  /** Solo en el plan asignado: la serie tiene resultado (decisión 75). */
+  hecha?: boolean
 }
 
 export interface EjercicioEditable {
@@ -63,6 +66,12 @@ export interface DiaEditable {
   numero: number
   nombre?: string | null
   ejercicios: EjercicioEditable[]
+  // Solo en el plan asignado (decisiones 73, 74 y 77): con fechaActual, el día se mueve
+  // a otra fecha en lugar de cambiar de número.
+  fechaActual?: string
+  fechaOriginal?: string
+  movidoPorEntrenador?: boolean
+  tieneComentario?: boolean
 }
 
 export interface SemanaEditable {
@@ -76,6 +85,9 @@ export type NuevoEjercicio = components['schemas']['CrearPlantillaRequestEjercic
 export type NuevoDia = components['schemas']['CrearPlantillaRequestDia']
 export type NuevaSemana = components['schemas']['CrearPlantillaRequestSemana']
 
+/** A dónde va un día: otro número en la plantilla u otra fecha en el plan asignado (74). */
+export type DestinoDia = { porNumero: number } | { porFecha: string }
+
 /**
  * Las operaciones del editor. Cada una devuelve true si se guardó; el error ya lo
  * avisó quien las implementa.
@@ -86,7 +98,7 @@ export interface Operaciones {
   quitarSemana: (semanaId: number) => Promise<boolean>
   agregarDia: (semanaId: number, dia: NuevoDia) => Promise<boolean>
   renombrarDia: (diaId: number, nombre: string) => Promise<boolean>
-  moverDia: (diaId: number, numero: number) => Promise<boolean>
+  moverDia: (diaId: number, destino: DestinoDia) => Promise<boolean>
   quitarDia: (diaId: number) => Promise<boolean>
   agregarEjercicio: (diaId: number, ejercicio: NuevoEjercicio) => Promise<boolean>
   cambiarObservacion: (ejercicioId: number, observacion: string) => Promise<boolean>
@@ -119,6 +131,39 @@ function numero(valor: number): string {
 /** "su día" o "sus 3 días". */
 function conSus(cantidad: number, singular: string, plural: string): string {
   return cantidad === 1 ? `con su ${singular}` : `con sus ${cantidad} ${plural}`
+}
+
+const DIAS_DE_LA_SEMANA = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
+
+/** "2026-12-08" → "mar 8/12" (como en la vista del plan). */
+function fechaCorta(fecha: string): string {
+  const [anio, mes, dia] = fecha.split('-').map(Number)
+  const diaDeLaSemana = new Date(Date.UTC(anio, mes - 1, dia)).getUTCDay()
+  return `${DIAS_DE_LA_SEMANA[diaDeLaSemana]} ${dia}/${mes}`
+}
+
+/** Las series con resultado de un ejercicio, un día o una semana del plan asignado. */
+function hechasDe(ejercicios: EjercicioEditable[]): number {
+  return ejercicios.reduce((total, ejercicio) => total + ejercicio.series.filter((s) => s.hecha).length, 0)
+}
+
+/**
+ * Lo que se pierde al quitar algo del plan asignado: los resultados quedan en el historial
+ * (decisión 75) y los comentarios se borran con su día (77). null si no hay nada.
+ */
+function avisoAlQuitar(hechas: number, comentarios: number): string | null {
+  const partes: string[] = []
+  if (hechas === 1) {
+    partes.push('Tiene 1 serie hecha: su resultado queda en el historial del jugador, pero no en el plan.')
+  } else if (hechas > 1) {
+    partes.push(`Tiene ${hechas} series hechas: sus resultados quedan en el historial del jugador, pero no en el plan.`)
+  }
+  if (comentarios === 1) {
+    partes.push('El comentario del jugador se borra.')
+  } else if (comentarios > 1) {
+    partes.push(`Los ${comentarios} comentarios del jugador se borran.`)
+  }
+  return partes.length === 0 ? null : partes.join(' ')
 }
 
 /** El base se nombra solo si es otro ejercicio. */
@@ -507,12 +552,14 @@ function FormularioSerie({
   opciones,
   operaciones,
   alCerrar,
+  alConfirmar,
 }: {
   ejercicio: EjercicioEditable
   serie: SerieEditable | null
   opciones: Opcion[]
   operaciones: Operaciones
   alCerrar: () => void
+  alConfirmar: (confirmar: Confirmar) => void
 }) {
   const [valores, setValores] = useState(serie === null ? SERIE_NUEVA : desdeSerie(serie, ejercicio.ejercicioId))
   const [errores, setErrores] = useState<ErroresSerie>({})
@@ -546,13 +593,29 @@ function FormularioSerie({
     )
   }
 
+  // Una serie con resultado se quita después de confirmar (decisión 75).
+  function quitar(elegida: SerieEditable) {
+    if (!elegida.hecha) {
+      void hacer(() => operaciones.quitarSerie(elegida.id))
+      return
+    }
+    alCerrar()
+    alConfirmar({
+      titulo: 'Quitar serie',
+      texto: `¿Quitar la serie ${ejercicio.series.indexOf(elegida) + 1} de ${ejercicio.ejercicioNombre}?`,
+      aviso: avisoAlQuitar(1, 0),
+      boton: 'Quitar',
+      accion: () => operaciones.quitarSerie(elegida.id),
+    })
+  }
+
   return (
     <form onSubmit={enviar} noValidate>
       <Stack gap="sm">
         <CamposSerie valores={valores} errores={errores} opciones={conBase} alCambiar={setValores} />
         <Botones enviando={enviando} boton={serie === null ? 'Agregar' : 'Guardar'} alCerrar={alCerrar} />
         {serie !== null && (
-          <Button variant="subtle" color="red" disabled={enviando} onClick={() => void hacer(() => operaciones.quitarSerie(serie.id))}>
+          <Button variant="subtle" color="red" disabled={enviando} onClick={() => quitar(serie)}>
             Quitar
           </Button>
         )}
@@ -663,6 +726,8 @@ function TextoEnLinea({
 interface Confirmar {
   titulo: string
   texto: string
+  /** Lo que se pierde en el plan asignado (avisoAlQuitar). */
+  aviso?: string | null
   boton: string
   accion: () => Promise<boolean>
 }
@@ -696,6 +761,7 @@ function TarjetaEjercicio({
     alConfirmar({
       titulo: 'Quitar ejercicio',
       texto: `¿Quitar ${nombre} ${conSus(series.length, 'serie', 'series')}?`,
+      aviso: avisoAlQuitar(hechasDe([ejercicio]), 0),
       boton: 'Quitar',
       accion: () => operaciones.quitarEjercicio(ejercicio.id),
     })
@@ -738,6 +804,11 @@ function TarjetaEjercicio({
             <UnstyledButton onClick={() => alAbrirSerie(serie.id)} style={{ flex: 1, minWidth: 0 }}>
               <Text size="sm">
                 {i + 1}. {textoSerie(serie, ejercicio)}
+                {serie.hecha && (
+                  <Text span c="green" fw={700} ml={6} role="img" aria-label="Hecha">
+                    ✓
+                  </Text>
+                )}
               </Text>
             </UnstyledButton>
             <MenuAcciones etiqueta={`Acciones de la serie ${i + 1} de ${nombre}`}>
@@ -786,37 +857,64 @@ function TarjetaDia({
   alConfirmar: (confirmar: Confirmar) => void
 }) {
   const ejercicios = dia.ejercicios
+  // En el plan asignado el número no cambia: el día se mueve a otra fecha (decisión 74).
+  const conFecha = dia.fechaActual !== undefined
+  const movido = conFecha && dia.fechaOriginal !== undefined && dia.fechaActual !== dia.fechaOriginal
 
   function quitar() {
-    if (ejercicios.length === 0) {
+    if (ejercicios.length === 0 && !dia.tieneComentario) {
       void operaciones.quitarDia(dia.id)
       return
     }
     alConfirmar({
       titulo: 'Quitar día',
-      texto: `¿Quitar el día ${dia.numero} ${conSus(ejercicios.length, 'ejercicio', 'ejercicios')}?`,
+      texto:
+        ejercicios.length === 0
+          ? `¿Quitar el día ${dia.numero}?`
+          : `¿Quitar el día ${dia.numero} ${conSus(ejercicios.length, 'ejercicio', 'ejercicios')}?`,
+      aviso: avisoAlQuitar(hechasDe(ejercicios), dia.tieneComentario ? 1 : 0),
       boton: 'Quitar',
       accion: () => operaciones.quitarDia(dia.id),
     })
   }
 
+  const nombre = (
+    <TextoEnLinea
+      valor={dia.nombre ?? ''}
+      etiqueta={`el nombre del día ${dia.numero}`}
+      vacio="Sin nombre"
+      alGuardar={(texto) => void operaciones.renombrarDia(dia.id, texto)}
+    />
+  )
+
   return (
     <Card withBorder padding="sm" role="group" aria-label={`Día ${dia.numero}`}>
       <Stack gap="sm">
-        <Group justify="space-between" wrap="nowrap" gap="xs">
-          <Group gap={6} wrap="nowrap" style={{ minWidth: 0, flex: 1 }}>
-            <Text fw={700} style={{ flexShrink: 0 }}>
-              Día {dia.numero} ·
-            </Text>
-            <TextoEnLinea
-              valor={dia.nombre ?? ''}
-              etiqueta={`el nombre del día ${dia.numero}`}
-              vacio="Sin nombre"
-              alGuardar={(texto) => void operaciones.renombrarDia(dia.id, texto)}
-            />
-          </Group>
+        <Group justify="space-between" wrap="nowrap" gap="xs" align={conFecha ? 'flex-start' : undefined}>
+          {conFecha ? (
+            <Stack gap={2} style={{ minWidth: 0, flex: 1 }}>
+              <Group gap="xs">
+                <Text fw={700}>
+                  Día {dia.numero} · {fechaCorta(dia.fechaActual ?? '')}
+                </Text>
+                {movido && (
+                  <Badge color="gray" variant="light">
+                    {dia.movidoPorEntrenador ? 'Movido por vos' : 'Movido por el jugador'}
+                  </Badge>
+                )}
+              </Group>
+              {nombre}
+            </Stack>
+          ) : (
+            <Group gap={6} wrap="nowrap" style={{ minWidth: 0, flex: 1 }}>
+              <Text fw={700} style={{ flexShrink: 0 }}>
+                Día {dia.numero} ·
+              </Text>
+              {nombre}
+            </Group>
+          )}
           <MenuAcciones etiqueta={`Acciones del día ${dia.numero}`}>
-            <Menu.Item onClick={alCambiarNumero}>Cambiar a día…</Menu.Item>
+            <Menu.Item onClick={alCambiarNumero}>{conFecha ? 'Mover a otra fecha…' : 'Cambiar a día…'}</Menu.Item>
             <Menu.Item color="red" onClick={quitar}>
               Quitar
             </Menu.Item>
@@ -856,10 +954,59 @@ function ordenar(semanas: SemanaEditable[]): SemanaEditable[] {
 }
 
 /**
+ * "Mover a otra fecha…" de un día del plan asignado: cualquier fecha, también pasada, y el
+ * atajo a su fecha original si la cambió (decisión 74).
+ */
+function MoverDiaDelPlan({
+  dia,
+  operaciones,
+  alCerrar,
+}: {
+  dia: DiaEditable
+  operaciones: Operaciones
+  alCerrar: () => void
+}) {
+  const [enviando, setEnviando] = useState(false)
+  const actual = dia.fechaActual ?? ''
+  const original = dia.fechaOriginal
+
+  async function mover(fecha: string) {
+    setEnviando(true)
+    const guardado = await operaciones.moverDia(dia.id, { porFecha: fecha })
+    setEnviando(false)
+    if (guardado) {
+      alCerrar()
+    }
+  }
+
+  return (
+    <FormularioMoverDia
+      dia={{
+        id: dia.id,
+        titulo: `Día ${dia.numero} · ${fechaCorta(actual)}${dia.nombre ? ` · ${dia.nombre}` : ''}`,
+        original:
+          original !== undefined && original !== actual ? { fecha: original, etiqueta: fechaCorta(original) } : null,
+      }}
+      enviando={enviando}
+      error={null}
+      alMover={(fecha) => void mover(fecha)}
+    />
+  )
+}
+
+/**
  * El editor de semanas, días, ejercicios y series (decisión 105). Recibe los datos en la
  * forma común y las operaciones desde afuera; la semana elegida va en ?semana=.
  */
-export function Editor({ semanas: sinOrdenar, operaciones }: { semanas: SemanaEditable[]; operaciones: Operaciones }) {
+export function Editor({
+  semanas: sinOrdenar,
+  operaciones,
+  sinSemanas = 'La plantilla no tiene semanas',
+}: {
+  semanas: SemanaEditable[]
+  operaciones: Operaciones
+  sinSemanas?: string
+}) {
   const semanas = ordenar(sinOrdenar)
   const [parametros, setParametros] = useSearchParams()
   const catalogo = useQuery({
@@ -908,6 +1055,10 @@ export function Editor({ semanas: sinOrdenar, operaciones }: { semanas: SemanaEd
     setAConfirmar({
       titulo: 'Quitar semana',
       texto: `¿Quitar la semana ${elegida.numero} ${conSus(elegida.dias.length, 'día', 'días')}?`,
+      aviso: avisoAlQuitar(
+        hechasDe(elegida.dias.flatMap((d) => d.ejercicios)),
+        elegida.dias.filter((d) => d.tieneComentario).length,
+      ),
       boton: 'Quitar',
       accion: quitar,
     })
@@ -931,7 +1082,8 @@ export function Editor({ semanas: sinOrdenar, operaciones }: { semanas: SemanaEd
     ejercicioDeLaSerie !== undefined && (serieAbierta?.serieId == null || serieElegida !== null)
   const numeroSerie = serieElegida === null ? 0 : (ejercicioDeLaSerie?.series.indexOf(serieElegida) ?? 0) + 1
 
-  const diaACambiar = semana?.dias.find((d) => d.id === cambiandoDia)
+  const diaACambiar = semana?.dias.find((d) => d.id === cambiandoDia && d.fechaActual === undefined)
+  const diaAMover = semana?.dias.find((d) => d.id === cambiandoDia && d.fechaActual !== undefined)
   const libres = DIAS_POSIBLES.filter((n) => !semana?.dias.some((d) => d.numero === n))
 
   return (
@@ -972,7 +1124,7 @@ export function Editor({ semanas: sinOrdenar, operaciones }: { semanas: SemanaEd
         )}
       </Group>
       {semana === undefined ? (
-        <Text c="dimmed">La plantilla no tiene semanas</Text>
+        <Text c="dimmed">{sinSemanas}</Text>
       ) : (
         <>
           {semana.dias.length === 0 && <Text c="dimmed">Esta semana no tiene días</Text>}
@@ -1044,6 +1196,24 @@ export function Editor({ semanas: sinOrdenar, operaciones }: { semanas: SemanaEd
             opciones={opciones}
             operaciones={operaciones}
             alCerrar={() => setSerieAbierta(null)}
+            alConfirmar={setAConfirmar}
+          />
+        )}
+      </Drawer>
+
+      <Drawer
+        opened={diaAMover !== undefined}
+        onClose={() => setCambiandoDia(null)}
+        position="bottom"
+        styles={CAJON}
+        title="Mover a otra fecha"
+      >
+        {diaAMover !== undefined && (
+          <MoverDiaDelPlan
+            key={diaAMover.id}
+            dia={diaAMover}
+            operaciones={operaciones}
+            alCerrar={() => setCambiandoDia(null)}
           />
         )}
       </Drawer>
@@ -1066,7 +1236,7 @@ export function Editor({ semanas: sinOrdenar, operaciones }: { semanas: SemanaEd
                   onClick={() => {
                     const id = diaACambiar?.id ?? 0
                     setCambiandoDia(null)
-                    void operaciones.moverDia(id, n)
+                    void operaciones.moverDia(id, { porNumero: n })
                   }}
                 >
                   Día {n}
@@ -1087,6 +1257,7 @@ export function Editor({ semanas: sinOrdenar, operaciones }: { semanas: SemanaEd
         alCerrar={() => setAConfirmar(null)}
       >
         <Text>{aConfirmar?.texto}</Text>
+        {aConfirmar?.aviso != null && <Alert color="yellow">{aConfirmar.aviso}</Alert>}
       </Confirmacion>
     </Stack>
   )
@@ -1119,8 +1290,18 @@ function aSemanas(plantilla: Plantilla): SemanaEditable[] {
   }))
 }
 
-/** El nombre de la plantilla con el lápiz; vacío no se guarda. */
-function NombrePlantilla({ nombre, alGuardar }: { nombre: string; alGuardar: (nombre: string) => void }) {
+/** El nombre de la plantilla (o del plan asignado) con el lápiz; vacío no se guarda. */
+export function NombrePlantilla({
+  nombre,
+  de = 'la plantilla',
+  alGuardar,
+}: {
+  nombre: string
+  /** "la plantilla" o "el plan", para las etiquetas. */
+  de?: 'la plantilla' | 'el plan'
+  alGuardar: (nombre: string) => void
+}) {
+  const sustantivo = de === 'el plan' ? 'plan' : 'plantilla'
   const [editando, setEditando] = useState(false)
   const [texto, setTexto] = useState(nombre)
   const [error, setError] = useState<string | null>(null)
@@ -1134,7 +1315,7 @@ function NombrePlantilla({ nombre, alGuardar }: { nombre: string; alGuardar: (no
         <ActionIcon
           variant="subtle"
           color="gray"
-          aria-label="Renombrar plantilla"
+          aria-label={`Renombrar ${sustantivo}`}
           onClick={() => {
             setTexto(nombre)
             setError(null)
@@ -1163,7 +1344,7 @@ function NombrePlantilla({ nombre, alGuardar }: { nombre: string; alGuardar: (no
     <form onSubmit={enviar} noValidate style={{ flex: 1 }}>
       <Group gap="xs" align="flex-start" wrap="nowrap">
         <TextInput
-          aria-label="Nombre de la plantilla"
+          aria-label={`Nombre ${de === 'el plan' ? 'del plan' : 'de la plantilla'}`}
           autoFocus
           value={texto}
           error={error}
@@ -1259,12 +1440,18 @@ export function EditorPlantilla() {
       guardar(() =>
         pedir(cliente.PATCH('/api/plantillas/{id}/dias/{diaId}', { params: { path: { id, diaId } }, body: { nombre } })),
       ),
-    moverDia: (diaId, numero) =>
-      guardar(() =>
-        pedir(
-          cliente.POST('/api/plantillas/{id}/dias/{diaId}/mover', { params: { path: { id, diaId } }, body: { numero } }),
-        ),
-      ),
+    // La plantilla solo cambia el número de un día; las fechas son del plan asignado.
+    moverDia: (diaId, destino) =>
+      'porNumero' in destino
+        ? guardar(() =>
+            pedir(
+              cliente.POST('/api/plantillas/{id}/dias/{diaId}/mover', {
+                params: { path: { id, diaId } },
+                body: { numero: destino.porNumero },
+              }),
+            ),
+          )
+        : Promise.resolve(false),
     quitarDia: (diaId) =>
       guardar(() => pedir(cliente.DELETE('/api/plantillas/{id}/dias/{diaId}', { params: { path: { id, diaId } } }))),
     agregarEjercicio: (diaId, body) =>

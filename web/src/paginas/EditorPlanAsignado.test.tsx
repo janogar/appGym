@@ -1,0 +1,438 @@
+import { MantineProvider } from '@mantine/core'
+import { Notifications, notifications } from '@mantine/notifications'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { createMemoryRouter } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { components } from '../api/esquema'
+import { borrarToken } from '../api/sesion'
+import { rutas } from '../rutas'
+import { servidor } from '../test/setup'
+
+/** Un access token con el payload dado; la web no verifica la firma. */
+function token(payload: Record<string, unknown>): string {
+  const base64Url = (texto: string) =>
+    btoa(texto).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  return `${base64Url('{"alg":"HS256"}')}.${base64Url(JSON.stringify(payload))}.firma`
+}
+
+const sesionDeEntrenador = http.post('/api/auth/refresh', () =>
+  HttpResponse.json({ accessToken: token({ sub: '3', rol: 'ENTRENADOR' }), tipo: 'Bearer', expiraEn: 900 }),
+)
+
+const catalogo = http.get('/api/ejercicios', () =>
+  HttpResponse.json([
+    { id: 1, nombre: 'Sentadilla', tipo: 'P', activo: true },
+    { id: 3, nombre: 'Press banca', tipo: 'P', activo: true },
+  ]),
+)
+
+function renderizar(ruta: string) {
+  const router = createMemoryRouter(rutas, { initialEntries: [ruta] })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <MantineProvider>
+      <Notifications />
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </MantineProvider>,
+  )
+  return router
+}
+
+beforeEach(() => {
+  // El lun 30/11 al mediodía de Buenos Aires, sin tocar los timers (MSW y Testing Library los usan).
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-30T15:00:00Z'))
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  borrarToken()
+  notifications.clean()
+})
+
+function problema(status: number, detail: string) {
+  return HttpResponse.json({ title: 'Error', status, detail }, { status })
+}
+
+type Plan = components['schemas']['PlanAsignadoResponse']
+
+const ANA = { id: 10, nombre: 'Ana', apellido: 'Pérez', email: 'ana@ejemplo.com', rol: 'JUGADOR', activo: true }
+
+const PLANES = [
+  { id: 5, jugadorId: 10, nombre: 'Fuerza 2', fechaInicio: '2026-11-30', activo: true, semanas: 2 },
+  { id: 4, jugadorId: 10, nombre: 'Fuerza 1', fechaInicio: '2026-10-05', activo: false, semanas: 1 },
+]
+
+/**
+ * El plan activo de Ana: el lun 30/11 con una serie hecha y su comentario; el día 3, movido
+ * por el entrenador del mié 2/12 al jue 3/12; y una segunda semana con un día vacío.
+ */
+function plan(): Plan {
+  return {
+    id: 5,
+    jugadorId: 10,
+    plantillaId: 7,
+    nombre: 'Fuerza 2',
+    fechaInicio: '2026-11-30',
+    activo: true,
+    semanas: [
+      {
+        id: 50,
+        numero: 1,
+        dias: [
+          {
+            id: 501,
+            numero: 1,
+            nombre: 'Piernas',
+            fechaOriginal: '2026-11-30',
+            fechaActual: '2026-11-30',
+            movidoPorEntrenador: false,
+            comentario: { id: 1, texto: 'Me costó', creadoEn: '2026-11-30T13:00:00Z' },
+            ejercicios: [
+              {
+                id: 5010,
+                orden: 1,
+                ejercicioId: 1,
+                ejercicioNombre: 'Sentadilla',
+                series: [
+                  {
+                    id: 50101,
+                    orden: 1,
+                    tipoCarga: 'PORCENTAJE_RM',
+                    repeticiones: 5,
+                    porcentaje: 75,
+                    ejercicioBaseId: 1,
+                    ejercicioBaseNombre: 'Sentadilla',
+                    kilos: 82.5,
+                    hecha: true,
+                    resultado: { id: 9, fecha: '2026-11-30', registradoEn: '2026-11-30T14:00:00Z', peso: 80, repeticiones: 5 },
+                  },
+                  {
+                    id: 50102,
+                    orden: 2,
+                    tipoCarga: 'PORCENTAJE_RM',
+                    repeticiones: 5,
+                    porcentaje: 80,
+                    ejercicioBaseId: 1,
+                    ejercicioBaseNombre: 'Sentadilla',
+                    kilos: 88,
+                    hecha: false,
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            id: 502,
+            numero: 3,
+            nombre: 'Torso',
+            fechaOriginal: '2026-12-02',
+            fechaActual: '2026-12-03',
+            movidoPorEntrenador: true,
+            ejercicios: [
+              {
+                id: 5020,
+                orden: 1,
+                ejercicioId: 3,
+                ejercicioNombre: 'Press banca',
+                series: [{ id: 50201, orden: 1, tipoCarga: 'KILOS_FIJOS', repeticiones: 8, kilos: 40, hecha: false }],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: 51,
+        numero: 2,
+        dias: [
+          {
+            id: 511,
+            numero: 1,
+            fechaOriginal: '2026-12-07',
+            fechaActual: '2026-12-07',
+            movidoPorEntrenador: false,
+            ejercicios: [],
+          },
+        ],
+      },
+    ],
+  }
+}
+
+/** El día de la primera semana con ese número, en el plan dado. */
+function diaDe(p: Plan, numero: number) {
+  return (p.semanas?.[0].dias ?? []).find((d) => d.numero === numero) as NonNullable<
+    NonNullable<Plan['semanas']>[number]['dias']
+  >[number]
+}
+
+/** Los handlers de Ana; `estado.plan` es lo que devuelve la lectura del plan 5. */
+function conAna({ jugador = ANA, inicial = plan() }: { jugador?: object; inicial?: Plan } = {}) {
+  const estado = { plan: inicial, lecturas: 0 }
+  const anterior = { ...plan(), id: 4, nombre: 'Fuerza 1', fechaInicio: '2026-10-05', activo: false }
+  return {
+    estado,
+    handlers: [
+      sesionDeEntrenador,
+      catalogo,
+      http.get('/api/jugadores/10', () => HttpResponse.json(jugador)),
+      // La lista sigue al plan 5: deja de estar activo si se le asigna otro.
+      http.get('/api/jugadores/10/planes', () =>
+        HttpResponse.json(PLANES.map((p) => (p.id === 5 ? { ...p, activo: estado.plan.activo } : p))),
+      ),
+      http.get('/api/jugadores/10/planes/5', () => {
+        estado.lecturas++
+        return HttpResponse.json(estado.plan)
+      }),
+      http.get('/api/jugadores/10/planes/4', () => HttpResponse.json(anterior)),
+    ],
+  }
+}
+
+/** Un cambio que guarda el cuerpo que llegó y responde con el plan dado. */
+function cambio(metodo: 'post' | 'put' | 'patch' | 'delete', ruta: string, respuesta: Plan = plan()) {
+  const recibido: { cuerpo?: unknown; veces: number } = { veces: 0 }
+  const handler = http[metodo](`/api/jugadores/10/planes/5${ruta}`, async ({ request }) => {
+    recibido.veces++
+    const texto = await request.text()
+    recibido.cuerpo = texto === '' ? undefined : JSON.parse(texto)
+    return HttpResponse.json(respuesta)
+  })
+  return { recibido, handler }
+}
+
+async function abrirEditor(...handlers: Parameters<typeof servidor.use>) {
+  const ana = conAna()
+  servidor.use(...ana.handlers, ...handlers)
+  const router = renderizar('/jugadores/10/planes/5/editar')
+  await screen.findByRole('heading', { name: 'Fuerza 2' })
+  return { router, estado: ana.estado }
+}
+
+function dia(numero: number) {
+  return screen.getByRole('group', { name: `Día ${numero}` })
+}
+
+function series(nombre: string): string[] {
+  return within(screen.getByRole('list', { name: `Series de ${nombre}` }))
+    .getAllByRole('listitem')
+    .map((fila) => within(fila).getAllByRole('button')[0].textContent ?? '')
+}
+
+async function elegirEnMenu(menu: string, item: string) {
+  await userEvent.click(screen.getByRole('button', { name: menu }))
+  await userEvent.click(await screen.findByRole('menuitem', { name: item, hidden: true }))
+}
+
+describe('editar el plan asignado', () => {
+  it('muestra los días con su número y su fecha, el movido y las series hechas', async () => {
+    await abrirEditor()
+
+    expect(screen.getByText('Ana Pérez')).toBeInTheDocument()
+    expect(screen.getByText('Guardado')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '← Ver plan' })).toHaveAttribute('href', '/jugadores/10/plan?plan=5')
+    expect(within(dia(1)).getByText('Día 1 · lun 30/11')).toBeInTheDocument()
+    expect(within(dia(1)).getByText('Piernas')).toBeInTheDocument()
+    expect(within(dia(1)).queryByText('Movido por vos')).not.toBeInTheDocument()
+    expect(within(dia(3)).getByText('Día 3 · jue 3/12')).toBeInTheDocument()
+    expect(within(dia(3)).getByText('Movido por vos')).toBeInTheDocument()
+    expect(series('Sentadilla')).toEqual(['1. 5 reps · 75 %✓', '2. 5 reps · 80 %'])
+    expect(within(dia(1)).getAllByRole('img', { name: 'Hecha' })).toHaveLength(1)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Acciones del día 1' }))
+    expect(await screen.findByRole('menuitem', { name: 'Mover a otra fecha…', hidden: true })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Cambiar a día…', hidden: true })).not.toBeInTheDocument()
+  })
+
+  it('renombra el plan con el lápiz', async () => {
+    const { recibido, handler } = cambio('patch', '', { ...plan(), nombre: 'Fuerza 3' })
+    await abrirEditor(handler)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Renombrar plan' }))
+    const campo = screen.getByRole('textbox', { name: 'Nombre del plan' })
+    await userEvent.clear(campo)
+    await userEvent.type(campo, 'Fuerza 3{Enter}')
+
+    expect(await screen.findByRole('heading', { name: 'Fuerza 3' })).toBeInTheDocument()
+    expect(recibido.cuerpo).toEqual({ nombre: 'Fuerza 3' })
+  })
+
+  it('"+ Serie" agrega una copia de la última', async () => {
+    const conSerie = plan()
+    diaDe(conSerie, 3).ejercicios?.[0].series?.push({ id: 50202, orden: 2, tipoCarga: 'KILOS_FIJOS', repeticiones: 8, kilos: 40 })
+    const { recibido, handler } = cambio('post', '/ejercicios/5020/series', conSerie)
+    await abrirEditor(handler)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Agregar una serie a Press banca' }))
+
+    await waitFor(() => expect(series('Press banca')).toHaveLength(2))
+    expect(recibido.cuerpo).toEqual({ tipoCarga: 'KILOS_FIJOS', repeticiones: 8, kilos: 40 })
+  })
+
+  it('mueve un día a una fecha pasada', async () => {
+    const movido = plan()
+    Object.assign(diaDe(movido, 1), { fechaActual: '2026-11-20', movidoPorEntrenador: true })
+    const { recibido, handler } = cambio('post', '/dias/501/mover', movido)
+    await abrirEditor(handler)
+
+    await elegirEnMenu('Acciones del día 1', 'Mover a otra fecha…')
+    const cajon = await screen.findByRole('dialog', { name: 'Mover a otra fecha' })
+    // Su fecha no cambió: no hay atajo.
+    expect(within(cajon).queryByRole('button', { name: /^Volver al/ })).not.toBeInTheDocument()
+    const fecha = within(cajon).getByLabelText('Nueva fecha')
+    expect(fecha).not.toHaveAttribute('min')
+    fireEvent.change(fecha, { target: { value: '2026-11-20' } })
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Mover' }))
+
+    expect(await within(dia(1)).findByText('Día 1 · vie 20/11')).toBeInTheDocument()
+    expect(within(dia(1)).getByText('Movido por vos')).toBeInTheDocument()
+    expect(recibido.cuerpo).toEqual({ fecha: '2026-11-20' })
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Mover a otra fecha' })).not.toBeInTheDocument())
+  })
+
+  it('"Volver al…" devuelve el día a su fecha original', async () => {
+    const devuelto = plan()
+    Object.assign(diaDe(devuelto, 3), { fechaActual: '2026-12-02' })
+    const { recibido, handler } = cambio('post', '/dias/502/mover', devuelto)
+    await abrirEditor(handler)
+
+    await elegirEnMenu('Acciones del día 3', 'Mover a otra fecha…')
+    const cajon = await screen.findByRole('dialog', { name: 'Mover a otra fecha' })
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Volver al mié 2/12' }))
+
+    expect(await within(dia(3)).findByText('Día 3 · mié 2/12')).toBeInTheDocument()
+    expect(within(dia(3)).queryByText('Movido por vos')).not.toBeInTheDocument()
+    expect(recibido.cuerpo).toEqual({ fecha: '2026-12-02' })
+  })
+})
+
+describe('quitar con series hechas', () => {
+  it('un ejercicio avisa que los resultados quedan en el historial', async () => {
+    const { recibido, handler } = cambio('delete', '/ejercicios/5010')
+    await abrirEditor(handler)
+
+    await elegirEnMenu('Acciones de Sentadilla', 'Quitar')
+    const modal = await screen.findByRole('dialog', { name: 'Quitar ejercicio' })
+    expect(within(modal).getByText('¿Quitar Sentadilla con sus 2 series?')).toBeInTheDocument()
+    expect(
+      within(modal).getByText('Tiene 1 serie hecha: su resultado queda en el historial del jugador, pero no en el plan.'),
+    ).toBeInTheDocument()
+    await userEvent.click(within(modal).getByRole('button', { name: 'Quitar' }))
+    await waitFor(() => expect(recibido.veces).toBe(1))
+  })
+
+  it('un día con series hechas y comentario avisa las dos cosas', async () => {
+    await abrirEditor()
+
+    await elegirEnMenu('Acciones del día 1', 'Quitar')
+    const modal = await screen.findByRole('dialog', { name: 'Quitar día' })
+    expect(within(modal).getByText('¿Quitar el día 1 con su ejercicio?')).toBeInTheDocument()
+    expect(
+      within(modal).getByText(
+        'Tiene 1 serie hecha: su resultado queda en el historial del jugador, pero no en el plan. El comentario del jugador se borra.',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('una sola serie hecha pide confirmación antes de quitarla', async () => {
+    const { recibido, handler } = cambio('delete', '/series/50101')
+    await abrirEditor(handler)
+
+    await userEvent.click(screen.getByRole('button', { name: /^1\. 5 reps · 75 %/ }))
+    const cajon = await screen.findByRole('dialog', { name: 'Serie 1 de Sentadilla' })
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Quitar' }))
+
+    const modal = await screen.findByRole('dialog', { name: 'Quitar serie' })
+    expect(within(modal).getByText('¿Quitar la serie 1 de Sentadilla?')).toBeInTheDocument()
+    expect(recibido.veces).toBe(0)
+    await userEvent.click(within(modal).getByRole('button', { name: 'Quitar' }))
+    await waitFor(() => expect(recibido.veces).toBe(1))
+  })
+})
+
+describe('un plan que ya no se edita', () => {
+  it('un 409 de plan inactivo avisa y vuelve a la vista del plan', async () => {
+    const { router, estado } = await abrirEditor(
+      http.post('/api/jugadores/10/planes/5/ejercicios/5020/series', () => {
+        // Mientras tanto se le asignó otro plan.
+        estado.plan = { ...plan(), activo: false }
+        return problema(409, 'El plan no está activo: no se puede editar.')
+      }),
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Agregar una serie a Press banca' }))
+
+    expect(
+      await screen.findByText('Este plan ya no se puede editar: El plan no está activo: no se puede editar.'),
+    ).toBeInTheDocument()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/jugadores/10/plan'))
+    expect(router.state.location.search).toBe('?plan=5')
+    expect(await screen.findByRole('heading', { name: 'Ana Pérez', level: 1 })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Editar plan' })).not.toBeInTheDocument()
+  })
+
+  it('un 409 de un ejercicio desactivado se avisa y sigue en el editor', async () => {
+    const { router, estado } = await abrirEditor(
+      http.post('/api/jugadores/10/planes/5/ejercicios/5020/series', () =>
+        problema(409, 'El ejercicio Press banca está desactivado.'),
+      ),
+    )
+    const lecturas = estado.lecturas
+
+    await userEvent.click(screen.getByRole('button', { name: 'Agregar una serie a Press banca' }))
+
+    expect(await screen.findByText('El ejercicio Press banca está desactivado.')).toBeInTheDocument()
+    await waitFor(() => expect(estado.lecturas).toBe(lecturas + 1))
+    expect(router.state.location.pathname).toBe('/jugadores/10/planes/5/editar')
+  })
+
+  it('un plan inactivo abierto por URL se ve solo con el link a la vista', async () => {
+    const ana = conAna({ inicial: { ...plan(), activo: false } })
+    servidor.use(...ana.handlers)
+    renderizar('/jugadores/10/planes/5/editar')
+
+    expect(await screen.findByText('Este plan no está activo; solo se puede ver')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '← Ver plan' })).toHaveAttribute('href', '/jugadores/10/plan?plan=5')
+    expect(screen.queryByRole('button', { name: '+ Semana' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Día 1' })).not.toBeInTheDocument()
+  })
+})
+
+describe('"Editar plan" en la vista del plan', () => {
+  it('está en el plan activo de un jugador activo y lleva al editor', async () => {
+    const ana = conAna()
+    servidor.use(...ana.handlers)
+    const router = renderizar('/jugadores/10/plan')
+
+    await userEvent.click(await screen.findByRole('link', { name: 'Editar plan' }))
+
+    expect(router.state.location.pathname).toBe('/jugadores/10/planes/5/editar')
+    expect(await screen.findByRole('heading', { name: 'Fuerza 2' })).toBeInTheDocument()
+  })
+
+  it('no está en un plan inactivo', async () => {
+    const ana = conAna()
+    servidor.use(...ana.handlers)
+    renderizar('/jugadores/10/plan?plan=4')
+
+    expect(await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Editar plan' })).not.toBeInTheDocument()
+  })
+
+  it('no está en el plan de un jugador desactivado', async () => {
+    const ana = conAna({ jugador: { ...ANA, activo: false } })
+    servidor.use(...ana.handlers)
+    renderizar('/jugadores/10/plan')
+
+    expect(await screen.findByText('Desactivado')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Editar plan' })).not.toBeInTheDocument()
+  })
+})

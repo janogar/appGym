@@ -12,8 +12,78 @@ export interface DiaAMover {
   id: number
   /** "mié 2/12 · Torso". */
   titulo: string
-  /** Su fecha original, solo si es distinta de la actual y no es pasada (el atajo). */
+  /** Su fecha original, solo si se ofrece el atajo para volver a ella. */
   original: { fecha: string; etiqueta: string } | null
+}
+
+/**
+ * El atajo a la fecha original y la fecha nueva con el selector nativo (decisión 98). Sin
+ * `minimo`, vale cualquier fecha, también pasada (la del entrenador, decisión 74).
+ */
+export function FormularioMoverDia({
+  dia,
+  minimo,
+  enviando,
+  error,
+  alMover,
+}: {
+  dia: DiaAMover
+  minimo?: string
+  enviando: boolean
+  error: string | null
+  alMover: (fecha: string) => void
+}) {
+  const [fecha, setFecha] = useState('')
+  const [errorFecha, setErrorFecha] = useState<string | null>(null)
+
+  function enviar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault()
+    if (fecha === '') {
+      setErrorFecha('Elegí una fecha')
+    } else if (minimo !== undefined && fecha < minimo) {
+      setErrorFecha('Elegí hoy o una fecha posterior')
+    } else {
+      setErrorFecha(null)
+      alMover(fecha)
+    }
+  }
+
+  return (
+    <Stack gap="sm">
+      <Text size="sm" c="dimmed">
+        {dia.titulo}
+      </Text>
+      {error !== null && (
+        <Alert color="red" role="alert">
+          {error}
+        </Alert>
+      )}
+      {dia.original !== null && (
+        <Button
+          variant="light"
+          disabled={enviando}
+          onClick={() => dia.original !== null && alMover(dia.original.fecha)}
+        >
+          Volver al {dia.original.etiqueta}
+        </Button>
+      )}
+      <form onSubmit={enviar} noValidate>
+        <Stack gap="sm">
+          <TextInput
+            type="date"
+            label="Nueva fecha"
+            min={minimo}
+            value={fecha}
+            error={errorFecha}
+            onChange={(evento) => setFecha(evento.currentTarget.value)}
+          />
+          <Button type="submit" loading={enviando}>
+            Mover
+          </Button>
+        </Stack>
+      </form>
+    </Stack>
+  )
 }
 
 function Contenido({
@@ -29,8 +99,6 @@ function Contenido({
   planId: number
   alMover: () => void
 }) {
-  const [fecha, setFecha] = useState('')
-  const [errorFecha, setErrorFecha] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const queryClient = useQueryClient()
 
@@ -57,54 +125,14 @@ function Contenido({
     },
   })
 
-  function enviar(evento: FormEvent<HTMLFormElement>) {
-    evento.preventDefault()
-    if (fecha === '') {
-      setErrorFecha('Elegí una fecha')
-    } else if (fecha < hoy) {
-      setErrorFecha('Elegí hoy o una fecha posterior')
-    } else {
-      setErrorFecha(null)
-      mover.mutate(fecha)
-    }
-  }
-
   return (
-    <Stack gap="sm">
-      <Text size="sm" c="dimmed">
-        {dia.titulo}
-      </Text>
-      {error !== null && (
-        <Alert color="red" role="alert">
-          {error}
-        </Alert>
-      )}
-      {dia.original !== null && (
-        <Button
-          variant="light"
-          disabled={mover.isPending}
-          onClick={() => dia.original !== null && mover.mutate(dia.original.fecha)}
-        >
-          Volver al {dia.original.etiqueta}
-        </Button>
-      )}
-      <form onSubmit={enviar} noValidate>
-        <Stack gap="sm">
-          {/* El selector de fecha nativo del navegador (decisión 98). */}
-          <TextInput
-            type="date"
-            label="Nueva fecha"
-            min={hoy}
-            value={fecha}
-            error={errorFecha}
-            onChange={(evento) => setFecha(evento.currentTarget.value)}
-          />
-          <Button type="submit" loading={mover.isPending}>
-            Mover
-          </Button>
-        </Stack>
-      </form>
-    </Stack>
+    <FormularioMoverDia
+      dia={dia}
+      minimo={hoy}
+      enviando={mover.isPending}
+      error={error}
+      alMover={(fecha) => mover.mutate(fecha)}
+    />
   )
 }
 
