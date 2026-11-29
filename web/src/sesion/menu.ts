@@ -28,3 +28,15 @@ export const MENU: readonly EntradaMenu[] = [
 export function menuDe(rol: Rol): EntradaMenu[] {
   return MENU.filter((entrada) => entrada.roles.includes(rol))
 }
+
+/**
+ * La ruta de la entrada que el menú marca en `pathname`: la que coincide o cuelga de él
+ * (`/jugadores/9/plan` marca "Jugadores", `/jugadoresX` no). Si hubiera varias, la más larga,
+ * así nunca quedan dos marcadas.
+ */
+export function rutaActiva(entradas: readonly EntradaMenu[], pathname: string): string | undefined {
+  return entradas
+    .map((entrada) => entrada.ruta)
+    .filter((ruta) => pathname === ruta || pathname.startsWith(`${ruta}/`))
+    .reduce<string | undefined>((elegida, ruta) => (elegida && elegida.length >= ruta.length ? elegida : ruta), undefined)
+}

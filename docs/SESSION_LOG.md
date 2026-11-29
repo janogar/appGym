@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T71: menú marcado en las páginas de un jugador
+
+- **Objetivo:** que "Jugadores" quede marcada en el plan, el progreso y el editor del plan de un jugador (`/jugadores/:id/...`), sin marcar dos entradas ni una por un prefijo ajeno.
+- **Resultado:** `rutaActiva(entradas, pathname)` en `web/src/sesion/menu.ts` (coincide la ruta o la URL cuelga de ella con `/`; si hay varias, la más larga), usada por `Marco`. De paso, `/plantillas/:id` marca "Plantillas". `NEXT_ACTION.md` pasa a T72.
+- **Verificaciones:** `./mvnw clean verify` en verde: 721 tests de Maven y 232 de Vitest (4 nuevos en `menu.test.ts` y uno de render en `rutas.test.tsx`). No probado a mano en el navegador.
+- **Pendientes:** ninguno.
+
 ## 2026-11-29 — T70: no reintentar los 4xx
 
 - **Objetivo:** que un 403 o un 404 se muestre sin esperar los reintentos de TanStack Query (modo noche de `/encadenar`, con el acuerdo de `/acordar`).

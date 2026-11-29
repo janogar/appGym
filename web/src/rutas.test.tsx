@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { borrarToken, obtenerToken } from './api/sesion'
 import { SinPermiso } from './paginas/SinPermiso'
 import { rutas } from './rutas'
+import { Marco } from './sesion/Marco'
 import { ProveedorSesion } from './sesion/ProveedorSesion'
 import { RequiereSesion } from './sesion/RequiereSesion'
 import { servidor } from './test/setup'
@@ -1760,6 +1761,38 @@ describe('inicio del entrenador', () => {
     expect(screen.getByRole('link', { name: 'Invitaciones' })).toHaveAttribute('href', '/codigos')
     expect(screen.getByRole('link', { name: 'Cambiar contraseña' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Inicio' })).not.toBeInTheDocument()
+  })
+
+  it('en el plan y el progreso de un jugador, el menú marca solo "Jugadores"', async () => {
+    servidor.use(refreshCon(TOKEN_ENTRENADOR))
+    const rutasDeJugador: RouteObject[] = [
+      {
+        element: <ProveedorSesion />,
+        children: [
+          {
+            element: <RequiereSesion />,
+            children: [
+              {
+                element: <Marco />,
+                children: [
+                  { path: '/jugadores/:id/plan', element: <p>Plan de un jugador</p> },
+                  { path: '/jugadores/:id/progreso', element: <p>Progreso de un jugador</p> },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ]
+    const router = renderizar('/jugadores/9/plan', rutasDeJugador)
+    const marcadas = () => screen.getAllByRole('link').filter((link) => link.hasAttribute('data-active'))
+
+    expect(await screen.findByText('Plan de un jugador')).toBeInTheDocument()
+    expect(marcadas().map((link) => link.textContent)).toEqual(['Jugadores'])
+
+    await router.navigate('/jugadores/9/progreso')
+    expect(await screen.findByText('Progreso de un jugador')).toBeInTheDocument()
+    expect(marcadas().map((link) => link.textContent)).toEqual(['Jugadores'])
   })
 
   it('un JUGADOR que entra a /jugadores o /codigos va a /sin-permiso', async () => {

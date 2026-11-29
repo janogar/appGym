@@ -2,31 +2,32 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T71: menú marcado en las páginas de un jugador
+## T72: 404 para los archivos estáticos que no existen
 
-Paso 9 (decisión 115). Hoy `Marco` (`web/src/sesion/Marco.tsx`) marca una entrada del menú solo si `pathname === entrada.ruta`, así que en `/jugadores/:id/plan` y `/jugadores/:id/progreso` ninguna entrada queda marcada (visto en T57).
+Paso 9 (decisiones 87 y 115). Hoy un archivo estático que no existe fuera de `/assets/` (por ejemplo, `/favicon.ico` o `/icono-viejo.png`) recibe `index.html` por el fallback de la SPA, en lugar de un 404. Desde T75, `/assets/**` ya da 404 sin fallback (lo cubre `CargaWebTest`).
 
 ### Qué hacer
 
-1. Que una entrada quede marcada también en las rutas que cuelgan de ella: `/jugadores/:id/...` marca "Jugadores" (el plan, el progreso y el editor del plan asignado, `web/src/rutas.tsx`).
-2. Que no se marquen dos entradas a la vez ni una entrada por un prefijo que no es suyo (por ejemplo, `/jugadoresX` no marca "Jugadores").
-3. Tests de Vitest.
+1. Que un pedido de un archivo que no existe (una ruta cuyo último tramo tiene extensión, como `/favicon.ico` o `/icono-viejo.png`) dé 404 y no `index.html`.
+2. Que las rutas de la SPA (`/`, `/login`, `/jugadores/9/plan`, …) sigan devolviendo `index.html`, y que los archivos que existen se sigan sirviendo tal cual.
+3. Tests en `SpaFallbackTest`.
 
 ### Archivos
 
-- `web/src/sesion/Marco.tsx` (y `web/src/sesion/menu.ts` si las entradas necesitan un dato más)
-- `web/src/rutas.test.tsx` o un test nuevo junto a `Marco.tsx`
+- `src/main/java/com/entrenamiento/app_entrenamiento/config/SpaConfig.java`
+- `src/test/java/com/entrenamiento/app_entrenamiento/config/SpaFallbackTest.java`
 
 ### Terminado cuando
 
-- En el plan y en el progreso de un jugador queda marcada "Jugadores", con test de Vitest.
-- Las demás páginas siguen marcando su entrada, sin dos marcadas a la vez.
-- `./mvnw verify` en verde.
+- `SpaFallbackTest` cubre los dos casos: un archivo estático que no existe da 404 y una ruta de la SPA sigue dando `index.html`.
+- `CargaWebTest` y `SpaFallbackTest` siguen en verde, sin cambiar lo que ya comprobaban.
+- `./mvnw test` en verde.
 
 ### Fuera de alcance
 
-- Cambiar las entradas del menú, sus textos o su orden.
-- Otras tareas del paso 9 (T72–T79).
+- Cambiar `SecurityConfig`, la caché o la compresión de T75.
+- Agregar un `favicon.ico` a `web/public`.
+- Otras tareas del paso 9 (T73–T79).
 - Mergear a `main` sin permiso del usuario (decisión 42).
 
 ### Verificación pendiente

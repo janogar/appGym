@@ -12,7 +12,7 @@ import { useDisclosure } from '@mantine/hooks'
 import { Link, Outlet, useLocation } from 'react-router'
 
 import { useSesion } from './contexto'
-import { menuDe } from './menu'
+import { menuDe, rutaActiva } from './menu'
 
 function BotonTema() {
   const { setColorScheme } = useMantineColorScheme()
@@ -42,6 +42,7 @@ export function Marco() {
   }
   // Con debeCambiarPassword el menú solo ofrece "Salir".
   const entradas = sesion.usuario.debeCambiarPassword ? [] : menuDe(sesion.usuario.rol)
+  const marcada = rutaActiva(entradas, pathname)
 
   return (
     <AppShell
@@ -65,7 +66,7 @@ export function Marco() {
             component={Link}
             to={entrada.ruta}
             label={entrada.etiqueta}
-            active={pathname === entrada.ruta}
+            active={entrada.ruta === marcada}
             onClick={close}
           />
         ))}
