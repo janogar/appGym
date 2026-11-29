@@ -27,6 +27,7 @@ Duodécima tarea del paso 8 (decisiones 10, 14, 16, 62, 82 y 86 a 94; lista en `
 
 - El catálogo de ejercicios (T54), las plantillas (T55), la asignación (T56) y ver o editar el plan y el progreso de un jugador (T57, T58).
 - Cambiar la API: las pantallas usan los endpoints que ya existen.
+- El nombre Erreme en la web, el README y Swagger (T64, decisión 102), que va después de esta tarea.
 - Cambiar `deploy.yml` o `actualizar.sh`.
 
 ### Verificación pendiente
