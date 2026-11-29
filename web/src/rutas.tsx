@@ -15,6 +15,7 @@ import { Progreso } from './paginas/Progreso'
 import { Registro } from './paginas/Registro'
 import { RM } from './paginas/RM'
 import { SinPermiso } from './paginas/SinPermiso'
+import { Usuarios } from './paginas/Usuarios'
 import { Marco } from './sesion/Marco'
 import { ProveedorSesion } from './sesion/ProveedorSesion'
 import { RequiereSesion } from './sesion/RequiereSesion'
@@ -56,6 +57,10 @@ export const rutas: RouteObject[] = [
                   { path: '/plantillas/:id', element: <EditorPlantilla /> },
                   { path: '/ejercicios', element: <Ejercicios /> },
                 ],
+              },
+              {
+                element: <RequiereSesion roles={['ADMIN']} />,
+                children: [{ path: '/usuarios', element: <Usuarios /> }],
               },
             ],
           },

@@ -23,8 +23,8 @@ function token(payload: Record<string, unknown>): string {
 }
 
 const TOKEN_JUGADOR = token({ sub: '7', rol: 'JUGADOR' })
-// El Inicio provisorio es del ADMIN: "/" lleva al JUGADOR a /plan (decisión 96) y al
-// ENTRENADOR a /jugadores (103).
+// "/" lleva al JUGADOR a /plan (decisión 96), al ENTRENADOR a /jugadores (103) y al ADMIN
+// a /usuarios (110).
 const TOKEN_ADMIN = token({ sub: '7', rol: 'ADMIN' })
 const TOKEN_A_CAMBIAR = token({ sub: '7', rol: 'ADMIN', debeCambiarPassword: true })
 const TOKEN_ENTRENADOR = token({ sub: '7', rol: 'ENTRENADOR' })
@@ -43,8 +43,9 @@ function refreshCon(accessToken: string) {
   return http.post('/api/auth/refresh', () => respuestaDeToken(accessToken))
 }
 
-const yoAna = http.get('/api/yo', () =>
-  HttpResponse.json({ id: 7, nombre: 'Ana', apellido: 'Pérez', email: 'ana@ejemplo.com', rol: 'JUGADOR' }),
+// Las cuentas que ve el ADMIN en /usuarios, su inicio (decisión 110).
+const usuariosDelAdmin = http.get('/api/usuarios', () =>
+  HttpResponse.json([{ id: 7, nombre: 'Ana', apellido: 'Pérez', email: 'ana@ejemplo.com', rol: 'ADMIN', activo: true }]),
 )
 
 const sinPlan = http.get('/api/jugadores/7/plan', () =>
@@ -115,7 +116,7 @@ describe('login', () => {
     servidor.use(
       refreshSinSesion,
       http.post('/api/auth/login', () => respuestaDeToken(TOKEN_ADMIN)),
-      yoAna,
+      usuariosDelAdmin,
     )
     renderizar('/')
 
@@ -124,8 +125,7 @@ describe('login', () => {
     await userEvent.type(screen.getByLabelText(/Contraseña/), 'secreta1234')
     await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
 
-    expect(await screen.findByRole('heading', { name: 'Hola, Ana' })).toBeInTheDocument()
-    expect(screen.getByText('Rol: Administrador')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Usuarios' })).toBeInTheDocument()
   })
 
   it('un login con 401 muestra el mensaje', async () => {
@@ -161,10 +161,10 @@ describe('nombre de la app', () => {
   })
 
   it('el encabezado de las páginas con sesión muestra "Erreme"', async () => {
-    servidor.use(refreshCon(TOKEN_ADMIN), yoAna)
+    servidor.use(refreshCon(TOKEN_ADMIN), usuariosDelAdmin)
     renderizar('/')
 
-    await screen.findByRole('heading', { name: 'Hola, Ana' })
+    await screen.findByRole('heading', { name: 'Usuarios' })
     expect(screen.getByRole('heading', { name: 'Erreme' })).toBeInTheDocument()
   })
 })
@@ -177,12 +177,12 @@ describe('recuperar la sesión al recargar', () => {
         refreshes++
         return respuestaDeToken(TOKEN_ADMIN)
       }),
-      yoAna,
+      usuariosDelAdmin,
     )
-    const router = renderizar('/')
+    const router = renderizar('/usuarios')
 
-    expect(await screen.findByRole('heading', { name: 'Hola, Ana' })).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/')
+    expect(await screen.findByRole('heading', { name: 'Usuarios' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/usuarios')
     expect(refreshes).toBe(1)
   })
 
@@ -200,7 +200,7 @@ describe('cambio de contraseña', () => {
     servidor.use(
       refreshCon(TOKEN_A_CAMBIAR),
       http.post('/api/yo/password', () => respuestaDeToken(TOKEN_ADMIN)),
-      yoAna,
+      usuariosDelAdmin,
     )
     const router = renderizar('/')
 
@@ -215,7 +215,7 @@ describe('cambio de contraseña', () => {
     await userEvent.type(screen.getByLabelText(/Repetí la contraseña nueva/), 'nueva-secreta')
     await userEvent.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
 
-    expect(await screen.findByRole('heading', { name: 'Hola, Ana' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Usuarios' })).toBeInTheDocument()
     expect(obtenerToken()).toBe(TOKEN_ADMIN)
   })
 
@@ -290,14 +290,14 @@ describe('logout', () => {
     let logouts = 0
     servidor.use(
       refreshCon(TOKEN_ADMIN),
-      yoAna,
+      usuariosDelAdmin,
       http.post('/api/auth/logout', () => {
         logouts++
         return new HttpResponse(null, { status: 204 })
       }),
     )
     const router = renderizar('/')
-    await screen.findByRole('heading', { name: 'Hola, Ana' })
+    await screen.findByRole('heading', { name: 'Usuarios' })
 
     await userEvent.click(screen.getByRole('button', { name: 'Salir' }))
 
@@ -462,11 +462,11 @@ describe('registro con código', () => {
   })
 
   it('con una sesión activa va al inicio', async () => {
-    servidor.use(refreshCon(TOKEN_ADMIN), yoAna)
+    servidor.use(refreshCon(TOKEN_ADMIN), usuariosDelAdmin)
     const router = renderizar(`/registro?codigo=${CODIGO}`)
 
-    expect(await screen.findByRole('heading', { name: 'Hola, Ana' })).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/')
+    expect(await screen.findByRole('heading', { name: 'Usuarios' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/usuarios')
   })
 })
 
@@ -635,11 +635,11 @@ describe('plan del jugador', () => {
   })
 
   it('los otros roles no tienen "Mi plan" ni pueden entrar a /plan', async () => {
-    servidor.use(refreshCon(TOKEN_ADMIN), yoAna)
+    servidor.use(refreshCon(TOKEN_ADMIN), usuariosDelAdmin)
     const router = renderizar('/')
 
-    expect(await screen.findByRole('heading', { name: 'Hola, Ana' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Inicio' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Usuarios' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Usuarios' })).toHaveAttribute('href', '/usuarios')
     expect(screen.queryByRole('link', { name: 'Mi plan' })).not.toBeInTheDocument()
 
     await router.navigate('/plan')
@@ -1772,5 +1772,28 @@ describe('inicio del entrenador', () => {
     await router.navigate('/codigos')
     await waitFor(() => expect(router.state.location.pathname).toBe('/sin-permiso'))
     expect(screen.getByRole('heading', { name: 'No tenés permiso para ver esto' })).toBeInTheDocument()
+  })
+})
+
+describe('inicio del ADMIN', () => {
+  it('al ADMIN, "/" lo lleva a /usuarios y el menú tiene "Usuarios" sin "Inicio"', async () => {
+    servidor.use(refreshCon(TOKEN_ADMIN), usuariosDelAdmin)
+    const router = renderizar('/')
+
+    expect(await screen.findByRole('heading', { name: 'Usuarios' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/usuarios')
+    expect(screen.getByRole('link', { name: 'Usuarios' })).toHaveAttribute('href', '/usuarios')
+    expect(screen.getByRole('link', { name: 'Cambiar contraseña' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Inicio' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Jugadores' })).not.toBeInTheDocument()
+  })
+
+  it('un ENTRENADOR que entra a /usuarios va a /sin-permiso', async () => {
+    servidor.use(refreshCon(TOKEN_ENTRENADOR))
+    const router = renderizar('/usuarios')
+
+    expect(await screen.findByRole('heading', { name: 'No tenés permiso para ver esto' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/sin-permiso')
+    expect(screen.queryByRole('link', { name: 'Usuarios' })).not.toBeInTheDocument()
   })
 })

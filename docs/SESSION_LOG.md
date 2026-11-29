@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T60: usuarios del ADMIN en la web
+
+- **Objetivo:** la pantalla de usuarios del ADMIN (entrenadores, jugadores y administradores, con sus acciones) sobre el `GET /api/usuarios` de T59, según lo acordado con /acordar (decisión 110). Sesión en modo noche de `/encadenar`.
+- **Resultado:** `Usuarios.tsx` y `Usuarios.test.tsx` (nuevos), en `/usuarios`: pestañas en `?vista=`, buscador, filtro por entrenador en `?entrenador=`, badges, y desde el menú "⋯" baja y reactivación de entrenadores (la baja con jugadores activos no se confirma), desactivar, reactivar y reasignar jugadores, y resetear, bloquear y desbloquear a todos; "Nuevo entrenador" y el reset con "Generar" y la contraseña a la vista con "Copiar". `/` lleva al ADMIN a `/usuarios` (`InicioSegunRol` en `Plan.tsx`), el menú dice "Usuarios" y se borró `Inicio.tsx`; `rutas.tsx`, `menu.ts` y `rutas.test.tsx` (los tests del `Inicio` llegan a `/usuarios`, más dos del inicio del ADMIN). Decisión 110 en `DECISIONS.md`; `PROJECT_MAP.md` y `CURRENT_STATE.md` actualizados; `NEXT_ACTION.md` pasa a T61, sin acuerdo adelantado (modo noche).
+- **Verificaciones:** `./mvnw clean test` y `./mvnw verify` (zona de Buenos Aires): 703 tests de Java y 180 de Vitest (21 nuevos) en verde; ESLint y `tsc -b` sin errores. Probado a mano con el jar sobre un PostgreSQL descartable en 375 px: redirección de `/`, la baja de un entrenador con jugadores activos (no se confirma), "Ver jugadores", reasignar, el alta con "Generar" y "Copiar", bloquear, desbloquear y "Bloqueado hasta 08:29" tras 5 logins fallidos. Ahí se vio que las tres pestañas no entraban en un renglón y se les achicó el relleno.
+- **Pendientes:** dos cosas vistas de paso (en "Sin paso asignado"): el alta directa de un jugador no deja el cambio obligatorio de contraseña, y la zona de la API y `normalizar` repetidos en la web.
+
 ## 2026-11-29 — T59: listados del ADMIN y `activa` en el listado de plantillas
 
 - **Objetivo:** el `GET /api/usuarios` del ADMIN que usan las pantallas de T60 a T62 y `activa` en el resumen de las plantillas, según lo acordado con /acordar (decisión 109). Sesión en modo noche de `/encadenar`.

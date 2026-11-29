@@ -24,7 +24,6 @@ import type { components } from '../api/esquema'
 import { fechaEnLaApi, hoyEnLaApi } from '../fechas'
 import { useSesion } from '../sesion/contexto'
 import { ComentarioDia } from './ComentarioDia'
-import { Inicio } from './Inicio'
 import { CajonMoverDia, type DiaAMover } from './MoverDia'
 import { CajonResultado, type SerieElegida } from './ResultadoSerie'
 
@@ -618,14 +617,12 @@ export function Plan() {
   return <VistaPlan plan={plan.data} jugadorId={jugadorId} />
 }
 
-/** "/" lleva al JUGADOR a su plan (decisión 96) y al ENTRENADOR a sus jugadores (103); el ADMIN ve el Inicio. */
+/** "/" lleva al JUGADOR a su plan (decisión 96), al ENTRENADOR a sus jugadores (103) y al ADMIN a los usuarios (110). */
 export function InicioSegunRol() {
   const { sesion } = useSesion()
-  if (sesion.estado === 'con-sesion' && sesion.usuario.rol === 'JUGADOR') {
-    return <Navigate to="/plan" replace />
+  if (sesion.estado !== 'con-sesion') {
+    return null
   }
-  if (sesion.estado === 'con-sesion' && sesion.usuario.rol === 'ENTRENADOR') {
-    return <Navigate to="/jugadores" replace />
-  }
-  return <Inicio />
+  const destino = { JUGADOR: '/plan', ENTRENADOR: '/jugadores', ADMIN: '/usuarios' }[sesion.usuario.rol]
+  return <Navigate to={destino} replace />
 }
