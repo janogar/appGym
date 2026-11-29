@@ -27,6 +27,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { cliente, pedir } from '../api/cliente'
 import { ErrorApi } from '../api/errores'
 import type { components } from '../api/esquema'
+import { AsignarPlantilla } from './AsignarPlantilla'
 import { Confirmacion } from './Jugadores'
 
 type Plantilla = components['schemas']['PlantillaResponse']
@@ -563,8 +564,8 @@ function FormularioSerie({
 // ---------------------------------------------------------------------------
 // Piezas del editor
 
-/** El menú "⋯" de una parte. */
-function MenuAcciones({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
+/** El menú "⋯" de una parte (también el de las tarjetas de /plantillas). */
+export function MenuAcciones({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
   return (
     <Menu position="bottom-end" withinPortal>
       <Menu.Target>
@@ -1192,6 +1193,7 @@ export function EditorPlantilla() {
   })
   const guardando = useIsMutating({ mutationKey: clave }) > 0
   const [borrando, setBorrando] = useState(false)
+  const [asignando, setAsignando] = useState(false)
 
   // Cada cambio va enseguida a su endpoint y la respuesta, la plantilla completa, reemplaza
   // la caché (decisión 71). Un error se avisa y la plantilla se vuelve a pedir.
@@ -1350,17 +1352,23 @@ export function EditorPlantilla() {
               )
             }
           />
-          <MenuAcciones etiqueta="Acciones de la plantilla">
-            <Menu.Item color="red" onClick={() => setBorrando(true)}>
-              Borrar plantilla
-            </Menu.Item>
-          </MenuAcciones>
+          <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
+            <Button variant="light" onClick={() => setAsignando(true)}>
+              Asignar
+            </Button>
+            <MenuAcciones etiqueta="Acciones de la plantilla">
+              <Menu.Item color="red" onClick={() => setBorrando(true)}>
+                Borrar plantilla
+              </Menu.Item>
+            </MenuAcciones>
+          </Group>
         </Group>
         <Text size="xs" c="dimmed" aria-live="polite">
           {guardando ? 'Guardando…' : 'Guardado'}
         </Text>
       </Stack>
       <Editor semanas={aSemanas(plantilla.data)} operaciones={operaciones} />
+      <AsignarPlantilla plantillaId={asignando ? plantillaId : null} alCerrar={() => setAsignando(false)} />
       <Confirmacion
         abierto={borrando}
         titulo="Borrar plantilla"

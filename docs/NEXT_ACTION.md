@@ -2,60 +2,32 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T56. Asignar una plantilla (M)
+## T57. Entrenador: ver el plan, los planes y el progreso de un jugador (M)
 
-Decimosexta tarea del paso 8 (decisiones 72, 86 a 94, 96, 103 y 105; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). El entrenador asigna una plantilla a uno o varios de sus jugadores, con fecha de inicio.
-
-### Acordado con el usuario (2026-11-29, con /acordar)
-
-Se propuso sobre lo que iban a dejar T53 (lista de jugadores) y T55 (editor y lista de plantillas).
-
-- **Desde dónde.** Un botón "Asignar" en la cabecera del editor (`/plantillas/:id`) y en el menú "⋯" de cada tarjeta de `/plantillas`; los dos abren el mismo cajón. Asignar desde la tarjeta de un jugador queda para T57, si hace falta.
-- **Jugadores.** Casillas con los jugadores **activos** de `GET /api/jugadores`, con "Todos" arriba y un buscador si son más de 10. Los desactivados no aparecen. Sin activos: "No tenés jugadores activos", con un link a `/jugadores`. No se muestra el plan actual de cada uno.
-- **Fecha de inicio.**
-  - El `<input type="date">` nativo, por defecto el próximo lunes según "hoy" en Buenos Aires (si hoy es lunes, hoy), sin mínimo.
-  - Con una fecha pasada, el aviso: "La fecha es pasada: los días anteriores a hoy van a quedar como vencidos".
-  - Debajo, el rango: "Del lunes 7/12 al domingo 3/1 (4 semanas)", calculado como inicio + semanas × 7 − 1.
-- **Confirmación y resultado.**
-  - El botón dice "Asignar a N jugadores", con la nota fija "Si alguno ya tiene un plan activo, se reemplaza por este; el anterior se conserva en su historial".
-  - Si la plantilla no tiene ningún día, el botón queda deshabilitado con "La plantilla está vacía".
-  - El 400, el 403, el 404 y el 409 van en un `Alert` del cajón con el `detalle` de la API (todo o nada).
-  - Después del 201: el cajón se cierra, notificación "Asignaste <plantilla> a N jugadores" y se invalidan las consultas de planes de esos jugadores.
-- **Tests.** Vitest y MSW en `paginas/AsignarPlantilla.test.tsx`:
-  - solo se listan los activos;
-  - "Todos";
-  - el cuerpo `{jugadorIds, fechaInicio}` con el próximo lunes por defecto (`vi.setSystemTime`);
-  - el rango;
-  - el aviso de fecha pasada;
-  - el 400 y el 409 en el cajón;
-  - el botón deshabilitado con la plantilla vacía;
-  - la notificación de éxito.
-
-  Además, `./mvnw test` y `./mvnw verify` en verde, y una prueba a mano en 375 px.
-- **Decisión nueva 106.** 106. **Asignación de plantillas en la web.** El entrenador asigna una plantilla desde su editor o desde la lista de plantillas, en un cajón: elige entre sus jugadores activos (con "Todos") y la fecha de inicio con el selector nativo, por defecto el próximo lunes en Buenos Aires y sin mínimo, con un aviso si es pasada. Se muestra el rango de fechas que va a cubrir y el aviso de que reemplaza al plan activo, que se conserva. Los errores van en el cajón y nada se asigna (todo o nada, 72). Aprobada el 2026-11-29 (con /acordar); se aplica en T56.
+Decimoséptima tarea del paso 8 (decisiones 13, 14, 73, 76, 77, 86 a 94, 96, 100 y 103; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). El entrenador ve el plan de uno de sus jugadores (con los resultados y los comentarios), su lista de planes y su progreso, reusando las vistas del jugador en modo lectura.
 
 ### Qué hacer
 
-1. Escribir el cajón de asignar y abrirlo desde el editor y desde la lista de plantillas, con `POST /api/plantillas/{id}/asignaciones`, según lo acordado.
-2. Escribir los tests de Vitest con MSW y probar a mano en el ancho de un celular.
-3. Agregar la decisión 106 al final de `DECISIONS.md`.
+1. Proponer al usuario y acordar: desde dónde se llega (la tarjeta del jugador en `/jugadores`) y las rutas (por ejemplo `/jugadores/:id/plan`, con el día en `?dia=`), cómo se reusan `Plan`, `ProgresoPlan` y `HistorialEjercicio` en modo lectura (sin el cajón del resultado, sin mover días ni comentar), cómo se ven los resultados cargados y el comentario del jugador, la lista de sus planes (`GET /api/jugadores/{id}/planes`, el activo y los anteriores) y qué ve de un jugador desactivado (14) o sin plan.
+2. Escribir las pantallas con `GET /api/jugadores/{id}/plan`, `GET …/planes`, `GET …/planes/{planId}` y el progreso, según lo acordado.
+3. Escribir los tests de Vitest con MSW y probar a mano en el ancho de un celular.
 
 ### Archivos
 
-- `web/src/paginas/` (`AsignarPlantilla` y su test, nuevos; `Plantillas` y `EditorPlantilla`)
-- `docs/DECISIONS.md` y `docs/PROJECT_MAP.md`
+- `web/src/paginas/` (las páginas del entrenador, nuevas; `Plan`, `Progreso`, `ProgresoPlan`, `HistorialEjercicio` y `Jugadores`), `web/src/rutas.tsx` y sus tests
+- `docs/PROJECT_MAP.md`
 
 ### Terminado cuando
 
-- Hay tests de la asignación y de sus errores (400 y 409), con los casos de lo acordado.
+- Hay tests de la lectura de un plan con resultados y comentarios.
 - `./mvnw test` y `./mvnw verify` están en verde (43, 89).
 - Se probó a mano en el ancho de un celular.
 
 ### Fuera de alcance
 
-- Ver y editar el plan de un jugador (T57, T58) y asignar desde la tarjeta de un jugador.
-- Lo del ADMIN con las plantillas (T61) y `activa` en el listado (T59).
-- Cambiar la API: la pantalla usa el endpoint que ya existe.
+- Editar el plan asignado y mover sus días (T58), y asignar desde la tarjeta de un jugador si no se acuerda acá.
+- Lo del ADMIN (T59 a T62).
+- Cambiar la API: las pantallas usan los endpoints que ya existen.
 - Cambiar `deploy.yml` o `actualizar.sh`.
 
 ### Verificación pendiente

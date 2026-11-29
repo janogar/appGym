@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T56: asignar una plantilla en la web
+
+- **Objetivo:** que el entrenador asigne una plantilla a uno o varios de sus jugadores activos, con fecha de inicio, según lo acordado con /acordar (decisión 106). Sesión en modo noche de `/encadenar`.
+- **Resultado:** `AsignarPlantilla.tsx` y su test (nuevos): el cajón con los activos, "Todos", el buscador con más de 10, la fecha nativa con el próximo lunes por defecto, el aviso de fecha pasada, el rango, el aviso del reemplazo y los errores en el cajón. Se abre con "Asignar" en la cabecera de `EditorPlantilla` y en el menú "⋯" nuevo de las tarjetas de `Plantillas` (el link quedó dentro de la tarjeta; `Plantillas.test.tsx` se ajustó a eso). `MenuAcciones` se exporta. Decisión 106 en `DECISIONS.md`.
+- **Verificaciones:** `./mvnw clean test`: 695 en verde; `./mvnw verify`: 695 de Java y 136 de Vitest (9 nuevos) en verde (una corrida tuvo 4 timeouts en `rutas.test.tsx`, que pasaron solos y en la siguiente, y otra no encontró a tiempo el "Asignar" del menú "⋯" en un test nuevo, que pasó a buscarlo con `hidden: true` como los de T55); ESLint y `tsc -b` sin errores. Probado a mano con la API sobre un PostgreSQL descartable en 375 px: ahí se vio que "Asignar a 0 jugadores" no entraba en la mitad del ancho y el botón pasó a tomar el ancho que sobra.
+- **Pendientes:** los timeouts de los tests de la web dentro de `verify` (en "Sin paso asignado").
+
 ## 2026-11-29 — T55: plantillas del entrenador en la web
 
 - **Objetivo:** que el entrenador vea sus plantillas, cree una y la edite entera (semanas, días, ejercicios y series), según lo acordado con /acordar (decisión 105). Sesión en modo noche de `/encadenar`.

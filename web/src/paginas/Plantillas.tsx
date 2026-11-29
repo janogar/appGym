@@ -1,4 +1,4 @@
-import { Alert, Button, Card, Drawer, Group, Loader, Stack, Text, TextInput, Title } from '@mantine/core'
+import { Alert, Button, Card, Drawer, Group, Loader, Menu, Stack, Text, TextInput, Title } from '@mantine/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -7,6 +7,8 @@ import { cliente, pedir } from '../api/cliente'
 import { ErrorApi } from '../api/errores'
 import type { components } from '../api/esquema'
 import { fechaEnLaApi } from '../fechas'
+import { AsignarPlantilla } from './AsignarPlantilla'
+import { MenuAcciones } from './EditorPlantilla'
 
 type Resumen = components['schemas']['PlantillaResumenResponse']
 
@@ -88,16 +90,27 @@ function NuevaPlantilla({ alCerrar }: { alCerrar: () => void }) {
   )
 }
 
-function Tarjeta({ plantilla }: { plantilla: Resumen }) {
+/** La tarjeta lleva al editor; el menú "⋯" queda fuera del link. */
+function Tarjeta({ plantilla, alAsignar }: { plantilla: Resumen; alAsignar: () => void }) {
   const nombre = plantilla.nombre ?? ''
   return (
-    <Card withBorder padding="sm" component={Link} to={`/plantillas/${plantilla.id}`} role="listitem" aria-label={nombre}>
-      <Text fw={500} style={{ overflowWrap: 'anywhere' }}>
-        {nombre}
-      </Text>
-      <Text size="sm" c="dimmed">
-        {semanas(plantilla.cantidadSemanas ?? 0)} · Creada el {diaYMes(plantilla.creadaEn)}
-      </Text>
+    <Card withBorder padding="sm" role="listitem" aria-label={nombre}>
+      <Group justify="space-between" wrap="nowrap" gap="xs" align="flex-start">
+        <Link
+          to={`/plantillas/${plantilla.id}`}
+          style={{ flex: 1, minWidth: 0, color: 'inherit', textDecoration: 'none' }}
+        >
+          <Text fw={500} style={{ overflowWrap: 'anywhere' }}>
+            {nombre}
+          </Text>
+          <Text size="sm" c="dimmed">
+            {semanas(plantilla.cantidadSemanas ?? 0)} · Creada el {diaYMes(plantilla.creadaEn)}
+          </Text>
+        </Link>
+        <MenuAcciones etiqueta={`Acciones de ${nombre}`}>
+          <Menu.Item onClick={alAsignar}>Asignar</Menu.Item>
+        </MenuAcciones>
+      </Group>
     </Card>
   )
 }
@@ -109,6 +122,7 @@ export function Plantillas() {
     queryFn: () => pedir(cliente.GET('/api/plantillas')),
   })
   const [creando, setCreando] = useState(false)
+  const [asignando, setAsignando] = useState<number | null>(null)
 
   function lista() {
     if (plantillas.isPending) {
@@ -127,7 +141,7 @@ export function Plantillas() {
     return (
       <Stack gap="xs" role="list" aria-label="Plantillas">
         {plantillas.data.map((plantilla) => (
-          <Tarjeta key={plantilla.id} plantilla={plantilla} />
+          <Tarjeta key={plantilla.id} plantilla={plantilla} alAsignar={() => setAsignando(plantilla.id ?? null)} />
         ))}
       </Stack>
     )
@@ -152,6 +166,7 @@ export function Plantillas() {
       >
         {creando && <NuevaPlantilla alCerrar={() => setCreando(false)} />}
       </Drawer>
+      <AsignarPlantilla plantillaId={asignando} alCerrar={() => setAsignando(null)} />
     </Stack>
   )
 }

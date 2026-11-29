@@ -73,7 +73,7 @@ describe('plantillas', () => {
     expect(tarjetas.map((tarjeta) => tarjeta.getAttribute('aria-label'))).toEqual(['Hipertrofia', 'Fuerza A'])
     expect(tarjetas[0]).toHaveTextContent('1 semana · Creada el 28/11')
     expect(tarjetas[1]).toHaveTextContent('4 semanas · Creada el 19/11')
-    expect(tarjetas[1]).toHaveAttribute('href', '/plantillas/10')
+    expect(within(tarjetas[1]).getByRole('link')).toHaveAttribute('href', '/plantillas/10')
   })
 
   it('sin plantillas lo dice y ofrece crear una', async () => {
@@ -132,7 +132,7 @@ describe('plantillas', () => {
     )
     const router = renderizar('/plantillas')
 
-    await userEvent.click(await screen.findByRole('listitem', { name: 'Fuerza A' }))
+    await userEvent.click(within(await screen.findByRole('listitem', { name: 'Fuerza A' })).getByRole('link'))
     expect(await screen.findByRole('heading', { name: 'Fuerza A' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/plantillas/10')
   })
