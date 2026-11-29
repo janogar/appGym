@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T74: cierre del paso 9
+
+- **Objetivo:** publicar el paso 9 en el servidor, probar lo cambiado y cerrar el paso.
+- **Resultado:** `./mvnw clean verify` falló en `Usuarios.test.tsx` (abría el menú del jugador siguiente con el modal todavía cerrándose); arreglado esperando que se cierre (`9828d4a`). Con permiso del usuario, `main` pasó a `9828d4a` por fast-forward y se desplegó. El paso 9 pasó a `HISTORIAL.md`; la próxima tarea es definir el paso 10 (T80).
+- **Verificaciones:** `./mvnw clean verify` en verde: Java 746 y Vitest 271 de 271. Deploy `46311039606` bien: Flyway aplicó V22 y V23 y la app arrancó. En el servidor: JS con `gzip` y caché de un año, `index.html` con `no-store`, 404 de un asset inexistente, los ejercicios de T68 corregidos sin duplicados e `index.html` sin `graficos`.
+- **Pendientes:** la prueba en el celular de T73 y T76–T79; `HEAD /` sin `Cache-Control` y la comilla de `ACT ESCAPULAR C/T PARED"` quedaron en "Sin paso asignado".
+
 ## 2026-11-29 — T79: bloques de ejercicios combinados
 
 - **Objetivo:** agrupar los ejercicios de un día en bloques que se hacen combinados (A1, A2, B1…), guardados en la plantilla y en el plan asignado (acordado en el cierre de T78, decisión 121).
