@@ -6,20 +6,37 @@ Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md
 
 Vigesimoprimera tarea del paso 8 (decisiones 13, 19, 80, 81, 83, 86 a 94, 104, 105, 109 y 110; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). Las pantallas del ADMIN para las plantillas (en lectura, con el pase a otro entrenador de una plantilla inactiva) y el catálogo de ejercicios (editar, desactivar, reactivar, unificar y borrar), sobre los endpoints que ya existen.
 
+### Acordado con el usuario (2026-11-29, con /acordar)
+
+Todo sobre endpoints que ya existen: `GET /api/plantillas` le devuelve al ADMIN todas (con `activa`, 109), `GET /api/plantillas/{id}` se la deja leer, `POST /api/plantillas/{id}/transferir` (83) y, en ejercicios, `PUT`, `DELETE`, `desactivar`, `reactivar` (80) y `unificar` (81).
+
+- **Rutas y menú:** las mismas del entrenador, `/plantillas`, `/plantillas/:id` y `/ejercicios`, con `roles: ['ENTRENADOR', 'ADMIN']`. Menú del ADMIN: "Usuarios · Plantillas · Ejercicios · Cambiar contraseña". La lista de plantillas cambia según el rol (un componente aparte para el ADMIN); el editor y el catálogo son los mismos componentes con opciones según el rol.
+- **Lista de plantillas del ADMIN:** una tarjeta por plantilla con el nombre, "de <entrenador>", "N semanas · Creada el d/m" y el badge "Inactiva" si su entrenador está dado de baja. Los nombres salen de `GET /api/usuarios?rol=ENTRENADOR`. Arriba, un `Select` "Entrenador" (Todos por defecto, en `?entrenador=`) y el interruptor "Solo inactivas". Las inactivas van primero. Sin plantillas: "Todavía no hay plantillas". Sin "Nueva plantilla" ni "Asignar".
+- **Una plantilla en lectura:** `Editor` (T55) recibe `soloLectura`, como `VistaPlan` en T57. Muestra lo mismo (semanas en `?semana=`, días en grilla, series en renglones cortos, el badge "Desactivado") sin ningún botón de edición, sin "+" y sin cajones. Arriba: "← Plantillas", el nombre sin lápiz, "de <entrenador>" y el badge "Inactiva". Sin "Borrar plantilla".
+- **Pase a otro entrenador:** "Pasar a otro entrenador" en el menú "⋯" de la tarjeta y en la cabecera de la lectura, solo en una inactiva. Abre un cajón con un `Select` de los entrenadores activos y la nota "Los planes ya asignados desde esta plantilla no cambian". Después del 200: la notificación "La plantilla pasó a <nombre>" y se vuelven a pedir `['plantillas']` y la plantilla. El 400, el 404 y el 409 van en un `Alert` del cajón; un 409 también vuelve a pedir la lista. Además, "Ver plantillas" en el menú "⋯" de un entrenador en `/usuarios` lleva a `/plantillas?entrenador=<id>`.
+- **Catálogo del ADMIN (`/ejercicios`, el componente de T54):** pide `?incluirInactivos=true`; en lugar de "Solo los míos", un `SegmentedControl` "Activos / Desactivados / Todos" (Activos por defecto). Los desactivados van atenuados con el badge "Desactivado". Menú "⋯" en todos: Editar, Desactivar o Reactivar, "Unificar con otro…" y Borrar.
+  - Desactivar confirma en un modal: "No se va a poder agregar a plantillas ni planes; lo que ya lo usa no cambia y su RM se sigue cargando". Reactivar va directo, con una notificación.
+  - Borrar, como en T54 (el 409 de uno usado en el modal), con el agregado "Podés desactivarlo o unificarlo con otro".
+- **Unificar (19, 81):** desde el duplicado, un cajón "Unificar <X> en…" con un `Select` con búsqueda entre los activos sin X, que explica que RM, resultados y series pasan al elegido, que X queda desactivado y que no se puede deshacer; el botón dice "Unificar X en Y". Después del 200 el cajón muestra el resumen sin cerrarse: "X quedó unificado en Y" y solo las filas distintas de 0 ("En plantillas: 3 ejercicios y 12 series · En planes: 5 ejercicios y 20 series · 40 resultados · 2 RM"); si todo es 0, "No había nada que pasar"; y "Cerrar". Se vuelve a pedir `['ejercicios']`. El 400, el 404 y el 409 van en un `Alert` del cajón.
+- **Terminado cuando:** hay tests de Vitest con MSW de la lista del ADMIN (filtro y badge), la lectura sin botones, el pase (correcto y 409), desactivar y reactivar, unificar con el resumen (también todo en 0) y su 409, el borrado de uno usado y el menú del ADMIN. `./mvnw test` y `./mvnw verify` en verde. Probado a mano en 375 px.
+
+**Decisión nueva 111** (entra a `DECISIONS.md` al cerrar T61):
+
+> **111. Plantillas y catálogo del ADMIN en la web.** El ADMIN usa las mismas rutas que el entrenador: `/plantillas`, `/plantillas/:id` y `/ejercicios`. Ve las plantillas de todos los entrenadores, filtradas por entrenador y por inactivas, y las lee con el editor de T55 en modo solo lectura. Pasa una plantilla inactiva a un entrenador activo desde la tarjeta o desde la lectura. En el catálogo ve también los desactivados, y edita, desactiva, reactiva, unifica y borra cualquier ejercicio. Al unificar, ve un resumen de las filas que cambiaron. Aprobada el 2026-11-29 (con /acordar); se aplica en T61.
+
 ### Qué hacer
 
-1. Proponer al usuario y acordar: las rutas y las entradas del menú del ADMIN (por ejemplo `/plantillas` y `/ejercicios` para él, o rutas propias), cómo ve las plantillas de todos los entrenadores (`GET /api/plantillas` con `activa`, 83 y 109; agrupadas o filtradas por entrenador) y una plantilla en lectura (reusar el editor de T55 sin edición, o una vista aparte), el pase con `POST /api/plantillas/{id}/transferir` (solo de una inactiva, a un entrenador activo, con el 409), y en el catálogo qué reusa de `Ejercicios` (T54): editar cualquiera, desactivar y reactivar (80), unificar con el resumen de las filas cambiadas (81, 19) y borrar, con sus confirmaciones y errores.
-2. Escribir las pantallas según lo acordado.
-3. Escribir los tests de Vitest con MSW y probar a mano en 375 px.
+1. Escribir las pantallas según lo acordado: la lista de plantillas del ADMIN, `soloLectura` en `Editor`, el cajón del pase, las opciones del ADMIN en `Ejercicios` con el cajón de unificar, "Ver plantillas" en `/usuarios`, y las rutas y el menú.
+2. Escribir los tests de Vitest con MSW y probar a mano en 375 px.
 
 ### Archivos
 
-- `web/src/paginas/` (las páginas del ADMIN, nuevas o ampliadas: `Plantillas`, `EditorPlantilla`, `Ejercicios` y lo que se acuerde), `web/src/rutas.tsx`, `web/src/sesion/menu.ts` y sus tests
+- `web/src/paginas/` (la lista de plantillas del ADMIN, nueva; `Plantillas`, `EditorPlantilla`, `Ejercicios` y `Usuarios`, ampliadas, con sus tests), `web/src/rutas.tsx`, `web/src/sesion/menu.ts` y `web/src/rutas.test.tsx`
 - `docs/PROJECT_MAP.md`
 
 ### Terminado cuando
 
-- Hay tests del pase y de unificar (con el resumen de las filas cambiadas).
+- Hay tests del pase y de unificar (con el resumen de las filas cambiadas), y los demás casos de "Terminado cuando" de lo acordado.
 - `./mvnw test` y `./mvnw verify` están en verde (43, 89).
 - Se probó a mano en 375 px.
 
