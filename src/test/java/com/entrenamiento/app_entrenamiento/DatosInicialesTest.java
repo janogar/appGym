@@ -42,14 +42,14 @@ class DatosInicialesTest {
 
     // Las comillas del nombre (segundos, "T", "W") quedan; las del CSV no.
     @Test
-    void elCsvDa530EjerciciosSinComillasSobrantesYConTipoValido() throws IOException {
+    void elCsvDa431EjerciciosSinComillasSobrantesYConTipoValido() throws IOException {
         List<Ejercicio> delCsv = delCsv();
 
-        assertThat(delCsv).hasSize(530);
+        assertThat(delCsv).hasSize(431);
         assertThat(delCsv).extracting(Ejercicio::getNombre)
                 .noneMatch(nombre -> nombre.startsWith("\"") || nombre.contains("\"\""));
         assertThat(delCsv).extracting(Ejercicio::getTipo).allMatch(List.of("WU", "P", "PLIO")::contains);
-        assertThat(delCsv).filteredOn(e -> e.getNombre().equals("SILLON CUADRICEPS 10\"X4XPIERNA"))
+        assertThat(delCsv).filteredOn(e -> e.getNombre().equals("SILLON DE CUADRICEPS 10\"X4 POR PIERNA"))
                 .singleElement().extracting(Ejercicio::getTipo).isEqualTo("P");
     }
 
