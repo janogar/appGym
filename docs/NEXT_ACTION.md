@@ -2,44 +2,49 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T59. API: listados del ADMIN y `activa` en el listado de plantillas (M)
+## T60. ADMIN, usuarios (M)
 
-Decimonovena tarea del paso 8 (decisiones 13, 63, 82, 83 y 90; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). Un listado de usuarios para el ADMIN, que usan las pantallas de T60 a T62, y `activa` en el resumen de las plantillas, que resuelve un problema de "Sin paso asignado".
+Vigésima tarea del paso 8 (decisiones 9, 13, 63, 64, 65, 82, 83, 86 a 94 y 109; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). La pantalla de usuarios del ADMIN: entrenadores (alta, baja y reactivación, con el 409 si tiene jugadores), reset de contraseñas, bloqueos, y jugadores (desactivar, reactivar y reasignar), sobre el `GET /api/usuarios` de T59.
 
 ### Acordado con el usuario (2026-11-29, con /acordar)
 
-- **Ruta (90):** un solo `GET /api/usuarios`, solo ADMIN, con los filtros opcionales y combinables `?rol=ADMIN|ENTRENADOR|JUGADOR` y `?entrenadorId=`. Sin filtros devuelve a todos, también a los desactivados. La web arma con esa lista los entrenadores, sus jugadores, la cantidad de activos de cada uno y los nombres de la auditoría y las plantillas (T60 a T62).
-- **Respuesta:** DTO nuevo `UsuarioAdminResponse` (no se toca `UsuarioResponse`): `id`, `nombre`, `apellido`, `email`, `rol`, `activo`, `entrenadorId`, `debeCambiarPassword`, `bloqueado` (manual o automático vigente según el `Clock`), `bloqueoManual`, `bloqueadoHasta` (solo con un bloqueo automático vigente; si no, null) y `fechaDesactivacion`. Orden por nombre, apellido e id. Sin paginación.
-- **Errores:** 403 a otro rol; 400 con un `rol` inexistente; 404 con un `entrenadorId` inexistente o que no es de un entrenador. Las lecturas no se auditan.
-- **`activa` (83):** `PlantillaResumenResponse` suma `activa` (false si su entrenador está dado de baja), con el mismo cálculo que `PlantillaResponse.activa`. Se borra el problema de "Sin paso asignado".
-- **Terminado cuando:** hay tests de API de la lista completa y con cada filtro, de `bloqueado` con un bloqueo manual, uno automático vigente y uno vencido, del 403 para ENTRENADOR y JUGADOR, del 400 por rol inválido, del 404 por el `entrenadorId` de un jugador y de `activa` con una plantilla de un entrenador dado de baja. Swagger documenta filtros y códigos. `esquema.ts` regenerado. `./mvnw test` y `./mvnw verify` en verde.
+Sobre lo acordado para T59 (`GET /api/usuarios` con `UsuarioAdminResponse`); las acciones usan los endpoints existentes (63, 64, 65, 82 y 83).
 
-**Decisión nueva 109** (entra a `DECISIONS.md` al cerrar T59):
+- **Ruta y menú:** `/usuarios` ("Usuarios" en el menú del ADMIN), y para él `/` redirige ahí. Se borra el `Inicio` provisorio y su entrada "Inicio" del menú; sus tests pasan a probar la redirección.
+- **Organización:** un solo pedido y tres pestañas en `?vista=`: Entrenadores, Jugadores y Administradores. Activos primero y desactivados aparte (como T53), y un buscador por nombre o email sin mayúsculas ni tildes. Cada tarjeta: nombre, email y los badges "Desactivado", "Bloqueado" ("Bloqueado hasta 14:35" si es automático) y "Debe cambiar la contraseña". Entrenadores: "N jugadores activos" y "Ver jugadores", que abre Jugadores filtrada (`?entrenador=<id>`). Jugadores: el nombre de su entrenador, un `Select` para filtrar por entrenador y el badge "Entrenador dado de baja" si corresponde.
+- **Acciones (menú "⋯"):**
+  - Entrenador: "Dar de baja", con una confirmación que avisa que se cierran sus sesiones, se revocan sus códigos y sus plantillas quedan inactivas; con jugadores activos, la confirmación dice "Tiene N jugadores activos: reasignalos o desactivalos antes" y no deja confirmar (un 409 de la API igual se muestra en el modal). "Reactivar".
+  - Jugador: "Desactivar" y "Reactivar", con confirmación; "Reasignar" en un cajón con un `Select` de los entrenadores activos sin el actual (400 y 409 en el cajón).
+  - Todos, también los ADMIN: "Resetear contraseña", "Bloquear" con una confirmación que avisa que se cierran sus sesiones (el ADMIN no lo ve en su propia tarjeta) y "Desbloquear" sin confirmación.
+  - "Nuevo entrenador" arriba de la pestaña Entrenadores: un cajón con nombre, apellido, email y contraseña temporal; el 409 en el email y el 400 en un `Alert`.
+- **Contraseña temporal (alta y reset):** `PasswordInput` (10 o más) con "Generar", que arma 12 caracteres sin ambiguos. Después del 201 o el 204, el cajón muestra la contraseña con "Copiar" y la nota "Va a tener que cambiarla al entrar".
+- **Errores y caché:** el 400 y el 409 van en el modal o el cajón; el 403 y el 404, en una notificación roja, y se vuelve a pedir la lista. Después de cada acción se invalida `['usuarios']`.
+- **Terminado cuando:** hay tests en `Usuarios.test.tsx` de las tres pestañas y los filtros, el alta de un entrenador (201 y 409 en el email), la baja de un entrenador con jugadores activos (no se confirma, y el 409 de la API) y la reactivación, el reset (204 y 400 por contraseña corta), bloquear y desbloquear (y que el ADMIN no se bloquee a sí mismo), desactivar y reactivar a un jugador, reasignar (solo activos, y el 409) y la redirección de `/` para el ADMIN. `./mvnw test` y `./mvnw verify` en verde. Probado a mano en 375 px.
 
-> **109. Listados del ADMIN.** `GET /api/usuarios` (solo ADMIN; 403 al resto) lista todas las cuentas, también las desactivadas, ordenadas por nombre, con los filtros opcionales `?rol=` y `?entrenadorId=` (400 si el rol no existe, 404 si el id no es de un entrenador). Devuelve `UsuarioAdminResponse`: los datos de `UsuarioResponse` más `debeCambiarPassword`, `bloqueado` (manual, o automático vigente según el `Clock`), `bloqueoManual`, `bloqueadoHasta` y `fechaDesactivacion`. `PlantillaResumenResponse` suma `activa` (83). Concreta la decisión 90. Aprobada el 2026-11-29 (con /acordar); se aplica en T59.
+**Decisión nueva 110** (entra a `DECISIONS.md` al cerrar T60):
+
+> **110. Usuarios del ADMIN en la web.** El ADMIN ve las cuentas en `/usuarios`, que es su inicio, con pestañas de entrenadores, jugadores y administradores sobre un único `GET /api/usuarios` (109), y con los badges de desactivado, bloqueado y cambio de contraseña pendiente. Desde cada tarjeta da de baja y reactiva entrenadores (la baja con jugadores activos no se puede confirmar), desactiva, reactiva y reasigna jugadores, y resetea, bloquea y desbloquea cualquier cuenta, salvo bloquearse a sí mismo. El alta de entrenadores y el reset usan una contraseña temporal que se puede generar y queda a la vista para copiarla. Aprobada el 2026-11-29 (con /acordar); se aplica en T60.
 
 ### Qué hacer
 
-1. Escribir `GET /api/usuarios` con sus filtros y `UsuarioAdminResponse`, y sumar `activa` a `PlantillaResumenResponse`, según lo acordado.
-2. Escribir los tests de API, documentar Swagger y regenerar `web/src/api/esquema.ts` con `npm run tipos` (decisión 93).
+1. Escribir `/usuarios` según lo acordado, con `GET /api/usuarios` (109) y los endpoints de acciones que ya existen, y la redirección de `/` para el ADMIN en lugar de `Inicio`.
+2. Escribir los tests de Vitest con MSW (`Usuarios.test.tsx`, y los de `rutas.test.tsx` para la redirección) y probar a mano en 375 px.
 
 ### Archivos
 
-- `controller/` (el controller de usuarios del ADMIN), `service/`, `dto/UsuarioAdminResponse.java` (nuevo), `dto/PlantillaResumenResponse.java`, `service/mapper/PlantillaMapper.java` y sus tests de API (`UsuarioControllerTest`, `PlantillaControllerTest`)
-- `web/src/api/esquema.ts`
-- `docs/PROJECT_MAP.md` y, por el problema resuelto, `docs/CURRENT_STATE.md` y `docs/HISTORIAL.md`
+- `web/src/paginas/Usuarios.tsx` y `Usuarios.test.tsx` (nuevos), `web/src/paginas/Inicio.tsx` (se borra), `InicioSegunRol` en `web/src/paginas/Plan.tsx`, `web/src/rutas.tsx`, `web/src/sesion/menu.ts` y `web/src/rutas.test.tsx`
+- `docs/PROJECT_MAP.md`
 
 ### Terminado cuando
 
-- Hay tests de API de los casos de "Terminado cuando" de lo acordado.
-- Swagger documenta los filtros y los códigos, y `esquema.ts` está regenerado.
+- Hay tests de cada acción y de sus errores, con los casos de "Terminado cuando" de lo acordado.
 - `./mvnw test` y `./mvnw verify` están en verde (43, 89).
+- Se probó a mano en 375 px.
 
 ### Fuera de alcance
 
-- Las pantallas del ADMIN (T60 a T62).
-- Paginar o auditar las lecturas.
-- Cambiar `UsuarioResponse` o los endpoints que ya existen.
+- Las plantillas, el catálogo y la auditoría del ADMIN (T61 y T62).
+- Cambiar la API: si falta algo, se anota y se pregunta.
 - Cambiar `deploy.yml` o `actualizar.sh`.
 
 ### Verificación pendiente

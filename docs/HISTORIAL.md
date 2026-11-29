@@ -270,6 +270,7 @@ Riesgo: B = bajo, M = medio, A = alto. Orden: primero el modelo nuevo de planes 
 
 - **"Hoy" en la zona de la API estaba dos veces en la web:** en `Plan.tsx` y en `formatoRM.ts`, con la zona escrita en los dos; cambiarla en uno solo dejaba al plan y a los RM con "hoy" distintos (visto en T51). Resuelto el 2026-11-29 después de T52: `web/src/fechas.ts` tiene `fechaEnLaApi` y `hoyEnLaApi`, y las dos pantallas lo importan.
 - **`ResizeObserver` simulado solo en `rutas.test.tsx`:** jsdom no lo trae y lo usan el `SegmentedControl` y el `Select` de Mantine (visto en T48 y T51). Resuelto en T52: se simula en `web/src/test/setup.ts`, junto con `scrollIntoView`.
+- **`PlantillaResumenResponse` (listado de `GET /api/plantillas`) no traía `activa`:** el ADMIN veía qué plantillas estaban inactivas recién al abrir cada una (visto en T38). Resuelto en T59: el resumen trae `activa`, con el mismo cálculo que `PlantillaResponse`.
 - **`PlanAsignadoResponse` no exponía `movidoPorEntrenador`:** el jugador se enteraba de que no podía mover un día recién con el 409 (visto en T29). Resuelto en T47: cada `Dia` lo trae.
 
 ### Resueltos en el paso 5

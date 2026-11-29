@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -17,7 +18,9 @@ import com.entrenamiento.app_entrenamiento.dto.CrearJugadorRequest;
 import com.entrenamiento.app_entrenamiento.dto.EntrenadorDestinoRequest;
 import com.entrenamiento.app_entrenamiento.dto.RegistroRequest;
 import com.entrenamiento.app_entrenamiento.dto.ResetPasswordRequest;
+import com.entrenamiento.app_entrenamiento.dto.UsuarioAdminResponse;
 import com.entrenamiento.app_entrenamiento.dto.UsuarioResponse;
+import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.security.UsuarioPrincipal;
 import com.entrenamiento.app_entrenamiento.service.BajaEntrenadorService;
 import com.entrenamiento.app_entrenamiento.service.BloqueoService;
@@ -26,6 +29,7 @@ import com.entrenamiento.app_entrenamiento.service.PasswordService;
 import com.entrenamiento.app_entrenamiento.service.UsuarioService;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -112,6 +116,27 @@ public class UsuarioController {
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @RequestBody CrearEntrenadorRequest request) {
         return usuarioService.crearEntrenador(principal.usuarioAutenticado(), request);
+    }
+
+    @GetMapping("/usuarios")
+    @Operation(summary = "Usuarios, ordenados por nombre (solo ADMIN)",
+            description = "Todas las cuentas, también las desactivadas (activo=false), ordenadas por nombre, "
+                    + "apellido e id, sin paginación. Los filtros rol y entrenadorId son opcionales y se "
+                    + "combinan. bloqueado es true con un bloqueo manual o con uno automático todavía vigente; "
+                    + "bloqueadoHasta trae el fin del automático vigente y es null si no hay. La lectura no "
+                    + "queda en la auditoría.")
+    @ApiResponse(responseCode = "200", description = "Lista de usuarios")
+    @ApiResponse(responseCode = "400", description = "El rol no existe")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = "El usuario no es ADMIN")
+    @ApiResponse(responseCode = "404", description = "entrenadorId inexistente, o no es de un entrenador")
+    public List<UsuarioAdminResponse> listarUsuarios(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @Parameter(description = "Solo los usuarios de ese rol")
+            @RequestParam(required = false) Rol rol,
+            @Parameter(description = "Solo los jugadores de ese entrenador, activos o no")
+            @RequestParam(required = false) Integer entrenadorId) {
+        return usuarioService.listarParaAdmin(principal.usuarioAutenticado(), rol, entrenadorId);
     }
 
     @PostMapping("/usuarios/{id}/reset-password")

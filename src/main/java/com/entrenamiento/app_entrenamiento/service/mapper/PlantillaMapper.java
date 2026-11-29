@@ -19,6 +19,7 @@ public final class PlantillaMapper {
                 plantilla.getId(),
                 plantilla.getNombre(),
                 plantilla.getEntrenador().getId(),
+                plantilla.isActiva(),
                 plantilla.getCreadaEn(),
                 plantilla.getSemanas().size());
     }

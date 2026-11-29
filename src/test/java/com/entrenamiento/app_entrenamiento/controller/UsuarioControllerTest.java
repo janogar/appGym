@@ -2,6 +2,11 @@ package com.entrenamiento.app_entrenamiento.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -9,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -52,6 +58,9 @@ class UsuarioControllerTest extends ApiTest {
 
     @Autowired
     RefreshTokenRepository refreshTokens;
+
+    @Autowired
+    Clock clock;
 
     private static String registro(String nombre, String apellido, String email, String password, String codigo) {
         return """
@@ -845,5 +854,172 @@ class UsuarioControllerTest extends ApiTest {
         mvc.perform(get("/api/yo").with(conCredenciales(entrenador)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.entrenadorId").doesNotExist());
+    }
+
+    // ---------- GET /api/usuarios (solo ADMIN, decisión 109) ----------
+
+    private ResultActions listarUsuarios(Usuario como, String filtros) throws Exception {
+        return mvc.perform(get("/api/usuarios" + filtros).with(conCredenciales(como)));
+    }
+
+    private Usuario jugadorLlamado(String nombre, String apellido, String email, Usuario entrenador) {
+        Usuario jugador = new Usuario(
+                nombre, email, passwordEncoder.encode(DatosDePrueba.PASSWORD), Rol.JUGADOR, true);
+        jugador.setApellido(apellido);
+        jugador.setEntrenador(entrenador);
+        return usuarios.save(jugador);
+    }
+
+    private static String delUsuario(Usuario usuario, String campo) {
+        return "$[?(@.id == " + usuario.getId() + ")]." + campo;
+    }
+
+    @Test
+    void elAdminListaATodosLosUsuariosTambienLosDesactivadosConSusDatos() throws Exception {
+        Usuario admin = admin();
+        Usuario entrenador = datos.entrenador();
+        Usuario jugador = datos.jugadorDe(entrenador);
+        cambiarActivo(admin, jugador.getId(), "desactivar").andExpect(status().isOk());
+        Usuario dadoDeBaja = datos.entrenador();
+        cambiarEntrenador(admin, dadoDeBaja.getId(), "desactivar").andExpect(status().isOk());
+
+        listarUsuarios(admin, "")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(delUsuario(admin, "rol"), contains("ADMIN")))
+                .andExpect(jsonPath(delUsuario(entrenador, "rol"), contains("ENTRENADOR")))
+                .andExpect(jsonPath(delUsuario(entrenador, "activo"), contains(true)))
+                .andExpect(jsonPath(delUsuario(entrenador, "entrenadorId"), contains((Object) null)))
+                .andExpect(jsonPath(delUsuario(entrenador, "fechaDesactivacion"), contains((Object) null)))
+                .andExpect(jsonPath(delUsuario(dadoDeBaja, "activo"), contains(false)))
+                .andExpect(jsonPath(delUsuario(jugador, "nombre"), contains(jugador.getNombre())))
+                .andExpect(jsonPath(delUsuario(jugador, "email"), contains(jugador.getEmail())))
+                .andExpect(jsonPath(delUsuario(jugador, "rol"), contains("JUGADOR")))
+                .andExpect(jsonPath(delUsuario(jugador, "activo"), contains(false)))
+                .andExpect(jsonPath(delUsuario(jugador, "entrenadorId"), contains(entrenador.getId())))
+                .andExpect(jsonPath(delUsuario(jugador, "fechaDesactivacion"), contains(
+                        recargar(jugador).getFechaDesactivacion().toString())))
+                .andExpect(jsonPath(delUsuario(jugador, "debeCambiarPassword"), contains(false)))
+                .andExpect(jsonPath(delUsuario(jugador, "bloqueado"), contains(false)))
+                .andExpect(jsonPath(delUsuario(jugador, "bloqueoManual"), contains(false)))
+                .andExpect(jsonPath(delUsuario(jugador, "bloqueadoHasta"), contains((Object) null)))
+                .andExpect(jsonPath("$[*].password").doesNotExist())
+                .andExpect(jsonPath("$[*].passwordHash").doesNotExist());
+    }
+
+    @Test
+    void elFiltroPorRolDejaSoloLosDeEseRol() throws Exception {
+        Usuario admin = admin();
+        Usuario entrenador = datos.entrenador();
+        Usuario jugador = datos.jugadorDe(entrenador);
+
+        listarUsuarios(admin, "?rol=ENTRENADOR")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].rol", everyItem(org.hamcrest.Matchers.is("ENTRENADOR"))))
+                .andExpect(jsonPath("$[*].id", hasItem(entrenador.getId())))
+                .andExpect(jsonPath("$[*].id", not(hasItem(jugador.getId()))));
+        listarUsuarios(admin, "?rol=JUGADOR")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].rol", everyItem(org.hamcrest.Matchers.is("JUGADOR"))))
+                .andExpect(jsonPath("$[*].id", hasItem(jugador.getId())))
+                .andExpect(jsonPath("$[*].id", not(hasItem(entrenador.getId()))));
+        listarUsuarios(admin, "?rol=ADMIN")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].rol", everyItem(org.hamcrest.Matchers.is("ADMIN"))))
+                .andExpect(jsonPath("$[*].id", hasItem(admin.getId())));
+    }
+
+    // Por nombre, apellido e id; los desactivados también. Se combina con rol.
+    @Test
+    void elFiltroPorEntrenadorDejaSusJugadoresOrdenadosYSeCombinaConElRol() throws Exception {
+        Usuario admin = admin();
+        Usuario entrenador = datos.entrenador();
+        Usuario beto = jugadorLlamado("Beto", "Alfa", "beto@listado.test", entrenador);
+        Usuario anaZeta = jugadorLlamado("Ana", "Zeta", "ana.zeta@listado.test", entrenador);
+        Usuario anaAlfa = jugadorLlamado("Ana", "Alfa", "ana.alfa@listado.test", entrenador);
+        Usuario anaAlfaOtra = jugadorLlamado("Ana", "Alfa", "ana.alfa2@listado.test", entrenador);
+        cambiarActivo(admin, beto.getId(), "desactivar").andExpect(status().isOk());
+        datos.jugadorDe(datos.entrenador());
+
+        String filtro = "?entrenadorId=" + entrenador.getId();
+        for (String filtros : new String[] { filtro, filtro + "&rol=JUGADOR" }) {
+            listarUsuarios(admin, filtros)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[*].id", contains(
+                            anaAlfa.getId(), anaAlfaOtra.getId(), anaZeta.getId(), beto.getId())))
+                    .andExpect(jsonPath("$[3].activo").value(false));
+        }
+        listarUsuarios(admin, filtro + "&rol=ENTRENADOR")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", empty()));
+        // Un entrenador sin jugadores da una lista vacía.
+        listarUsuarios(admin, "?entrenadorId=" + datos.entrenador().getId())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", empty()));
+    }
+
+    // bloqueado: manual, o automático vigente según el Clock. bloqueadoHasta
+    // solo con el automático vigente.
+    @Test
+    void bloqueadoDistingueElManualElAutomaticoVigenteYElVencido() throws Exception {
+        Usuario admin = admin();
+        Usuario entrenador = datos.entrenador();
+        Usuario manual = datos.jugadorDe(entrenador);
+        mvc.perform(post("/api/usuarios/" + manual.getId() + "/bloquear").with(conCredenciales(admin)))
+                .andExpect(status().isNoContent());
+        Instant ahora = clock.instant();
+        Usuario vigente = datos.jugadorDe(entrenador);
+        Instant hasta = ahora.plus(Duration.ofMinutes(10)).truncatedTo(ChronoUnit.MILLIS);
+        vigente.setBloqueadoHasta(hasta);
+        vigente.setDebeCambiarPassword(true);
+        usuarios.save(vigente);
+        Usuario vencido = datos.jugadorDe(entrenador);
+        vencido.setBloqueadoHasta(ahora.minus(Duration.ofMinutes(1)));
+        usuarios.save(vencido);
+        Usuario libre = datos.jugadorDe(entrenador);
+
+        listarUsuarios(admin, "?entrenadorId=" + entrenador.getId())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(delUsuario(manual, "bloqueado"), contains(true)))
+                .andExpect(jsonPath(delUsuario(manual, "bloqueoManual"), contains(true)))
+                .andExpect(jsonPath(delUsuario(manual, "bloqueadoHasta"), contains((Object) null)))
+                .andExpect(jsonPath(delUsuario(vigente, "bloqueado"), contains(true)))
+                .andExpect(jsonPath(delUsuario(vigente, "bloqueoManual"), contains(false)))
+                .andExpect(jsonPath(delUsuario(vigente, "bloqueadoHasta"), contains(hasta.toString())))
+                .andExpect(jsonPath(delUsuario(vigente, "debeCambiarPassword"), contains(true)))
+                .andExpect(jsonPath(delUsuario(vencido, "bloqueado"), contains(false)))
+                .andExpect(jsonPath(delUsuario(vencido, "bloqueadoHasta"), contains((Object) null)))
+                .andExpect(jsonPath(delUsuario(libre, "bloqueado"), contains(false)))
+                .andExpect(jsonPath(delUsuario(libre, "debeCambiarPassword"), contains(false)));
+    }
+
+    @Test
+    void elListadoDeUsuariosDaUn403AlEntrenadorYAlJugadorYUn401SinCredenciales() throws Exception {
+        Usuario entrenador = datos.entrenador();
+        Usuario jugador = datos.jugadorDe(entrenador);
+
+        for (Usuario como : new Usuario[] { entrenador, jugador }) {
+            listarUsuarios(como, "").andExpect(status().isForbidden());
+            listarUsuarios(como, "?entrenadorId=" + entrenador.getId()).andExpect(status().isForbidden());
+        }
+        mvc.perform(get("/api/usuarios")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void unRolInexistenteDa400() throws Exception {
+        listarUsuarios(admin(), "?rol=SUPERADMIN")
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    @Test
+    void unEntrenadorIdInexistenteOQueNoEsDeUnEntrenadorDa404() throws Exception {
+        Usuario admin = admin();
+        Usuario jugador = datos.jugadorDe(datos.entrenador());
+
+        for (int id : new int[] { jugador.getId(), admin.getId(), 999_999 }) {
+            listarUsuarios(admin, "?entrenadorId=" + id)
+                    .andExpect(status().isNotFound())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+        }
     }
 }

@@ -342,6 +342,23 @@ class PlantillaControllerTest extends ApiTest {
         mvc.perform(get(RUTA + "/" + id).with(conCredenciales(admin))).andExpect(jsonPath("$.activa").value(true));
     }
 
+    // El listado trae activa con el mismo cálculo que la lectura (decisión 109).
+    @Test
+    void elListadoMarcaInactivasLasPlantillasDeUnEntrenadorDadoDeBaja() throws Exception {
+        Usuario dueno = datos.entrenador();
+        int inactiva = crear(dueno, conSerie("{\"tipoCarga\": \"SIN_CARGA\", \"segundos\": 30}"));
+        int activa = crear(entrenador, conSerie(""));
+        cambiarEntrenador(dueno, "desactivar");
+
+        String lista = mvc.perform(get(RUTA).with(conCredenciales(admin)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<Boolean>>read(lista, "$[?(@.id == " + inactiva + ")].activa")).containsExactly(false);
+        assertThat(JsonPath.<List<Boolean>>read(lista, "$[?(@.id == " + activa + ")].activa")).containsExactly(true);
+        mvc.perform(get(RUTA).with(conCredenciales(entrenador)))
+                .andExpect(jsonPath("$[*].activa", contains(true)));
+    }
+
     @Test
     void elAdminPasaUnaPlantillaInactivaAOtroEntrenadorQueLaUsaComoPropia() throws Exception {
         Usuario dueno = datos.entrenador();

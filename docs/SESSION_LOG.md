@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T59: listados del ADMIN y `activa` en el listado de plantillas
+
+- **Objetivo:** el `GET /api/usuarios` del ADMIN que usan las pantallas de T60 a T62 y `activa` en el resumen de las plantillas, según lo acordado con /acordar (decisión 109). Sesión en modo noche de `/encadenar`.
+- **Resultado:** `GET /api/usuarios` (solo ADMIN) en `UsuarioController` y `UsuarioService.listarParaAdmin` (con el `Clock`), con los filtros `?rol=` y `?entrenadorId=`, el DTO nuevo `UsuarioAdminResponse` y `UsuarioMapper.aAdminResponse`; `PlantillaResumenResponse.activa` en `PlantillaMapper`. Swagger con los filtros y los códigos; `web/src/api/esquema.ts` regenerado con `npm run tipos`. `OpenApiTest` (fuera de la lista de archivos, por consecuencia directa) pasa a 84 operaciones y deja el 400 en este GET. `DECISIONS.md` (109), `PROJECT_MAP.md`, `CURRENT_STATE.md` y `HISTORIAL.md` (problema resuelto) actualizados. `NEXT_ACTION.md` describe T60 con su acuerdo, movido desde `ACUERDOS.md`.
+- **Verificaciones:** `./mvnw clean verify` (zona de Buenos Aires): 703 tests de Java (8 nuevos) y 159 de Vitest en verde. `esquema.ts` generado desde la API levantada sobre un PostgreSQL descartable; solo suma `/api/usuarios`, `UsuarioAdminResponse` y `activa`.
+- **Pendientes:** ninguno.
+
 ## 2026-11-29 — T58: el entrenador edita el plan asignado
 
 - **Objetivo:** que el entrenador edite el plan activo de un jugador activo reusando el editor de T55, incluido mover días, según lo acordado con /acordar (decisión 108). Sesión en modo noche de `/encadenar`.

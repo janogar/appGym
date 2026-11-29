@@ -96,13 +96,17 @@ class OpenApiTest extends ApiTest {
                 if (ruta.getKey().startsWith("/api/auth/")) {
                     assertThat(operacion.getValue().get("security")).as(nombre).asList().isEmpty();
                 }
+                // GET /api/usuarios da 400 con un rol inexistente (decisión 109).
                 if (operacion.getKey().equals("get")) {
-                    assertThat(respuestas).as(nombre).doesNotContainKeys("400", "409");
+                    assertThat(respuestas).as(nombre).doesNotContainKey("409");
+                    if (!ruta.getKey().equals("/api/usuarios")) {
+                        assertThat(respuestas).as(nombre).doesNotContainKey("400");
+                    }
                 }
                 operaciones++;
             }
         }
 
-        assertThat(operaciones).isEqualTo(83);
+        assertThat(operaciones).isEqualTo(84);
     }
 }

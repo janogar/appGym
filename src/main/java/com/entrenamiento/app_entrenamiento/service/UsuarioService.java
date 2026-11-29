@@ -1,9 +1,12 @@
 package com.entrenamiento.app_entrenamiento.service;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.regex.Pattern;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.entrenamiento.app_entrenamiento.dto.CrearEntrenadorRequest;
 import com.entrenamiento.app_entrenamiento.dto.CrearJugadorRequest;
 import com.entrenamiento.app_entrenamiento.dto.RegistroRequest;
+import com.entrenamiento.app_entrenamiento.dto.UsuarioAdminResponse;
 import com.entrenamiento.app_entrenamiento.dto.UsuarioResponse;
 import com.entrenamiento.app_entrenamiento.model.CodigoInvitacion;
 import com.entrenamiento.app_entrenamiento.model.Rol;
@@ -34,17 +38,20 @@ public class UsuarioService {
     private final PasswordEncoder passwordEncoder;
     private final AccesoJugadorService accesoJugadorService;
     private final CodigoInvitacionService codigoInvitacionService;
+    private final Clock clock;
 
     public UsuarioService(
             UsuarioRepository usuarioRepository,
             PasswordEncoder passwordEncoder,
             AccesoJugadorService accesoJugadorService,
-            CodigoInvitacionService codigoInvitacionService) {
+            CodigoInvitacionService codigoInvitacionService,
+            Clock clock) {
 
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
         this.accesoJugadorService = accesoJugadorService;
         this.codigoInvitacionService = codigoInvitacionService;
+        this.clock = clock;
     }
 
     public UsuarioResponse buscarPorId(int id) {
@@ -142,6 +149,29 @@ public class UsuarioService {
                 .findByRolAndEntrenadorIdOrderByNombreAsc(Rol.JUGADOR, entrenador.getId())
                 .stream()
                 .map(UsuarioMapper::aResponse)
+                .toList();
+    }
+
+    // Listado del ADMIN (decisión 109): todas las cuentas, también las
+    // desactivadas, por nombre, apellido e id. rol y entrenadorId son filtros
+    // opcionales y combinables; entrenadorId tiene que ser de un entrenador
+    // (404 si no). Sin paginación y sin auditar la lectura.
+    public List<UsuarioAdminResponse> listarParaAdmin(UsuarioAutenticado autenticado, Rol rol, Integer entrenadorId) {
+        if (autenticado.rol() != Rol.ADMIN) {
+            throw new AccesoDenegadoException("Solo un administrador puede hacer esto");
+        }
+        if (entrenadorId != null && usuarioRepository.findById(entrenadorId)
+                .filter(entrenador -> entrenador.getRol() == Rol.ENTRENADOR)
+                .isEmpty()) {
+            throw new RecursoNoEncontradoException("Entrenador no encontrado");
+        }
+
+        Instant ahora = clock.instant();
+        return usuarioRepository.findAll(Sort.by("nombre", "apellido", "id")).stream()
+                .filter(usuario -> rol == null || usuario.getRol() == rol)
+                .filter(usuario -> entrenadorId == null || (usuario.getEntrenador() != null
+                        && usuario.getEntrenador().getId() == entrenadorId))
+                .map(usuario -> UsuarioMapper.aAdminResponse(usuario, ahora))
                 .toList();
     }
 

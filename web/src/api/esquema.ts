@@ -1153,6 +1153,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/usuarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Usuarios, ordenados por nombre (solo ADMIN)
+         * @description Todas las cuentas, también las desactivadas (activo=false), ordenadas por nombre, apellido e id, sin paginación. Los filtros rol y entrenadorId son opcionales y se combinan. bloqueado es true con un bloqueo manual o con uno automático todavía vigente; bloqueadoHasta trae el fin del automático vigente y es null si no hay. La lectura no queda en la auditoría.
+         */
+        get: operations["listarUsuarios"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jugadores/{jugadorId}/progreso/ejercicios/{ejercicioId}": {
         parameters: {
             query?: never;
@@ -1720,12 +1740,32 @@ export interface components {
         RenombrarDiaPlantillaRequest: {
             nombre?: string;
         };
+        UsuarioAdminResponse: {
+            /** Format: int32 */
+            id?: number;
+            nombre?: string;
+            apellido?: string;
+            email?: string;
+            /** @enum {string} */
+            rol?: "JUGADOR" | "ENTRENADOR" | "ADMIN";
+            activo?: boolean;
+            /** Format: int32 */
+            entrenadorId?: number;
+            debeCambiarPassword?: boolean;
+            bloqueado?: boolean;
+            bloqueoManual?: boolean;
+            /** Format: date-time */
+            bloqueadoHasta?: string;
+            /** Format: date-time */
+            fechaDesactivacion?: string;
+        };
         PlantillaResumenResponse: {
             /** Format: int32 */
             id?: number;
             nombre?: string;
             /** Format: int32 */
             entrenadorId?: number;
+            activa?: boolean;
             /** Format: date-time */
             creadaEn?: string;
             /** Format: int32 */
@@ -6266,6 +6306,67 @@ export interface operations {
             };
             /** @description Sin credenciales, credenciales incorrectas o usuario inactivo */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    listarUsuarios: {
+        parameters: {
+            query?: {
+                /** @description Solo los usuarios de ese rol */
+                rol?: "JUGADOR" | "ENTRENADOR" | "ADMIN";
+                /** @description Solo los jugadores de ese entrenador, activos o no */
+                entrenadorId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lista de usuarios */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["UsuarioAdminResponse"][];
+                };
+            };
+            /** @description El rol no existe */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El usuario no es ADMIN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description entrenadorId inexistente, o no es de un entrenador */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
