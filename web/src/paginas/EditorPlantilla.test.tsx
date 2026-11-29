@@ -1,0 +1,541 @@
+import { MantineProvider } from '@mantine/core'
+import { Notifications, notifications } from '@mantine/notifications'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { createMemoryRouter } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import type { components } from '../api/esquema'
+import { borrarToken } from '../api/sesion'
+import { rutas } from '../rutas'
+import { servidor } from '../test/setup'
+
+/** Un access token con el payload dado; la web no verifica la firma. */
+function token(payload: Record<string, unknown>): string {
+  const base64Url = (texto: string) =>
+    btoa(texto).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  return `${base64Url('{"alg":"HS256"}')}.${base64Url(JSON.stringify(payload))}.firma`
+}
+
+const sesionDeEntrenador = http.post('/api/auth/refresh', () =>
+  HttpResponse.json({ accessToken: token({ sub: '3', rol: 'ENTRENADOR' }), tipo: 'Bearer', expiraEn: 900 }),
+)
+
+// El catálogo activo: REMO (id 9) no está porque está desactivado.
+const catalogo = http.get('/api/ejercicios', () =>
+  HttpResponse.json([
+    { id: 1, nombre: 'SENTADILLA', tipo: 'P', activo: true },
+    { id: 2, nombre: 'Press de banca', tipo: 'P', activo: true },
+    { id: 3, nombre: 'Salto al cajón', tipo: 'PLIO', activo: true },
+  ]),
+)
+
+function renderizar(ruta: string) {
+  const router = createMemoryRouter(rutas, { initialEntries: [ruta] })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <MantineProvider>
+      <Notifications />
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </MantineProvider>,
+  )
+  return router
+}
+
+afterEach(() => {
+  borrarToken()
+  notifications.clean()
+})
+
+function problema(status: number, detail: string) {
+  return HttpResponse.json({ title: 'Error', status, detail }, { status })
+}
+
+type Plantilla = components['schemas']['PlantillaResponse']
+type Semana = components['schemas']['PlantillaResponseSemana']
+
+/** Las semanas de la plantilla, que en los tests siempre están. */
+function semanas(plantilla: Plantilla): Semana[] {
+  return plantilla.semanas ?? []
+}
+
+/** Los días de una semana, que en los tests siempre están. */
+function dias(plantilla: Plantilla, semana: number) {
+  return semanas(plantilla)[semana].dias ?? []
+}
+
+/** La plantilla de dos semanas de los tests. */
+function plantilla(): Plantilla {
+  return {
+    id: 10,
+    nombre: 'Fuerza A',
+    entrenadorId: 3,
+    activa: true,
+    creadaEn: '2026-11-20T15:00:00Z',
+    semanas: [
+      {
+        id: 100,
+        numero: 1,
+        dias: [
+          // Desordenados a propósito: se muestran por número.
+          { id: 1001, numero: 3, ejercicios: [] },
+          {
+            id: 1000,
+            numero: 1,
+            nombre: 'Fuerza',
+            ejercicios: [
+              {
+                id: 5000,
+                orden: 1,
+                ejercicioId: 1,
+                ejercicioNombre: 'SENTADILLA',
+                observacion: 'Bajar lento',
+                series: [
+                  {
+                    id: 9000,
+                    orden: 1,
+                    tipoCarga: 'PORCENTAJE_RM',
+                    repeticiones: 8,
+                    porcentaje: 75,
+                    ejercicioBaseId: 1,
+                    ejercicioBaseNombre: 'SENTADILLA',
+                  },
+                  { id: 9001, orden: 2, tipoCarga: 'KILOS_FIJOS', repeticiones: 8, repeticionesParte2: 4, kilos: 20 },
+                ],
+              },
+              {
+                id: 5001,
+                orden: 2,
+                ejercicioId: 2,
+                ejercicioNombre: 'Press de banca',
+                series: [
+                  {
+                    id: 9002,
+                    orden: 1,
+                    tipoCarga: 'PORCENTAJE_RM',
+                    repeticiones: 5,
+                    porcentaje: 72.5,
+                    ejercicioBaseId: 1,
+                    ejercicioBaseNombre: 'SENTADILLA',
+                  },
+                  { id: 9003, orden: 2, tipoCarga: 'SIN_CARGA', segundos: 30 },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: 101,
+        numero: 2,
+        dias: [
+          {
+            id: 1002,
+            numero: 2,
+            nombre: 'Potencia',
+            ejercicios: [
+              {
+                id: 5002,
+                orden: 1,
+                ejercicioId: 9,
+                ejercicioNombre: 'REMO',
+                series: [{ id: 9004, orden: 1, tipoCarga: 'SIN_CARGA', repeticiones: 10 }],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  }
+}
+
+
+/** La plantilla, contando cuántas veces se pidió. */
+function lectura() {
+  const pedidos = { cantidad: 0 }
+  const handler = http.get('/api/plantillas/10', () => {
+    pedidos.cantidad++
+    return HttpResponse.json(plantilla())
+  })
+  return { pedidos, handler }
+}
+
+/** Un cambio que guarda el cuerpo que llegó y responde con la plantilla dada. */
+function cambio(
+  metodo: 'post' | 'put' | 'patch' | 'delete',
+  ruta: string,
+  respuesta: Plantilla = plantilla(),
+  status = 200,
+) {
+  const recibido: { cuerpo?: unknown; veces: number } = { veces: 0 }
+  const handler = http[metodo](`/api/plantillas/10${ruta}`, async ({ request }) => {
+    recibido.veces++
+    const texto = await request.text()
+    recibido.cuerpo = texto === '' ? undefined : JSON.parse(texto)
+    return HttpResponse.json(respuesta, { status })
+  })
+  return { recibido, handler }
+}
+
+async function abrirEditor(ruta = '/plantillas/10', ...handlers: Parameters<typeof servidor.use>) {
+  const { pedidos, handler } = lectura()
+  servidor.use(sesionDeEntrenador, catalogo, handler, ...handlers)
+  const router = renderizar(ruta)
+  await screen.findByRole('heading', { name: 'Fuerza A' })
+  return { router, pedidos }
+}
+
+function dia(numero: number) {
+  return screen.getByRole('group', { name: `Día ${numero}` })
+}
+
+function series(nombre: string): string[] {
+  return within(screen.getByRole('list', { name: `Series de ${nombre}` }))
+    .getAllByRole('listitem')
+    .map((fila) => within(fila).getAllByRole('button')[0].textContent ?? '')
+}
+
+async function elegirEnMenu(menu: string, item: string) {
+  await userEvent.click(screen.getByRole('button', { name: menu }))
+  await userEvent.click(await screen.findByRole('menuitem', { name: item, hidden: true }))
+}
+
+describe('ver la plantilla', () => {
+  it('muestra la semana 1 con sus días por número y las series en renglones cortos', async () => {
+    await abrirEditor()
+
+    expect(screen.getByRole('radio', { name: 'Sem 1' })).toBeChecked()
+    expect(screen.getByText('Guardado')).toBeInTheDocument()
+    const grupos = screen.getAllByRole('group', { name: /^Día \d$/ })
+    expect(grupos.map((d) => d.getAttribute('aria-label'))).toEqual(['Día 1', 'Día 3'])
+    expect(within(dia(1)).getByText('Fuerza')).toBeInTheDocument()
+    expect(within(dia(3)).getByText('Sin nombre')).toBeInTheDocument()
+    expect(within(dia(1)).getByText('Bajar lento')).toBeInTheDocument()
+    expect(series('SENTADILLA')).toEqual(['1. 8 reps · 75 %', '2. 8+4 reps · 20 kg'])
+    expect(series('Press de banca')).toEqual(['1. 5 reps · 72,5 % de SENTADILLA', '2. 30 s · sin carga'])
+    expect(screen.queryByText('Desactivado')).not.toBeInTheDocument()
+  })
+
+  it('cambia de semana con ?semana= y marca el ejercicio desactivado', async () => {
+    const { router } = await abrirEditor()
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Sem 2' }))
+    expect(router.state.location.search).toBe('?semana=2')
+    expect(await screen.findByRole('group', { name: 'Día 2' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Día 1' })).not.toBeInTheDocument()
+    expect(within(dia(2)).getByText('Potencia')).toBeInTheDocument()
+    expect(within(screen.getByRole('listitem', { name: 'REMO' })).getByText('Desactivado')).toBeInTheDocument()
+    expect(series('REMO')).toEqual(['1. 10 reps · sin carga'])
+  })
+
+  it('abre en la semana de la URL', async () => {
+    await abrirEditor('/plantillas/10?semana=2')
+    expect(screen.getByRole('radio', { name: 'Sem 2' })).toBeChecked()
+    expect(screen.getByRole('group', { name: 'Día 2' })).toBeInTheDocument()
+  })
+})
+
+describe('agregar', () => {
+  it('agrega un día eligiendo entre los números libres', async () => {
+    const conDia = plantilla()
+    dias(conDia, 0).push({ id: 1003, numero: 2, ejercicios: [] })
+    const { recibido, handler } = cambio('post', '/semanas/100/dias', conDia, 201)
+    await abrirEditor('/plantillas/10', handler)
+
+    await userEvent.click(screen.getByRole('button', { name: '+ Día' }))
+    const opciones = await screen.findAllByRole('menuitem', { hidden: true })
+    expect(opciones.map((opcion) => opcion.textContent)).toEqual(['Día 2', 'Día 4', 'Día 5', 'Día 6', 'Día 7'])
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Día 2', hidden: true }))
+
+    expect(await screen.findByRole('group', { name: 'Día 2' })).toBeInTheDocument()
+    expect(recibido.cuerpo).toEqual({ numero: 2, ejercicios: [] })
+  })
+
+  it('agrega un ejercicio con 3 series iguales en un solo POST', async () => {
+    const conEjercicio = plantilla()
+    dias(conEjercicio, 0)[0].ejercicios?.push({
+      id: 5003,
+      orden: 1,
+      ejercicioId: 3,
+      ejercicioNombre: 'Salto al cajón',
+      observacion: 'Explosivo',
+      series: [1, 2, 3].map((orden) => ({
+        id: 9100 + orden,
+        orden,
+        tipoCarga: 'KILOS_FIJOS' as const,
+        repeticiones: 6,
+        kilos: 42.5,
+      })),
+    })
+    const { recibido, handler } = cambio('post', '/dias/1001/ejercicios', conEjercicio, 201)
+    await abrirEditor('/plantillas/10', handler)
+
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Agregar un ejercicio al día 3' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Agregar ejercicio' })
+    expect(within(cajon).getByLabelText(/Cantidad de series/)).toHaveValue('3')
+
+    // Sin datos, no manda nada.
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Agregar' }))
+    expect(within(cajon).getByText('Elegí un ejercicio')).toBeInTheDocument()
+    expect(within(cajon).getByText('Ingresá un porcentaje mayor que 0 y hasta 115')).toBeInTheDocument()
+
+    // El "Ejercicio base" tiene las mismas opciones: se elige en la lista del "Ejercicio".
+    const ejercicio = within(cajon).getByRole('combobox', { name: 'Ejercicio' })
+    await userEvent.click(ejercicio)
+    await userEvent.type(ejercicio, 'salto')
+    const opciones = document.getElementById(ejercicio.getAttribute('aria-controls') ?? '') as HTMLElement
+    await userEvent.click(await within(opciones).findByRole('option', { name: 'Salto al cajón', hidden: true }))
+    await userEvent.type(within(cajon).getByLabelText(/Observación/), 'Explosivo')
+    await userEvent.type(within(cajon).getByLabelText(/^Repeticiones/), '6')
+    await userEvent.click(within(cajon).getByRole('radio', { name: 'Kilos fijos' }))
+    await userEvent.type(within(cajon).getByRole('textbox', { name: /^Kilos/ }), '42,5')
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Agregar' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Agregar ejercicio' })).not.toBeInTheDocument())
+    const serie = { tipoCarga: 'KILOS_FIJOS', repeticiones: 6, kilos: 42.5 }
+    expect(recibido.cuerpo).toEqual({ ejercicioId: 3, observacion: 'Explosivo', series: [serie, serie, serie] })
+    expect(series('Salto al cajón')).toEqual(['1. 6 reps · 42,5 kg', '2. 6 reps · 42,5 kg', '3. 6 reps · 42,5 kg'])
+  })
+
+  it('"+ Serie" copia la última con los campos de su tipo', async () => {
+    const { recibido, handler } = cambio('post', '/ejercicios/5000/series', plantilla(), 201)
+    await abrirEditor('/plantillas/10', handler)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Agregar una serie a SENTADILLA' }))
+    await waitFor(() => expect(recibido.veces).toBe(1))
+    expect(recibido.cuerpo).toEqual({ tipoCarga: 'KILOS_FIJOS', repeticiones: 8, repeticionesParte2: 4, kilos: 20 })
+  })
+
+  it('duplica la semana completa al final y la abre', async () => {
+    const conTres = plantilla()
+    semanas(conTres).push({ ...structuredClone(semanas(conTres)[0]), id: 102, numero: 3 })
+    const { recibido, handler } = cambio('post', '/semanas', conTres, 201)
+    const { router } = await abrirEditor('/plantillas/10', handler)
+
+    await elegirEnMenu('Acciones de la semana 1', 'Duplicar')
+
+    await waitFor(() => expect(router.state.location.search).toBe('?semana=3'))
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Sem 3' })).toBeChecked())
+    expect(recibido.cuerpo).toEqual({
+      dias: [
+        {
+          numero: 1,
+          nombre: 'Fuerza',
+          ejercicios: [
+            {
+              ejercicioId: 1,
+              observacion: 'Bajar lento',
+              series: [
+                { tipoCarga: 'PORCENTAJE_RM', repeticiones: 8, porcentaje: 75 },
+                { tipoCarga: 'KILOS_FIJOS', repeticiones: 8, repeticionesParte2: 4, kilos: 20 },
+              ],
+            },
+            {
+              ejercicioId: 2,
+              series: [
+                { tipoCarga: 'PORCENTAJE_RM', repeticiones: 5, porcentaje: 72.5, ejercicioBaseId: 1 },
+                { tipoCarga: 'SIN_CARGA', segundos: 30 },
+              ],
+            },
+          ],
+        },
+        { numero: 3, ejercicios: [] },
+      ],
+    })
+  })
+})
+
+describe('editar', () => {
+  it('edita una serie con un PUT solo con los campos de su tipo', async () => {
+    const { recibido, handler } = cambio('put', '/series/9000')
+    await abrirEditor('/plantillas/10', handler)
+
+    await userEvent.click(screen.getByRole('button', { name: '1. 8 reps · 75 %' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Serie 1 de SENTADILLA' })
+    expect(within(cajon).getByLabelText(/^Repeticiones/)).toHaveValue('8')
+    expect(within(cajon).getByLabelText(/Porcentaje/)).toHaveValue('75')
+    expect(within(cajon).getByRole('radio', { name: '% del RM' })).toBeChecked()
+
+    // Fuera de rango no se manda (decisión 70).
+    await userEvent.clear(within(cajon).getByLabelText(/Porcentaje/))
+    await userEvent.type(within(cajon).getByLabelText(/Porcentaje/), '120')
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
+    expect(within(cajon).getByText('Ingresá un porcentaje mayor que 0 y hasta 115')).toBeInTheDocument()
+    expect(recibido.veces).toBe(0)
+
+    await userEvent.clear(within(cajon).getByLabelText(/Porcentaje/))
+    await userEvent.type(within(cajon).getByLabelText(/Porcentaje/), '80,5')
+    await userEvent.type(within(cajon).getByLabelText(/Parte 2/), '2')
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(recibido.veces).toBe(1))
+    expect(recibido.cuerpo).toEqual({ tipoCarga: 'PORCENTAJE_RM', repeticiones: 8, repeticionesParte2: 2, porcentaje: 80.5 })
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Serie 1 de SENTADILLA' })).not.toBeInTheDocument())
+  })
+
+  it('al cambiar a tiempo y sin carga manda solo los segundos', async () => {
+    const { recibido, handler } = cambio('put', '/series/9002')
+    await abrirEditor('/plantillas/10', handler)
+
+    await userEvent.click(screen.getByRole('button', { name: '1. 5 reps · 72,5 % de SENTADILLA' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Serie 1 de Press de banca' })
+    expect(within(cajon).getByRole('combobox', { name: 'Ejercicio base' })).toHaveValue('SENTADILLA')
+    await userEvent.click(within(cajon).getByRole('radio', { name: 'Por tiempo' }))
+    await userEvent.type(within(cajon).getByLabelText(/Segundos/), '45')
+    await userEvent.click(within(cajon).getByRole('radio', { name: 'Sin carga' }))
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(recibido.veces).toBe(1))
+    expect(recibido.cuerpo).toEqual({ tipoCarga: 'SIN_CARGA', segundos: 45 })
+  })
+
+  it('sube un ejercicio con {posicion}', async () => {
+    const { recibido, handler } = cambio('post', '/ejercicios/5001/mover')
+    await abrirEditor('/plantillas/10', handler)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Acciones de Press de banca' }))
+    // El último no baja.
+    expect(await screen.findByRole('menuitem', { name: 'Bajar', hidden: true })).toBeDisabled()
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Subir', hidden: true }))
+    await waitFor(() => expect(recibido.veces).toBe(1))
+    expect(recibido.cuerpo).toEqual({ posicion: 1 })
+  })
+
+  it('cambia el número de un día entre los libres', async () => {
+    const movida = plantilla()
+    dias(movida, 0)[0].numero = 5
+    const { recibido, handler } = cambio('post', '/dias/1001/mover', movida)
+    await abrirEditor('/plantillas/10', handler)
+
+    await elegirEnMenu('Acciones del día 3', 'Cambiar a día…')
+    const modal = await screen.findByRole('dialog', { name: 'Cambiar el día 3 a…' })
+    expect(within(modal).getAllByRole('button').map((boton) => boton.textContent)).toContain('Día 2')
+    expect(within(modal).queryByRole('button', { name: 'Día 1' })).not.toBeInTheDocument()
+    await userEvent.click(within(modal).getByRole('button', { name: 'Día 5' }))
+
+    expect(await screen.findByRole('group', { name: 'Día 5' })).toBeInTheDocument()
+    expect(recibido.cuerpo).toEqual({ numero: 5 })
+  })
+
+  it('renombra un día y borra la observación vacía', async () => {
+    const dia1 = cambio('patch', '/dias/1000')
+    const observacion = cambio('patch', '/ejercicios/5000')
+    await abrirEditor('/plantillas/10', dia1.handler, observacion.handler)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Editar el nombre del día 1' }))
+    const campo = screen.getByRole('textbox', { name: 'el nombre del día 1' })
+    await userEvent.clear(campo)
+    await userEvent.type(campo, 'Fuerza máxima{Enter}')
+    await waitFor(() => expect(dia1.recibido.veces).toBe(1))
+    expect(dia1.recibido.cuerpo).toEqual({ nombre: 'Fuerza máxima' })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Editar la observación de SENTADILLA' }))
+    await userEvent.clear(screen.getByRole('textbox', { name: 'la observación de SENTADILLA' }))
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(observacion.recibido.veces).toBe(1))
+    expect(observacion.recibido.cuerpo).toEqual({ observacion: '' })
+  })
+})
+
+describe('quitar', () => {
+  it('una semana con días pide confirmación', async () => {
+    const sinLaPrimera = plantilla()
+    sinLaPrimera.semanas = [{ ...semanas(sinLaPrimera)[1], numero: 1 }]
+    const { recibido, handler } = cambio('delete', '/semanas/100', sinLaPrimera)
+    await abrirEditor('/plantillas/10', handler)
+
+    await elegirEnMenu('Acciones de la semana 1', 'Quitar')
+    const modal = await screen.findByRole('dialog', { name: 'Quitar semana' })
+    expect(within(modal).getByText('¿Quitar la semana 1 con sus 2 días?')).toBeInTheDocument()
+    expect(recibido.veces).toBe(0)
+    await userEvent.click(within(modal).getByRole('button', { name: 'Quitar' }))
+
+    await waitFor(() => expect(recibido.veces).toBe(1))
+    expect(await screen.findByRole('group', { name: 'Día 2' })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'Sem 2' })).not.toBeInTheDocument()
+  })
+
+  it('un ejercicio con series pide confirmación y cancelar no quita', async () => {
+    const { recibido, handler } = cambio('delete', '/ejercicios/5001')
+    await abrirEditor('/plantillas/10', handler)
+
+    await elegirEnMenu('Acciones de Press de banca', 'Quitar')
+    const modal = await screen.findByRole('dialog', { name: 'Quitar ejercicio' })
+    expect(within(modal).getByText('¿Quitar Press de banca con sus 2 series?')).toBeInTheDocument()
+    await userEvent.click(within(modal).getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Quitar ejercicio' })).not.toBeInTheDocument())
+    expect(recibido.veces).toBe(0)
+  })
+
+  it('un día vacío y una serie se quitan sin confirmar', async () => {
+    const diaVacio = cambio('delete', '/dias/1001')
+    const serie = cambio('delete', '/series/9001')
+    await abrirEditor('/plantillas/10', diaVacio.handler, serie.handler)
+
+    await elegirEnMenu('Acciones del día 3', 'Quitar')
+    await waitFor(() => expect(diaVacio.recibido.veces).toBe(1))
+
+    await userEvent.click(screen.getByRole('button', { name: '2. 8+4 reps · 20 kg' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Serie 2 de SENTADILLA' })
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Quitar' }))
+    await waitFor(() => expect(serie.recibido.veces).toBe(1))
+    expect(screen.queryByRole('dialog', { name: 'Quitar' })).not.toBeInTheDocument()
+  })
+})
+
+describe('la plantilla', () => {
+  it('se renombra con el lápiz', async () => {
+    const renombrada = { ...plantilla(), nombre: 'Fuerza B' }
+    const { recibido, handler } = cambio('patch', '', renombrada)
+    await abrirEditor('/plantillas/10', handler)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Renombrar plantilla' }))
+    const campo = screen.getByRole('textbox', { name: 'Nombre de la plantilla' })
+    await userEvent.clear(campo)
+    await userEvent.type(campo, 'Fuerza B{Enter}')
+
+    expect(await screen.findByRole('heading', { name: 'Fuerza B' })).toBeInTheDocument()
+    expect(recibido.cuerpo).toEqual({ nombre: 'Fuerza B' })
+  })
+
+  it('se borra después de confirmar y vuelve a /plantillas', async () => {
+    let borrada = false
+    const { router } = await abrirEditor(
+      '/plantillas/10',
+      http.delete('/api/plantillas/10', () => {
+        borrada = true
+        return new HttpResponse(null, { status: 204 })
+      }),
+      http.get('/api/plantillas', () => HttpResponse.json([])),
+    )
+
+    await elegirEnMenu('Acciones de la plantilla', 'Borrar plantilla')
+    const modal = await screen.findByRole('dialog', { name: 'Borrar plantilla' })
+    expect(within(modal).getByText('¿Borrar Fuerza A? Los planes que ya asignaste no cambian')).toBeInTheDocument()
+    await userEvent.click(within(modal).getByRole('button', { name: 'Borrar' }))
+
+    expect(await screen.findByText('Borraste Fuerza A')).toBeInTheDocument()
+    expect(borrada).toBe(true)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/plantillas'))
+  })
+
+  it('un 409 va en una notificación roja y vuelve a pedir la plantilla', async () => {
+    const { pedidos } = await abrirEditor(
+      '/plantillas/10',
+      http.post('/api/plantillas/10/ejercicios/5002/series', () =>
+        problema(409, 'El ejercicio REMO está desactivado.'),
+      ),
+    )
+    await userEvent.click(screen.getByRole('radio', { name: 'Sem 2' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Agregar una serie a REMO' }))
+
+    expect(await screen.findByText('El ejercicio REMO está desactivado.')).toBeInTheDocument()
+    await waitFor(() => expect(pedidos.cantidad).toBe(2))
+    expect(screen.getByText('Guardado')).toBeInTheDocument()
+  })
+})

@@ -1,0 +1,1377 @@
+import {
+  ActionIcon,
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Drawer,
+  Group,
+  Loader,
+  Menu,
+  Modal,
+  ScrollArea,
+  SegmentedControl,
+  Select,
+  SimpleGrid,
+  Stack,
+  Text,
+  TextInput,
+  Title,
+  UnstyledButton,
+} from '@mantine/core'
+import { notifications } from '@mantine/notifications'
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { type FormEvent, type ReactNode, useRef, useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+
+import { cliente, pedir } from '../api/cliente'
+import { ErrorApi } from '../api/errores'
+import type { components } from '../api/esquema'
+import { Confirmacion } from './Jugadores'
+
+type Plantilla = components['schemas']['PlantillaResponse']
+
+// ---------------------------------------------------------------------------
+// La forma común del editor (decisión 105): T55 la arma desde la plantilla y T58,
+// desde el plan asignado. Lo que se manda al agregar usa los cuerpos de la decisión 70.
+
+export type TipoCarga = 'PORCENTAJE_RM' | 'KILOS_FIJOS' | 'SIN_CARGA'
+
+export interface SerieEditable {
+  id: number
+  tipoCarga: TipoCarga
+  repeticiones?: number | null
+  repeticionesParte2?: number | null
+  segundos?: number | null
+  porcentaje?: number | null
+  kilos?: number | null
+  ejercicioBaseId?: number | null
+  ejercicioBaseNombre?: string | null
+}
+
+export interface EjercicioEditable {
+  id: number
+  ejercicioId: number
+  ejercicioNombre: string
+  observacion?: string | null
+  series: SerieEditable[]
+}
+
+export interface DiaEditable {
+  id: number
+  numero: number
+  nombre?: string | null
+  ejercicios: EjercicioEditable[]
+}
+
+export interface SemanaEditable {
+  id: number
+  numero: number
+  dias: DiaEditable[]
+}
+
+export type NuevaSerie = components['schemas']['CrearPlantillaRequestSerie']
+export type NuevoEjercicio = components['schemas']['CrearPlantillaRequestEjercicio']
+export type NuevoDia = components['schemas']['CrearPlantillaRequestDia']
+export type NuevaSemana = components['schemas']['CrearPlantillaRequestSemana']
+
+/**
+ * Las operaciones del editor. Cada una devuelve true si se guardó; el error ya lo
+ * avisó quien las implementa.
+ */
+export interface Operaciones {
+  agregarSemana: (semana: NuevaSemana) => Promise<boolean>
+  moverSemana: (semanaId: number, posicion: number) => Promise<boolean>
+  quitarSemana: (semanaId: number) => Promise<boolean>
+  agregarDia: (semanaId: number, dia: NuevoDia) => Promise<boolean>
+  renombrarDia: (diaId: number, nombre: string) => Promise<boolean>
+  moverDia: (diaId: number, numero: number) => Promise<boolean>
+  quitarDia: (diaId: number) => Promise<boolean>
+  agregarEjercicio: (diaId: number, ejercicio: NuevoEjercicio) => Promise<boolean>
+  cambiarObservacion: (ejercicioId: number, observacion: string) => Promise<boolean>
+  moverEjercicio: (ejercicioId: number, posicion: number) => Promise<boolean>
+  quitarEjercicio: (ejercicioId: number) => Promise<boolean>
+  agregarSerie: (ejercicioId: number, serie: NuevaSerie) => Promise<boolean>
+  reemplazarSerie: (serieId: number, serie: NuevaSerie) => Promise<boolean>
+  moverSerie: (serieId: number, posicion: number) => Promise<boolean>
+  quitarSerie: (serieId: number) => Promise<boolean>
+}
+
+// ---------------------------------------------------------------------------
+// Formato
+
+const ERROR_INESPERADO = 'Ocurrió un error inesperado. Probá de nuevo en un rato.'
+const NUMERO = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 })
+const ENTERO = /^\d+$/
+const DECIMAL = /^\d+([.,]\d+)?$/
+const DIAS_POSIBLES = [1, 2, 3, 4, 5, 6, 7]
+const CAJON = { content: { flex: '0 0 auto', width: '100%', height: 'auto', maxHeight: '90dvh' } } as const
+
+function mensajeDeError(e: Error): string {
+  return e instanceof ErrorApi ? e.detalle : ERROR_INESPERADO
+}
+
+function numero(valor: number): string {
+  return NUMERO.format(valor)
+}
+
+/** "su día" o "sus 3 días". */
+function conSus(cantidad: number, singular: string, plural: string): string {
+  return cantidad === 1 ? `con su ${singular}` : `con sus ${cantidad} ${plural}`
+}
+
+/** El base se nombra solo si es otro ejercicio. */
+function baseEsOtro(serie: SerieEditable, ejercicioId: number): boolean {
+  return serie.ejercicioBaseId != null && serie.ejercicioBaseId !== ejercicioId
+}
+
+/** "8 reps · 75 % de SENTADILLA", "8+4 reps · 20 kg" o "30 s · sin carga". */
+function textoSerie(serie: SerieEditable, ejercicio: EjercicioEditable): string {
+  let volumen: string
+  if (serie.segundos != null) {
+    volumen = `${serie.segundos} s`
+  } else {
+    const repes = `${serie.repeticiones ?? ''}${serie.repeticionesParte2 != null ? `+${serie.repeticionesParte2}` : ''}`
+    volumen = `${repes} ${repes === '1' ? 'rep' : 'reps'}`
+  }
+  let carga = 'sin carga'
+  if (serie.tipoCarga === 'KILOS_FIJOS' && serie.kilos != null) {
+    carga = `${numero(serie.kilos)} kg`
+  } else if (serie.tipoCarga === 'PORCENTAJE_RM' && serie.porcentaje != null) {
+    carga = `${numero(serie.porcentaje)} %`
+    if (baseEsOtro(serie, ejercicio.ejercicioId)) {
+      carga += ` de ${serie.ejercicioBaseNombre ?? ''}`
+    }
+  }
+  return `${volumen} · ${carga}`
+}
+
+/** Los campos de una serie que pide su tipo de carga, para copiarla o duplicar su semana. */
+function camposDeSerie(serie: SerieEditable, ejercicioId: number): NuevaSerie {
+  const campos: NuevaSerie = { tipoCarga: serie.tipoCarga }
+  if (serie.segundos != null) {
+    campos.segundos = serie.segundos
+  } else {
+    campos.repeticiones = serie.repeticiones ?? undefined
+    if (serie.repeticionesParte2 != null) {
+      campos.repeticionesParte2 = serie.repeticionesParte2
+    }
+  }
+  if (serie.tipoCarga === 'PORCENTAJE_RM') {
+    campos.porcentaje = serie.porcentaje ?? undefined
+    if (baseEsOtro(serie, ejercicioId)) {
+      campos.ejercicioBaseId = serie.ejercicioBaseId ?? undefined
+    }
+  }
+  if (serie.tipoCarga === 'KILOS_FIJOS') {
+    campos.kilos = serie.kilos ?? undefined
+  }
+  return campos
+}
+
+/** Una copia completa de la semana, para "Duplicar". */
+function copiaDeSemana(semana: SemanaEditable): NuevaSemana {
+  return {
+    dias: semana.dias.map((dia) => ({
+      numero: dia.numero,
+      nombre: dia.nombre ?? undefined,
+      ejercicios: dia.ejercicios.map((ejercicio) => ({
+        ejercicioId: ejercicio.ejercicioId,
+        observacion: ejercicio.observacion ?? undefined,
+        series: ejercicio.series.map((serie) => camposDeSerie(serie, ejercicio.ejercicioId)),
+      })),
+    })),
+  }
+}
+
+// ---------------------------------------------------------------------------
+// El formulario de una serie (decisión 70)
+
+type Volumen = 'reps' | 'tiempo'
+
+interface ValoresSerie {
+  volumen: Volumen
+  repeticiones: string
+  parte2: string
+  segundos: string
+  carga: TipoCarga
+  porcentaje: string
+  kilos: string
+  /** null: el mismo ejercicio. */
+  baseId: string | null
+}
+
+interface ErroresSerie {
+  repeticiones?: string
+  parte2?: string
+  segundos?: string
+  porcentaje?: string
+  kilos?: string
+}
+
+const SERIE_NUEVA: ValoresSerie = {
+  volumen: 'reps',
+  repeticiones: '',
+  parte2: '',
+  segundos: '',
+  carga: 'PORCENTAJE_RM',
+  porcentaje: '',
+  kilos: '',
+  baseId: null,
+}
+
+const ENTERO_INVALIDO = 'Ingresá un número entero mayor que 0'
+
+function entero(texto: string): number | null {
+  const limpio = texto.trim()
+  return ENTERO.test(limpio) && Number(limpio) > 0 ? Number(limpio) : null
+}
+
+function decimal(texto: string): number | null {
+  const limpio = texto.trim()
+  if (!DECIMAL.test(limpio)) {
+    return null
+  }
+  const valor = Number(limpio.replace(',', '.'))
+  return valor > 0 ? valor : null
+}
+
+/** 82.5 → "82,5". */
+function conComa(valor: number | null | undefined): string {
+  return valor == null ? '' : String(valor).replace('.', ',')
+}
+
+function desdeSerie(serie: SerieEditable, ejercicioId: number): ValoresSerie {
+  return {
+    volumen: serie.segundos != null ? 'tiempo' : 'reps',
+    repeticiones: serie.repeticiones != null ? String(serie.repeticiones) : '',
+    parte2: serie.repeticionesParte2 != null ? String(serie.repeticionesParte2) : '',
+    segundos: serie.segundos != null ? String(serie.segundos) : '',
+    carga: serie.tipoCarga,
+    porcentaje: conComa(serie.porcentaje),
+    kilos: conComa(serie.kilos),
+    baseId: baseEsOtro(serie, ejercicioId) ? String(serie.ejercicioBaseId) : null,
+  }
+}
+
+function validarSerie(valores: ValoresSerie): ErroresSerie {
+  const errores: ErroresSerie = {}
+  if (valores.volumen === 'reps') {
+    if (entero(valores.repeticiones) === null) {
+      errores.repeticiones = ENTERO_INVALIDO
+    }
+    if (valores.parte2.trim() !== '' && entero(valores.parte2) === null) {
+      errores.parte2 = ENTERO_INVALIDO
+    }
+  } else if (entero(valores.segundos) === null) {
+    errores.segundos = ENTERO_INVALIDO
+  }
+  if (valores.carga === 'PORCENTAJE_RM') {
+    const porcentaje = decimal(valores.porcentaje)
+    if (porcentaje === null || porcentaje > 115) {
+      errores.porcentaje = 'Ingresá un porcentaje mayor que 0 y hasta 115'
+    }
+  }
+  if (valores.carga === 'KILOS_FIJOS' && decimal(valores.kilos) === null) {
+    errores.kilos = 'Ingresá kilos mayores que 0 (con coma decimal)'
+  }
+  return errores
+}
+
+/** Solo los campos del volumen y del tipo de carga elegidos. */
+function aSerie(valores: ValoresSerie, ejercicioId: number | null): NuevaSerie {
+  const serie: NuevaSerie = { tipoCarga: valores.carga }
+  if (valores.volumen === 'reps') {
+    serie.repeticiones = entero(valores.repeticiones) ?? undefined
+    if (valores.parte2.trim() !== '') {
+      serie.repeticionesParte2 = entero(valores.parte2) ?? undefined
+    }
+  } else {
+    serie.segundos = entero(valores.segundos) ?? undefined
+  }
+  if (valores.carga === 'PORCENTAJE_RM') {
+    serie.porcentaje = decimal(valores.porcentaje) ?? undefined
+    if (valores.baseId !== null && Number(valores.baseId) !== ejercicioId) {
+      serie.ejercicioBaseId = Number(valores.baseId)
+    }
+  }
+  if (valores.carga === 'KILOS_FIJOS') {
+    serie.kilos = decimal(valores.kilos) ?? undefined
+  }
+  return serie
+}
+
+interface Opcion {
+  value: string
+  label: string
+}
+
+function CamposSerie({
+  valores,
+  errores,
+  opciones,
+  alCambiar,
+}: {
+  valores: ValoresSerie
+  errores: ErroresSerie
+  opciones: Opcion[]
+  alCambiar: (valores: ValoresSerie) => void
+}) {
+  const cambiar = (parcial: Partial<ValoresSerie>) => alCambiar({ ...valores, ...parcial })
+  return (
+    <>
+      <SegmentedControl
+        aria-label="Volumen"
+        fullWidth
+        value={valores.volumen}
+        onChange={(valor) => cambiar({ volumen: valor as Volumen })}
+        data={[
+          { value: 'reps', label: 'Por repeticiones' },
+          { value: 'tiempo', label: 'Por tiempo' },
+        ]}
+      />
+      {valores.volumen === 'reps' ? (
+        <Group grow align="flex-start">
+          <TextInput
+            label="Repeticiones"
+            required
+            inputMode="numeric"
+            value={valores.repeticiones}
+            error={errores.repeticiones}
+            onChange={(evento) => cambiar({ repeticiones: evento.currentTarget.value })}
+          />
+          <TextInput
+            label="Parte 2 (opcional)"
+            inputMode="numeric"
+            value={valores.parte2}
+            error={errores.parte2}
+            onChange={(evento) => cambiar({ parte2: evento.currentTarget.value })}
+          />
+        </Group>
+      ) : (
+        <TextInput
+          label="Segundos"
+          required
+          inputMode="numeric"
+          value={valores.segundos}
+          error={errores.segundos}
+          onChange={(evento) => cambiar({ segundos: evento.currentTarget.value })}
+        />
+      )}
+      <SegmentedControl
+        aria-label="Carga"
+        fullWidth
+        value={valores.carga}
+        onChange={(valor) => cambiar({ carga: valor as TipoCarga })}
+        data={[
+          { value: 'PORCENTAJE_RM', label: '% del RM' },
+          { value: 'KILOS_FIJOS', label: 'Kilos fijos' },
+          { value: 'SIN_CARGA', label: 'Sin carga' },
+        ]}
+      />
+      {valores.carga === 'PORCENTAJE_RM' && (
+        <Group grow align="flex-start">
+          <TextInput
+            label="Porcentaje"
+            required
+            inputMode="decimal"
+            rightSection={<Text size="sm">%</Text>}
+            value={valores.porcentaje}
+            error={errores.porcentaje}
+            onChange={(evento) => cambiar({ porcentaje: evento.currentTarget.value })}
+          />
+          <Select
+            label="Ejercicio base"
+            placeholder="El mismo ejercicio"
+            searchable
+            clearable
+            nothingFoundMessage="No hay ejercicios con ese nombre"
+            data={opciones}
+            value={valores.baseId}
+            onChange={(valor) => cambiar({ baseId: valor })}
+          />
+        </Group>
+      )}
+      {valores.carga === 'KILOS_FIJOS' && (
+        <TextInput
+          label="Kilos"
+          required
+          inputMode="decimal"
+          value={valores.kilos}
+          error={errores.kilos}
+          onChange={(evento) => cambiar({ kilos: evento.currentTarget.value })}
+        />
+      )}
+    </>
+  )
+}
+
+/** Cancelar y el botón de enviar, al pie de los cajones. */
+function Botones({ enviando, boton, alCerrar }: { enviando: boolean; boton: string; alCerrar: () => void }) {
+  return (
+    <Group grow>
+      <Button variant="default" onClick={alCerrar}>
+        Cancelar
+      </Button>
+      <Button type="submit" loading={enviando}>
+        {boton}
+      </Button>
+    </Group>
+  )
+}
+
+/** "+ Ejercicio": el ejercicio, la observación y N series iguales, en un solo POST. */
+function FormularioEjercicio({
+  opciones,
+  alEnviar,
+  alCerrar,
+}: {
+  opciones: Opcion[]
+  alEnviar: (ejercicio: NuevoEjercicio) => Promise<boolean>
+  alCerrar: () => void
+}) {
+  const [ejercicioId, setEjercicioId] = useState<string | null>(null)
+  const [observacion, setObservacion] = useState('')
+  const [cantidad, setCantidad] = useState('3')
+  const [valores, setValores] = useState(SERIE_NUEVA)
+  const [errores, setErrores] = useState<ErroresSerie & { ejercicio?: string; cantidad?: string }>({})
+  const [enviando, setEnviando] = useState(false)
+
+  async function enviar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault()
+    const encontrados = { ...validarSerie(valores) } as ErroresSerie & { ejercicio?: string; cantidad?: string }
+    if (ejercicioId === null) {
+      encontrados.ejercicio = 'Elegí un ejercicio'
+    }
+    const series = entero(cantidad)
+    if (series === null) {
+      encontrados.cantidad = ENTERO_INVALIDO
+    }
+    setErrores(encontrados)
+    if (Object.keys(encontrados).length > 0 || series === null) {
+      return
+    }
+    const id = Number(ejercicioId)
+    const serie = aSerie(valores, id)
+    const cuerpo: NuevoEjercicio = { ejercicioId: id, series: Array.from({ length: series }, () => ({ ...serie })) }
+    if (observacion.trim() !== '') {
+      cuerpo.observacion = observacion.trim()
+    }
+    setEnviando(true)
+    const guardado = await alEnviar(cuerpo)
+    setEnviando(false)
+    if (guardado) {
+      alCerrar()
+    }
+  }
+
+  return (
+    <form onSubmit={(evento) => void enviar(evento)} noValidate>
+      <Stack gap="sm">
+        <Select
+          label="Ejercicio"
+          placeholder="Buscá un ejercicio"
+          searchable
+          required
+          nothingFoundMessage="No hay ejercicios con ese nombre"
+          data={opciones}
+          value={ejercicioId}
+          error={errores.ejercicio}
+          onChange={setEjercicioId}
+        />
+        <TextInput
+          label="Observación (opcional)"
+          value={observacion}
+          onChange={(evento) => setObservacion(evento.currentTarget.value)}
+        />
+        <TextInput
+          label="Cantidad de series"
+          required
+          inputMode="numeric"
+          value={cantidad}
+          error={errores.cantidad}
+          onChange={(evento) => setCantidad(evento.currentTarget.value)}
+        />
+        <CamposSerie valores={valores} errores={errores} opciones={opciones} alCambiar={setValores} />
+        <Botones enviando={enviando} boton="Agregar" alCerrar={alCerrar} />
+      </Stack>
+    </form>
+  )
+}
+
+/** Una serie: la edición (PUT y "Quitar") o, si el ejercicio no tiene, el alta de una. */
+function FormularioSerie({
+  ejercicio,
+  serie,
+  opciones,
+  operaciones,
+  alCerrar,
+}: {
+  ejercicio: EjercicioEditable
+  serie: SerieEditable | null
+  opciones: Opcion[]
+  operaciones: Operaciones
+  alCerrar: () => void
+}) {
+  const [valores, setValores] = useState(serie === null ? SERIE_NUEVA : desdeSerie(serie, ejercicio.ejercicioId))
+  const [errores, setErrores] = useState<ErroresSerie>({})
+  const [enviando, setEnviando] = useState(false)
+
+  // Un base desactivado no está entre las opciones: se suma para que se vea.
+  const conBase =
+    serie !== null && baseEsOtro(serie, ejercicio.ejercicioId) && !opciones.some((o) => o.value === valores.baseId)
+      ? [...opciones, { value: String(serie.ejercicioBaseId), label: serie.ejercicioBaseNombre ?? '' }]
+      : opciones
+
+  async function hacer(pedido: () => Promise<boolean>) {
+    setEnviando(true)
+    const guardado = await pedido()
+    setEnviando(false)
+    if (guardado) {
+      alCerrar()
+    }
+  }
+
+  function enviar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault()
+    const encontrados = validarSerie(valores)
+    setErrores(encontrados)
+    if (Object.keys(encontrados).length > 0) {
+      return
+    }
+    const cuerpo = aSerie(valores, ejercicio.ejercicioId)
+    void hacer(() =>
+      serie === null ? operaciones.agregarSerie(ejercicio.id, cuerpo) : operaciones.reemplazarSerie(serie.id, cuerpo),
+    )
+  }
+
+  return (
+    <form onSubmit={enviar} noValidate>
+      <Stack gap="sm">
+        <CamposSerie valores={valores} errores={errores} opciones={conBase} alCambiar={setValores} />
+        <Botones enviando={enviando} boton={serie === null ? 'Agregar' : 'Guardar'} alCerrar={alCerrar} />
+        {serie !== null && (
+          <Button variant="subtle" color="red" disabled={enviando} onClick={() => void hacer(() => operaciones.quitarSerie(serie.id))}>
+            Quitar
+          </Button>
+        )}
+      </Stack>
+    </form>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Piezas del editor
+
+/** El menú "⋯" de una parte. */
+function MenuAcciones({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
+  return (
+    <Menu position="bottom-end" withinPortal>
+      <Menu.Target>
+        <ActionIcon variant="subtle" color="gray" size="lg" aria-label={etiqueta} style={{ flexShrink: 0 }}>
+          <span aria-hidden>⋯</span>
+        </ActionIcon>
+      </Menu.Target>
+      <Menu.Dropdown>{children}</Menu.Dropdown>
+    </Menu>
+  )
+}
+
+/** Subir y Bajar, en el menú de semanas, ejercicios y series. */
+function SubirBajar({ posicion, total, alMover }: { posicion: number; total: number; alMover: (a: number) => void }) {
+  return (
+    <>
+      <Menu.Item disabled={posicion <= 1} onClick={() => alMover(posicion - 1)}>
+        Subir
+      </Menu.Item>
+      <Menu.Item disabled={posicion >= total} onClick={() => alMover(posicion + 1)}>
+        Bajar
+      </Menu.Item>
+    </>
+  )
+}
+
+/**
+ * Un texto que se edita en línea: al tocarlo se vuelve un campo, que guarda con Enter o
+ * al salir y descarta con Escape. Vacío lo borra (decisión 71).
+ */
+function TextoEnLinea({
+  valor,
+  etiqueta,
+  vacio,
+  dimmed = false,
+  alGuardar,
+}: {
+  valor: string
+  etiqueta: string
+  vacio: string
+  dimmed?: boolean
+  alGuardar: (texto: string) => void
+}) {
+  const [editando, setEditando] = useState(false)
+  const [texto, setTexto] = useState(valor)
+  const descartar = useRef(false)
+
+  if (!editando) {
+    return (
+      <UnstyledButton
+        aria-label={`Editar ${etiqueta}`}
+        onClick={() => {
+          setTexto(valor)
+          descartar.current = false
+          setEditando(true)
+        }}
+        style={{ minWidth: 0 }}
+      >
+        <Text size="sm" c={dimmed || valor === '' ? 'dimmed' : undefined} fs={valor === '' ? 'italic' : undefined} style={{ overflowWrap: 'anywhere' }}>
+          {valor === '' ? vacio : valor}
+        </Text>
+      </UnstyledButton>
+    )
+  }
+
+  function terminar() {
+    setEditando(false)
+    if (!descartar.current && texto.trim() !== valor) {
+      alGuardar(texto.trim())
+    }
+  }
+
+  return (
+    <TextInput
+      aria-label={etiqueta}
+      size="xs"
+      autoFocus
+      value={texto}
+      onChange={(evento) => setTexto(evento.currentTarget.value)}
+      onBlur={terminar}
+      onKeyDown={(evento) => {
+        if (evento.key === 'Enter') {
+          evento.preventDefault()
+          evento.currentTarget.blur()
+        } else if (evento.key === 'Escape') {
+          descartar.current = true
+          evento.currentTarget.blur()
+        }
+      }}
+      style={{ flex: 1 }}
+    />
+  )
+}
+
+interface Confirmar {
+  titulo: string
+  texto: string
+  boton: string
+  accion: () => Promise<boolean>
+}
+
+function TarjetaEjercicio({
+  ejercicio,
+  posicion,
+  total,
+  desactivado,
+  operaciones,
+  alAbrirSerie,
+  alConfirmar,
+}: {
+  ejercicio: EjercicioEditable
+  posicion: number
+  total: number
+  desactivado: boolean
+  operaciones: Operaciones
+  alAbrirSerie: (serieId: number | null) => void
+  alConfirmar: (confirmar: Confirmar) => void
+}) {
+  const nombre = ejercicio.ejercicioNombre
+  const series = ejercicio.series
+  const ultima = series.at(-1)
+
+  function quitar() {
+    if (series.length === 0) {
+      void operaciones.quitarEjercicio(ejercicio.id)
+      return
+    }
+    alConfirmar({
+      titulo: 'Quitar ejercicio',
+      texto: `¿Quitar ${nombre} ${conSus(series.length, 'serie', 'series')}?`,
+      boton: 'Quitar',
+      accion: () => operaciones.quitarEjercicio(ejercicio.id),
+    })
+  }
+
+  return (
+    <Stack gap={4} role="listitem" aria-label={nombre}>
+      <Group justify="space-between" wrap="nowrap" gap="xs">
+        <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
+          <Text fw={500} style={{ overflowWrap: 'anywhere' }}>
+            {nombre}
+          </Text>
+          {desactivado && (
+            <Badge color="gray" variant="light" style={{ flexShrink: 0 }}>
+              Desactivado
+            </Badge>
+          )}
+        </Group>
+        <MenuAcciones etiqueta={`Acciones de ${nombre}`}>
+          <SubirBajar
+            posicion={posicion}
+            total={total}
+            alMover={(a) => void operaciones.moverEjercicio(ejercicio.id, a)}
+          />
+          <Menu.Item color="red" onClick={quitar}>
+            Quitar
+          </Menu.Item>
+        </MenuAcciones>
+      </Group>
+      <TextoEnLinea
+        valor={ejercicio.observacion ?? ''}
+        etiqueta={`la observación de ${nombre}`}
+        vacio="Agregar observación"
+        dimmed
+        alGuardar={(texto) => void operaciones.cambiarObservacion(ejercicio.id, texto)}
+      />
+      <Stack gap={0} role="list" aria-label={`Series de ${nombre}`}>
+        {series.map((serie, i) => (
+          <Group key={serie.id} justify="space-between" wrap="nowrap" gap="xs" role="listitem">
+            <UnstyledButton onClick={() => alAbrirSerie(serie.id)} style={{ flex: 1, minWidth: 0 }}>
+              <Text size="sm">
+                {i + 1}. {textoSerie(serie, ejercicio)}
+              </Text>
+            </UnstyledButton>
+            <MenuAcciones etiqueta={`Acciones de la serie ${i + 1} de ${nombre}`}>
+              <SubirBajar
+                posicion={i + 1}
+                total={series.length}
+                alMover={(a) => void operaciones.moverSerie(serie.id, a)}
+              />
+            </MenuAcciones>
+          </Group>
+        ))}
+      </Stack>
+      <Group>
+        <Button
+          variant="subtle"
+          size="compact-sm"
+          aria-label={`Agregar una serie a ${nombre}`}
+          onClick={() =>
+            ultima === undefined
+              ? alAbrirSerie(null)
+              : void operaciones.agregarSerie(ejercicio.id, camposDeSerie(ultima, ejercicio.ejercicioId))
+          }
+        >
+          + Serie
+        </Button>
+      </Group>
+    </Stack>
+  )
+}
+
+function TarjetaDia({
+  dia,
+  activos,
+  operaciones,
+  alAgregarEjercicio,
+  alAbrirSerie,
+  alCambiarNumero,
+  alConfirmar,
+}: {
+  dia: DiaEditable
+  activos: Set<number> | null
+  operaciones: Operaciones
+  alAgregarEjercicio: () => void
+  alAbrirSerie: (ejercicioId: number, serieId: number | null) => void
+  alCambiarNumero: () => void
+  alConfirmar: (confirmar: Confirmar) => void
+}) {
+  const ejercicios = dia.ejercicios
+
+  function quitar() {
+    if (ejercicios.length === 0) {
+      void operaciones.quitarDia(dia.id)
+      return
+    }
+    alConfirmar({
+      titulo: 'Quitar día',
+      texto: `¿Quitar el día ${dia.numero} ${conSus(ejercicios.length, 'ejercicio', 'ejercicios')}?`,
+      boton: 'Quitar',
+      accion: () => operaciones.quitarDia(dia.id),
+    })
+  }
+
+  return (
+    <Card withBorder padding="sm" role="group" aria-label={`Día ${dia.numero}`}>
+      <Stack gap="sm">
+        <Group justify="space-between" wrap="nowrap" gap="xs">
+          <Group gap={6} wrap="nowrap" style={{ minWidth: 0, flex: 1 }}>
+            <Text fw={700} style={{ flexShrink: 0 }}>
+              Día {dia.numero} ·
+            </Text>
+            <TextoEnLinea
+              valor={dia.nombre ?? ''}
+              etiqueta={`el nombre del día ${dia.numero}`}
+              vacio="Sin nombre"
+              alGuardar={(texto) => void operaciones.renombrarDia(dia.id, texto)}
+            />
+          </Group>
+          <MenuAcciones etiqueta={`Acciones del día ${dia.numero}`}>
+            <Menu.Item onClick={alCambiarNumero}>Cambiar a día…</Menu.Item>
+            <Menu.Item color="red" onClick={quitar}>
+              Quitar
+            </Menu.Item>
+          </MenuAcciones>
+        </Group>
+        {ejercicios.length > 0 && (
+          <Stack gap="md" role="list" aria-label={`Ejercicios del día ${dia.numero}`}>
+            {ejercicios.map((ejercicio, i) => (
+              <TarjetaEjercicio
+                key={ejercicio.id}
+                ejercicio={ejercicio}
+                posicion={i + 1}
+                total={ejercicios.length}
+                desactivado={activos !== null && !activos.has(ejercicio.ejercicioId)}
+                operaciones={operaciones}
+                alAbrirSerie={(serieId) => alAbrirSerie(ejercicio.id, serieId)}
+                alConfirmar={alConfirmar}
+              />
+            ))}
+          </Stack>
+        )}
+        <Group>
+          <Button variant="light" size="compact-sm" aria-label={`Agregar un ejercicio al día ${dia.numero}`} onClick={alAgregarEjercicio}>
+            + Ejercicio
+          </Button>
+        </Group>
+      </Stack>
+    </Card>
+  )
+}
+
+/** Las partes ordenadas por su número u orden, y los días por número. */
+function ordenar(semanas: SemanaEditable[]): SemanaEditable[] {
+  return [...semanas]
+    .sort((a, b) => a.numero - b.numero)
+    .map((semana) => ({ ...semana, dias: [...semana.dias].sort((a, b) => a.numero - b.numero) }))
+}
+
+/**
+ * El editor de semanas, días, ejercicios y series (decisión 105). Recibe los datos en la
+ * forma común y las operaciones desde afuera; la semana elegida va en ?semana=.
+ */
+export function Editor({ semanas: sinOrdenar, operaciones }: { semanas: SemanaEditable[]; operaciones: Operaciones }) {
+  const semanas = ordenar(sinOrdenar)
+  const [parametros, setParametros] = useSearchParams()
+  const catalogo = useQuery({
+    queryKey: ['ejercicios'],
+    queryFn: () => pedir(cliente.GET('/api/ejercicios')),
+  })
+  const [agregandoEn, setAgregandoEn] = useState<number | null>(null)
+  const [serieAbierta, setSerieAbierta] = useState<{ ejercicioId: number; serieId: number | null } | null>(null)
+  const [cambiandoDia, setCambiandoDia] = useState<number | null>(null)
+  const [aConfirmar, setAConfirmar] = useState<Confirmar | null>(null)
+  const [confirmando, setConfirmando] = useState(false)
+
+  // Los activos del catálogo (decisión 80): los que no están, se muestran desactivados.
+  const activos = catalogo.isSuccess ? new Set(catalogo.data.map((ejercicio) => ejercicio.id ?? 0)) : null
+  const opciones: Opcion[] = (catalogo.data ?? [])
+    .map((ejercicio) => ({ value: String(ejercicio.id), label: ejercicio.nombre ?? '' }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'es', { sensitivity: 'base' }))
+
+  const pedida = Number(parametros.get('semana'))
+  const ultima = semanas.at(-1)
+  const semana =
+    semanas.find((s) => s.numero === pedida) ?? (ultima !== undefined && pedida > ultima.numero ? ultima : semanas[0])
+
+  function irASemana(numeroSemana: number, reemplazar = false) {
+    setParametros({ semana: String(numeroSemana) }, { replace: reemplazar })
+  }
+
+  async function despues(pedido: Promise<boolean>, semanaFinal: number) {
+    if (await pedido) {
+      irASemana(semanaFinal, true)
+    }
+  }
+
+  function quitarSemana(elegida: SemanaEditable) {
+    const quitar = async () => {
+      const guardado = await operaciones.quitarSemana(elegida.id)
+      if (guardado) {
+        irASemana(Math.max(1, elegida.numero - 1), true)
+      }
+      return guardado
+    }
+    if (elegida.dias.length === 0) {
+      void quitar()
+      return
+    }
+    setAConfirmar({
+      titulo: 'Quitar semana',
+      texto: `¿Quitar la semana ${elegida.numero} ${conSus(elegida.dias.length, 'día', 'días')}?`,
+      boton: 'Quitar',
+      accion: quitar,
+    })
+  }
+
+  async function confirmar() {
+    if (aConfirmar === null) {
+      return
+    }
+    setConfirmando(true)
+    await aConfirmar.accion()
+    setConfirmando(false)
+    setAConfirmar(null)
+  }
+
+  const todosLosEjercicios = semanas.flatMap((s) => s.dias.flatMap((d) => d.ejercicios))
+  const ejercicioDeLaSerie = todosLosEjercicios.find((e) => e.id === serieAbierta?.ejercicioId)
+  const serieElegida =
+    serieAbierta?.serieId == null ? null : (ejercicioDeLaSerie?.series.find((s) => s.id === serieAbierta.serieId) ?? null)
+  const cajonSerieAbierto =
+    ejercicioDeLaSerie !== undefined && (serieAbierta?.serieId == null || serieElegida !== null)
+  const numeroSerie = serieElegida === null ? 0 : (ejercicioDeLaSerie?.series.indexOf(serieElegida) ?? 0) + 1
+
+  const diaACambiar = semana?.dias.find((d) => d.id === cambiandoDia)
+  const libres = DIAS_POSIBLES.filter((n) => !semana?.dias.some((d) => d.numero === n))
+
+  return (
+    <Stack>
+      {semanas.length > 0 && (
+        <ScrollArea type="auto" offsetScrollbars scrollbarSize={6}>
+          <SegmentedControl
+            aria-label="Semana"
+            value={String(semana?.numero)}
+            onChange={(valor) => irASemana(Number(valor))}
+            data={semanas.map((s) => ({ value: String(s.numero), label: `Sem ${s.numero}` }))}
+          />
+        </ScrollArea>
+      )}
+      <Group gap="xs">
+        <Button
+          variant="default"
+          onClick={() => void despues(operaciones.agregarSemana({ dias: [] }), semanas.length + 1)}
+        >
+          + Semana
+        </Button>
+        {semana !== undefined && (
+          <MenuAcciones etiqueta={`Acciones de la semana ${semana.numero}`}>
+            <SubirBajar
+              posicion={semana.numero}
+              total={semanas.length}
+              alMover={(a) => void despues(operaciones.moverSemana(semana.id, a), a)}
+            />
+            <Menu.Item
+              onClick={() => void despues(operaciones.agregarSemana(copiaDeSemana(semana)), semanas.length + 1)}
+            >
+              Duplicar
+            </Menu.Item>
+            <Menu.Item color="red" onClick={() => quitarSemana(semana)}>
+              Quitar
+            </Menu.Item>
+          </MenuAcciones>
+        )}
+      </Group>
+      {semana === undefined ? (
+        <Text c="dimmed">La plantilla no tiene semanas</Text>
+      ) : (
+        <>
+          {semana.dias.length === 0 && <Text c="dimmed">Esta semana no tiene días</Text>}
+          <SimpleGrid cols={{ base: 1, md: 2, xl: 3 }} spacing="sm">
+            {semana.dias.map((dia) => (
+              <TarjetaDia
+                key={dia.id}
+                dia={dia}
+                activos={activos}
+                operaciones={operaciones}
+                alAgregarEjercicio={() => setAgregandoEn(dia.id)}
+                alAbrirSerie={(ejercicioId, serieId) => setSerieAbierta({ ejercicioId, serieId })}
+                alCambiarNumero={() => setCambiandoDia(dia.id)}
+                alConfirmar={setAConfirmar}
+              />
+            ))}
+          </SimpleGrid>
+          <Group>
+            <Menu position="bottom-start" withinPortal>
+              <Menu.Target>
+                <Button variant="default" disabled={libres.length === 0}>
+                  + Día
+                </Button>
+              </Menu.Target>
+              <Menu.Dropdown>
+                {libres.map((n) => (
+                  <Menu.Item key={n} onClick={() => void operaciones.agregarDia(semana.id, { numero: n, ejercicios: [] })}>
+                    Día {n}
+                  </Menu.Item>
+                ))}
+              </Menu.Dropdown>
+            </Menu>
+          </Group>
+        </>
+      )}
+
+      <Drawer
+        opened={agregandoEn !== null}
+        onClose={() => setAgregandoEn(null)}
+        position="bottom"
+        styles={CAJON}
+        title="Agregar ejercicio"
+      >
+        {agregandoEn !== null && (
+          <FormularioEjercicio
+            opciones={opciones}
+            alEnviar={(ejercicio) => operaciones.agregarEjercicio(agregandoEn, ejercicio)}
+            alCerrar={() => setAgregandoEn(null)}
+          />
+        )}
+      </Drawer>
+
+      <Drawer
+        opened={cajonSerieAbierto}
+        onClose={() => setSerieAbierta(null)}
+        position="bottom"
+        styles={CAJON}
+        title={
+          serieElegida === null
+            ? `Nueva serie de ${ejercicioDeLaSerie?.ejercicioNombre ?? ''}`
+            : `Serie ${numeroSerie} de ${ejercicioDeLaSerie?.ejercicioNombre ?? ''}`
+        }
+      >
+        {cajonSerieAbierto && ejercicioDeLaSerie !== undefined && (
+          <FormularioSerie
+            key={`${ejercicioDeLaSerie.id}-${serieElegida?.id ?? 'nueva'}`}
+            ejercicio={ejercicioDeLaSerie}
+            serie={serieElegida}
+            opciones={opciones}
+            operaciones={operaciones}
+            alCerrar={() => setSerieAbierta(null)}
+          />
+        )}
+      </Drawer>
+
+      <Modal
+        opened={diaACambiar !== undefined}
+        onClose={() => setCambiandoDia(null)}
+        title={`Cambiar el día ${diaACambiar?.numero ?? ''} a…`}
+        centered
+      >
+        <Stack gap="sm">
+          {libres.length === 0 ? (
+            <Text c="dimmed">No hay días libres en esta semana</Text>
+          ) : (
+            <Group gap="xs">
+              {libres.map((n) => (
+                <Button
+                  key={n}
+                  variant="default"
+                  onClick={() => {
+                    const id = diaACambiar?.id ?? 0
+                    setCambiandoDia(null)
+                    void operaciones.moverDia(id, n)
+                  }}
+                >
+                  Día {n}
+                </Button>
+              ))}
+            </Group>
+          )}
+        </Stack>
+      </Modal>
+
+      <Confirmacion
+        abierto={aConfirmar !== null}
+        titulo={aConfirmar?.titulo ?? ''}
+        boton={aConfirmar?.boton ?? ''}
+        rojo
+        enviando={confirmando}
+        alConfirmar={() => void confirmar()}
+        alCerrar={() => setAConfirmar(null)}
+      >
+        <Text>{aConfirmar?.texto}</Text>
+      </Confirmacion>
+    </Stack>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// La página de la plantilla
+
+/** La plantilla de la API en la forma común del editor. */
+function aSemanas(plantilla: Plantilla): SemanaEditable[] {
+  return (plantilla.semanas ?? []).map((semana) => ({
+    id: semana.id ?? 0,
+    numero: semana.numero ?? 0,
+    dias: (semana.dias ?? []).map((dia) => ({
+      id: dia.id ?? 0,
+      numero: dia.numero ?? 0,
+      nombre: dia.nombre,
+      ejercicios: [...(dia.ejercicios ?? [])]
+        .sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
+        .map((ejercicio) => ({
+          id: ejercicio.id ?? 0,
+          ejercicioId: ejercicio.ejercicioId ?? 0,
+          ejercicioNombre: ejercicio.ejercicioNombre ?? '',
+          observacion: ejercicio.observacion,
+          series: [...(ejercicio.series ?? [])]
+            .sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
+            .map((serie) => ({ ...serie, id: serie.id ?? 0, tipoCarga: serie.tipoCarga ?? 'SIN_CARGA' })),
+        })),
+    })),
+  }))
+}
+
+/** El nombre de la plantilla con el lápiz; vacío no se guarda. */
+function NombrePlantilla({ nombre, alGuardar }: { nombre: string; alGuardar: (nombre: string) => void }) {
+  const [editando, setEditando] = useState(false)
+  const [texto, setTexto] = useState(nombre)
+  const [error, setError] = useState<string | null>(null)
+
+  if (!editando) {
+    return (
+      <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
+        <Title order={1} size="h2" style={{ overflowWrap: 'anywhere' }}>
+          {nombre}
+        </Title>
+        <ActionIcon
+          variant="subtle"
+          color="gray"
+          aria-label="Renombrar plantilla"
+          onClick={() => {
+            setTexto(nombre)
+            setError(null)
+            setEditando(true)
+          }}
+        >
+          <span aria-hidden>✎</span>
+        </ActionIcon>
+      </Group>
+    )
+  }
+
+  function enviar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault()
+    if (texto.trim() === '') {
+      setError('Ingresá el nombre')
+      return
+    }
+    setEditando(false)
+    if (texto.trim() !== nombre) {
+      alGuardar(texto.trim())
+    }
+  }
+
+  return (
+    <form onSubmit={enviar} noValidate style={{ flex: 1 }}>
+      <Group gap="xs" align="flex-start" wrap="nowrap">
+        <TextInput
+          aria-label="Nombre de la plantilla"
+          autoFocus
+          value={texto}
+          error={error}
+          onChange={(evento) => setTexto(evento.currentTarget.value)}
+          onKeyDown={(evento) => {
+            if (evento.key === 'Escape') {
+              setEditando(false)
+            }
+          }}
+          style={{ flex: 1 }}
+        />
+        <Button type="submit">Guardar</Button>
+      </Group>
+    </form>
+  )
+}
+
+/** /plantillas/:id: la cabecera de la plantilla y el editor con sus operaciones (decisión 105). */
+export function EditorPlantilla() {
+  const plantillaId = Number(useParams().id)
+  const queryClient = useQueryClient()
+  const navegar = useNavigate()
+  const clave = ['plantilla', plantillaId]
+  const plantilla = useQuery({
+    queryKey: clave,
+    queryFn: () => pedir(cliente.GET('/api/plantillas/{id}', { params: { path: { id: plantillaId } } })),
+  })
+  const guardando = useIsMutating({ mutationKey: clave }) > 0
+  const [borrando, setBorrando] = useState(false)
+
+  // Cada cambio va enseguida a su endpoint y la respuesta, la plantilla completa, reemplaza
+  // la caché (decisión 71). Un error se avisa y la plantilla se vuelve a pedir.
+  const cambio = useMutation({
+    mutationKey: clave,
+    mutationFn: (pedido: () => Promise<Plantilla>) => pedido(),
+    onSuccess: (respuesta) => {
+      queryClient.setQueryData(clave, respuesta)
+      void queryClient.invalidateQueries({ queryKey: ['plantillas'] })
+    },
+    onError: (e) => {
+      notifications.show({ color: 'red', message: mensajeDeError(e) })
+      void queryClient.invalidateQueries({ queryKey: clave })
+    },
+  })
+
+  const borrar = useMutation({
+    mutationFn: () => pedir(cliente.DELETE('/api/plantillas/{id}', { params: { path: { id: plantillaId } } })),
+    onSuccess: () => {
+      notifications.show({ color: 'green', message: `Borraste ${plantilla.data?.nombre ?? ''}` })
+      queryClient.removeQueries({ queryKey: clave })
+      void queryClient.invalidateQueries({ queryKey: ['plantillas'] })
+      void navegar('/plantillas')
+    },
+    onError: (e) => {
+      notifications.show({ color: 'red', message: mensajeDeError(e) })
+      setBorrando(false)
+      void queryClient.invalidateQueries({ queryKey: clave })
+    },
+  })
+
+  async function guardar(pedido: () => Promise<Plantilla>): Promise<boolean> {
+    try {
+      await cambio.mutateAsync(pedido)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  const id = plantillaId
+  const operaciones: Operaciones = {
+    agregarSemana: (body) =>
+      guardar(() => pedir(cliente.POST('/api/plantillas/{id}/semanas', { params: { path: { id } }, body }))),
+    moverSemana: (semanaId, posicion) =>
+      guardar(() =>
+        pedir(
+          cliente.POST('/api/plantillas/{id}/semanas/{semanaId}/mover', {
+            params: { path: { id, semanaId } },
+            body: { posicion },
+          }),
+        ),
+      ),
+    quitarSemana: (semanaId) =>
+      guardar(() =>
+        pedir(cliente.DELETE('/api/plantillas/{id}/semanas/{semanaId}', { params: { path: { id, semanaId } } })),
+      ),
+    agregarDia: (semanaId, body) =>
+      guardar(() =>
+        pedir(cliente.POST('/api/plantillas/{id}/semanas/{semanaId}/dias', { params: { path: { id, semanaId } }, body })),
+      ),
+    renombrarDia: (diaId, nombre) =>
+      guardar(() =>
+        pedir(cliente.PATCH('/api/plantillas/{id}/dias/{diaId}', { params: { path: { id, diaId } }, body: { nombre } })),
+      ),
+    moverDia: (diaId, numero) =>
+      guardar(() =>
+        pedir(
+          cliente.POST('/api/plantillas/{id}/dias/{diaId}/mover', { params: { path: { id, diaId } }, body: { numero } }),
+        ),
+      ),
+    quitarDia: (diaId) =>
+      guardar(() => pedir(cliente.DELETE('/api/plantillas/{id}/dias/{diaId}', { params: { path: { id, diaId } } }))),
+    agregarEjercicio: (diaId, body) =>
+      guardar(() =>
+        pedir(cliente.POST('/api/plantillas/{id}/dias/{diaId}/ejercicios', { params: { path: { id, diaId } }, body })),
+      ),
+    cambiarObservacion: (ejercicioId, observacion) =>
+      guardar(() =>
+        pedir(
+          cliente.PATCH('/api/plantillas/{id}/ejercicios/{ejercicioId}', {
+            params: { path: { id, ejercicioId } },
+            body: { observacion },
+          }),
+        ),
+      ),
+    moverEjercicio: (ejercicioId, posicion) =>
+      guardar(() =>
+        pedir(
+          cliente.POST('/api/plantillas/{id}/ejercicios/{ejercicioId}/mover', {
+            params: { path: { id, ejercicioId } },
+            body: { posicion },
+          }),
+        ),
+      ),
+    quitarEjercicio: (ejercicioId) =>
+      guardar(() =>
+        pedir(
+          cliente.DELETE('/api/plantillas/{id}/ejercicios/{ejercicioId}', { params: { path: { id, ejercicioId } } }),
+        ),
+      ),
+    agregarSerie: (ejercicioId, body) =>
+      guardar(() =>
+        pedir(
+          cliente.POST('/api/plantillas/{id}/ejercicios/{ejercicioId}/series', {
+            params: { path: { id, ejercicioId } },
+            body,
+          }),
+        ),
+      ),
+    reemplazarSerie: (serieId, body) =>
+      guardar(() =>
+        pedir(cliente.PUT('/api/plantillas/{id}/series/{serieId}', { params: { path: { id, serieId } }, body })),
+      ),
+    moverSerie: (serieId, posicion) =>
+      guardar(() =>
+        pedir(
+          cliente.POST('/api/plantillas/{id}/series/{serieId}/mover', {
+            params: { path: { id, serieId } },
+            body: { posicion },
+          }),
+        ),
+      ),
+    quitarSerie: (serieId) =>
+      guardar(() =>
+        pedir(cliente.DELETE('/api/plantillas/{id}/series/{serieId}', { params: { path: { id, serieId } } })),
+      ),
+  }
+
+  if (plantilla.isPending) {
+    return <Loader aria-label="Cargando" />
+  }
+  if (plantilla.isError) {
+    return (
+      <Stack align="flex-start">
+        <Alert color="red" role="alert">
+          {mensajeDeError(plantilla.error)}
+        </Alert>
+        <Button variant="default" component={Link} to="/plantillas">
+          Volver a las plantillas
+        </Button>
+      </Stack>
+    )
+  }
+
+  const nombre = plantilla.data.nombre ?? ''
+  return (
+    <Stack>
+      <Stack gap={0}>
+        <Group justify="space-between" wrap="nowrap" gap="xs" align="flex-start">
+          <NombrePlantilla
+            nombre={nombre}
+            alGuardar={(nuevo) =>
+              void guardar(() =>
+                pedir(cliente.PATCH('/api/plantillas/{id}', { params: { path: { id } }, body: { nombre: nuevo } })),
+              )
+            }
+          />
+          <MenuAcciones etiqueta="Acciones de la plantilla">
+            <Menu.Item color="red" onClick={() => setBorrando(true)}>
+              Borrar plantilla
+            </Menu.Item>
+          </MenuAcciones>
+        </Group>
+        <Text size="xs" c="dimmed" aria-live="polite">
+          {guardando ? 'Guardando…' : 'Guardado'}
+        </Text>
+      </Stack>
+      <Editor semanas={aSemanas(plantilla.data)} operaciones={operaciones} />
+      <Confirmacion
+        abierto={borrando}
+        titulo="Borrar plantilla"
+        boton="Borrar"
+        rojo
+        enviando={borrar.isPending}
+        alConfirmar={() => borrar.mutate()}
+        alCerrar={() => setBorrando(false)}
+      >
+        <Text>¿Borrar {nombre}? Los planes que ya asignaste no cambian</Text>
+      </Confirmacion>
+    </Stack>
+  )
+}

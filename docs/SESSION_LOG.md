@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T55: plantillas del entrenador en la web
+
+- **Objetivo:** que el entrenador vea sus plantillas, cree una y la edite entera (semanas, días, ejercicios y series), según lo acordado con /acordar (decisión 105). Sesión en modo noche de `/encadenar`.
+- **Resultado:** `Plantillas.tsx`, `EditorPlantilla.tsx` y sus tests (nuevos); `/plantillas` y `/plantillas/:id` solo para el ENTRENADOR y "Plantillas" en su menú, entre "Invitaciones" y "Ejercicios". El editor (`Editor`, exportado) recibe las semanas en una forma común y un objeto `Operaciones`, para que T58 lo reuse; cada cambio va a su endpoint y la respuesta reemplaza la caché. Decisión 105 en `DECISIONS.md`; `NEXT_ACTION.md` pasa a T56 con su acuerdo de `ACUERDOS.md`.
+- **Verificaciones:** `./mvnw test` (zona de Buenos Aires): 695 en verde; `./mvnw clean verify`: 695 tests de Java y 127 de Vitest (22 nuevos) en verde; ESLint y `tsc -b` sin errores. Probado a mano con la API sobre un PostgreSQL descartable, en 375 px y en 1440 px.
+- **Pendientes:** el `Select` con búsqueda de ejercicios distingue tildes (en "Sin paso asignado"); el desplegable dentro del cajón en la emulación de celular, como en T51 (sumado a "Verificación pendiente").
+
 ## 2026-11-29 — T54: catálogo de ejercicios del entrenador
 
 - **Objetivo:** que el entrenador busque en el catálogo de ejercicios, cree ejercicios y edite y borre los suyos, según lo acordado con /acordar (decisión 104). Sesión en modo noche de `/encadenar`.
