@@ -280,6 +280,56 @@ describe('editar el plan asignado', () => {
     expect(recibido.cuerpo).toEqual({ tipoCarga: 'KILOS_FIJOS', repeticiones: 8, kilos: 40 })
   })
 
+  it('"+ Ejercicio" con 3x6 agrega 3 series de 6 en un solo POST', async () => {
+    const conEjercicio = plan()
+    const seis = { tipoCarga: 'SIN_CARGA' as const, repeticiones: 6, hecha: false }
+    diaDe(conEjercicio, 3).ejercicios?.push({
+      id: 5021,
+      orden: 2,
+      ejercicioId: 1,
+      ejercicioNombre: 'Sentadilla',
+      series: [1, 2, 3].map((orden) => ({ id: 50210 + orden, orden, ...seis })),
+    })
+    const { recibido, handler } = cambio('post', '/dias/502/ejercicios', conEjercicio)
+    await abrirEditor(handler)
+
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Agregar un ejercicio al día 3' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Agregar ejercicio' })
+    const ejercicio = within(cajon).getByRole('combobox', { name: 'Ejercicio' })
+    await userEvent.click(ejercicio)
+    const opciones = document.getElementById(ejercicio.getAttribute('aria-controls') ?? '') as HTMLElement
+    await userEvent.click(await within(opciones).findByRole('option', { name: 'Sentadilla P', hidden: true }))
+    await userEvent.type(within(cajon).getByLabelText(/Series × volumen/), '3x6')
+    expect(within(cajon).getByText('3 series de 6 repeticiones')).toBeInTheDocument()
+    await userEvent.click(within(cajon).getByRole('radio', { name: 'Sin carga' }))
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Agregar' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Agregar ejercicio' })).not.toBeInTheDocument())
+    const serie = { tipoCarga: 'SIN_CARGA', repeticiones: 6 }
+    expect(recibido.cuerpo).toEqual({ ejercicioId: 1, series: [serie, serie, serie] })
+  })
+
+  it('"+ Varias" con 3x6 agrega 3 series de 6 con la carga de la última', async () => {
+    const conVarias = plan()
+    diaDe(conVarias, 3).ejercicios?.[0].series?.push(
+      ...[2, 3, 4].map((orden) => ({ id: 50200 + orden, orden, tipoCarga: 'KILOS_FIJOS' as const, repeticiones: 6, kilos: 40 })),
+    )
+    const { recibido, handler } = cambio('post', '/ejercicios/5020/series/varias', conVarias)
+    await abrirEditor(handler)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Agregar varias series a Press banca' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Agregar series a Press banca' })
+    const campo = within(cajon).getByLabelText(/Series × volumen/)
+    expect(campo).toHaveValue('1x8')
+    await userEvent.clear(campo)
+    await userEvent.type(campo, '3x6')
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Agregar' }))
+
+    await waitFor(() => expect(series('Press banca')).toHaveLength(4))
+    const serie = { tipoCarga: 'KILOS_FIJOS', repeticiones: 6, kilos: 40 }
+    expect(recibido.cuerpo).toEqual({ series: [serie, serie, serie] })
+  })
+
   it('mueve un día a una fecha pasada', async () => {
     const movido = plan()
     Object.assign(diaDe(movido, 1), { fechaActual: '2026-11-20', movidoPorEntrenador: true })

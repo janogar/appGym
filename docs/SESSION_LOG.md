@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T78: varias series de una vez
+
+- **Objetivo:** un campo "series × volumen" (`3x6`, `3x30s`, `4x3+1`) para cargar series iguales al agregar un ejercicio y en uno existente, en la plantilla y en el plan asignado (acordado con `/acordar`, decisión 120).
+- **Resultado:** `AgregarSeriesRequest` y `POST …/ejercicios/{ejercicioId}/series/varias` en `PlantillaController` y `PlanAsignadoController`, con `agregarSeries` en los dos servicios (valida cantidad, series y bases antes de agregar: todas o ninguna); `web/src/seriesVolumen.ts`; en el editor, el campo reemplaza a la cantidad y al volumen en "+ Ejercicio", "+ Varias" abre un cajón precargado con la última serie y "+ Serie" sin series abre ese cajón; `esquema.ts` regenerado sobre un PostgreSQL descartable; `OpenApiTest` pasa a 86 endpoints (con permiso del usuario). Decisión 120.
+- **Verificaciones:** `./mvnw clean verify` (zona de Buenos Aires): Java 731 en verde; Vitest 266 de 267, con `Usuarios.test.tsx` ("desactiva y reactiva con confirmación") en rojo por tiempo, que pasa solo (19 de 19). El usuario aprobó el commit así.
+- **Pendientes:** la rama de alta de `FormularioSerie` (`serie === null`) ya no se usa (en "Sin paso asignado"); el campo y el cajón no se probaron a mano en el celular.
+
 ## 2026-11-29 — T77: buscador de ejercicios por palabras
 
 - **Objetivo:** un filtro compartido para los buscadores de ejercicios que busque sin tildes ni mayúsculas, por palabras en cualquier orden, con hasta 20 resultados y el tipo al lado (acordado con `/acordar`; sesión de `/encadenar` noche).

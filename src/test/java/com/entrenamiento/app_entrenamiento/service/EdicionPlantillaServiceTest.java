@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -298,6 +299,50 @@ class EdicionPlantillaServiceTest {
     }
 
     @Test
+    void agregaVariasSeriesAlFinalConBasePorDefecto() {
+        CrearPlantillaRequest.Serie seis = serie(TipoCarga.PORCENTAJE_RM, 6, null, 75.0, null, null);
+
+        PlantillaResponse response = service.agregarSeries(entrenador, PLANTILLA_ID, EJERCICIOS.get(0),
+                List.of(seis, seis, seis));
+
+        verify(plantillas).flush();
+        List<PlantillaResponse.Serie> series = response.semanas().get(0).dias().get(0).ejercicios().get(0).series();
+        assertThat(series).extracting(PlantillaResponse.Serie::orden).containsExactly(1, 2, 3, 4, 5, 6);
+        assertThat(series.subList(0, 3)).extracting(PlantillaResponse.Serie::id).isEqualTo(SERIES);
+        assertThat(series.subList(3, 6)).allSatisfy(serie -> {
+            assertThat(serie.repeticiones()).isEqualTo(6);
+            assertThat(serie.porcentaje()).isEqualTo(75.0);
+            assertThat(serie.ejercicioBaseId()).isEqualTo(SENTADILLA_ID);
+        });
+    }
+
+    @Test
+    void variasSeriesConCeroOVeintiunaOUnaInvalidaDan400SinAgregarNinguna() {
+        CrearPlantillaRequest.Serie invalida = serie(TipoCarga.KILOS_FIJOS, 5, null, null, null, null);
+        List<List<CrearPlantillaRequest.Serie>> pedidos = List.of(
+                List.of(),
+                Collections.nCopies(21, SIN_CARGA),
+                List.of(SIN_CARGA, SIN_CARGA, invalida));
+
+        for (List<CrearPlantillaRequest.Serie> pedido : pedidos) {
+            assertThatThrownBy(() -> service.agregarSeries(entrenador, PLANTILLA_ID, EJERCICIOS.get(0), pedido))
+                    .isInstanceOf(DatosInvalidosException.class);
+        }
+        assertThat(ids(primerEjercicio().getSeries())).isEqualTo(SERIES);
+        verify(plantillas, never()).flush();
+    }
+
+    @Test
+    void variasSeriesConUnaBaseInexistenteDan404SinAgregarNinguna() {
+        when(ejercicios.findById(999)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.agregarSeries(entrenador, PLANTILLA_ID, EJERCICIOS.get(0),
+                List.of(SIN_CARGA, serie(TipoCarga.PORCENTAJE_RM, 5, null, 70.0, null, 999))))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+        assertThat(ids(primerEjercicio().getSeries())).isEqualTo(SERIES);
+    }
+
+    @Test
     void quitaYMueveSeriesRenumerando() {
         service.quitarSerie(entrenador, PLANTILLA_ID, SERIES.get(0));
         PlantillaResponse response = service.moverSerie(entrenador, PLANTILLA_ID, SERIES.get(2), 1);
@@ -357,7 +402,7 @@ class EdicionPlantillaServiceTest {
 
     // Acceso
 
-    // Las 17 operaciones, sobre la parte que corresponde de la plantilla id.
+    // Las 18 operaciones, sobre la parte que corresponde de la plantilla id.
     private List<Consumer<UsuarioAutenticado>> operaciones(int id, int base) {
         int semana = base + 1;
         int dia = base + 101;
@@ -379,6 +424,7 @@ class EdicionPlantillaServiceTest {
                 u -> service.moverEjercicio(u, id, ejercicio, 1),
                 u -> service.cambiarObservacion(u, id, ejercicio, "X"),
                 u -> service.agregarSerie(u, id, ejercicio, SIN_CARGA),
+                u -> service.agregarSeries(u, id, ejercicio, List.of(SIN_CARGA, SIN_CARGA)),
                 u -> service.quitarSerie(u, id, serie),
                 u -> service.moverSerie(u, id, serie, 1),
                 u -> service.reemplazarSerie(u, id, serie, SIN_CARGA));

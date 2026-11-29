@@ -173,6 +173,29 @@ public class EdicionPlanAsignadoService {
         return guardar(plan);
     }
 
+    // Varias series al final del ejercicio (decisión 120). La cantidad, cada
+    // serie y sus bases se validan antes de agregar: entran todas o ninguna.
+    public PlanAsignadoResponse agregarSeries(
+            UsuarioAutenticado autenticado,
+            int jugadorId,
+            int planId,
+            int ejercicioId,
+            List<CrearPlantillaRequest.Serie> series) {
+
+        PlanAsignado plan = editable(autenticado, jugadorId, planId);
+        PlanAsignadoEjercicio delDia = ejercicio(plan, ejercicioId);
+        EdicionPlantillaService.validarCantidad(series);
+        Map<Integer, Ejercicio> cargados = new HashMap<>();
+        for (CrearPlantillaRequest.Serie serie : series) {
+            PlantillaService.validar(serie);
+            base(delDia, serie, cargados);
+        }
+        for (CrearPlantillaRequest.Serie serie : series) {
+            agregarSerie(delDia, serie, cargados);
+        }
+        return guardar(plan);
+    }
+
     public PlanAsignadoResponse quitarSerie(UsuarioAutenticado autenticado, int jugadorId, int planId, int serieId) {
         PlanAsignado plan = editable(autenticado, jugadorId, planId);
         PlanAsignadoSerie serie = serie(plan, serieId);

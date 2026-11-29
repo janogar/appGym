@@ -2,75 +2,53 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T78: varias series de una vez
+## T79: bloques de ejercicios combinados
 
-Paso 9 (decisiones 70 y 116). Cargar varias series iguales hoy pide una por una: hace falta un campo "series × volumen" (`3x6`, `3x30s`, `4x3+1`) al agregar un ejercicio y en un ejercicio existente, en la plantilla y en el plan asignado.
+Paso 9 (decisión 116, punto 5). Los ejercicios de un día se agrupan en bloques que se hacen combinados: el bloque se guarda en la plantilla y en el plan asignado (migración nueva), se copia al asignar y se ve como A1, A2, B1… en el editor y en el plan del jugador.
 
 ### Qué hacer
 
-1. `web/src/seriesVolumen.ts` que lee el campo según el acuerdo de abajo, con `seriesVolumen.test.ts`.
-2. En el editor (`EditorPlantilla.tsx`, que usa también el plan asignado): el campo en "+ Ejercicio" y el cajón "+ Varias".
-3. Los dos endpoints `…/series/varias`, con sus tests de API y de servicio, y `esquema.ts` regenerado.
-4. Tests de Vitest según el acuerdo.
+1. La migración (V23) sobre `plantilla_ejercicio` y `plan_asignado_ejercicio`, con los modelos y las respuestas.
+2. La copia al asignar y al duplicar una semana.
+3. Los endpoints para unir y separar, en la plantilla y en el plan asignado, con tests de API y de servicio, y `esquema.ts` regenerado.
+4. El editor ("Unir con el anterior") y el plan del jugador con A1, A2, B1…, con tests de Vitest.
 
-### Acordado con el usuario (2026-11-29, con /acordar)
+### Acordado con el usuario (2026-11-29, en el cierre de T78)
 
-- **El campo "Series × volumen":**
-  - `3x6` son 3 series de 6 repeticiones, `3x30s` son 3 series de 30 segundos y `4x3+1` son 4 series de 3 + 1.
-  - Acepta `x`, `X` o `×`, con espacios o sin ellos. Las series van de 1 a 20, y el número de series es obligatorio (`6` solo da error).
-  - Debajo se lee lo que entendió ("3 series de 6 repeticiones").
-  - Si no lo entiende: "Escribí series × volumen, por ejemplo 3x6, 3x30s o 4x3+1".
-- **"+ Ejercicio":** el campo reemplaza a "Cantidad de series" y a los campos de volumen. La carga queda igual y vale para todas. Se sigue mandando en el mismo POST.
-- **Ejercicio existente:**
-  - "+ Serie" sigue copiando la última serie con un clic.
-  - Al lado se suma "+ Varias", que abre un cajón con el campo y la carga, precargados con la última serie (por ejemplo `1x6` al 75 %).
-  - Si el ejercicio no tiene series, "+ Serie" abre ese mismo cajón.
-  - Editar una serie sigue con el formulario de una serie.
-- **API:** endpoints nuevos.
-  - `POST /api/plantillas/{id}/ejercicios/{ejercicioId}/series/varias`
-  - `POST /api/jugadores/{jugadorId}/planes/{planId}/ejercicios/{ejercicioId}/series/varias`
-
-  Cada uno:
-  - Recibe `{series: [Serie…]}`, de 1 a 20, cada una con las reglas de carga del alta (70).
-  - Las agrega al final, todas o ninguna, y devuelve 201 con la plantilla o el plan completo.
-  - Tiene los permisos y errores del POST de una serie: 400, 403, 404 y 409.
-  - Una lista vacía o de más de 20 da 400.
-
-  El POST de una serie no cambia.
-- **Terminado cuando:**
-  - `seriesVolumen.test.ts` cubre `3x6`, `3X6`, `3 × 6`, `3x30s`, `4x3+1`, `0x6`, `21x6`, `3x0`, `3x`, `x6` y texto suelto.
-  - Tests de Vitest prueban que `3x6` crea 3 series de 6 en "+ Ejercicio" y en "+ Varias", en la plantilla y en el plan asignado, y que "+ Serie" sigue copiando la última con un clic.
-  - Tests de API y de servicio de los dos endpoints: 201 con las series al final; 400 con 0 o 21 series o con una serie inválida (y no se agrega ninguna); 403, 404 y 409 como el POST de una serie.
-  - `esquema.ts` se regenera.
-  - `./mvnw verify` en verde.
-- **Decisión nueva 120. Varias series de una vez.** "En el editor de plantillas y del plan asignado, un campo 'series × volumen' (`3x6`, `3x30s`, `4x3+1`, de 1 a 20 series) reemplaza a la cantidad y al volumen al agregar un ejercicio, y '+ Varias' agrega series iguales a un ejercicio existente, precargadas con la última; '+ Serie' sigue copiando la última. `POST …/ejercicios/{ejercicioId}/series/varias`, en la plantilla y en el plan asignado, recibe `{series}` (1 a 20, con las reglas de carga del alta), las agrega al final todas o ninguna y devuelve 201 con el recurso completo, con los permisos y errores del POST de una serie."
+- **Cómo se guarda:** una columna `combinado_con_anterior BOOLEAN NOT NULL DEFAULT false` en `plantilla_ejercicio` y `plan_asignado_ejercicio` (V23). Un bloque son los ejercicios seguidos del día unidos así; el primero del día siempre va en `false`.
+- **API:** `POST /api/plantillas/{id}/ejercicios/{ejercicioId}/unir` y `…/separar`, y lo mismo en `/api/jugadores/{jugadorId}/planes/{planId}/ejercicios/{ejercicioId}/…`. Devuelven el recurso completo, con los permisos y errores de las otras ediciones (403, 404, 409); unir el primero del día da 400. Las respuestas suman `combinadoConAnterior`, y `CrearPlantillaRequest.Ejercicio` lo acepta opcional, así crear y "Duplicar" conservan los bloques.
+- **Mover y quitar:** mover un ejercicio lo saca de su bloque (queda en `false`). Al quitar uno, el siguiente sigue unido al que le queda antes, o en `false` si queda primero. El primero del día siempre vuelve a `false`.
+- **Cómo se ve:** cada ejercicio con letra y número por bloque, en el orden del día: A1, A2, B1, C1, C2… (también el que va solo: B1). En el editor de la plantilla y del plan (menú "Unir con el anterior" / "Separar") y en el plan del jugador (`Plan.tsx`); la web lo calcula desde el dato.
+- **Asignar:** el dato se copia al plan con el resto del ejercicio.
+- **Decisión nueva 121. Bloques de ejercicios combinados.** "Cada ejercicio de un día de la plantilla y del plan asignado guarda si va combinado con el anterior (V23); los ejercicios seguidos combinados forman un bloque y se ven como A1, A2, B1… en el editor y en el plan del jugador. `POST …/ejercicios/{ejercicioId}/unir` y `…/separar`, en la plantilla y en el plan asignado, devuelven el recurso completo con los permisos y errores de la edición; unir el primero del día da 400. Mover un ejercicio lo saca de su bloque; el primero del día nunca va combinado. El dato se copia al asignar y al duplicar una semana."
 
 ### Archivos
 
-- `web/src/seriesVolumen.ts` y `web/src/seriesVolumen.test.ts` (nuevos)
-- `web/src/paginas/EditorPlantilla.tsx` y `EditorPlanAsignado.tsx`, con `EditorPlantilla.test.tsx` y `EditorPlanAsignado.test.tsx`
-- `controller/PlantillaController` y `PlanAsignadoController`, `service/EdicionPlantillaService` y `EdicionPlanAsignadoService`, y un DTO nuevo en `dto/` para `{series}`
-- Sus tests: `EdicionPlantillaControllerTest`, `PlanAsignadoControllerTest`, `EdicionPlantillaServiceTest` y `EdicionPlanAsignadoServiceTest`
+- `src/main/resources/db/migration/V23__…sql` (nueva)
+- `model/PlantillaEjercicio` y `PlanAsignadoEjercicio`, sus días si renumeran, `dto/PlantillaResponse`, `PlanAsignadoResponse` y `CrearPlantillaRequest`, sus mappers
+- `service/EdicionPlantillaService`, `EdicionPlanAsignadoService`, `PlantillaService` y `AsignacionPlanService`; `controller/PlantillaController` y `PlanAsignadoController`
+- Sus tests de API y de servicio, y un test de la migración sobre una base con datos (como los `Migracion…Test`)
+- `web/src/paginas/EditorPlantilla.tsx`, `EditorPlanAsignado.tsx` y `Plan.tsx`, con sus tests
 - `web/src/api/esquema.ts` (regenerado)
 
 ### Terminado cuando
 
-- `seriesVolumen.test.ts` cubre `3x6`, `3X6`, `3 × 6`, `3x30s`, `4x3+1`, `0x6`, `21x6`, `3x0`, `3x`, `x6` y texto suelto.
-- Tests de Vitest prueban que `3x6` crea 3 series de 6 en "+ Ejercicio" y en "+ Varias", en la plantilla y en el plan asignado, y que "+ Serie" sigue copiando la última con un clic.
-- Tests de API y de servicio de los dos endpoints: 201 con las series al final; 400 con 0 o 21 series o con una serie inválida (y no se agrega ninguna); 403, 404 y 409 como el POST de una serie.
+- Una plantilla con dos ejercicios en un bloque se asigna y el jugador los ve como A1 y A2.
+- Tests de API y de servicio de unir y separar (y de mover y quitar dentro de un bloque), y de Vitest en el editor y en el plan del jugador.
+- La migración pasa sobre una base con datos.
 - `esquema.ts` se regenera.
 - `./mvnw verify` en verde.
-- La decisión 120 entra a `DECISIONS.md` con el texto acordado.
+- La decisión 121 entra a `DECISIONS.md` con el texto acordado.
 
 ### Fuera de alcance
 
-- Cambiar el POST de una serie o el formulario para editar una serie.
-- Otras tareas del paso 9 (T74, T79).
-- Mergear a `main` sin permiso del usuario (decisión 42).
+- Cambiar las series de un ejercicio por estar en un bloque (descansos, series alternadas).
+- El cierre del paso (T74) y el merge a `main` sin permiso del usuario (decisión 42).
 
 ### Verificación pendiente
 
-- **`./mvnw clean verify` en verde (T77).** T77 se commiteó con el permiso del usuario sin una corrida completa en verde: Java pasó entero (723) y Vitest falló por tiempo con la máquina cargada (la última vez, 1 de 253, en el progreso de `rutas.test.tsx`). Con la máquina liviana, correrla de nuevo.
+- **`./mvnw clean verify` en verde (T77 y T78).** T77 y T78 se commitearon con el permiso del usuario sin una corrida completa en verde: Java pasó entero (731 en T78) y Vitest falló por tiempo (en T78, 1 de 267: "desactiva y reactiva con confirmación" de `Usuarios.test.tsx`, que pasa solo). Con la máquina liviana, correrla de nuevo.
+- **Varias series en el celular (T78).** No se vio a mano: el campo "Series × volumen" con lo que entendió debajo, en "+ Ejercicio" y en el cajón "+ Varias", en el editor de la plantilla y del plan.
 - **Tipo al lado en los buscadores (T77).** No se vio a mano: en el celular, que el tipo atenuado entre a la derecha del nombre en las opciones de los `Select` de ejercicios (alta de RM, historial, editor) sin cortar los nombres largos.
 
 - **Bundle dividido (T73).** Con la app compilada (el jar sobre un PostgreSQL descartable, como en T45), ver que el login, el plan, el progreso con gráficos y el editor cargan, y en la pestaña de red que `graficos` y el chunk del progreso solo bajan en el progreso y en el plan de un jugador del entrenador. Después del próximo merge a `main`, lo mismo en el servidor.

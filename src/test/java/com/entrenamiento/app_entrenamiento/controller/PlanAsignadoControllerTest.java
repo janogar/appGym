@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Collections;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -184,6 +185,11 @@ class PlanAsignadoControllerTest extends ApiTest {
         return mvc.perform(pedido.with(conCredenciales(usuario)));
     }
 
+    // El cuerpo de …/series/varias con la misma serie repetida.
+    private static String varias(int cantidad, String serie) {
+        return "{\"series\": [" + String.join(", ", Collections.nCopies(cantidad, serie)) + "]}";
+    }
+
     private static MockHttpServletRequestBuilder conCuerpo(MockHttpServletRequestBuilder pedido, String cuerpo) {
         return pedido.contentType(MediaType.APPLICATION_JSON).content(cuerpo);
     }
@@ -208,6 +214,10 @@ class PlanAsignadoControllerTest extends ApiTest {
                 .andReturn().getResponse().getContentAsString();
     }
 
+    private static String sinCarga() {
+        return "{\"tipoCarga\": \"SIN_CARGA\", \"segundos\": 30}";
+    }
+
     // Una operación de edición de cada tipo, sobre el plan y las partes dadas.
     // En este orden se pueden hacer todas seguidas.
     private List<MockHttpServletRequestBuilder> operaciones(int planId, Ids partes) {
@@ -227,6 +237,7 @@ class PlanAsignadoControllerTest extends ApiTest {
                 conCuerpo(post(base + "/ejercicios/" + partes.e1() + "/mover"), "{\"posicion\": 2}"),
                 conCuerpo(patch(base + "/ejercicios/" + partes.e1()), "{\"observacion\": \"Otra\"}"),
                 conCuerpo(post(base + "/ejercicios/" + partes.e1() + "/series"), sinCarga),
+                conCuerpo(post(base + "/ejercicios/" + partes.e1() + "/series/varias"), varias(2, sinCarga)),
                 conCuerpo(post(base + "/series/" + partes.series().get(0) + "/mover"), "{\"posicion\": 2}"),
                 conCuerpo(put(base + "/series/" + partes.series().get(0)), sinCarga),
                 delete(base + "/series/" + partes.series().get(0)));
@@ -478,6 +489,26 @@ class PlanAsignadoControllerTest extends ApiTest {
     }
 
     @Test
+    void agregarVariasSeriesLasPoneAlFinal() throws Exception {
+        String base = rutaJugador(jugador) + "/planes/" + plan;
+        String dos = "{\"tipoCarga\": \"KILOS_FIJOS\", \"kilos\": 50, \"repeticiones\": 2}";
+        editar(entrenador, conCuerpo(post(base + "/ejercicios/" + ids.e1() + "/series/varias"), varias(3, dos)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].series[6].id").isNumber())
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].series[4:7].kilos", contains(50.0, 50.0, 50.0)));
+
+        List<PlanAsignadoSerie> leidas = desdeLaBase().getSemanas().get(0).getDias().get(0)
+                .getEjercicios().get(0).getSeries();
+        assertThat(leidas).extracting(PlanAsignadoSerie::getOrden).containsExactly(1, 2, 3, 4, 5, 6, 7);
+        assertThat(leidas.subList(0, 4)).extracting(PlanAsignadoSerie::getId).isEqualTo(ids.series());
+        assertThat(leidas.subList(4, 7)).allSatisfy(serie -> {
+            assertThat(serie.getTipoCarga()).isEqualTo(TipoCarga.KILOS_FIJOS);
+            assertThat(serie.getRepeticiones()).isEqualTo(2);
+            assertThat(serie.getKilos()).isEqualTo(50.0);
+        });
+    }
+
+    @Test
     void editarElPlanNoCambiaLaPlantilla() throws Exception {
         String antes = mvc.perform(get("/api/plantillas/" + plantilla).with(conCredenciales(entrenador)))
                 .andReturn().getResponse().getContentAsString();
@@ -505,7 +536,12 @@ class PlanAsignadoControllerTest extends ApiTest {
                 conCuerpo(post(base + "/ejercicios/" + ids.e1() + "/series"),
                         "{\"tipoCarga\": \"KILOS_FIJOS\", \"porcentaje\": 70, \"repeticiones\": 5}"),
                 conCuerpo(put(base + "/series/" + ids.series().get(0)),
-                        "{\"tipoCarga\": \"SIN_CARGA\", \"repeticiones\": 5, \"segundos\": 30}"))) {
+                        "{\"tipoCarga\": \"SIN_CARGA\", \"repeticiones\": 5, \"segundos\": 30}"),
+                conCuerpo(post(base + "/ejercicios/" + ids.e1() + "/series/varias"), "{}"),
+                conCuerpo(post(base + "/ejercicios/" + ids.e1() + "/series/varias"), varias(0, sinCarga())),
+                conCuerpo(post(base + "/ejercicios/" + ids.e1() + "/series/varias"), varias(21, sinCarga())),
+                conCuerpo(post(base + "/ejercicios/" + ids.e1() + "/series/varias"), "{\"series\": [" + sinCarga()
+                        + ", {\"tipoCarga\": \"KILOS_FIJOS\", \"porcentaje\": 70, \"repeticiones\": 5}]}"))) {
             editar(entrenador, pedido)
                     .andExpect(status().isBadRequest())
                     .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
@@ -534,6 +570,8 @@ class PlanAsignadoControllerTest extends ApiTest {
                 conCuerpo(post(base + "/semanas/" + ids.s1() + "/dias"),
                         "{\"numero\": 5, \"ejercicios\": [" + conPrensa + "]}"),
                 conCuerpo(post(base + "/ejercicios/" + ids.e1() + "/series"), basePrensa),
+                conCuerpo(post(base + "/ejercicios/" + ids.e1() + "/series/varias"),
+                        "{\"series\": [" + sinCarga() + ", " + basePrensa + "]}"),
                 conCuerpo(put(base + "/series/" + ids.series().get(1)), basePrensa))) {
             editar(entrenador, pedido)
                     .andExpect(status().isConflict())
@@ -591,6 +629,11 @@ class PlanAsignadoControllerTest extends ApiTest {
         editar(entrenador, conCuerpo(patch(base + 999999), "{\"nombre\": \"Otro\"}"))
                 .andExpect(status().isNotFound());
         editar(entrenador, delete(base + plan + "/series/999999")).andExpect(status().isNotFound());
+        editar(entrenador, conCuerpo(post(base + plan + "/ejercicios/" + ids.e1() + "/series/varias"),
+                "{\"series\": [" + sinCarga() + ", {\"tipoCarga\": \"PORCENTAJE_RM\", \"porcentaje\": 70, "
+                        + "\"repeticiones\": 5, \"ejercicioBaseId\": 999999}]}"))
+                .andExpect(status().isNotFound());
+        em.clear();
         editar(entrenador, conCuerpo(post(base + plan + "/dias/" + ids.d11() + "/ejercicios"),
                 "{\"ejercicioId\": 999999, \"series\": []}"))
                 .andExpect(status().isNotFound());

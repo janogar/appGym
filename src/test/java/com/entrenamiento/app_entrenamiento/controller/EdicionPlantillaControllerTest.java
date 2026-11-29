@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.Collections;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -39,6 +40,7 @@ class EdicionPlantillaControllerTest extends ApiTest {
 
     private static final String RUTA = "/api/plantillas";
     private static final String SIN_CARGA = "{\"tipoCarga\": \"SIN_CARGA\", \"segundos\": 30}";
+    private static final String DOS_SIN_CARGA = varias(2, SIN_CARGA);
 
     @Autowired
     UsuarioRepository usuarios;
@@ -107,6 +109,11 @@ class EdicionPlantillaControllerTest extends ApiTest {
                 .andReturn().getResponse().getContentAsString();
     }
 
+    // El cuerpo de …/series/varias con la misma serie repetida.
+    private static String varias(int cantidad, String serie) {
+        return "{\"series\": [" + String.join(", ", Collections.nCopies(cantidad, serie)) + "]}";
+    }
+
     private ResultActions enviar(MockHttpServletRequestBuilder request, Usuario usuario, String cuerpo)
             throws Exception {
         request.with(conCredenciales(usuario));
@@ -137,7 +144,7 @@ class EdicionPlantillaControllerTest extends ApiTest {
         em.clear();
     }
 
-    // Las 17 operaciones de edición con un cuerpo válido.
+    // Las 18 operaciones de edición con un cuerpo válido.
     private record Operacion(MockHttpServletRequestBuilder request, String cuerpo) {
     }
 
@@ -162,6 +169,7 @@ class EdicionPlantillaControllerTest extends ApiTest {
                 new Operacion(post(base + "/ejercicios/" + ejercicio + "/mover"), "{\"posicion\": 2}"),
                 new Operacion(patch(base + "/ejercicios/" + ejercicio), "{\"observacion\": \"Otra\"}"),
                 new Operacion(post(base + "/ejercicios/" + ejercicio + "/series"), SIN_CARGA),
+                new Operacion(post(base + "/ejercicios/" + ejercicio + "/series/varias"), DOS_SIN_CARGA),
                 new Operacion(delete(base + "/series/" + serie), null),
                 new Operacion(post(base + "/series/" + serie + "/mover"), "{\"posicion\": 2}"),
                 new Operacion(put(base + "/series/" + serie), SIN_CARGA),
@@ -399,6 +407,24 @@ class EdicionPlantillaControllerTest extends ApiTest {
     }
 
     @Test
+    void agregarVariasSeriesLasPoneAlFinal() throws Exception {
+        String seis = "{\"tipoCarga\": \"PORCENTAJE_RM\", \"porcentaje\": 75, \"repeticiones\": 6}";
+
+        enviar(post(RUTA + "/" + id + "/ejercicios/" + ejercicios.get(0) + "/series/varias"), entrenador,
+                varias(3, seis))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].series[5].id").isNumber());
+        String series = "$.semanas[0].dias[0].ejercicios[0].series";
+        leerDesdeLaBase()
+                .andExpect(jsonPath(series + "[*].orden", contains(1, 2, 3, 4, 5, 6)))
+                .andExpect(jsonPath(series + "[0:3].id", contains(this.series.toArray())))
+                .andExpect(jsonPath(series + "[3:6].repeticiones", contains(6, 6, 6)))
+                .andExpect(jsonPath(series + "[3:6].porcentaje", contains(75.0, 75.0, 75.0)))
+                .andExpect(jsonPath(series + "[3:6].ejercicioBaseId",
+                        contains(sentadilla.getId(), sentadilla.getId(), sentadilla.getId())));
+    }
+
+    @Test
     void quitarUnaSerieRenumeraLasDemas() throws Exception {
         enviar(delete(RUTA + "/" + id + "/series/" + series.get(1)), entrenador, null)
                 .andExpect(status().isOk());
@@ -468,6 +494,14 @@ class EdicionPlantillaControllerTest extends ApiTest {
                         "{\"tipoCarga\": \"KILOS_FIJOS\", \"repeticiones\": 5}"),
                 new Operacion(post(base + "/ejercicios/" + ejercicios.get(0) + "/series"),
                         "{\"tipoCarga\": \"SIN_CARGA\", \"repeticiones\": 5, \"segundos\": 30}"),
+                new Operacion(post(base + "/ejercicios/" + ejercicios.get(0) + "/series/varias"), "{}"),
+                new Operacion(post(base + "/ejercicios/" + ejercicios.get(0) + "/series/varias"), varias(0, SIN_CARGA)),
+                new Operacion(post(base + "/ejercicios/" + ejercicios.get(0) + "/series/varias"), varias(21, SIN_CARGA)),
+                new Operacion(post(base + "/ejercicios/" + ejercicios.get(0) + "/series/varias"),
+                        "{\"series\": [" + SIN_CARGA + ", {\"tipoCarga\": \"KILOS_FIJOS\", \"repeticiones\": 5}]}"),
+                new Operacion(post(base + "/ejercicios/" + ejercicios.get(0) + "/series/varias"),
+                        "{\"series\": [" + SIN_CARGA + ", {\"tipoCarga\": \"PORCENTAJE_RM\", \"porcentaje\": 120, "
+                                + "\"repeticiones\": 5}]}"),
                 new Operacion(post(base + "/series/" + series.get(0) + "/mover"), "{\"posicion\": 4}"),
                 new Operacion(put(base + "/series/" + series.get(0)),
                         "{\"tipoCarga\": \"PORCENTAJE_RM\", \"porcentaje\": 120, \"repeticiones\": 5}"),
@@ -549,6 +583,8 @@ class EdicionPlantillaControllerTest extends ApiTest {
                     .andExpect(status().isNotFound());
             enviar(post(base + "/ejercicios/" + ejercicio + "/series"), entrenador, SIN_CARGA)
                     .andExpect(status().isNotFound());
+            enviar(post(base + "/ejercicios/" + ejercicio + "/series/varias"), entrenador, DOS_SIN_CARGA)
+                    .andExpect(status().isNotFound());
         }
         for (int serie : List.of(serieAjena, 999999)) {
             enviar(delete(base + "/series/" + serie), entrenador, null).andExpect(status().isNotFound());
@@ -572,6 +608,12 @@ class EdicionPlantillaControllerTest extends ApiTest {
                 .andExpect(status().isNotFound());
         enviar(post(base + "/ejercicios/" + ejercicios.get(0) + "/series"), entrenador, sinBase)
                 .andExpect(status().isNotFound());
+        enviar(post(base + "/ejercicios/" + ejercicios.get(0) + "/series/varias"), entrenador,
+                "{\"series\": [" + SIN_CARGA + ", " + sinBase + "]}")
+                .andExpect(status().isNotFound());
+        descartarRequestFallido();
+        leerDesdeLaBase()
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].series[*].id", contains(series.toArray())));
         enviar(put(base + "/series/" + series.get(0)), entrenador, sinBase)
                 .andExpect(status().isNotFound());
     }
@@ -598,6 +640,10 @@ class EdicionPlantillaControllerTest extends ApiTest {
                 .andExpect(status().isConflict());
         descartarRequestFallido();
         enviar(post(base + "/ejercicios/" + ejercicios.get(0) + "/series"), entrenador, basePrensa)
+                .andExpect(status().isConflict());
+        descartarRequestFallido();
+        enviar(post(base + "/ejercicios/" + ejercicios.get(0) + "/series/varias"), entrenador,
+                "{\"series\": [" + SIN_CARGA + ", " + basePrensa + "]}")
                 .andExpect(status().isConflict());
         descartarRequestFallido();
         enviar(put(base + "/series/" + series.get(0)), entrenador, basePrensa)

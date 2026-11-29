@@ -401,6 +401,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plantillas/{id}/ejercicios/{ejercicioId}/series/varias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Agregar varias series al final del ejercicio
+         * @description De 1 a 20, cada una con las reglas por tipo de carga del alta. Se agregan todas o ninguna.
+         */
+        post: operations["agregarSeries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plantillas/{id}/ejercicios/{ejercicioId}/mover": {
         parameters: {
             query?: never;
@@ -623,6 +643,26 @@ export interface paths {
          * @description Con las reglas de las plantillas para cada tipo de carga.
          */
         post: operations["agregarSerie_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jugadores/{jugadorId}/planes/{planId}/ejercicios/{ejercicioId}/series/varias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Agregar varias series al final del ejercicio
+         * @description De 1 a 20, cada una con las reglas de las plantillas para su tipo de carga. Se agregan todas o ninguna.
+         */
+        post: operations["agregarSeries_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1645,6 +1685,9 @@ export interface components {
         MoverPosicionRequest: {
             /** Format: int32 */
             posicion: number;
+        };
+        AgregarSeriesRequest: {
+            series: components["schemas"]["CrearPlantillaRequestSerie"][];
         };
         MoverDiaPlantillaRequest: {
             /** Format: int32 */
@@ -3626,6 +3669,78 @@ export interface operations {
             };
         };
     };
+    agregarSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                ejercicioId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgregarSeriesRequest"];
+            };
+        };
+        responses: {
+            /** @description La plantilla completa, después del cambio */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlantillaResponse"];
+                };
+            };
+            /** @description Ninguna serie o más de 20, datos inválidos o campos que no corresponden al tipo de carga */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Plantilla de otro entrenador, o el usuario es ADMIN o JUGADOR */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Plantilla, ejercicio del día o ejercicio base inexistente */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Un ejercicio o ejercicio base está desactivado */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     moverEjercicio: {
         parameters: {
             query?: never;
@@ -4431,6 +4546,79 @@ export interface operations {
                 };
             };
             /** @description Datos inválidos o campos que no corresponden al tipo de carga */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Jugador de otro entrenador, o el usuario es ADMIN o JUGADOR */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Jugador, plan, ejercicio del día o ejercicio base inexistente */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El plan no está activo, o el jugador está desactivado, o un ejercicio o ejercicio base está desactivado */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    agregarSeries_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jugadorId: number;
+                planId: number;
+                ejercicioId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgregarSeriesRequest"];
+            };
+        };
+        responses: {
+            /** @description El plan completo, después del cambio */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlanAsignadoResponse"];
+                };
+            };
+            /** @description Ninguna serie o más de 20, datos inválidos o campos que no corresponden al tipo de carga */
             400: {
                 headers: {
                     [name: string]: unknown;

@@ -7,6 +7,7 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.entrenamiento.app_entrenamiento.dto.AgregarSeriesRequest;
 import com.entrenamiento.app_entrenamiento.dto.CrearPlantillaRequest;
 import com.entrenamiento.app_entrenamiento.dto.PlantillaResponse;
 import com.entrenamiento.app_entrenamiento.model.Ejercicio;
@@ -156,6 +157,32 @@ public class EdicionPlantillaService {
         Plantilla plantilla = propia(autenticado, id);
         plantillaService.agregarSerie(ejercicio(plantilla, ejercicioId), request, new HashMap<>());
         return guardar(plantilla);
+    }
+
+    // Varias series al final del ejercicio (decisión 120). La cantidad, cada
+    // serie y sus bases se validan antes de agregar: entran todas o ninguna.
+    public PlantillaResponse agregarSeries(
+            UsuarioAutenticado autenticado, int id, int ejercicioId, List<CrearPlantillaRequest.Serie> series) {
+
+        Plantilla plantilla = propia(autenticado, id);
+        PlantillaEjercicio delDia = ejercicio(plantilla, ejercicioId);
+        validarCantidad(series);
+        Map<Integer, Ejercicio> cargados = new HashMap<>();
+        for (CrearPlantillaRequest.Serie serie : series) {
+            PlantillaService.validar(serie);
+            plantillaService.base(delDia, serie, cargados);
+        }
+        for (CrearPlantillaRequest.Serie serie : series) {
+            plantillaService.agregarSerie(delDia, serie, cargados);
+        }
+        return guardar(plantilla);
+    }
+
+    // De 1 a 20 series por pedido; también la usa la edición del plan asignado.
+    static void validarCantidad(List<CrearPlantillaRequest.Serie> series) {
+        if (series == null || series.isEmpty() || series.size() > AgregarSeriesRequest.MAXIMO) {
+            throw new DatosInvalidosException("Se agregan de 1 a " + AgregarSeriesRequest.MAXIMO + " series a la vez.");
+        }
     }
 
     public PlantillaResponse quitarSerie(UsuarioAutenticado autenticado, int id, int serieId) {

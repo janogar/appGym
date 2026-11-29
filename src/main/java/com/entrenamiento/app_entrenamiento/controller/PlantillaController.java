@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.entrenamiento.app_entrenamiento.dto.AgregarSeriesRequest;
 import com.entrenamiento.app_entrenamiento.dto.AsignarPlantillaRequest;
 import com.entrenamiento.app_entrenamiento.dto.CrearPlantillaRequest;
 import com.entrenamiento.app_entrenamiento.dto.EntrenadorDestinoRequest;
@@ -364,6 +365,36 @@ public class PlantillaController {
             @PathVariable int ejercicioId,
             @Valid @RequestBody CrearPlantillaRequest.Serie request) {
         return edicion.agregarSerie(principal.usuarioAutenticado(), id, ejercicioId, request);
+    }
+
+    @PostMapping("/{id}/ejercicios/{ejercicioId}/series/varias")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Agregar varias series al final del ejercicio",
+            description = "De 1 a 20, cada una con las reglas por tipo de carga del alta. Se agregan todas o "
+                    + "ninguna.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(
+                    mediaType = "application/json",
+                    schema = @Schema(implementation = AgregarSeriesRequest.class),
+                    examples = @ExampleObject(name = "3x6 al 75 %", value = """
+                            {"series": [
+                              {"tipoCarga": "PORCENTAJE_RM", "porcentaje": 75, "repeticiones": 6},
+                              {"tipoCarga": "PORCENTAJE_RM", "porcentaje": 75, "repeticiones": 6},
+                              {"tipoCarga": "PORCENTAJE_RM", "porcentaje": 75, "repeticiones": 6}
+                            ]}
+                            """))))
+    @ApiResponse(responseCode = "201", description = COMPLETA)
+    @ApiResponse(responseCode = "400", description = "Ninguna serie o más de 20, datos inválidos o campos que no "
+            + "corresponden al tipo de carga")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Plantilla, ejercicio del día o ejercicio base inexistente")
+    @ApiResponse(responseCode = "409", description = DESACTIVADO)
+    public PlantillaResponse agregarSeries(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @PathVariable int ejercicioId,
+            @Valid @RequestBody AgregarSeriesRequest request) {
+        return edicion.agregarSeries(principal.usuarioAutenticado(), id, ejercicioId, request.series());
     }
 
     @DeleteMapping("/{id}/series/{serieId}")

@@ -13,6 +13,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -378,6 +379,47 @@ class EdicionPlanAsignadoServiceTest {
     }
 
     @Test
+    void agregarVariasSeriesLasPoneAlFinalConLaBasePorDefecto() {
+        CrearPlantillaRequest.Serie seis = serie(TipoCarga.PORCENTAJE_RM, 6, null, 75.0, null, null);
+
+        service.agregarSeries(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(0), List.of(seis, seis, seis));
+
+        verify(planes).flush();
+        List<PlanAsignadoSerie> series = primerEjercicio().getSeries();
+        assertThat(series).extracting(PlanAsignadoSerie::getOrden).containsExactly(1, 2, 3, 4, 5, 6);
+        assertThat(ids(series.subList(0, 3))).isEqualTo(SERIES);
+        assertThat(series.subList(3, 6)).allSatisfy(serie -> {
+            assertThat(serie.getRepeticiones()).isEqualTo(6);
+            assertThat(serie.getPorcentajeRm()).isEqualTo(75.0);
+            assertThat(serie.getEjercicioBase()).isSameAs(sentadilla);
+        });
+    }
+
+    @Test
+    void variasSeriesConCeroOVeintiunaOUnaInvalidaDan400SinAgregarNinguna() {
+        CrearPlantillaRequest.Serie invalida = serie(TipoCarga.KILOS_FIJOS, 5, null, 80.0, 40.0, null);
+        List<List<CrearPlantillaRequest.Serie>> pedidos = List.of(
+                List.of(),
+                Collections.nCopies(21, SIN_CARGA),
+                List.of(SIN_CARGA, SIN_CARGA, invalida));
+
+        for (List<CrearPlantillaRequest.Serie> pedido : pedidos) {
+            assertThatThrownBy(() -> service.agregarSeries(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(0), pedido))
+                    .isInstanceOf(DatosInvalidosException.class);
+        }
+        assertThat(ids(primerEjercicio().getSeries())).isEqualTo(SERIES);
+        verify(planes, never()).flush();
+    }
+
+    @Test
+    void variasSeriesConUnaBaseInexistenteDan404SinAgregarNinguna() {
+        assertThatThrownBy(() -> service.agregarSeries(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(0),
+                List.of(SIN_CARGA, serie(TipoCarga.PORCENTAJE_RM, 5, null, 70.0, null, 999))))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+        assertThat(ids(primerEjercicio().getSeries())).isEqualTo(SERIES);
+    }
+
+    @Test
     void quitarSerieRenumeraLasDemas() {
         service.quitarSerie(entrenador, JUGADOR_ID, PLAN_ID, SERIES.get(1));
 
@@ -436,6 +478,8 @@ class EdicionPlanAsignadoServiceTest {
                 u -> service.moverEjercicio(u, jugadorId, planId, EJERCICIOS.get(0) + base, 2),
                 u -> service.cambiarObservacion(u, jugadorId, planId, EJERCICIOS.get(0) + base, "Otra"),
                 u -> service.agregarSerie(u, jugadorId, planId, EJERCICIOS.get(0) + base, SIN_CARGA),
+                u -> service.agregarSeries(u, jugadorId, planId, EJERCICIOS.get(0) + base,
+                        List.of(SIN_CARGA, SIN_CARGA)),
                 u -> service.quitarSerie(u, jugadorId, planId, SERIES.get(0) + base),
                 u -> service.moverSerie(u, jugadorId, planId, SERIES.get(0) + base, 2),
                 u -> service.reemplazarSerie(u, jugadorId, planId, SERIES.get(0) + base, SIN_CARGA));
