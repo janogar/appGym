@@ -4,6 +4,7 @@ import { CambiarPassword } from './paginas/CambiarPassword'
 import { Login } from './paginas/Login'
 import { NoEncontrada } from './paginas/NoEncontrada'
 import { InicioSegunRol, Plan } from './paginas/Plan'
+import { Progreso } from './paginas/Progreso'
 import { Registro } from './paginas/Registro'
 import { RM } from './paginas/RM'
 import { SinPermiso } from './paginas/SinPermiso'
@@ -33,6 +34,7 @@ export const rutas: RouteObject[] = [
                 children: [
                   { path: '/plan', element: <Plan /> },
                   { path: '/rm', element: <RM /> },
+                  { path: '/progreso', element: <Progreso /> },
                 ],
               },
             ],

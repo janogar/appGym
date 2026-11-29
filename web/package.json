@@ -12,6 +12,7 @@
     "tipos": "openapi-typescript http://localhost:8080/v3/api-docs -o src/api/esquema.ts"
   },
   "dependencies": {
+    "@mantine/charts": "^9.8.2",
     "@mantine/core": "^9.8.2",
     "@mantine/hooks": "^9.8.2",
     "@mantine/notifications": "^9.8.2",
@@ -19,7 +20,8 @@
     "openapi-fetch": "^0.17.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router": "^8.5.3"
+    "react-router": "^8.5.3",
+    "recharts": "^3.11.2"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

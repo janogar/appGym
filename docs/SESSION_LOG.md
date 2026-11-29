@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T52. El progreso del jugador en la web
+
+- **Objetivo:** que el jugador vea en `/progreso` el cumplimiento y el volumen por semana de sus planes y el historial por ejercicio con su peso máximo, con gráficos y tablas, según lo acordado con `/acordar` (modo noche de `/encadenar`).
+- **Resultado:** `web/src/paginas/Progreso.tsx` (nuevo: la página con el selector de planes), `ProgresoPlan.tsx` (nuevo: cumplimiento total y barras con su tabla por semana), `HistorialEjercicio.tsx` (nuevo: selector agrupado, peso máximo, línea y resultados) y `formatoProgreso.ts`; `rutas.tsx`, `menu.ts`, `main.tsx` (estilos de `@mantine/charts`), `package.json` y `package-lock.json` (`@mantine/charts` 9.8.2 y `recharts` 3.11.2), `setup.ts` (`ResizeObserver` y `scrollIntoView`) y `rutas.test.tsx` (6 tests nuevos, sin las simulaciones de `ResizeObserver` de T48 y T51); `PROJECT_MAP.md`, `CURRENT_STATE.md`, `HISTORIAL.md` y la decisión 100. El grupo "De este plan" sale de `GET …/planes/{planId}`, porque el progreso no trae los ejercicios del plan. Un commit con código y documentos.
+- **Verificaciones:** `./mvnw clean verify` (zona de Buenos Aires): 694 tests de Java y 71 de Vitest en verde; ESLint y `tsc` sin errores. Prueba a mano en 375 px con la API sobre un PostgreSQL descartable (dos planes, resultados y una serie quitada por la entrenadora): plan activo por defecto, cumplimiento y volumen con sus tablas, cambio al plan viejo, historial agrupado con peso máximo, línea y las notas "De otro plan" y "De una serie quitada", y un ejercicio sin resultados. En esa prueba se ensanchó el eje del volumen, que partía "1.800 kg" en dos líneas. El desplegable del `Select` se manejó con el teclado, por lo visto en T51 con la emulación de celular.
+- **Pendientes:** el aviso de `vite build` por el bundle de 1,18 MB (en "Sin paso asignado").
+
 ## 2026-11-29 — T51. Los RM del jugador en la web
 
 - **Objetivo:** que el jugador cargue, edite y borre sus RM y vea el historial por ejercicio en `/rm`, y que el aviso "cargá tu RM" del plan lleve ahí, según lo acordado con `/acordar` (modo noche de `/encadenar`).

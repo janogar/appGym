@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, type RouteObject } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { borrarToken, obtenerToken } from './api/sesion'
 import { SinPermiso } from './paginas/SinPermiso'
@@ -579,22 +579,6 @@ describe('plan del jugador', () => {
       },
     ],
   }
-
-  // jsdom no trae ResizeObserver, y el SegmentedControl de las semanas lo usa.
-  beforeAll(() => {
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      },
-    )
-  })
-
-  afterAll(() => {
-    vi.unstubAllGlobals()
-  })
 
   const conPlan = http.get('/api/jugadores/7/plan', () => HttpResponse.json(PLAN))
 
@@ -1349,22 +1333,6 @@ describe('plan del jugador', () => {
 })
 
 describe('RM del jugador', () => {
-  // jsdom no trae ResizeObserver, y el Select del ejercicio lo usa.
-  beforeAll(() => {
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      },
-    )
-  })
-
-  afterAll(() => {
-    vi.unstubAllGlobals()
-  })
-
   /** Fija "ahora" sin tocar los timers (MSW y Testing Library los usan). */
   function ahora(instante: string) {
     vi.useFakeTimers({ toFake: ['Date'] })
@@ -1548,5 +1516,207 @@ describe('RM del jugador', () => {
 
     await waitFor(() => expect(pedidos.cantidad).toBe(2))
     expect(borrados).toEqual(['41'])
+  })
+})
+
+describe('progreso del jugador', () => {
+  // Del más nuevo al más viejo (decisión 73).
+  const PLANES = [
+    { id: 2, nombre: 'Fuerza 2', fechaInicio: '2026-11-30', activo: true, semanas: 2 },
+    { id: 1, nombre: 'Fuerza 1', fechaInicio: '2026-10-05', activo: false, semanas: 1 },
+  ]
+
+  const PROGRESO_PLAN_2 = {
+    planId: 2,
+    seriesPlanificadas: 50,
+    seriesHechas: 36,
+    porcentaje: 72,
+    semanas: [
+      { inicio: '2026-11-30', fin: '2026-12-06', seriesPlanificadas: 20, seriesHechas: 18, porcentaje: 90, volumen: 4250.5 },
+      { inicio: '2026-12-07', fin: '2026-12-13', seriesPlanificadas: 30, seriesHechas: 18, porcentaje: 60, volumen: 3000 },
+    ],
+  }
+
+  const PROGRESO_PLAN_1 = {
+    planId: 1,
+    seriesPlanificadas: 10,
+    seriesHechas: 4,
+    porcentaje: 40,
+    semanas: [{ inicio: '2026-10-05', fin: '2026-10-11', seriesPlanificadas: 10, seriesHechas: 4, porcentaje: 40, volumen: 900 }],
+  }
+
+  // Solo lo que usa el historial: los ejercicios del plan elegido.
+  const PLAN_2 = {
+    id: 2,
+    semanas: [
+      {
+        dias: [
+          {
+            ejercicios: [
+              { id: 21, ejercicioId: 1, ejercicioNombre: 'Sentadilla', series: [] },
+              { id: 22, ejercicioId: 4, ejercicioNombre: 'Hip thrust', series: [] },
+            ],
+          },
+          { ejercicios: [{ id: 23, ejercicioId: 1, ejercicioNombre: 'Sentadilla', series: [] }] },
+        ],
+      },
+    ],
+  }
+
+  const HISTORIAL_SENTADILLA = {
+    ejercicioId: 1,
+    ejercicioNombre: 'Sentadilla',
+    cantidadSeries: 3,
+    pesoMaximo: 105,
+    resultados: [
+      { id: 3, serieId: 30, planId: 2, fecha: '2026-12-09', peso: 105, repeticiones: 3 },
+      { id: 2, serieId: null, planId: null, fecha: '2026-12-02', peso: 100, repeticiones: 5 },
+      { id: 1, serieId: 10, planId: 1, fecha: '2026-10-07', peso: 90, repeticiones: 5, repeticionesParte2: 2 },
+    ],
+  }
+
+  /** Los handlers de un jugador con dos planes; cada progreso pedido queda en `pedidos`. */
+  function conPlanes(progresos: Record<string, object> = { 2: PROGRESO_PLAN_2, 1: PROGRESO_PLAN_1 }) {
+    const pedidos: string[] = []
+    return {
+      pedidos,
+      handlers: [
+        refreshCon(TOKEN_JUGADOR),
+        http.get('/api/jugadores/7/planes', () => HttpResponse.json(PLANES)),
+        http.get('/api/jugadores/7/planes/:planId/progreso', ({ params }) => {
+          pedidos.push(String(params.planId))
+          return HttpResponse.json(progresos[String(params.planId)])
+        }),
+        http.get('/api/jugadores/7/planes/:planId', () => HttpResponse.json(PLAN_2)),
+        conEjercicios,
+      ],
+    }
+  }
+
+  function filas(tabla: string): string[][] {
+    const filasDeLaTabla = within(screen.getByRole('table', { name: tabla })).getAllByRole('row').slice(1)
+    return filasDeLaTabla.map((fila) => within(fila).getAllByRole('cell').map((celda) => celda.textContent ?? ''))
+  }
+
+  async function elegirEjercicio(nombre: string) {
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Ejercicio' }))
+    await userEvent.click(await screen.findByRole('option', { name: nombre, hidden: true }))
+  }
+
+  it('muestra el cumplimiento total y, por semana, el cumplimiento y el volumen en tablas', async () => {
+    const { pedidos, handlers } = conPlanes()
+    servidor.use(...handlers)
+    renderizar('/progreso')
+
+    expect(await screen.findByRole('heading', { name: 'Progreso' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Progreso' })).toHaveAttribute('href', '/progreso')
+    // El activo por defecto.
+    expect(await screen.findByRole('combobox', { name: 'Plan' })).toHaveValue('Fuerza 2 (desde 30/11/2026) · activo')
+    const total = await screen.findByRole('group', { name: 'Cumplimiento total' })
+    expect(within(total).getByText('72 %')).toBeInTheDocument()
+    expect(within(total).getByText('36 de 50 series hasta hoy')).toBeInTheDocument()
+
+    expect(filas('Cumplimiento por semana')).toEqual([
+      ['30/11', '18 de 20', '90 %'],
+      ['7/12', '18 de 30', '60 %'],
+    ])
+    expect(filas('Volumen por semana')).toEqual([
+      ['30/11', '4.250,5 kg'],
+      ['7/12', '3.000 kg'],
+    ])
+    expect(pedidos).toEqual(['2'])
+  })
+
+  it('con porcentaje null avisa que todavía no hay series para contar', async () => {
+    const { handlers } = conPlanes({
+      2: {
+        planId: 2,
+        seriesPlanificadas: 0,
+        seriesHechas: 0,
+        porcentaje: null,
+        semanas: [
+          { inicio: '2026-11-30', fin: '2026-12-06', seriesPlanificadas: 0, seriesHechas: 0, porcentaje: null, volumen: 0 },
+        ],
+      },
+    })
+    servidor.use(...handlers)
+    renderizar('/progreso')
+
+    expect(await screen.findByText('Todavía no hay series para contar')).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Cumplimiento total' })).not.toBeInTheDocument()
+    expect(filas('Cumplimiento por semana')).toEqual([['30/11', '0 de 0', '—']])
+  })
+
+  it('al cambiar de plan muestra el progreso del elegido', async () => {
+    const { pedidos, handlers } = conPlanes()
+    servidor.use(...handlers)
+    renderizar('/progreso')
+
+    await screen.findByRole('group', { name: 'Cumplimiento total' })
+    await userEvent.click(screen.getByRole('combobox', { name: 'Plan' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Fuerza 1 (desde 5/10/2026)', hidden: true }))
+
+    await waitFor(() => expect(filas('Volumen por semana')).toEqual([['5/10', '900 kg']]))
+    expect(within(screen.getByRole('group', { name: 'Cumplimiento total' })).getByText('40 %')).toBeInTheDocument()
+    expect(filas('Cumplimiento por semana')).toEqual([['5/10', '4 de 10', '40 %']])
+    expect(pedidos).toEqual(['2', '1'])
+  })
+
+  it('el historial agrupa los ejercicios del plan primero y muestra el peso máximo y los resultados', async () => {
+    const { handlers } = conPlanes()
+    servidor.use(
+      ...handlers,
+      http.get('/api/jugadores/7/progreso/ejercicios/1', () => HttpResponse.json(HISTORIAL_SENTADILLA)),
+    )
+    renderizar('/progreso')
+
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Ejercicio' }))
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('listbox', { name: 'Ejercicio', hidden: true }))
+          .getAllByRole('option', { hidden: true })
+          .map((opcion) => opcion.textContent),
+      ).toEqual([
+        'Sentadilla',
+        'Hip thrust',
+        'Press banca',
+      ]),
+    )
+    expect(screen.getByText('De este plan')).toBeInTheDocument()
+    expect(screen.getByText('Otros')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('option', { name: 'Sentadilla', hidden: true }))
+
+    expect(await screen.findByText('Peso máximo: 105 kg')).toBeInTheDocument()
+    const resultados = within(screen.getByRole('list', { name: 'Resultados' })).getAllByRole('listitem')
+    expect(resultados.map((resultado) => resultado.textContent)).toEqual([
+      '9/12/2026105 kg × 3',
+      '2/12/2026100 kg × 5De una serie quitada',
+      '7/10/202690 kg × 5 + 2De otro plan',
+    ])
+  })
+
+  it('un ejercicio sin resultados lo dice', async () => {
+    const { handlers } = conPlanes()
+    servidor.use(
+      ...handlers,
+      http.get('/api/jugadores/7/progreso/ejercicios/3', () =>
+        HttpResponse.json({ ejercicioId: 3, ejercicioNombre: 'Press banca', cantidadSeries: 0, pesoMaximo: null, resultados: [] }),
+      ),
+    )
+    renderizar('/progreso')
+
+    await elegirEjercicio('Press banca')
+
+    expect(await screen.findByText('Sin resultados')).toBeInTheDocument()
+    expect(screen.queryByText(/Peso máximo/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Resultados' })).not.toBeInTheDocument()
+  })
+
+  it('un jugador sin planes ve el aviso', async () => {
+    servidor.use(refreshCon(TOKEN_JUGADOR), http.get('/api/jugadores/7/planes', () => HttpResponse.json([])))
+    renderizar('/progreso')
+
+    expect(await screen.findByText('Todavía no tenés planes; tu progreso va a aparecer acá')).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Plan' })).not.toBeInTheDocument()
   })
 })

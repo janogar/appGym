@@ -21,6 +21,16 @@ afterAll(() => {
   servidor.close()
 })
 
+// jsdom no trae ResizeObserver, y lo usan el SegmentedControl, el Select y los gráficos de Mantine Charts.
+globalThis.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+// jsdom no trae scrollIntoView, y el Select lo usa al abrirse con un valor elegido (el plan en /progreso).
+Element.prototype.scrollIntoView = () => {}
+
 // jsdom no trae matchMedia, y Mantine lo usa para el tema según el sistema.
 Object.defineProperty(window, 'matchMedia', {
   writable: true,

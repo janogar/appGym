@@ -2,61 +2,31 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T52. Progreso del jugador (M)
+## T53. Entrenador: jugadores y códigos de invitación (M)
 
-Undécima tarea del paso 8 (decisiones 35, 76, 86 a 99; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). El jugador ve el progreso de sus planes (cumplimiento y volumen por semana, con gráficos y tablas) y el historial por ejercicio con su peso máximo, en una pantalla propia.
-
-### Acordado con el usuario (2026-11-29, con /acordar)
-
-Usa `GET /api/jugadores/{id}/planes`, `GET …/planes/{planId}/progreso` y `GET …/progreso/ejercicios/{ejercicioId}` (76). Suma `@mantine/charts` y `recharts` (86).
-
-- **Ruta y plan.** Ruta `/progreso` y la entrada "Progreso" en el menú del JUGADOR. Arriba, un `Select` con sus planes (`GET …/planes`), con el activo por defecto. Sin planes: "Todavía no tenés planes; tu progreso va a aparecer acá".
-- **Progreso del plan.**
-  - Un número grande con el cumplimiento total ("72 %", y debajo "36 de 50 series hasta hoy"). Con `porcentaje` null: "Todavía no hay series para contar".
-  - Un gráfico de barras del cumplimiento por semana y otro del volumen por semana (kg), rotulados con el lunes de cada semana ("1/12").
-  - Debajo de cada gráfico, la tabla con los mismos números.
-- **Historial por ejercicio.**
-  - Un `Select` con búsqueda que agrupa primero los ejercicios del plan elegido ("De este plan") y después el resto de los activos del catálogo ("Otros").
-  - Al elegir uno: el peso máximo ("Peso máximo: 105 kg", o "Sin resultados") y un gráfico de línea con el peso más alto de cada fecha.
-  - Debajo, los resultados, del más nuevo al más viejo: fecha, "100 kg × 3" o "45 s" y, si es de otro plan o de una serie quitada, una nota en gris.
-- **Reuso en T57.** Las secciones son componentes que reciben el `jugadorId`, para que el entrenador las reuse en modo lectura en T57. En T52 solo las usa la página del jugador.
-- **Terminado cuando.**
-  - Hay tests de Vitest con MSW para:
-    - el cumplimiento y el volumen por semana (en las tablas);
-    - `porcentaje` null;
-    - el cambio de plan en el selector;
-    - el historial con peso máximo y resultados;
-    - un ejercicio sin resultados;
-    - el jugador sin planes.
-  - `ResizeObserver` se simula en `setup.ts` para que los gráficos rendericen en jsdom.
-  - `./mvnw test` y `./mvnw verify` están en verde, y se probó a mano en 375 px.
-- **Decisión nueva 100. Progreso en la web.** El jugador ve su progreso en `/progreso`, con un selector de planes (el activo por defecto). Para el plan muestra el cumplimiento total y, por semana ISO, el cumplimiento y el volumen en gráficos de barras de Mantine Charts, cada uno con su tabla. El historial por ejercicio muestra el peso máximo (35), un gráfico de línea con el peso más alto por fecha y la lista de resultados. Los ejercicios del plan elegido aparecen primero. Las secciones reciben el `jugadorId` para que el entrenador las reuse en T57.
+Duodécima tarea del paso 8 (decisiones 10, 14, 16, 62, 82 y 86 a 94; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). Primera pantalla del entrenador: la lista de sus jugadores (con los desactivados), el alta directa, desactivar y reactivar, y los códigos de invitación (generar, compartir el link y revocar).
 
 ### Qué hacer
 
-1. Sumar `@mantine/charts` y `recharts`, la ruta `/progreso` (solo JUGADOR) y "Progreso" en el menú del JUGADOR, con el selector de planes, según lo acordado.
-2. Sumar la sección del progreso del plan (cumplimiento total, y gráficos de barras con su tabla por semana) y la del historial por ejercicio (selector agrupado, peso máximo, gráfico de línea y resultados), como componentes que reciben el `jugadorId`.
-3. Pasar la simulación de `ResizeObserver` de `rutas.test.tsx` a `src/test/setup.ts`.
-4. Escribir los tests de Vitest con MSW y probar a mano en el ancho de un celular.
-5. Al cerrar, sumar la decisión 100 a `DECISIONS.md`.
+1. Proponer al usuario y acordar: las rutas y el menú del ENTRENADOR (qué pasa con su "Inicio"), cómo se ve la lista de jugadores en el celular y cómo se distinguen los desactivados, el formulario del alta directa (`POST /api/jugadores`) y sus errores (409 de email repetido), la confirmación de desactivar y reactivar, y la pantalla de códigos: generar, el link `/registro?codigo=…` compartido con el botón del celular (Web Share API, con copiar al portapapeles si no está), el estado de cada código y revocar.
+2. Escribir las pantallas con `GET` y `POST /api/jugadores`, `POST /api/jugadores/{id}/desactivar` y `…/reactivar`, y `GET`, `POST /api/codigos-invitacion` y `POST …/{id}/revocar`, según lo acordado.
+3. Escribir los tests de Vitest con MSW y probar a mano en el ancho de un celular.
 
 ### Archivos
 
-- Una página nueva en `web/src/paginas/` (y sus secciones en archivos aparte), `web/src/rutas.tsx`, `web/src/sesion/menu.ts`, `web/package.json` y `web/package-lock.json`, `web/src/main.tsx` (los estilos de `@mantine/charts`), `web/src/test/setup.ts` y `web/src/rutas.test.tsx` (o un test propio de la página)
+- `web/src/paginas/` (las páginas del entrenador, nuevas), `web/src/rutas.tsx`, `web/src/sesion/menu.ts` y `web/src/rutas.test.tsx` (o un test propio de las páginas)
 - `docs/PROJECT_MAP.md`
 
 ### Terminado cuando
 
-- Están los tests de la lista acordada (cumplimiento y volumen por semana en las tablas, `porcentaje` null, cambio de plan, historial con peso máximo y resultados, ejercicio sin resultados y jugador sin planes).
-- `ResizeObserver` se simula en `setup.ts`.
+- Hay tests de la lista, del alta, de la desactivación y de los códigos (incluido el link).
 - `./mvnw test` y `./mvnw verify` están en verde (43, 89).
 - Se probó a mano en el ancho de un celular.
 
 ### Fuera de alcance
 
-- La lectura del progreso por el entrenador (T57): solo se dejan las secciones listas para reusar.
-- Cambiar las pantallas del plan (T48–T50) y de los RM (T51).
-- Cambiar la API: la pantalla usa los endpoints que ya existen.
+- El catálogo de ejercicios (T54), las plantillas (T55), la asignación (T56) y ver o editar el plan y el progreso de un jugador (T57, T58).
+- Cambiar la API: las pantallas usan los endpoints que ya existen.
 - Cambiar `deploy.yml` o `actualizar.sh`.
 
 ### Verificación pendiente
