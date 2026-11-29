@@ -441,3 +441,46 @@ describe('"Editar plan" en la vista del plan', () => {
     expect(screen.queryByRole('link', { name: 'Editar plan' })).not.toBeInTheDocument()
   })
 })
+
+describe('buscador de ejercicios', () => {
+  // Dos con "cajón" y "activación", uno con cada palabra y 25 de relleno (T77).
+  const CATALOGO_BUSCADOR = [
+    { id: 101, nombre: 'Salto al cajón (activación)', tipo: 'PLIO', activo: true },
+    { id: 102, nombre: 'Activación en cajón bajo', tipo: 'WU', activo: true },
+    { id: 103, nombre: 'Salto al cajón', tipo: 'PLIO', activo: true },
+    { id: 104, nombre: 'Activación de glúteos', tipo: 'WU', activo: true },
+    ...Array.from({ length: 25 }, (_, i) => ({ id: 200 + i, nombre: `Remo ${i + 10}`, tipo: 'P', activo: true })),
+  ]
+
+  /** Las opciones del `Select` (nombre y tipo) después de escribir la búsqueda. */
+  async function opcionesAlBuscar(combobox: HTMLElement, busqueda: string): Promise<string[]> {
+    await userEvent.click(combobox)
+    await userEvent.clear(combobox)
+    if (busqueda !== '') {
+      await userEvent.paste(busqueda)
+    }
+    const lista = document.getElementById(combobox.getAttribute('aria-controls') ?? '') as HTMLElement
+    return within(lista)
+      .queryAllByRole('option', { hidden: true })
+      .map((opcion) => opcion.textContent ?? '')
+  }
+
+  it('el ejercicio y el ejercicio base buscan por palabras, con el tipo al lado y hasta 20', async () => {
+    // El catálogo del buscador va antes que el de conAna: gana el primero.
+    servidor.use(http.get('/api/ejercicios', () => HttpResponse.json(CATALOGO_BUSCADOR)), ...conAna().handlers)
+    renderizar('/jugadores/10/planes/5/editar')
+    await screen.findByRole('heading', { name: 'Fuerza 2' })
+
+    await userEvent.click(within(dia(1)).getByRole('button', { name: 'Agregar un ejercicio al día 1' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Agregar ejercicio' })
+    for (const nombre of ['Ejercicio', 'Ejercicio base']) {
+      const combobox = within(cajon).getByRole('combobox', { name: nombre })
+      expect(await opcionesAlBuscar(combobox, 'cajon activacion')).toEqual([
+        'Activación en cajón bajo WU',
+        'Salto al cajón (activación) PLIO',
+      ])
+      expect(await opcionesAlBuscar(combobox, '')).toHaveLength(20)
+      await userEvent.keyboard('{Escape}')
+    }
+  })
+})

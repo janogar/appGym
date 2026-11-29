@@ -24,6 +24,7 @@ import { type FormEvent, useState } from 'react'
 import { cliente, pedir } from '../api/cliente'
 import { ErrorApi } from '../api/errores'
 import type { components } from '../api/esquema'
+import { coincide, filtroEjercicios, LIMITE_EJERCICIOS, opcionConTipo, opcionEjercicio, porNombre } from '../busqueda'
 import { useSesion } from '../sesion/contexto'
 
 type Ejercicio = components['schemas']['EjercicioResponse']
@@ -48,11 +49,6 @@ function mensajeDeError(e: Error): string {
 /** El 403 y el 404 dicen que la lista quedó vieja (otro lo borró o no es suyo). */
 function esListaVieja(e: Error): boolean {
   return e instanceof ErrorApi && (e.status === 403 || e.status === 404)
-}
-
-/** Sin mayúsculas ni tildes, para buscar "press" en "Prés banca" o "sentadilla" en "SENTADILLA". */
-function normalizar(texto: string): string {
-  return texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 }
 
 /**
@@ -395,8 +391,8 @@ function FormularioUnificar({
   const nombre = duplicado.nombre ?? ''
   const opciones = catalogo
     .filter((ejercicio) => ejercicio.activo !== false && ejercicio.id !== duplicado.id)
-    .map((ejercicio) => ({ value: String(ejercicio.id), label: ejercicio.nombre ?? '' }))
-    .sort((a, b) => a.label.localeCompare(b.label, 'es', { sensitivity: 'base' }))
+    .map(opcionEjercicio)
+    .sort(porNombre)
   const elegido = opciones.find((opcion) => opcion.value === destino)
 
   const unificar = useMutation({
@@ -444,6 +440,9 @@ function FormularioUnificar({
         value={destino}
         onChange={setDestino}
         searchable
+        filter={filtroEjercicios}
+        limit={LIMITE_EJERCICIOS}
+        renderOption={opcionConTipo}
         nothingFoundMessage="No hay ejercicios con ese nombre"
       />
       <Text size="sm">
@@ -542,7 +541,6 @@ export function Ejercicios() {
         </Alert>
       )
     }
-    const buscado = normalizar(busqueda.trim())
     const filtrados = ejercicios.data
       .filter((ejercicio) => tipo === 'Todos' || ejercicio.tipo === tipo)
       .filter((ejercicio) => esAdmin || !soloMios || ejercicio.creadoPorId === miId)
@@ -552,7 +550,7 @@ export function Ejercicios() {
           estado === 'Todos' ||
           (estado === 'Activos') === (ejercicio.activo !== false),
       )
-      .filter((ejercicio) => normalizar(ejercicio.nombre ?? '').includes(buscado))
+      .filter((ejercicio) => coincide(ejercicio.nombre ?? '', busqueda))
       .sort((a, b) => (a.nombre ?? '').localeCompare(b.nombre ?? '', 'es', { sensitivity: 'base' }))
     if (filtrados.length === 0) {
       return <Text c="dimmed">No hay ejercicios con esos filtros</Text>

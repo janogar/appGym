@@ -94,6 +94,28 @@ const conEjercicios = http.get('/api/ejercicios', () =>
   ]),
 )
 
+// Dos con "cajón" y "activación", uno con cada palabra y 25 de relleno (T77).
+const CATALOGO_BUSCADOR = [
+  { id: 101, nombre: 'Salto al cajón (activación)', tipo: 'PLIO', activo: true },
+  { id: 102, nombre: 'Activación en cajón bajo', tipo: 'WU', activo: true },
+  { id: 103, nombre: 'Salto al cajón', tipo: 'PLIO', activo: true },
+  { id: 104, nombre: 'Activación de glúteos', tipo: 'WU', activo: true },
+  ...Array.from({ length: 25 }, (_, i) => ({ id: 200 + i, nombre: `Remo ${i + 10}`, tipo: 'P', activo: true })),
+]
+
+/** Las opciones de un `Select` de ejercicios (nombre y tipo) después de escribir la búsqueda. */
+async function opcionesAlBuscar(combobox: HTMLElement, busqueda: string): Promise<string[]> {
+  await userEvent.click(combobox)
+  await userEvent.clear(combobox)
+  if (busqueda !== '') {
+    await userEvent.paste(busqueda)
+  }
+  const lista = document.getElementById(combobox.getAttribute('aria-controls') ?? '') as HTMLElement
+  return within(lista)
+    .queryAllByRole('option', { hidden: true })
+    .map((opcion) => opcion.textContent ?? '')
+}
+
 function renderizar(ruta: string, rutasDelTest: RouteObject[] = rutas) {
   const router = createMemoryRouter(rutasDelTest, { initialEntries: [ruta] })
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -1429,7 +1451,7 @@ describe('RM del jugador', () => {
 
     await userEvent.click(within(cajon).getByRole('combobox', { name: /Ejercicio/ }))
     await userEvent.type(within(cajon).getByRole('combobox', { name: /Ejercicio/ }), 'press')
-    await userEvent.click(await screen.findByRole('option', { name: 'Press banca', hidden: true }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Press banca FUERZA', hidden: true }))
     await userEvent.type(within(cajon).getByLabelText(/Peso/), '82,5')
     fireEvent.change(fecha, { target: { value: '2026-11-20' } })
     await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
@@ -1542,6 +1564,25 @@ describe('RM del jugador', () => {
 
     await waitFor(() => expect(pedidos.cantidad).toBe(2))
     expect(borrados).toEqual(['41'])
+  })
+
+  it('el alta busca el ejercicio por palabras, con el tipo al lado y hasta 20', async () => {
+    servidor.use(
+      refreshCon(TOKEN_JUGADOR),
+      rmsContados().handler,
+      http.get('/api/ejercicios', () => HttpResponse.json(CATALOGO_BUSCADOR)),
+    )
+    renderizar('/rm')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Cargar RM' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Cargar RM' })
+    const combobox = within(cajon).getByRole('combobox', { name: /Ejercicio/ })
+    await waitFor(() => expect(combobox).toHaveAttribute('placeholder', 'Buscá un ejercicio'))
+    expect(await opcionesAlBuscar(combobox, 'cajon activacion')).toEqual([
+      'Activación en cajón bajo WU',
+      'Salto al cajón (activación) PLIO',
+    ])
+    expect(await opcionesAlBuscar(combobox, '')).toHaveLength(20)
   })
 })
 
@@ -1702,15 +1743,11 @@ describe('progreso del jugador', () => {
         within(screen.getByRole('listbox', { name: 'Ejercicio', hidden: true }))
           .getAllByRole('option', { hidden: true })
           .map((opcion) => opcion.textContent),
-      ).toEqual([
-        'Sentadilla',
-        'Hip thrust',
-        'Press banca',
-      ]),
+      ).toEqual(['Sentadilla FUERZA', 'Hip thrust FUERZA', 'Press banca FUERZA']),
     )
     expect(screen.getByText('De este plan')).toBeInTheDocument()
     expect(screen.getByText('Otros')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('option', { name: 'Sentadilla', hidden: true }))
+    await userEvent.click(screen.getByRole('option', { name: 'Sentadilla FUERZA', hidden: true }))
 
     expect(await screen.findByText('Peso máximo: 105 kg')).toBeInTheDocument()
     const resultados = within(screen.getByRole('list', { name: 'Resultados' })).getAllByRole('listitem')
@@ -1731,7 +1768,7 @@ describe('progreso del jugador', () => {
     )
     renderizar('/progreso')
 
-    await elegirEjercicio('Press banca')
+    await elegirEjercicio('Press banca FUERZA')
 
     expect(await screen.findByText('Sin resultados')).toBeInTheDocument()
     expect(screen.queryByText(/Peso máximo/)).not.toBeInTheDocument()
@@ -1744,6 +1781,24 @@ describe('progreso del jugador', () => {
 
     expect(await screen.findByText('Todavía no tenés planes; tu progreso va a aparecer acá')).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Plan' })).not.toBeInTheDocument()
+  })
+
+  it('el historial busca por palabras, con el tipo al lado y hasta 20', async () => {
+    const { handlers } = conPlanes()
+    // El catálogo del buscador va antes que el de conPlanes: gana el primero.
+    servidor.use(http.get('/api/ejercicios', () => HttpResponse.json(CATALOGO_BUSCADOR)), ...handlers)
+    renderizar('/progreso')
+
+    const combobox = await screen.findByRole('combobox', { name: 'Ejercicio' })
+    await waitFor(() => expect(combobox).toHaveAttribute('placeholder', 'Buscá un ejercicio'))
+    expect(await opcionesAlBuscar(combobox, 'cajon activacion')).toEqual([
+      'Activación en cajón bajo WU',
+      'Salto al cajón (activación) PLIO',
+    ])
+    // Los del plan van primero; sin tipo en el catálogo, solo con el nombre.
+    const todas = await opcionesAlBuscar(combobox, '')
+    expect(todas).toHaveLength(20)
+    expect(todas[0]).toBe('Sentadilla')
   })
 })
 

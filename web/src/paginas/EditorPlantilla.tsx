@@ -27,6 +27,14 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { cliente, pedir } from '../api/cliente'
 import { ErrorApi } from '../api/errores'
 import type { components } from '../api/esquema'
+import {
+  filtroEjercicios,
+  LIMITE_EJERCICIOS,
+  type OpcionEjercicio,
+  opcionConTipo,
+  opcionEjercicio,
+  porNombre,
+} from '../busqueda'
 import { useSesion } from '../sesion/contexto'
 import { AsignarPlantilla } from './AsignarPlantilla'
 import { Confirmacion } from './Jugadores'
@@ -350,10 +358,7 @@ function aSerie(valores: ValoresSerie, ejercicioId: number | null): NuevaSerie {
   return serie
 }
 
-interface Opcion {
-  value: string
-  label: string
-}
+type Opcion = OpcionEjercicio
 
 function CamposSerie({
   valores,
@@ -434,6 +439,9 @@ function CamposSerie({
             placeholder="El mismo ejercicio"
             searchable
             clearable
+            filter={filtroEjercicios}
+            limit={LIMITE_EJERCICIOS}
+            renderOption={opcionConTipo}
             nothingFoundMessage="No hay ejercicios con ese nombre"
             data={opciones}
             value={valores.baseId}
@@ -522,6 +530,9 @@ function FormularioEjercicio({
           placeholder="Buscá un ejercicio"
           searchable
           required
+          filter={filtroEjercicios}
+          limit={LIMITE_EJERCICIOS}
+          renderOption={opcionConTipo}
           nothingFoundMessage="No hay ejercicios con ese nombre"
           data={opciones}
           value={ejercicioId}
@@ -1063,9 +1074,7 @@ export function Editor({
 
   // Los activos del catálogo (decisión 80): los que no están, se muestran desactivados.
   const activos = catalogo.isSuccess ? new Set(catalogo.data.map((ejercicio) => ejercicio.id ?? 0)) : null
-  const opciones: Opcion[] = (catalogo.data ?? [])
-    .map((ejercicio) => ({ value: String(ejercicio.id), label: ejercicio.nombre ?? '' }))
-    .sort((a, b) => a.label.localeCompare(b.label, 'es', { sensitivity: 'base' }))
+  const opciones: Opcion[] = (catalogo.data ?? []).map(opcionEjercicio).sort(porNombre)
 
   const pedida = Number(parametros.get('semana'))
   const ultima = semanas.at(-1)

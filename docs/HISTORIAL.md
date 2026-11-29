@@ -303,6 +303,7 @@ Verificaciones del servidor para el paso 8, hechas el 2026-11-29: tiene HTTPS po
 
 ### Resueltos en el paso 9
 
+- **Búsqueda del `Select` de ejercicios con tildes:** el `Select` con búsqueda de Mantine (alta de RM, historial del progreso y alta de un ejercicio en el editor de plantillas) distinguía tildes: "cajon" no encontraba "Salto al cajón" (visto en T55). Resuelto en T77: el filtro compartido de `web/src/busqueda.ts` busca sin tildes ni mayúsculas y por palabras en cualquier orden.
 - **Un archivo estático que no existe devolvía `index.html` con 200:** el fallback de `SpaConfig` no distinguía `/assets/viejo.js` o `/favicon.ico` de una ruta de la SPA (visto en T42). Resuelto en T75 para `/assets/**` y en T72 para el resto: una ruta cuyo último tramo tiene extensión no tiene fallback y da 404 si el archivo no existe (`SpaFallbackTest`).
 - **Menú sin marcar en las páginas de un jugador:** en `/jugadores/:id/plan` y `/jugadores/:id/progreso` ninguna entrada del menú quedaba marcada, porque `Marco` marcaba solo la ruta exacta (visto en T57). Resuelto en T71: `rutaActiva` en `web/src/sesion/menu.ts` marca la entrada de la que cuelga la URL.
 - **TanStack Query reintentaba 3 veces los pedidos que fallaban:** el `QueryClient` de `main.tsx` usaba los valores por defecto, así que un 403 o un 404 tardaba unos segundos en mostrarse (visto en T45; en T48 retrasaba también el mensaje del jugador sin plan, un 404). Resuelto en T70: `crearQueryClient()` con `retry: reintentar`, que no reintenta los `ErrorApi` 4xx.

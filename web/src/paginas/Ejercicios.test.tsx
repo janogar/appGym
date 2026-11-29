@@ -54,6 +54,15 @@ const MOVILIDAD = { id: 4, nombre: 'Movilidad de cadera', tipo: 'WU', activo: tr
 const RUMANO = { id: 5, nombre: 'Peso muerto rumano', tipo: 'FUERZA', activo: true, creadoPorId: 3 }
 const CATALOGO = [SENTADILLA, PRESS, SALTO, MOVILIDAD, RUMANO]
 
+// Dos con "cajón" y "activación", uno con cada palabra y 25 de relleno (T77).
+const CATALOGO_BUSCADOR = [
+  { id: 101, nombre: 'Salto al cajón (activación)', tipo: 'PLIO', activo: true },
+  { id: 102, nombre: 'Activación en cajón bajo', tipo: 'WU', activo: true },
+  { id: 103, nombre: 'Salto al cajón', tipo: 'PLIO', activo: true },
+  { id: 104, nombre: 'Activación de glúteos', tipo: 'WU', activo: true },
+  ...Array.from({ length: 25 }, (_, i) => ({ id: 200 + i, nombre: `Remo ${i + 10}`, tipo: 'P', activo: true })),
+]
+
 /** El catálogo, contando cuántas veces se pidió. */
 function catalogoContado(respuesta: unknown[] = CATALOGO) {
   const pedidos = { cantidad: 0 }
@@ -500,12 +509,12 @@ describe('catálogo del ADMIN', () => {
     expect(within(cajon).getByText(/pasan al elegido, y Sentadilla bis queda desactivado. No se puede deshacer/)).toBeInTheDocument()
     expect(within(cajon).getByRole('button', { name: 'Unificar' })).toBeDisabled()
     // Sin él mismo ni los desactivados.
-    expect(await elegirDestino(cajon, 'SENTADILLA')).toEqual([
-      'Movilidad de cadera',
-      'Peso muerto rumano',
-      'Press de banca',
-      'Salto al cajón',
-      'SENTADILLA',
+    expect(await elegirDestino(cajon, 'SENTADILLA P')).toEqual([
+      'Movilidad de cadera WU',
+      'Peso muerto rumano FUERZA',
+      'Press de banca P',
+      'Salto al cajón PLIO',
+      'SENTADILLA P',
     ])
     await userEvent.click(within(cajon).getByRole('button', { name: 'Unificar Sentadilla bis en SENTADILLA' }))
 
@@ -539,7 +548,7 @@ describe('catálogo del ADMIN', () => {
     renderizar('/ejercicios')
 
     const cajon = await abrirUnificar()
-    await elegirDestino(cajon, 'SENTADILLA')
+    await elegirDestino(cajon, 'SENTADILLA P')
     await userEvent.click(within(cajon).getByRole('button', { name: 'Unificar Sentadilla bis en SENTADILLA' }))
 
     expect(await within(cajon).findByText('No había nada que pasar')).toBeInTheDocument()
@@ -554,7 +563,7 @@ describe('catálogo del ADMIN', () => {
     renderizar('/ejercicios')
 
     const cajon = await abrirUnificar()
-    await elegirDestino(cajon, 'Press de banca')
+    await elegirDestino(cajon, 'Press de banca P')
     await userEvent.click(within(cajon).getByRole('button', { name: 'Unificar Sentadilla bis en Press de banca' }))
 
     expect(await within(cajon).findByRole('alert')).toHaveTextContent('El ejercicio que queda está desactivado.')
@@ -578,5 +587,64 @@ describe('catálogo del ADMIN', () => {
     expect(await within(modal).findByRole('alert')).toHaveTextContent(
       'No se puede borrar: ya está en una plantilla, un plan o un RM. Podés desactivarlo o unificarlo con otro',
     )
+  })
+
+  it('el ejercicio que queda se busca por palabras, con el tipo al lado y hasta 20', async () => {
+    servidor.use(
+      sesionDeAdmin,
+      http.get('/api/ejercicios', () => HttpResponse.json([SENTADILLA_BIS, ...CATALOGO_BUSCADOR])),
+    )
+    renderizar('/ejercicios')
+
+    const cajon = await abrirUnificar()
+    const select = within(cajon).getByRole('combobox', { name: 'Ejercicio que queda' })
+    await userEvent.click(select)
+    await userEvent.paste('cajon activacion')
+    const lista = document.getElementById(select.getAttribute('aria-controls') ?? '') as HTMLElement
+    const opciones = () =>
+      within(lista)
+        .queryAllByRole('option', { hidden: true })
+        .map((opcion) => opcion.textContent ?? '')
+    expect(opciones()).toEqual(['Activación en cajón bajo WU', 'Salto al cajón (activación) PLIO'])
+
+    await userEvent.clear(select)
+    expect(opciones()).toHaveLength(20)
+  })
+})
+
+describe('buscador de /ejercicios', () => {
+  it('busca por palabras en cualquier orden y muestra el tipo de cada uno', async () => {
+    servidor.use(sesionDeEntrenador, catalogoContado(CATALOGO_BUSCADOR).handler)
+    renderizar('/ejercicios')
+
+    const buscador = await screen.findByRole('textbox', { name: 'Buscar' })
+    for (const busqueda of ['cajon activacion', 'activacion cajon']) {
+      await userEvent.clear(buscador)
+      await userEvent.paste(busqueda)
+      expect(await nombresEnLaLista()).toEqual(['Activación en cajón bajo', 'Salto al cajón (activación)'])
+    }
+    const tipo = (nombre: string) => within(screen.getByRole('listitem', { name: nombre })).getByText(/^(WU|PLIO)$/)
+    expect(tipo('Activación en cajón bajo')).toHaveTextContent('WU')
+    expect(tipo('Salto al cajón (activación)')).toHaveTextContent('PLIO')
+  })
+
+  it('con la búsqueda sigue mostrando 50 por vez, con "Ver más"', async () => {
+    const muchos = Array.from({ length: 60 }, (_, i) => ({
+      id: 300 + i,
+      nombre: `Cajón ${String(i).padStart(2, '0')} de activación`,
+      tipo: 'PLIO',
+      activo: true,
+    }))
+    servidor.use(sesionDeEntrenador, catalogoContado([...CATALOGO_BUSCADOR, ...muchos]).handler)
+    renderizar('/ejercicios')
+
+    await userEvent.click(await screen.findByRole('textbox', { name: 'Buscar' }))
+    await userEvent.paste('activacion cajon')
+    expect(await nombresEnLaLista()).toHaveLength(50)
+    expect(screen.getByText('Mostrando 50 de 62. Buscá para encontrar más')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ver más' }))
+    expect(await nombresEnLaLista()).toHaveLength(62)
+    expect(screen.queryByRole('listitem', { name: 'Salto al cajón' })).not.toBeInTheDocument()
   })
 })

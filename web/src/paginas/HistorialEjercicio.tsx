@@ -6,18 +6,21 @@ import { useState } from 'react'
 import { cliente, pedir } from '../api/cliente'
 import { ErrorApi } from '../api/errores'
 import type { components } from '../api/esquema'
+import {
+  filtroEjercicios,
+  LIMITE_EJERCICIOS,
+  type OpcionEjercicio,
+  opcionConTipo,
+  opcionEjercicio,
+  porNombre,
+} from '../busqueda'
 import { fechaCorta } from './formatoProgreso'
 import { fechaLarga, kilos } from './formatoRM'
 
 type Resultado = components['schemas']['HistorialEjercicioPlanResponseResultado']
 
-interface Opcion {
-  value: string
-  label: string
-}
-
 /** Los ejercicios del plan, sin repetir, en el orden en que aparecen. */
-function ejerciciosDelPlan(plan: components['schemas']['PlanAsignadoResponse'] | undefined): Opcion[] {
+function ejerciciosDelPlan(plan: components['schemas']['PlanAsignadoResponse'] | undefined): OpcionEjercicio[] {
   const vistos = new Map<string, string>()
   for (const semana of plan?.semanas ?? []) {
     for (const dia of semana.dias ?? []) {
@@ -146,10 +149,15 @@ export function HistorialEjercicio({ jugadorId, planId }: { jugadorId: number; p
     queryFn: () => pedir(cliente.GET('/api/ejercicios')),
   })
 
-  const delPlan = ejerciciosDelPlan(plan.data)
-  const otros = (ejercicios.data ?? [])
-    .map((ejercicio) => ({ value: String(ejercicio.id), label: ejercicio.nombre ?? '' }))
+  const catalogo = (ejercicios.data ?? []).map(opcionEjercicio)
+  // El plan no trae el tipo: sale del catálogo. Sin tipo, se muestra solo el nombre.
+  const delPlan = ejerciciosDelPlan(plan.data).map((opcion) => ({
+    ...opcion,
+    tipo: catalogo.find((ejercicio) => ejercicio.value === opcion.value)?.tipo,
+  }))
+  const otros = catalogo
     .filter((opcion) => !delPlan.some((delEjercicio) => delEjercicio.value === opcion.value))
+    .sort(porNombre)
   const grupos = [
     { group: 'De este plan', items: delPlan },
     { group: 'Otros', items: otros },
@@ -165,6 +173,9 @@ export function HistorialEjercicio({ jugadorId, planId }: { jugadorId: number; p
           label="Ejercicio"
           placeholder={plan.isPending || ejercicios.isPending ? 'Cargando…' : 'Buscá un ejercicio'}
           searchable
+          filter={filtroEjercicios}
+          limit={LIMITE_EJERCICIOS}
+          renderOption={opcionConTipo}
           nothingFoundMessage="No hay ejercicios con ese nombre"
           data={grupos}
           value={ejercicioId}

@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T77: buscador de ejercicios por palabras
+
+- **Objetivo:** un filtro compartido para los buscadores de ejercicios que busque sin tildes ni mayúsculas, por palabras en cualquier orden, con hasta 20 resultados y el tipo al lado (acordado con `/acordar`; sesión de `/encadenar` noche).
+- **Resultado:** `web/src/busqueda.ts` (`normalizar`, `coincide`, `filtroEjercicios`, `opcionConTipo`) en el alta de RM, el historial, el ejercicio y el ejercicio base del editor (plantilla y plan asignado) y "Ejercicio que queda" de Unificar; `/ejercicios` busca con `coincide` y sigue con 50 por vez y "Ver más". El acuerdo pedía el límite de 20 también en `/ejercicios` y no nombraba Unificar: el usuario eligió dejar los 50 y sumar Unificar. Un test por lugar y `busqueda.test.ts`; 7 tests viejos ajustados porque el nombre de cada opción incluye el tipo. `NEXT_ACTION.md` pasa a T78, con el acuerdo de `ACUERDOS.md`.
+- **Verificaciones:** tres `./mvnw clean verify` con la máquina muy cargada (Shortcuts.app al 131 % de CPU): Java 723 en verde las tres; Vitest con 1, 7 y 1 de 253 en rojo por tiempo, distintos cada vez. Los archivos de T77 pasan solos (142 tests). El usuario aprobó commitear así.
+- **Pendientes:** correr `./mvnw clean verify` en verde con la máquina liviana; tests de la web que fallan por tiempo con carga (en "Sin paso asignado"); ver en el celular el tipo al lado del nombre.
+
 ## 2026-11-29 — T73: bundle dividido por páginas
 
 - **Objetivo:** sacar el aviso de 500 kB de `vite build` cargando cada página por separado, con recharts solo en el progreso (acordado con `/acordar`; sesión de `/encadenar` noche).

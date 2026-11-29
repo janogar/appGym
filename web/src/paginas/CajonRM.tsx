@@ -4,6 +4,7 @@ import { type FormEvent, useState } from 'react'
 
 import { cliente, pedir } from '../api/cliente'
 import { ErrorApi } from '../api/errores'
+import { filtroEjercicios, LIMITE_EJERCICIOS, opcionConTipo, opcionEjercicio, porNombre } from '../busqueda'
 import { fechaLarga, kilos } from './formatoRM'
 
 const ERROR_INESPERADO = 'Ocurrió un error inesperado. Probá de nuevo en un rato.'
@@ -78,10 +79,10 @@ function SelectorEjercicio({
       searchable
       required
       nothingFoundMessage="No hay ejercicios con ese nombre"
-      data={(ejercicios.data ?? []).map((ejercicio) => ({
-        value: String(ejercicio.id),
-        label: ejercicio.nombre ?? '',
-      }))}
+      filter={filtroEjercicios}
+      limit={LIMITE_EJERCICIOS}
+      renderOption={opcionConTipo}
+      data={(ejercicios.data ?? []).map(opcionEjercicio).sort(porNombre)}
       value={valor}
       onChange={alCambiar}
       error={error ?? (ejercicios.isError ? 'No se pudo cargar el catálogo de ejercicios' : undefined)}
