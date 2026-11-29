@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T81: lista de los buscadores alineada con el campo
+
+- **Objetivo:** que la lista de los `Select` no se salga de la pantalla en Android (T81).
+- **Resultado:** tema de Mantine en `web/src/tema.ts` con `position: 'bottom-start'` por defecto en `Select`, pasado a `MantineProvider`; test en `tema.test.tsx`. Probado en la web local a 375 px: lista alineada con el campo y página en 375. Sin merge a `main`: T81 sigue abierta.
+- **Verificaciones:** `./mvnw clean verify` en verde, 753 del backend y 277 de Vitest; la prueba a 375 px en el navegador con una base descartable.
+- **Pendientes:** merge a `main` y deploy con permiso del usuario (¿con `a72a44e`?) y su prueba en Android con el teclado abierto.
+
 ## 2026-11-29 — Buscador de ejercicios corrido en Android (T81 propuesta)
 
 - **Objetivo:** entender por qué, en Android, el cajón "Agregar ejercicio" se corta a la derecha y la lista de ejercicios no se ve (captura y video del usuario).

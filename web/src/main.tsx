@@ -15,6 +15,7 @@ import { RouterProvider } from 'react-router/dom'
 import { crearQueryClient } from './api/consultas'
 import { recargarAnteChunkViejo } from './recargaDeChunk'
 import { rutas } from './rutas'
+import { tema } from './tema'
 
 const router = createBrowserRouter(rutas)
 recargarAnteChunkViejo(router)
@@ -22,8 +23,8 @@ const queryClient = crearQueryClient()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {/* El tema sigue al del sistema (decisión 86). */}
-    <MantineProvider defaultColorScheme="auto">
+    {/* El tema sigue al del sistema (decisión 86); la lista de los Select, alineada con el campo (T81). */}
+    <MantineProvider theme={tema} defaultColorScheme="auto">
       {/* El aviso de RM subido (decisión 97). */}
       <Notifications />
       <QueryClientProvider client={queryClient}>

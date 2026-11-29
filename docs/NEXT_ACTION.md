@@ -35,6 +35,12 @@ Bug de la versión publicada (`9828d4a`): en Android no se puede agregar un ejer
 - Que el `Select` no borre lo escrito al salir sin elegir, o cambiar el aviso "Elegí un ejercicio".
 - Lo de "Sin paso asignado" y el paso 10.
 
+### Avance (2026-11-29)
+
+- Hecho: `web/src/tema.ts` (tema de Mantine con `comboboxProps: { position: 'bottom-start' }` por defecto en `Select`), pasado a `MantineProvider` en `main.tsx`, y su test en `tema.test.tsx` (abre un `Select` con el tema y mira `data-position`). `./mvnw clean verify` en verde: 753 del backend y 277 de Vitest.
+- Probado en la web local a 375 px (PostgreSQL descartable, entrenador de prueba): en "+ Ejercicio", con "Activación escapular", la lista arranca en el borde del campo (izquierda 16 px, 343 de ancho, igual que el campo), `innerWidth` y `scrollWidth` quedan en 375, y se elige "ACTIVACION ESCAPULAR CON BANDA".
+- Falta: con permiso del usuario, merge a `main` y deploy (punto 4; preguntar si `a72a44e` va junto), y la prueba del usuario en su Android con el teclado abierto.
+
 ## Después: T80, definir el paso 10
 
 El paso 9 terminó con T74 y la hoja de ruta no tiene paso 10 (decisión 115). Proponer al usuario y acordar qué entra (lo de "Sin paso asignado", como instalar en Android y la limpieza interna, o funciones de la sección 6 según lo que pidan los jugadores), en qué orden y la lista de tareas con riesgo y criterio; con el acuerdo, la fila del paso 10 y su lista en `CURRENT_STATE.md` y la decisión nueva al final de `DECISIONS.md`. Sin código ni merge.

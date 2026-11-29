@@ -3,8 +3,11 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { MantineProvider, NumberInput, PasswordInput, Select, Textarea, TextInput } from '@mantine/core'
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
+
+import { tema } from './tema'
 
 // Campos con 16 px en pantallas chicas para que Safari no haga zoom al tocarlos (decisión 116, T76).
 // jsdom no aplica media queries, así que el test lee la regla del CSS y comprueba que alcanza a los campos.
@@ -57,5 +60,22 @@ describe('tema.css', () => {
     for (const campo of campos) {
       expect(campo.closest(selector)).not.toBeNull()
     }
+  })
+})
+
+describe('tema.ts', () => {
+  // La lista arranca en el borde izquierdo del campo para no correrse a la derecha en Android (T81).
+  // jsdom no mide el layout: el test cubre la configuración, no la posición en pantalla.
+  it('los Select abren la lista en bottom-start', async () => {
+    render(
+      <MantineProvider theme={tema}>
+        <Select label="Ejercicio" data={['Activación escapular', 'Sentadilla']} searchable />
+      </MantineProvider>,
+    )
+
+    await userEvent.click(screen.getByLabelText('Ejercicio', { selector: 'input' }))
+
+    const opcion = await screen.findByRole('option', { name: 'Activación escapular', hidden: true })
+    expect(opcion.closest('[data-position]')).toHaveAttribute('data-position', 'bottom-start')
   })
 })
