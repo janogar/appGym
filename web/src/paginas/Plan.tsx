@@ -1,5 +1,6 @@
 import {
   Alert,
+  Anchor,
   Badge,
   Button,
   Card,
@@ -15,7 +16,7 @@ import {
 } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Navigate, useSearchParams } from 'react-router'
+import { Link, Navigate, useSearchParams } from 'react-router'
 
 import { cliente, pedir } from '../api/cliente'
 import { ErrorApi } from '../api/errores'
@@ -228,12 +229,12 @@ function TarjetaEjercicio({
   alElegirSerie: (serie: Serie, numero: number) => void
 }) {
   const lasSeries = [...(ejercicio.series ?? [])].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
-  // Un aviso por ejercicio base sin RM (en % sin kilos).
+  // Un aviso por ejercicio base sin RM (en % sin kilos), con el link al alta de su RM (decisión 99).
   const sinRm = [
-    ...new Set(
+    ...new Map(
       lasSeries
         .filter((serie) => serie.tipoCarga === 'PORCENTAJE_RM' && serie.kilos == null)
-        .map((serie) => nombreDelBase(serie, ejercicio)),
+        .map((serie) => [serie.ejercicioBaseId ?? ejercicio.ejercicioId, nombreDelBase(serie, ejercicio)] as const),
     ),
   ]
   return (
@@ -246,9 +247,11 @@ function TarjetaEjercicio({
           {ejercicio.observacion}
         </Text>
       )}
-      {sinRm.map((base) => (
-        <Alert key={base} color="yellow" mt="xs" p="xs">
-          Cargá tu RM de {base} para ver los kilos
+      {sinRm.map(([baseId, base]) => (
+        <Alert key={baseId} color="yellow" mt="xs" p="xs">
+          <Anchor component={Link} to={`/rm?cargar=${baseId}`} size="sm">
+            Cargá tu RM de {base} para ver los kilos
+          </Anchor>
         </Alert>
       ))}
       <Table mt="xs" verticalSpacing={4}>

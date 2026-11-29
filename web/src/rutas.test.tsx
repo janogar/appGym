@@ -52,6 +52,44 @@ const sinPlan = http.get('/api/jugadores/7/plan', () =>
   ),
 )
 
+// Los RM del jugador (decisión 99): ordenados por nombre, con el historial del más nuevo al más viejo.
+const RMS = [
+  {
+    ejercicioId: 4,
+    ejercicioNombre: 'Hip thrust',
+    vigente: { id: 41, peso: 100, fecha: '2026-11-12' },
+    historial: [
+      { id: 41, peso: 100, fecha: '2026-11-12' },
+      { id: 40, peso: 92.5, fecha: '2026-10-01' },
+    ],
+  },
+  {
+    ejercicioId: 1,
+    ejercicioNombre: 'Sentadilla',
+    vigente: { id: 11, peso: 110, fecha: '2026-11-20' },
+    historial: [{ id: 11, peso: 110, fecha: '2026-11-20' }],
+  },
+]
+
+/** Los RM, contando cuántas veces se pidieron. */
+function rmsContados(respuesta: typeof RMS = RMS) {
+  const pedidos = { cantidad: 0 }
+  const handler = http.get('/api/jugadores/7/rm', () => {
+    pedidos.cantidad++
+    return HttpResponse.json(respuesta)
+  })
+  return { pedidos, handler }
+}
+
+// Los activos del catálogo, por nombre.
+const conEjercicios = http.get('/api/ejercicios', () =>
+  HttpResponse.json([
+    { id: 4, nombre: 'Hip thrust', tipo: 'FUERZA', activo: true },
+    { id: 3, nombre: 'Press banca', tipo: 'FUERZA', activo: true },
+    { id: 1, nombre: 'Sentadilla', tipo: 'FUERZA', activo: true },
+  ]),
+)
+
 function renderizar(ruta: string, rutasDelTest: RouteObject[] = rutas) {
   const router = createMemoryRouter(rutasDelTest, { initialEntries: [ruta] })
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -661,6 +699,21 @@ describe('plan del jugador', () => {
     expect(fila('Hip thrust', 1)).toHaveTextContent(/^11072,5 %$/)
     expect(screen.getByText('Cargá tu RM de Hip thrust para ver los kilos')).toBeInTheDocument()
     expect(screen.getAllByText(/^Cargá tu RM/)).toHaveLength(1)
+  })
+
+  it('el aviso sin RM lleva al alta de su RM con el ejercicio elegido', async () => {
+    ahora('2026-11-30T15:00:00Z')
+    servidor.use(refreshCon(TOKEN_JUGADOR), conPlan, rmsContados().handler, conEjercicios)
+    const router = renderizar('/plan')
+    await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+
+    await userEvent.click(screen.getByRole('link', { name: 'Cargá tu RM de Hip thrust para ver los kilos' }))
+
+    expect(await screen.findByRole('heading', { name: 'Mis RM' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/rm')
+    expect(router.state.location.search).toBe('?cargar=4')
+    const cajon = await screen.findByRole('dialog', { name: 'Cargar RM' })
+    await waitFor(() => expect(within(cajon).getByRole('combobox', { name: /Ejercicio/ })).toHaveValue('Hip thrust'))
   })
 
   it('el día elegido queda en ?dia= y cambiar de semana abre su primer día', async () => {
@@ -1292,5 +1345,208 @@ describe('plan del jugador', () => {
       expect(within(seccion()).queryByRole('textbox')).not.toBeInTheDocument()
       expect(within(seccion()).queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument()
     })
+  })
+})
+
+describe('RM del jugador', () => {
+  // jsdom no trae ResizeObserver, y el Select del ejercicio lo usa.
+  beforeAll(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+  })
+
+  afterAll(() => {
+    vi.unstubAllGlobals()
+  })
+
+  /** Fija "ahora" sin tocar los timers (MSW y Testing Library los usan). */
+  function ahora(instante: string) {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(instante))
+  }
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  /** Despliega el historial de un ejercicio y lo devuelve. */
+  async function historial(ejercicio: string): Promise<HTMLElement> {
+    await userEvent.click(await screen.findByRole('button', { name: new RegExp(`^${ejercicio}`) }))
+    return screen.findByRole('list', { name: `Historial de ${ejercicio}` })
+  }
+
+  function registro(lista: HTMLElement, n: number): HTMLElement {
+    return within(lista).getAllByRole('listitem')[n]
+  }
+
+  it('lista cada ejercicio con su RM vigente y despliega el historial', async () => {
+    servidor.use(refreshCon(TOKEN_JUGADOR), rmsContados().handler)
+    renderizar('/rm')
+
+    expect(await screen.findByRole('heading', { name: 'Mis RM' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Mis RM' })).toHaveAttribute('href', '/rm')
+    const filas = await screen.findAllByRole('button', { name: /kg ·/ })
+    expect(filas.map((fila) => fila.textContent)).toEqual([
+      'Hip thrust100 kg · 12/11/2026',
+      'Sentadilla110 kg · 20/11/2026',
+    ])
+
+    const lista = await historial('Hip thrust')
+    expect(registro(lista, 0)).toHaveTextContent('100 kg · 12/11/2026Vigente')
+    expect(registro(lista, 1)).toHaveTextContent('92,5 kg · 1/10/2026')
+    expect(registro(lista, 1)).not.toHaveTextContent('Vigente')
+  })
+
+  it('sin RM muestra el mensaje y el botón para cargar', async () => {
+    servidor.use(refreshCon(TOKEN_JUGADOR), rmsContados([]).handler)
+    renderizar('/rm')
+
+    expect(await screen.findByText('Todavía no cargaste ningún RM')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cargar RM' })).toBeInTheDocument()
+  })
+
+  it('el alta manda {ejercicioId, peso, fecha} y vuelve a pedir los RM', async () => {
+    ahora('2026-11-29T15:00:00Z')
+    const { pedidos, handler } = rmsContados()
+    const altas: unknown[] = []
+    servidor.use(
+      refreshCon(TOKEN_JUGADOR),
+      handler,
+      conEjercicios,
+      http.post('/api/jugadores/7/rm', async ({ request }) => {
+        altas.push(await request.json())
+        return HttpResponse.json({ id: 50, ejercicioId: 3, peso: 82.5, fecha: '2026-11-20' }, { status: 201 })
+      }),
+    )
+    renderizar('/rm')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Cargar RM' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Cargar RM' })
+    const fecha = within(cajon).getByLabelText(/Fecha/)
+    // Hoy por defecto, y nunca futura.
+    expect(fecha).toHaveValue('2026-11-29')
+    expect(fecha).toHaveAttribute('max', '2026-11-29')
+
+    await userEvent.click(within(cajon).getByRole('combobox', { name: /Ejercicio/ }))
+    await userEvent.type(within(cajon).getByRole('combobox', { name: /Ejercicio/ }), 'press')
+    await userEvent.click(await screen.findByRole('option', { name: 'Press banca', hidden: true }))
+    await userEvent.type(within(cajon).getByLabelText(/Peso/), '82,5')
+    fireEvent.change(fecha, { target: { value: '2026-11-20' } })
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(pedidos.cantidad).toBe(2))
+    expect(altas).toEqual([{ ejercicioId: 3, peso: 82.5, fecha: '2026-11-20' }])
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Cargar RM' })).not.toBeInTheDocument())
+  })
+
+  it('un peso inválido no llama a la API', async () => {
+    ahora('2026-11-29T15:00:00Z')
+    let altas = 0
+    servidor.use(
+      refreshCon(TOKEN_JUGADOR),
+      rmsContados().handler,
+      conEjercicios,
+      http.post('/api/jugadores/7/rm', () => {
+        altas++
+        return HttpResponse.json({}, { status: 201 })
+      }),
+    )
+    renderizar('/rm?cargar=4')
+
+    const cajon = await screen.findByRole('dialog', { name: 'Cargar RM' })
+    const peso = within(cajon).getByLabelText(/Peso/)
+    for (const invalido of ['0', '-5', 'abc', '80.5.1']) {
+      await userEvent.clear(peso)
+      await userEvent.type(peso, invalido)
+      await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
+      expect(within(cajon).getByText('Ingresá un peso mayor que 0 (con coma decimal)')).toBeInTheDocument()
+    }
+    expect(altas).toBe(0)
+  })
+
+  it('un 404 de la API se muestra en el cajón', async () => {
+    servidor.use(
+      refreshCon(TOKEN_JUGADOR),
+      rmsContados().handler,
+      conEjercicios,
+      http.post('/api/jugadores/7/rm', () =>
+        HttpResponse.json({ title: 'Not Found', status: 404, detail: 'El ejercicio no existe' }, { status: 404 }),
+      ),
+    )
+    renderizar('/rm?cargar=4')
+
+    const cajon = await screen.findByRole('dialog', { name: 'Cargar RM' })
+    await waitFor(() => expect(within(cajon).getByRole('combobox', { name: /Ejercicio/ })).toHaveValue('Hip thrust'))
+    await userEvent.type(within(cajon).getByLabelText(/Peso/), '100')
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
+
+    expect(await within(cajon).findByRole('alert')).toHaveTextContent('El ejercicio no existe')
+  })
+
+  it('la edición cambia peso y fecha con PUT, sin cambiar el ejercicio', async () => {
+    ahora('2026-11-29T15:00:00Z')
+    const { pedidos, handler } = rmsContados()
+    const ediciones: unknown[] = []
+    servidor.use(
+      refreshCon(TOKEN_JUGADOR),
+      handler,
+      http.put('/api/jugadores/7/rm/:rmId', async ({ params, request }) => {
+        ediciones.push({ rmId: params.rmId, cuerpo: await request.json() })
+        return HttpResponse.json({ id: 40, ejercicioId: 4, peso: 95, fecha: '2026-10-02' })
+      }),
+    )
+    renderizar('/rm')
+
+    const lista = await historial('Hip thrust')
+    await userEvent.click(within(registro(lista, 1)).getByRole('button', { name: 'Editar' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Editar RM' })
+    expect(within(cajon).getByText('Hip thrust')).toBeInTheDocument()
+    expect(within(cajon).queryByRole('combobox', { name: /Ejercicio/ })).not.toBeInTheDocument()
+    const peso = within(cajon).getByLabelText(/Peso/)
+    expect(peso).toHaveValue('92,5')
+    expect(within(cajon).getByLabelText(/Fecha/)).toHaveValue('2026-10-01')
+
+    await userEvent.clear(peso)
+    await userEvent.type(peso, '95')
+    fireEvent.change(within(cajon).getByLabelText(/Fecha/), { target: { value: '2026-10-02' } })
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar cambios' }))
+
+    await waitFor(() => expect(pedidos.cantidad).toBe(2))
+    expect(ediciones).toEqual([{ rmId: '40', cuerpo: { peso: 95, fecha: '2026-10-02' } }])
+  })
+
+  it('borrar pide confirmación y después borra', async () => {
+    const { pedidos, handler } = rmsContados()
+    const borrados: unknown[] = []
+    servidor.use(
+      refreshCon(TOKEN_JUGADOR),
+      handler,
+      http.delete('/api/jugadores/7/rm/:rmId', ({ params }) => {
+        borrados.push(params.rmId)
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    renderizar('/rm')
+
+    const lista = await historial('Hip thrust')
+    await userEvent.click(within(registro(lista, 0)).getByRole('button', { name: 'Borrar' }))
+    let cajon = await screen.findByRole('dialog', { name: 'Borrar RM' })
+    expect(within(cajon).getByText('¿Borrar el RM de 100 kg del 12/11?')).toBeInTheDocument()
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Borrar RM' })).not.toBeInTheDocument())
+    expect(borrados).toHaveLength(0)
+
+    await userEvent.click(within(registro(lista, 0)).getByRole('button', { name: 'Borrar' }))
+    cajon = await screen.findByRole('dialog', { name: 'Borrar RM' })
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Sí, borrar' }))
+
+    await waitFor(() => expect(pedidos.cantidad).toBe(2))
+    expect(borrados).toEqual(['41'])
   })
 })

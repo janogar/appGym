@@ -5,6 +5,7 @@ import { Login } from './paginas/Login'
 import { NoEncontrada } from './paginas/NoEncontrada'
 import { InicioSegunRol, Plan } from './paginas/Plan'
 import { Registro } from './paginas/Registro'
+import { RM } from './paginas/RM'
 import { SinPermiso } from './paginas/SinPermiso'
 import { Marco } from './sesion/Marco'
 import { ProveedorSesion } from './sesion/ProveedorSesion'
@@ -29,7 +30,10 @@ export const rutas: RouteObject[] = [
               { path: '/sin-permiso', element: <SinPermiso /> },
               {
                 element: <RequiereSesion roles={['JUGADOR']} />,
-                children: [{ path: '/plan', element: <Plan /> }],
+                children: [
+                  { path: '/plan', element: <Plan /> },
+                  { path: '/rm', element: <RM /> },
+                ],
               },
             ],
           },

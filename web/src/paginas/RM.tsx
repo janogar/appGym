@@ -1,0 +1,149 @@
+import { Accordion, Alert, Badge, Button, Group, Loader, Stack, Text, Title } from '@mantine/core'
+import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useSearchParams } from 'react-router'
+
+import { cliente, pedir } from '../api/cliente'
+import { ErrorApi } from '../api/errores'
+import type { components } from '../api/esquema'
+import { useSesion } from '../sesion/contexto'
+import { type AccionRM, CajonRM } from './CajonRM'
+import { fechaLarga, hoyEnLaApi, kilos } from './formatoRM'
+
+type RMEjercicio = components['schemas']['RMEjercicioResponse']
+type Registro = components['schemas']['RMEjercicioResponseItem']
+
+/** "100 kg · 12/11/2026". */
+function rm(registro: Registro): string {
+  return `${kilos(registro.peso)} · ${fechaLarga(registro.fecha)}`
+}
+
+/** El historial, del más nuevo al más viejo, con el vigente marcado (decisión 28). */
+function Historial({
+  ejercicio,
+  alEditar,
+  alBorrar,
+}: {
+  ejercicio: RMEjercicio
+  alEditar: (registro: Registro) => void
+  alBorrar: (registro: Registro) => void
+}) {
+  return (
+    <Stack gap="xs" role="list" aria-label={`Historial de ${ejercicio.ejercicioNombre}`}>
+      {(ejercicio.historial ?? []).map((registro) => (
+        <Group key={registro.id} justify="space-between" wrap="nowrap" role="listitem">
+          {/* En un celular, el badge baja de línea antes que cortar el peso o la fecha. */}
+          <Group gap={6} style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ whiteSpace: 'nowrap' }}>{rm(registro)}</Text>
+            {registro.id === ejercicio.vigente?.id && (
+              <Badge color="teal" variant="light" style={{ flexShrink: 0 }}>
+                Vigente
+              </Badge>
+            )}
+          </Group>
+          <Group gap={4} wrap="nowrap" style={{ flexShrink: 0 }}>
+            <Button variant="subtle" size="compact-sm" onClick={() => alEditar(registro)}>
+              Editar
+            </Button>
+            <Button variant="subtle" color="red" size="compact-sm" onClick={() => alBorrar(registro)}>
+              Borrar
+            </Button>
+          </Group>
+        </Group>
+      ))}
+    </Stack>
+  )
+}
+
+/** Los RM del jugador: una fila por ejercicio con el vigente y el historial desplegable (decisión 99). */
+export function RM() {
+  const { sesion } = useSesion()
+  const jugadorId = sesion.estado === 'con-sesion' ? sesion.usuario.id : 0
+  const [parametros, setParametros] = useSearchParams()
+  // El aviso "Cargá tu RM" del plan llega con ?cargar=<ejercicioBaseId> y abre el alta.
+  const [accion, setAccion] = useState<AccionRM | null>(() => {
+    const cargar = parametros.get('cargar')
+    return cargar === null ? null : { tipo: 'alta', ejercicioId: cargar === '' ? null : cargar }
+  })
+  const hoy = hoyEnLaApi()
+  const rms = useQuery({
+    queryKey: ['rm', jugadorId],
+    queryFn: () => pedir(cliente.GET('/api/jugadores/{jugadorId}/rm', { params: { path: { jugadorId } } })),
+    enabled: sesion.estado === 'con-sesion',
+  })
+
+  function cerrar() {
+    setAccion(null)
+    if (parametros.has('cargar')) {
+      setParametros({}, { replace: true })
+    }
+  }
+
+  function elegido(ejercicio: RMEjercicio, registro: Registro) {
+    return {
+      id: registro.id ?? 0,
+      ejercicioNombre: ejercicio.ejercicioNombre ?? '',
+      peso: registro.peso ?? 0,
+      fecha: registro.fecha ?? '',
+    }
+  }
+
+  const botonCargar = <Button onClick={() => setAccion({ tipo: 'alta', ejercicioId: null })}>Cargar RM</Button>
+
+  function lista() {
+    if (rms.isPending) {
+      return <Loader aria-label="Cargando" />
+    }
+    if (rms.isError) {
+      return (
+        <Alert color="red" role="alert">
+          {rms.error instanceof ErrorApi ? rms.error.detalle : 'Ocurrió un error inesperado.'}
+        </Alert>
+      )
+    }
+    if (rms.data.length === 0) {
+      return (
+        <Stack align="flex-start">
+          <Text>Todavía no cargaste ningún RM</Text>
+          {botonCargar}
+        </Stack>
+      )
+    }
+    return (
+      <Stack align="stretch">
+        <Group>{botonCargar}</Group>
+        <Accordion variant="separated">
+          {rms.data.map((ejercicio) => (
+            <Accordion.Item key={ejercicio.ejercicioId} value={String(ejercicio.ejercicioId)}>
+              <Accordion.Control>
+                <Text fw={600}>{ejercicio.ejercicioNombre}</Text>
+                {ejercicio.vigente && (
+                  <Text size="sm" c="dimmed">
+                    {rm(ejercicio.vigente)}
+                  </Text>
+                )}
+              </Accordion.Control>
+              <Accordion.Panel>
+                <Historial
+                  ejercicio={ejercicio}
+                  alEditar={(registro) => setAccion({ tipo: 'editar', registro: elegido(ejercicio, registro) })}
+                  alBorrar={(registro) => setAccion({ tipo: 'borrar', registro: elegido(ejercicio, registro) })}
+                />
+              </Accordion.Panel>
+            </Accordion.Item>
+          ))}
+        </Accordion>
+      </Stack>
+    )
+  }
+
+  return (
+    <Stack>
+      <Title order={1} size="h2">
+        Mis RM
+      </Title>
+      {lista()}
+      <CajonRM accion={accion} hoy={hoy} jugadorId={jugadorId} alCerrar={cerrar} />
+    </Stack>
+  )
+}

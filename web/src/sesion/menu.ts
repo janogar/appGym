@@ -14,6 +14,7 @@ export const MENU: readonly EntradaMenu[] = [
   // Para el JUGADOR, "/" lleva a /plan (decisión 96): su menú empieza en "Mi plan".
   { etiqueta: 'Inicio', ruta: '/', roles: ['ENTRENADOR', 'ADMIN'] },
   { etiqueta: 'Mi plan', ruta: '/plan', roles: ['JUGADOR'] },
+  { etiqueta: 'Mis RM', ruta: '/rm', roles: ['JUGADOR'] },
   { etiqueta: 'Cambiar contraseña', ruta: '/cambiar-password', roles: TODOS },
 ]
 

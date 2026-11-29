@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T51. Los RM del jugador en la web
+
+- **Objetivo:** que el jugador cargue, edite y borre sus RM y vea el historial por ejercicio en `/rm`, y que el aviso "cargá tu RM" del plan lleve ahí, según lo acordado con `/acordar` (modo noche de `/encadenar`).
+- **Resultado:** `web/src/paginas/RM.tsx` (nuevo: la lista por ejercicio con el vigente y el historial en un `Accordion`), `CajonRM.tsx` (nuevo: el cajón del alta, la edición y el borrado con confirmación), `formatoRM.ts` (nuevo: formatos y "hoy" en Buenos Aires), `rutas.tsx` (`/rm`), `menu.ts` ("Mis RM"), `Plan.tsx` (el aviso sin RM es un link a `/rm?cargar=<ejercicioBaseId>`) y `rutas.test.tsx` (8 tests nuevos); `PROJECT_MAP.md`; decisión 99 en `DECISIONS.md`; el acuerdo de T52 pasó de `ACUERDOS.md` a `NEXT_ACTION.md`. Un commit con código y documentos.
+- **Verificaciones:** `./mvnw clean verify` en verde (con `-Duser.timezone=America/Argentina/Buenos_Aires`, por el test de zona horaria de T24): 694 tests de Java y 65 de Vitest (8 nuevos); tipos y ESLint en verde. Probado a mano en 375 px con la API sobre un PostgreSQL descartable: link desde el aviso del plan con el ejercicio elegido, peso inválido, alta, alta con fecha pasada, historial con el vigente, edición, borrado con confirmación y los kilos del plan con el RM que quedó. Se corrigió en esa prueba el badge "Vigente", que se cortaba en 375 px.
+- **Pendientes:** el desplegable del `Select` con búsqueda en un celular real (ver "Verificación pendiente" en `NEXT_ACTION.md`); dos puntos nuevos en "Sin paso asignado" ("hoy" duplicado y el aviso con un ejercicio base desactivado).
+
 ## 2026-11-29 — T50. Mover un día y el comentario del día en la web
 
 - **Objetivo:** que el jugador mueva un día y escriba, edite y borre el comentario del día desde la pantalla del plan, según lo acordado con `/acordar` (modo noche de `/encadenar`).
