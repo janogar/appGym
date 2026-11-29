@@ -2,56 +2,6 @@
 
 Lo acordado con el usuario para tareas que todavía no están en `NEXT_ACTION.md`. Al pasar una tarea a `NEXT_ACTION.md`, el cierre mueve su sección y la borra de acá.
 
-## T55. Plantillas: listado, alta y editor — acordado el 2026-11-29
-
-- **Rutas y menú.** `/plantillas` (la lista) y `/plantillas/:id` (el editor, con la semana en `?semana=`), con "Plantillas" en el menú del ENTRENADOR, entre "Invitaciones" y "Ejercicios". Guardadas con `roles={['ENTRENADOR']}`.
-- **Lista y alta.**
-  - Una tarjeta por plantilla con nombre, "N semanas" y "Creada el d/m", en el orden de la API. Tocar la tarjeta abre el editor.
-  - Sin plantillas: "Todavía no tenés plantillas" y el botón "Nueva plantilla".
-  - "Nueva plantilla" abre un cajón que pide solo el nombre. El `POST /api/plantillas` va con `semanas: [{dias: []}]` y se pasa al editor.
-  - `activa` no se muestra (no está en el resumen hasta T59).
-- **Guardado.** Cada cambio va enseguida a su endpoint (decisión 71) y la respuesta, que es la plantilla completa, reemplaza la caché con `setQueryData`, sin "Guardar". Arriba, "Guardando…" o "Guardado". Un error (400, 404, 409) va en una notificación roja y vuelve a pedir la plantilla.
-- **Pantalla en el celular.**
-  - Cabecera: el nombre (editable con un lápiz, `PATCH`) y un menú "⋯" con "Borrar plantilla".
-  - Debajo, el selector de semanas (`SegmentedControl` con scroll horizontal), "+ Semana" y el menú de la semana: Subir, Bajar, Duplicar y Quitar.
-  - Los días van en tarjetas ordenadas por número ("Día 1 · Fuerza", el nombre es opcional y se edita en línea).
-  - Dentro de cada día, los ejercicios: nombre, observación en gris (editable en línea) y las series en renglones cortos ("1. 8 reps · 75 % de SENTADILLA", "2. 8+4 reps · 20 kg", "3. 30 s · sin carga"). El ejercicio base se muestra solo si es otro.
-  - "+ Ejercicio" al final del día; "+ Día" al final de la semana, eligiendo el número entre los libres del 1 al 7.
-  - Un ejercicio desactivado se ve con un `Badge` "Desactivado".
-- **En la PC** (desde `md`), los días de la semana van en una grilla de 2 o 3 columnas.
-- **Mover.** "Subir" y "Bajar" en el menú "⋯" de semanas, ejercicios y series (`…/mover` con `{posicion}`), sin arrastrar y soltar. Un día cambia de número con "Cambiar a día…", entre los libres.
-- **Agregar ejercicio y series.**
-  - "+ Ejercicio" abre un cajón con el `Select` con búsqueda entre los activos del catálogo, la observación opcional y el armado rápido de las series:
-    - cantidad (3 por defecto);
-    - "Por repeticiones" (con "parte 2" opcional) o "Por tiempo" (segundos);
-    - carga "% del RM" (%, y ejercicio base, por defecto el mismo), "Kilos fijos" o "Sin carga".
-
-    Crea N series iguales en un solo `POST …/ejercicios`.
-  - Tocar una serie abre un cajón con el mismo formulario para una sola serie (`PUT`) y "Quitar".
-  - "+ Serie" copia la última (un `POST …/series` con sus valores).
-  - La validación es la de la decisión 70: % mayor que 0 y hasta 115, kilos mayores que 0 y enteros positivos. Solo se mandan los campos del tipo de carga elegido.
-- **Duplicar.** Solo la semana: "Duplicar" manda una copia completa de la semana elegida con `POST …/semanas` y queda al final. Duplicar un día, no.
-- **Quitar y borrar.**
-  - Quitar una semana, un día o un ejercicio pide confirmación si tiene contenido ("¿Quitar la semana 2 con sus 3 días?"); una serie se quita sin confirmar.
-  - "Borrar plantilla" confirma con "Los planes que ya asignaste no cambian" (26) y vuelve a `/plantillas`.
-  - El nombre del día y la observación, si se dejan vacíos, se borran (71).
-- **Reuso para T58.** El editor es un componente que recibe la plantilla en una forma común y un objeto con las operaciones. T55 implementa solo las de `/api/plantillas/{id}/…`; T58 le pasa las del plan asignado (73) y suma mover días con fecha.
-- **Tests.** Vitest y MSW en `paginas/Plantillas.test.tsx` y `paginas/EditorPlantilla.test.tsx`, sobre una plantilla de dos semanas:
-  - la lista, crear una plantilla y abrir el editor;
-  - cambiar de semana;
-  - agregar un día y un ejercicio con 3 series (el cuerpo del `POST`);
-  - editar una serie (el `PUT` solo con los campos de su tipo);
-  - "+ Serie" copia la última;
-  - subir un ejercicio (`{posicion}`);
-  - cambiar el número de un día;
-  - quitar con confirmación;
-  - duplicar una semana;
-  - renombrar y borrar la plantilla;
-  - un 409 en una notificación.
-
-  Además, `./mvnw test` y `./mvnw verify` en verde, y una prueba a mano en 375 px y en la PC.
-- **Decisión nueva 105.** 105. **Editor de plantillas en la web.** El entrenador ve sus plantillas en `/plantillas` y las edita en `/plantillas/:id`, con la semana en `?semana=`. Cada cambio se manda enseguida a su endpoint y la respuesta reemplaza la caché, sin un "Guardar". Las partes se mueven con "Subir" y "Bajar", sin arrastrar, y un día cambia de número. Un ejercicio se agrega con N series iguales armadas de una vez; "+ Serie" copia la última y una semana se duplica con `POST …/semanas`. En la PC los días van en grilla. El editor recibe los datos y las operaciones desde afuera, para que T58 lo reuse con el plan asignado. Aprobada el 2026-11-29 (con /acordar); se aplica en T55.
-
 ## T56. Asignar una plantilla — acordado el 2026-11-29
 
 Se propuso sobre lo que van a dejar T53 (lista de jugadores) y T55 (editor y lista de plantillas).

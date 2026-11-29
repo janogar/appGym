@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T54: catálogo de ejercicios del entrenador
+
+- **Objetivo:** que el entrenador busque en el catálogo de ejercicios, cree ejercicios y edite y borre los suyos, según lo acordado con /acordar (decisión 104). Sesión en modo noche de `/encadenar`.
+- **Resultado:** `Ejercicios.tsx` y `Ejercicios.test.tsx` (nuevos), `/ejercicios` solo para el ENTRENADOR y "Ejercicios" en su menú, después de "Invitaciones". Un solo `GET /api/ejercicios` filtrado en el cliente (búsqueda sin mayúsculas ni tildes, tipo y "Solo los míos", 50 por vez); alta y edición en un cajón con el 409 en el nombre; borrado con el 409 de uno usado en el modal. Decisión 104 en `DECISIONS.md`. `NEXT_ACTION.md` pasa a T55 con su acuerdo de `ACUERDOS.md`. Un commit con código y documentos.
+- **Verificaciones:** `./mvnw clean verify` (zona de Buenos Aires): 695 tests de Java y 105 de Vitest (12 nuevos) en verde; ESLint y `tsc -b` sin errores. Probado a mano en 375 px con el jar sobre un PostgreSQL descartable: búsqueda sin tildes, "Solo los míos", "Mostrando 50 de 533", borrado de uno con un RM (409 en el modal), alta con nombre repetido (409 en el campo) y correcta, edición del tipo y borrado.
+- **Pendientes:** ejercicios iniciales con nombre y tipo rotos por el CSV (en "Sin paso asignado").
+
 ## 2026-11-29 — T64: nombre de la app Erreme
 
 - **Objetivo:** que la app se llame "Erreme" en la pestaña, el encabezado, el login, el registro, Swagger, el README y el `pom.xml`, según lo acordado con /acordar (decisión 102). Sesión en modo noche de `/encadenar`.

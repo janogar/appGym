@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router'
 
 import { CambiarPassword } from './paginas/CambiarPassword'
 import { Codigos } from './paginas/Codigos'
+import { Ejercicios } from './paginas/Ejercicios'
 import { Jugadores } from './paginas/Jugadores'
 import { Login } from './paginas/Login'
 import { NoEncontrada } from './paginas/NoEncontrada'
@@ -44,6 +45,7 @@ export const rutas: RouteObject[] = [
                 children: [
                   { path: '/jugadores', element: <Jugadores /> },
                   { path: '/codigos', element: <Codigos /> },
+                  { path: '/ejercicios', element: <Ejercicios /> },
                 ],
               },
             ],

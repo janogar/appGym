@@ -2,61 +2,83 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T54. Catálogo de ejercicios (B)
+## T55. Plantillas: listado, alta y editor (A)
 
-Decimocuarta tarea del paso 8 (decisiones 18, 20, 21, 50, 80 y 86 a 94; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). El entrenador busca en el catálogo de ejercicios, crea ejercicios y edita y borra los suyos (409 si se usa).
+Decimoquinta tarea del paso 8 (decisiones 21, 26, 70, 71, 80 y 86 a 94; lista en `CURRENT_STATE.md`, "Paso 8: tareas"). El entrenador ve sus plantillas, crea una y la edita entera (semanas, días, ejercicios y series: agregar, quitar, mover y renombrar; observaciones), pensado para celular y usable en PC.
 
 ### Acordado con el usuario (2026-11-29, con /acordar)
 
-- **Ruta y menú.** `/ejercicios`, "Ejercicios" en el menú del ENTRENADOR (después de "Invitaciones"; T55 suma "Plantillas" entre las dos), guardada con `roles={['ENTRENADOR']}`. Lo del ADMIN se decide en T61.
-- **Lista y búsqueda.**
-  - Un único `GET /api/ejercicios` (solo activos, 18), filtrado en el cliente con:
-    - un buscador que ignora mayúsculas y tildes y busca dentro del nombre;
-    - un `SegmentedControl` "Todos / P / WU / PLIO";
-    - un interruptor "Solo los míos" (`creadoPorId` igual al `sub` del token).
-  - Lista compacta: nombre y `Badge` del tipo. Los propios tienen un menú "⋯" con "Editar" y "Borrar"; los ajenos, ninguno.
-  - Se muestran 50 por vez, con "Mostrando 50 de N. Buscá para encontrar más" y un botón "Ver más".
-- **Tipo.** Un `SegmentedControl` obligatorio con P, WU y PLIO, y la ayuda "P: con peso; calcula los kilos con el RM", "WU: entrada en calor", "PLIO: pliometría". Si un ejercicio propio tiene otro tipo, la edición lo muestra como cuarta opción para no perderlo.
-- **Alta y edición.**
-  - "Nuevo ejercicio" abre un `Drawer` desde abajo con nombre y tipo; "Editar" abre el mismo cajón precargado (`PUT`).
-  - El nombre se guarda tal cual lo escribe el entrenador, sin pasarlo a mayúsculas.
-  - El 409 va en el campo nombre: "Ya existe un ejercicio con ese nombre".
-  - El 400 va en un `Alert`, y el 403 o el 404 en una notificación roja que vuelve a pedir la lista.
-  - Después de guardar: notificación, se vuelve a pedir la lista y el buscador se llena con el nombre nuevo.
-- **Borrado.** Un modal "¿Borrar <nombre>?". El 409 se muestra en el mismo modal: "No se puede borrar: ya está en una plantilla, un plan o un RM. Si querés que no se use más, pedíselo al administrador" (desactivar es solo del ADMIN).
-- **Tests.** Vitest y MSW en `paginas/Ejercicios.test.tsx`:
-  - la búsqueda sin tildes y los filtros;
-  - el alta con `{nombre, tipo}`;
-  - el nombre repetido (409 en el campo);
-  - la edición de uno propio;
-  - que uno ajeno no tiene menú;
-  - el borrado y el borrado de uno usado (409 en el modal).
+- **Rutas y menú.** `/plantillas` (la lista) y `/plantillas/:id` (el editor, con la semana en `?semana=`), con "Plantillas" en el menú del ENTRENADOR, entre "Invitaciones" y "Ejercicios". Guardadas con `roles={['ENTRENADOR']}`.
+- **Lista y alta.**
+  - Una tarjeta por plantilla con nombre, "N semanas" y "Creada el d/m", en el orden de la API. Tocar la tarjeta abre el editor.
+  - Sin plantillas: "Todavía no tenés plantillas" y el botón "Nueva plantilla".
+  - "Nueva plantilla" abre un cajón que pide solo el nombre. El `POST /api/plantillas` va con `semanas: [{dias: []}]` y se pasa al editor.
+  - `activa` no se muestra (no está en el resumen hasta T59).
+- **Guardado.** Cada cambio va enseguida a su endpoint (decisión 71) y la respuesta, que es la plantilla completa, reemplaza la caché con `setQueryData`, sin "Guardar". Arriba, "Guardando…" o "Guardado". Un error (400, 404, 409) va en una notificación roja y vuelve a pedir la plantilla.
+- **Pantalla en el celular.**
+  - Cabecera: el nombre (editable con un lápiz, `PATCH`) y un menú "⋯" con "Borrar plantilla".
+  - Debajo, el selector de semanas (`SegmentedControl` con scroll horizontal), "+ Semana" y el menú de la semana: Subir, Bajar, Duplicar y Quitar.
+  - Los días van en tarjetas ordenadas por número ("Día 1 · Fuerza", el nombre es opcional y se edita en línea).
+  - Dentro de cada día, los ejercicios: nombre, observación en gris (editable en línea) y las series en renglones cortos ("1. 8 reps · 75 % de SENTADILLA", "2. 8+4 reps · 20 kg", "3. 30 s · sin carga"). El ejercicio base se muestra solo si es otro.
+  - "+ Ejercicio" al final del día; "+ Día" al final de la semana, eligiendo el número entre los libres del 1 al 7.
+  - Un ejercicio desactivado se ve con un `Badge` "Desactivado".
+- **En la PC** (desde `md`), los días de la semana van en una grilla de 2 o 3 columnas.
+- **Mover.** "Subir" y "Bajar" en el menú "⋯" de semanas, ejercicios y series (`…/mover` con `{posicion}`), sin arrastrar y soltar. Un día cambia de número con "Cambiar a día…", entre los libres.
+- **Agregar ejercicio y series.**
+  - "+ Ejercicio" abre un cajón con el `Select` con búsqueda entre los activos del catálogo, la observación opcional y el armado rápido de las series:
+    - cantidad (3 por defecto);
+    - "Por repeticiones" (con "parte 2" opcional) o "Por tiempo" (segundos);
+    - carga "% del RM" (%, y ejercicio base, por defecto el mismo), "Kilos fijos" o "Sin carga".
 
-  Además, `./mvnw test` y `./mvnw verify` en verde, y una prueba a mano en 375 px.
-- **Decisión nueva 104.** 104. **Catálogo de ejercicios en la web.** El entrenador ve el catálogo activo en `/ejercicios`, con búsqueda sin mayúsculas ni tildes y filtros por tipo y por los propios, filtrados en el cliente sobre un único pedido, mostrando 50 por vez. Crea ejercicios y edita y borra los suyos desde un cajón. El tipo se elige entre P, WU y PLIO, y conserva otro valor que ya tenga. El 409 del nombre se muestra en el campo, y el de un borrado de uno usado, en la confirmación. Desactivar queda para el ADMIN (T61). Aprobada el 2026-11-29 (con /acordar); se aplica en T54.
+    Crea N series iguales en un solo `POST …/ejercicios`.
+  - Tocar una serie abre un cajón con el mismo formulario para una sola serie (`PUT`) y "Quitar".
+  - "+ Serie" copia la última (un `POST …/series` con sus valores).
+  - La validación es la de la decisión 70: % mayor que 0 y hasta 115, kilos mayores que 0 y enteros positivos. Solo se mandan los campos del tipo de carga elegido.
+- **Duplicar.** Solo la semana: "Duplicar" manda una copia completa de la semana elegida con `POST …/semanas` y queda al final. Duplicar un día, no.
+- **Quitar y borrar.**
+  - Quitar una semana, un día o un ejercicio pide confirmación si tiene contenido ("¿Quitar la semana 2 con sus 3 días?"); una serie se quita sin confirmar.
+  - "Borrar plantilla" confirma con "Los planes que ya asignaste no cambian" (26) y vuelve a `/plantillas`.
+  - El nombre del día y la observación, si se dejan vacíos, se borran (71).
+- **Reuso para T58.** El editor es un componente que recibe la plantilla en una forma común y un objeto con las operaciones. T55 implementa solo las de `/api/plantillas/{id}/…`; T58 le pasa las del plan asignado (73) y suma mover días con fecha.
+- **Tests.** Vitest y MSW en `paginas/Plantillas.test.tsx` y `paginas/EditorPlantilla.test.tsx`, sobre una plantilla de dos semanas:
+  - la lista, crear una plantilla y abrir el editor;
+  - cambiar de semana;
+  - agregar un día y un ejercicio con 3 series (el cuerpo del `POST`);
+  - editar una serie (el `PUT` solo con los campos de su tipo);
+  - "+ Serie" copia la última;
+  - subir un ejercicio (`{posicion}`);
+  - cambiar el número de un día;
+  - quitar con confirmación;
+  - duplicar una semana;
+  - renombrar y borrar la plantilla;
+  - un 409 en una notificación.
+
+  Además, `./mvnw test` y `./mvnw verify` en verde, y una prueba a mano en 375 px y en la PC.
+- **Decisión nueva 105.** 105. **Editor de plantillas en la web.** El entrenador ve sus plantillas en `/plantillas` y las edita en `/plantillas/:id`, con la semana en `?semana=`. Cada cambio se manda enseguida a su endpoint y la respuesta reemplaza la caché, sin un "Guardar". Las partes se mueven con "Subir" y "Bajar", sin arrastrar, y un día cambia de número. Un ejercicio se agrega con N series iguales armadas de una vez; "+ Serie" copia la última y una semana se duplica con `POST …/semanas`. En la PC los días van en grilla. El editor recibe los datos y las operaciones desde afuera, para que T58 lo reuse con el plan asignado. Aprobada el 2026-11-29 (con /acordar); se aplica en T55.
 
 ### Qué hacer
 
-1. Escribir la pantalla `/ejercicios` con `GET` y `POST /api/ejercicios`, `PUT` y `DELETE /api/ejercicios/{id}`, según lo acordado.
-2. Escribir los tests de Vitest con MSW y probar a mano en el ancho de un celular.
-3. Agregar la decisión 104 al final de `DECISIONS.md`.
+1. Escribir `/plantillas` y `/plantillas/:id` con los endpoints de `/api/plantillas` que ya existen, según lo acordado.
+2. Escribir los tests de Vitest con MSW y probar a mano en el ancho de un celular y en la PC.
+3. Agregar la decisión 105 al final de `DECISIONS.md`.
 
 ### Archivos
 
-- `web/src/paginas/` (`Ejercicios` y `Ejercicios.test.tsx`, nuevos), `web/src/rutas.tsx` y `web/src/sesion/menu.ts`
+- `web/src/paginas/` (`Plantillas`, `EditorPlantilla` y sus tests, nuevos), `web/src/rutas.tsx` y `web/src/sesion/menu.ts`
 - `docs/DECISIONS.md` y `docs/PROJECT_MAP.md`
 
 ### Terminado cuando
 
-- Hay tests de la búsqueda y los filtros, del alta, del nombre repetido (409), de la edición de uno propio, de que uno ajeno no tiene menú y del borrado, incluido el de uno usado (409).
+- Hay tests del editor sobre una plantilla de dos semanas, con los casos de lo acordado.
 - `./mvnw test` y `./mvnw verify` están en verde (43, 89).
-- Se probó a mano en el ancho de un celular.
+- Se probó a mano en el ancho de un celular y en la PC.
 
 ### Fuera de alcance
 
-- Desactivar, reactivar, unificar y borrar ejercicios de otros (ADMIN, T61); las plantillas (T55), la asignación (T56) y el plan de un jugador (T57, T58).
+- Asignar una plantilla (T56), ver y editar el plan de un jugador (T57, T58), y lo del ADMIN con las plantillas (lectura y pase, T61).
+- `activa` en el listado de plantillas (T59).
+- Arrastrar y soltar, y duplicar un día.
 - Cambiar la API: la pantalla usa los endpoints que ya existen.
-- Las fotos y los videos de los ejercicios (46).
 - Cambiar `deploy.yml` o `actualizar.sh`.
 
 ### Verificación pendiente
