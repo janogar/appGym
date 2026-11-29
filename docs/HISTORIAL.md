@@ -303,6 +303,7 @@ Verificaciones del servidor para el paso 8, hechas el 2026-11-29: tiene HTTPS po
 
 ### Resueltos en el paso 8
 
+- **El alta directa de un jugador no dejaba el cambio obligatorio de contraseña:** la decisión 103 lo pide y la web lo avisa, pero `POST /api/jugadores` dejaba `debeCambiarPassword` en `false` (visto en T60). Resuelto el 2026-11-29, después del paso 8: `UsuarioService.crearJugador` lo marca y `UsuarioControllerTest` lo comprueba; publicado con otro merge (decisión 114).
 - **El primer deploy con la web falló:** el Node que baja `frontend-maven-plugin` dentro de la imagen `maven:3.9-eclipse-temurin-21` no arrancaba (`libatomic.so.1: cannot open shared object file`) y `npm ci` fallaba; la app siguió con la versión anterior (visto en T63). Resuelto en T63: `Dockerfile.servidor` (solo en el servidor) instala `libatomic1` después de `dependency:go-offline`.
 - **La sección "Despliegue" del README está desactualizada:** dice que Flyway aplica V1–V15 (hoy son V1–V21) y no nombra `BORRADO_CRON` (visto en T40). Resuelto en T63: la sección dice V1–V21, suma `BORRADO_CRON`, la web en el jar, el HTTPS por Funnel y los backups.
 - **`actualizar.sh` y los tests:** `./mvnw package` corre los tests (Testcontainers necesita Docker en el servidor), salvo que use `-DskipTests`; no se sabe cuál de las dos (visto en T41). Resuelto en T63: no los corre; `Dockerfile.servidor` (solo en el servidor) arma el jar con `-Dmaven.test.skip=true`.

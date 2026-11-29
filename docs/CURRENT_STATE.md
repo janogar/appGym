@@ -2,7 +2,7 @@
 
 En qué punto está el proyecto. Se actualiza al cerrar cada tarea, en el mismo commit.
 
-**Última actualización:** 2026-11-29, al cerrar T63 y el paso 8.
+**Última actualización:** 2026-11-29, al arreglar el alta directa de un jugador (decisión 103) y publicarlo con otro merge (decisión 114).
 
 ## Resumen
 
@@ -41,7 +41,6 @@ Terminados. Sus listas de tareas (T0–T64) y lo que pasó del paso 4 al 5 está
 ### Sin paso asignado
 
 - **"Series" en el resumen de unificar:** la API cuenta en `seriesPlantilla` y `seriesPlan` solo las series cuya base cambió, no todas las del duplicado; en la prueba de T61, una plantilla con 2 series del duplicado mostró "1 ejercicio y 1 serie", y la palabra "series" puede confundir (visto en T61).
-- **El alta directa de un jugador no deja el cambio obligatorio de contraseña:** la decisión 103 dice que el jugador del alta directa queda con `debeCambiarPassword=true`, y la web lo avisa ("Va a tener que cambiarla al entrar"), pero `POST /api/jugadores` lo deja en `false` (`UsuarioService` solo lo pone en el alta de entrenadores) (visto en T60).
 - **Zona de la API y `normalizar` repetidos en la web:** `fechas.ts` no exporta la zona, así que `Usuarios.tsx` repite `America/Argentina/Buenos_Aires` para la hora del bloqueo; y `normalizar` (sin mayúsculas ni tildes) está copiado en `Ejercicios.tsx`, `AsignarPlantilla.tsx` y `Usuarios.tsx` (visto en T60).
 - **`fechaCorta` repetida en la web:** el formato "mar 8/12" está en `Plan.tsx` (sin exportar) y en una copia en `EditorPlantilla.tsx` (T58 no podía tocar `Plan.tsx`); convendría uno solo, por ejemplo en `fechas.ts` (visto en T58).
 - **Backups solo en el disco del servidor.** `backup.sh` corre a diario, pero no hay copia en otro lado (ver "Verificación pendiente" en `NEXT_ACTION.md`).

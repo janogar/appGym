@@ -282,6 +282,8 @@ class UsuarioControllerTest extends ApiTest {
 
         Usuario creado = usuarios.findByEmail("nuevo@jugador.test").orElseThrow();
         assertThat(creado.getEntrenador().getId()).isEqualTo(entrenador.getId());
+        // La contraseña del alta directa es temporal (decisión 103).
+        assertThat(creado.isDebeCambiarPassword()).isTrue();
         naceSinPlan(creado, entrenador);
 
         mvc.perform(post("/api/jugadores").with(conCredenciales(entrenador))

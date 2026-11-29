@@ -6,6 +6,8 @@ Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md
 
 El paso 8 terminó con T63 el 2026-11-29: la web cubre los tres roles, es una PWA instalable (decisión 113) y está publicada en `https://erreme.tail7a67d4.ts.net` desde `main` (`d71b659`). La hoja de ruta de `CURRENT_STATE.md` no tiene otro paso, así que no hay una tarea siguiente definida.
 
+Después del cierre, el 2026-11-29, se arregló el alta directa de un jugador, que no dejaba el cambio obligatorio de contraseña (decisión 103), y se publicó con otro merge a `main` (decisión 114). La prueba de los tres roles de abajo se hace sobre esa versión: en el alta directa de un jugador, el jugador tiene que pedir el cambio de contraseña al entrar.
+
 ### Qué hacer
 
 1. Proponer al usuario y acordar qué sigue, antes de tocar código. Puede ser un paso nuevo en la hoja de ruta (con su lista de tareas, como T41 para el paso 8), las verificaciones pendientes de abajo o tareas sueltas tomadas de "Sin paso asignado" en `CURRENT_STATE.md`.

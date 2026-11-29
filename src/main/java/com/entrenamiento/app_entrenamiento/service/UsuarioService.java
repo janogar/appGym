@@ -92,7 +92,8 @@ public class UsuarioService {
     }
 
     // Alta de un jugador por su entrenador. El jugador nace sin plan hasta
-    // que su entrenador le asigne uno (decisión 78).
+    // que su entrenador le asigne uno (decisión 78), y con la contraseña que
+    // eligió el entrenador como temporal: debeCambiarPassword=true (decisión 103).
     @Transactional
     public UsuarioResponse crearJugador(UsuarioAutenticado autenticado, CrearJugadorRequest request) {
         Usuario entrenador = cargarEntrenador(autenticado);
@@ -109,6 +110,7 @@ public class UsuarioService {
 
         Usuario jugador = new Usuario(nombre, email, passwordEncoder.encode(password), Rol.JUGADOR, true);
         jugador.setEntrenador(entrenador);
+        jugador.setDebeCambiarPassword(true);
         guardarNuevo(jugador);
 
         return UsuarioMapper.aResponse(jugador);

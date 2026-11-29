@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — Revisión para cerrar la v1 y arreglo de la decisión 103
+
+- **Objetivo:** ver si la v1 se puede cerrar o hay bugs que arreglar antes.
+- **Resultado:** los problemas conocidos no tienen bloqueantes salvo uno: el alta directa de un jugador (`POST /api/jugadores`) no dejaba el cambio obligatorio de contraseña que pide la decisión 103. Arreglado en `UsuarioService.crearJugador`, con la comprobación en `UsuarioControllerTest`. Publicado con otro merge a `main` (decisión 114, con permiso del usuario).
+- **Verificaciones:** 704 tests en verde con `./mvnw clean test` (zona de Buenos Aires). El servidor respondía 200 antes del merge.
+- **Pendientes:** ninguno nuevo; la prueba de los tres roles en el servidor sigue antes de dar la v1 por cerrada.
+
 ## 2026-11-29 — T63: merge, deploy y cierre del paso 8
 
 - **Objetivo:** publicar el paso 8 según lo acordado (decisión 114): merge a `main`, deploy, HTTPS con la web, prueba en un celular real y cierre.
