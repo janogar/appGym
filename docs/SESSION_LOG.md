@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-29 — T63: merge, deploy y cierre del paso 8
+
+- **Objetivo:** publicar el paso 8 según lo acordado (decisión 114): merge a `main`, deploy, HTTPS con la web, prueba en un celular real y cierre.
+- **Resultado:** el usuario hizo `git push origin desarrollo:main` (`e581d6b..d71b659`; el permiso de la sesión bloqueó el push desde Claude). El primer deploy falló en `npm ci`: el Node de `frontend-maven-plugin` necesita `libatomic1`, que la imagen de Maven no trae; con el ok del usuario se sumó a `Dockerfile.servidor` (solo en el servidor, después de `dependency:go-offline`; copia previa en `Dockerfile.servidor.antes-libatomic`) y la corrida relanzada pasó. T63 y el paso 8 cerrados; la lista del paso 8 pasó a `HISTORIAL.md`. `NEXT_ACTION.md` queda sin tarea: la hoja de ruta no tiene otro paso.
+- **Verificaciones:** desde afuera, `/` y `/login` dan 200 con `index.html`, el manifest 200 con `application/manifest+json`, los íconos 200, `/api/yo` 401 y Swagger 404, con el certificado válido. El usuario instaló la app en un iPhone con Safari y la sesión se recupera al reabrirla. Tests sin cambios desde `d71b659` (704 de Java y 214 de Vitest).
+- **Pendientes:** los tres roles en el servidor, Android, "Compartir" y el `Select` en el cajón quedaron sin probar: el usuario cerró igual (en "Verificación pendiente" de `NEXT_ACTION.md`).
+
 ## 2026-11-29 — T63: PWA y acuerdo del cierre del paso 8
 
 - **Objetivo:** la PWA según lo acordado con /acordar (decisión 113) y acordar el cierre del paso 8. Sesión abierta por `/encadenar` en modo noche; el cierre del paso se propuso y el usuario aprobó las opciones recomendadas al día siguiente.
