@@ -45,9 +45,9 @@ function renderizar(ruta: string) {
   return router
 }
 
-// La página baja en su propio chunk (decisión 119), con recharts: se carga antes de los tests para
-// que el primero no pase su espera bajando el módulo.
-beforeAll(() => import('./JugadorEntrenador'))
+// Las páginas bajan en su propio chunk (decisión 119): el editor y la vista del plan (la que trae
+// recharts) se cargan antes de los tests para que ninguno pase su espera bajando el módulo.
+beforeAll(() => Promise.all([import('./EditorPlanAsignado'), import('./JugadorEntrenador')]))
 
 beforeEach(() => {
   // El lun 30/11 al mediodía de Buenos Aires, sin tocar los timers (MSW y Testing Library los usan).

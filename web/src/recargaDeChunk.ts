@@ -20,6 +20,10 @@ function cargoBien(estado: RouterState): boolean {
  * error. Se borra cuando una página carga bien, así un deploy posterior vuelve a recargar.
  */
 export function recargarAnteChunkViejo(router: Pick<DataRouter, 'state' | 'subscribe'>, ventana: Ventana = window) {
+  // Con la recarga pedida, la marca queda aunque la página termine de cargar (por ejemplo, si
+  // falló solo un CSS): si no, un archivo que sigue faltando recargaría la página una y otra vez.
+  let recargando = false
+
   ventana.addEventListener('vite:preloadError', (evento) => {
     try {
       if (ventana.sessionStorage.getItem(MARCA_RECARGA) !== null) {
@@ -31,10 +35,14 @@ export function recargarAnteChunkViejo(router: Pick<DataRouter, 'state' | 'subsc
       return
     }
     evento.preventDefault()
+    recargando = true
     ventana.location.reload()
   })
 
   function borrarMarca() {
+    if (recargando) {
+      return
+    }
     try {
       ventana.sessionStorage.removeItem(MARCA_RECARGA)
     } catch {

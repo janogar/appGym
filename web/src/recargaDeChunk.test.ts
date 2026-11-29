@@ -14,12 +14,12 @@ function estado({ cargando = false, conError = false } = {}): RouterState {
   } as unknown as RouterState
 }
 
-function preparar(estadoInicial: RouterState = estado({ cargando: true })) {
+function preparar(estadoInicial: RouterState = estado({ cargando: true }), almacen: Storage = sessionStorage) {
   const destino = new EventTarget()
   const reload = vi.fn()
   const ventana: Ventana = {
     addEventListener: (tipo, escucha) => destino.addEventListener(tipo, escucha),
-    sessionStorage,
+    sessionStorage: almacen,
     location: { reload },
   }
   const suscriptores: Suscriptor[] = []
@@ -81,6 +81,37 @@ describe('recarga ante un chunk viejo (decisión 119)', () => {
     expect(sessionStorage.getItem(MARCA_RECARGA)).toBeNull()
     segunda.faltaUnChunk()
     expect(segunda.reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('si falló solo un CSS y la página cargó igual, la marca queda y la próxima vez no recarga', () => {
+    const primera = preparar()
+    primera.faltaUnChunk()
+    // El JS de la página bajó bien mientras la recarga está en camino.
+    primera.cambiaElRouter(estado())
+    expect(sessionStorage.getItem(MARCA_RECARGA)).not.toBeNull()
+
+    const segunda = preparar()
+    segunda.faltaUnChunk()
+    expect(segunda.reload).not.toHaveBeenCalled()
+  })
+
+  it('sin sessionStorage no recarga, para no entrar en un bucle', () => {
+    const roto = {
+      getItem: () => {
+        throw new DOMException('Sin almacenamiento', 'SecurityError')
+      },
+      setItem: () => {
+        throw new DOMException('Sin almacenamiento', 'SecurityError')
+      },
+      removeItem: () => {
+        throw new DOMException('Sin almacenamiento', 'SecurityError')
+      },
+    } as unknown as Storage
+    // Arrancar con una página cargada tampoco falla al no poder borrar la marca.
+    const sinAlmacen = preparar(estado(), roto)
+    const evento = sinAlmacen.faltaUnChunk()
+    expect(sinAlmacen.reload).not.toHaveBeenCalled()
+    expect(evento.defaultPrevented).toBe(false)
   })
 
   it('una página sin chunk propio (el login) también borra la marca al arrancar', () => {
