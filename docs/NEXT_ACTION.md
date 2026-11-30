@@ -23,6 +23,11 @@ Séptima tarea del paso 10 (decisión 123; lista en `CURRENT_STATE.md`). Riesgo 
 
 - Endpoints, tablas o UI de clips de técnica (T89) y merge a `main` (T90).
 
+### Avance (2026-11-30)
+
+- **Hecho (punto 2):** `ffmpeg` instalado en la etapa final de `Dockerfile.servidor` (en el servidor, `/DATA/AppData/app-entrenamiento/`; copia previa en `Dockerfile.servidor.antes-ffmpeg`). Imagen reconstruida (unos 14 min por la red lenta del servidor) y contenedor recreado con `docker compose -f docker-compose.servidor.yml up -d`; la app responde (`/api/yo` da 401 sin token) y `docker exec app-entrenamiento ffmpeg -version` da `8.0.1-3ubuntu2`. Disco: 74 GB libres de 109. El servidor sigue en el commit `0cadd61` de `main` (no se hizo `git pull`).
+- **Falta (punto 1):** medir desde el celular la subida de un clip de ~30 MB a `https://erreme.tail7a67d4.ts.net` (Tailscale Funnel) y anotar el tiempo aquí. Solo lo puede hacer el usuario. Con eso, T88 queda terminada.
+
 ## Después: T83–T90 (acordado el 2026-11-30, decisión 123)
 
 El usuario eligió estas funciones de una lista de ideas y respondió cómo hacerlas. Número, riesgo y criterio de cada una en `CURRENT_STATE.md`.

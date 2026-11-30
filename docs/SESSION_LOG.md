@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-30 — T88: Preparar los clips de técnica (a medias)
+
+- **Objetivo:** medir la subida de un clip de ~30 MB por Tailscale Funnel desde el celular e instalar `ffmpeg` en `Dockerfile.servidor` (T88).
+- **Resultado:** `ffmpeg` agregado a la etapa final de `Dockerfile.servidor` (solo en el servidor; copia en `Dockerfile.servidor.antes-ffmpeg`), imagen reconstruida y contenedor recreado; sin cambios de código en el repo. La medición de la subida quedó sin hacer (hace falta el celular del usuario).
+- **Verificaciones:** `docker exec app-entrenamiento ffmpeg -version` da 8.0.1-3ubuntu2; la app responde tras el reinicio (HTTP 401 en `/api/yo` sin token). Sin tests: no cambió código del repo.
+- **Pendientes:** medir y anotar la subida de ~30 MB desde el celular por Funnel (T88 sigue abierta, ver "Avance" en `NEXT_ACTION.md`).
+
 ## 2026-11-30 — T87: Videos del catálogo en YouTube
 
 - **Objetivo:** exponer `ejercicio.video` para cargar un link de YouTube no listado con tramo opcional (`start`/`end`) por el creador o el ADMIN, y reproducirlo bajo demanda en un modal con botón ▶ desde catálogo, editores y planes (T87).
