@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-30 — Deploy de T82–T87 a main y revisión de la web (T88 abierta)
+
+- **Objetivo:** probar lo hecho en el paso 10, desplegándolo en el servidor.
+- **Resultado:** `desarrollo` mergeado a `main` por fast-forward (`0cadd61` a `4fe8c03`) y desplegado con aprobación del usuario; V25–V27 aplicadas con backup previo. Decisión 130: se levanta la 42. Revisión de solo lectura en la web como ENTRENADOR (`/ejercicios`, `/hoy`, `/jugadores` > "Funciones") sin errores.
+- **Verificaciones:** la app responde (401 en `/api/yo` sin token), `ffmpeg` 8.0.1 en el contenedor, migraciones en el log. Sin tests: no cambió código del repo.
+- **Pendientes:** que el video de YouTube reproduzca y respete `start`/`end` no se vio; medir la subida de ~30 MB (T88) con el receptor temporal propuesto o el celular.
+
 ## 2026-11-30 — T88: Preparar los clips de técnica (a medias)
 
 - **Objetivo:** medir la subida de un clip de ~30 MB por Tailscale Funnel desde el celular e instalar `ffmpeg` en `Dockerfile.servidor` (T88).

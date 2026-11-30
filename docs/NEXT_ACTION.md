@@ -27,6 +27,8 @@ Séptima tarea del paso 10 (decisión 123; lista en `CURRENT_STATE.md`). Riesgo 
 
 - **Hecho (punto 2):** `ffmpeg` instalado en la etapa final de `Dockerfile.servidor` (en el servidor, `/DATA/AppData/app-entrenamiento/`; copia previa en `Dockerfile.servidor.antes-ffmpeg`). Imagen reconstruida (unos 14 min por la red lenta del servidor) y contenedor recreado con `docker compose -f docker-compose.servidor.yml up -d`; la app responde (`/api/yo` da 401 sin token) y `docker exec app-entrenamiento ffmpeg -version` da `8.0.1-3ubuntu2`. Disco: 74 GB libres de 109. El servidor sigue en el commit `0cadd61` de `main` (no se hizo `git pull`).
 - **Falta (punto 1):** medir desde el celular la subida de un clip de ~30 MB a `https://erreme.tail7a67d4.ts.net` (Tailscale Funnel) y anotar el tiempo aquí. Solo lo puede hacer el usuario. Con eso, T88 queda terminada.
+- **Deploy (2026-11-30):** con aprobación del usuario se mergeó `desarrollo` a `main` y se desplegó T82–T87 (`main` y servidor en `4fe8c03`, V25–V27 aplicadas, backup `antes-deploy-20261130-132527.sql.gz`; decisión 130). Revisión en la web como ENTRENADOR, solo lectura: `/ejercicios` (campo del link y tramo, botón ▶ y modal con el `<iframe>` de `youtube-nocookie.com`), `/hoy` y el modal "Funciones" con 3 switches apagados cargan sin errores. No se vio que el video reproduzca ni el tramo `start`/`end`.
+- **Cómo medir la subida:** la app todavía no tiene dónde recibir un archivo (T89). Propuesta pendiente de aprobar: un receptor temporal en el servidor expuesto por Funnel solo durante la prueba; otras opciones, medir desde la Mac con ese receptor o aproximar con un test de velocidad de subida del celular (no pasa por Funnel).
 
 ## Después: T83–T90 (acordado el 2026-11-30, decisión 123)
 
