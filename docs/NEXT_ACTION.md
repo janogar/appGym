@@ -6,12 +6,19 @@ Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md
 
 Sexta tarea del paso 10 (decisión 123; lista en `CURRENT_STATE.md`). Riesgo bajo: expone la columna `video` que ya existe en `ejercicio` (decisión 46) para cargar un link de YouTube no listado (con tramo `start` y `end`) por el creador o el ADMIN (decisión 80) y abrirlo bajo demanda en un modal con botón ▶ desde el catálogo, el editor y el plan.
 
+### Acordado con el usuario (2026-11-30, en el cierre de T86)
+
+- **Links de YouTube y guardado:** aceptar URLs `https://` o `http://` de `youtube.com/watch?v=…`, `youtu.be/…`, `youtube.com/shorts/…` y `youtube.com/embed/…`, preservando `start`/`t` y `end` opcionales en segundos (`end > start` si ambos están), guardando la URL en `ejercicio.video` (sin migración nueva). Vacío o `null` borra el video; otro formato da `400`.
+- **Carga en `/ejercicios`:** campo de texto `"Link de YouTube (opcional)"` más dos campos numéricos opcionales `"Inicio (seg)"` y `"Fin (seg)"` que se combinan en el link al guardar.
+- **Exposición y reproducción:** `video` (nullable) en `EjercicioResponse`, `CrearEjercicioRequest` (`POST` y `PUT /api/ejercicios`, solo creador o ADMIN según decisión 80), y `ejercicioVideo` (nullable) en `PlantillaResponse.Ejercicio` y `PlanAsignadoResponse.Ejercicio`. En `/ejercicios`, `/plantillas/:id`, `/jugadores/:id/planes/:planId/editar`, `/plan` y `/jugadores/:id/plan`, los ejercicios con video muestran un botón chico `▶` que abre un modal y recién ahí monta el `<iframe>` de `youtube-nocookie.com/embed/<id>?start=…&end=…`.
+- **Decisión 129 aprobada (pasa a `docs/DECISIONS.md` al cerrar T87):**
+  > 129. **Videos del catálogo en YouTube.** Amplía la 46 y la 123: `ejercicio.video` (nullable) se expone en `EjercicioResponse`, se carga y edita desde `CrearEjercicioRequest` (`POST` y `PUT /api/ejercicios`, solo creador o ADMIN según la decisión 80; vacío o `null` lo borra) y llega en `PlantillaResponse.Ejercicio` y `PlanAsignadoResponse.Ejercicio` como `ejercicioVideo`. Solo acepta links de YouTube (`watch?v=`, `youtu.be/`, `shorts/`, `embed/`) con `start`/`t` y `end` opcionales en segundos (`end > start` si ambos están); otro formato da 400. En la web, `/ejercicios` permite cargar el link y tramo opcional (`start`/`end`), y el catálogo, los editores y los planes (`/plan` y `/jugadores/:id/plan`) muestran un botón ▶ al lado de los ejercicios con video que abre un modal y recién ahí carga el `<iframe>` de `youtube-nocookie.com`. Aprobada en T87 (2026-11-30).
+
 ### Qué hacer
 
-1. **Proponer al usuario y acordar antes de codificar:** formatos de link de YouTube aceptados (`watch?v=`, `youtu.be/`, `shorts/`), cómo se guardan/ingresan `start` y `end`, validación (`400` si no es YouTube o vacío/null borra) y redactar la decisión 129.
-2. Backend: exponer `video` en `EjercicioResponse`, aceptarlo y validarlo en `CrearEjercicioRequest` / `EjercicioService` (solo creador o ADMIN al editar, decisión 80), e incluir `ejercicioVideo` en las respuestas de plantilla y plan asignado. Tests de servicio y API.
-3. Web: regenerar `web/src/api/esquema.ts`; agregar el campo de link de YouTube en alta/edición de `/ejercicios`, y un botón ▶ chico al lado de cada ejercicio con video en el catálogo/editor y en `/plan` (y `/jugadores/:id/plan`), que abre un modal y recién ahí carga el iframe de YouTube con `start`/`end`. Tests de Vitest.
-4. Al cerrar, pasar la decisión 129 al final de `docs/DECISIONS.md` y actualizar `docs/PROJECT_MAP.md`.
+1. Backend: exponer `video` en `EjercicioResponse`, aceptarlo y validarlo en `CrearEjercicioRequest` / `EjercicioService` (solo creador o ADMIN al editar, decisión 80), e incluir `ejercicioVideo` en las respuestas de plantilla y plan asignado. Tests de servicio y API.
+2. Web: regenerar `web/src/api/esquema.ts`; agregar el campo de link de YouTube + inicio/fin en segundos en alta/edición de `/ejercicios`, y un botón ▶ chico al lado de cada ejercicio con video en el catálogo/editor y en `/plan` (y `/jugadores/:id/plan`), que abre un modal y recién ahí carga el iframe de `youtube-nocookie.com` con `start`/`end`. Tests de Vitest.
+3. Al cerrar, pasar la decisión 129 al final de `docs/DECISIONS.md` y actualizar `docs/PROJECT_MAP.md`.
 
 ### Archivos
 
