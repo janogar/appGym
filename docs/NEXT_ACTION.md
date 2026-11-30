@@ -2,52 +2,34 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T81: la lista de los buscadores sale corrida en Android
+## T82: detectar ejercicios duplicados
 
-Bug de la versión publicada (`9828d4a`): en Android no se puede agregar un ejercicio a una plantilla. Por la decisión 114 se arregla en `desarrollo` como tarea propia y se publica con otro merge a `main`, con permiso del usuario. Va antes de T80. Riesgo bajo: cambia dónde aparece la lista de los `Select`, no qué muestra ni cómo se elige.
-
-### Causa (vista el 2026-11-29 con la app local a 375 px y en un video del usuario)
-
-- Los `Select` de Mantine 9.8.2 ubican la lista en `bottom` (centrada bajo el campo). `use-popover.mjs` calcula la posición (offset, flip, shift) antes de que el middleware `size` le dé el ancho del campo (`width: 'target'`), con la lista todavía en 0 de ancho: queda con `left` en el centro del campo (`187.5px` a 375 px) y termina en 530 px.
-- En Android ese desborde ensancha la página (`innerWidth` pasó de 375 a 530), y el cajón (`width: 100%`) se ensancha con ella: se cortan la X, el campo y las opciones.
-- Con el teclado abierto la posición queda fuera de la pantalla (se midió `top: 2848px`) y la lista no se ve; al salir del campo sin elegir, el `Select` borra lo escrito y queda "Elegí un ejercicio".
+Primera tarea del paso 10 (decisión 123; lista en `CURRENT_STATE.md`). Riesgo medio: cambia una regla de la API (el nombre único pasa a contar después de normalizar) y suma dos endpoints y avisos en la web.
 
 ### Qué hacer
 
-1. Crear un tema de Mantine (en `main.tsx`, o en un `web/src/tema.ts` que importe `main.tsx`; hoy `MantineProvider` no recibe `theme`) con el valor por defecto de `Select`: `comboboxProps: { position: 'bottom-start' }`. La lista arranca en el borde izquierdo del campo y, con su mismo ancho, no se sale de la pantalla. Cubre todos los `Select` (ejercicios en el editor, el alta de RM, el historial y el catálogo; usuarios, plantillas, progreso).
-2. Un test que compruebe que un `Select` renderizado con el tema usa `bottom-start` (jsdom no mide el layout: el test cubre la configuración, no la posición).
-3. Probar en la web local a 375 px: "+ Ejercicio", escribir "Activación escapular"; la lista alineada con el campo e `innerWidth` en 375.
-4. Con permiso del usuario, merge a `main` y deploy (decisiones 42 y 114). `desarrollo` tiene `a72a44e` (reemplazar y crear ejercicios, bloques en recuadros, series por tiempo) sin publicar: un fast-forward lo publicaría también. Preguntar al usuario si va junto.
-
-### Archivos
-
-- `web/src/main.tsx` (o `web/src/tema.ts` nuevo) y su test.
-- `docs/CURRENT_STATE.md` y `docs/NEXT_ACTION.md` al cerrar.
+1. Normalizar nombres en `EjercicioService` con las reglas de "Lo acordado" (abajo) y bloquear con 409 la coincidencia exacta normalizada al crear y al editar, con el nombre del que ya existe.
+2. Similitud de texto en memoria sobre el catálogo activo: `GET /api/ejercicios/similares?nombre=…` (los más parecidos con su puntaje) y `GET /api/ejercicios/duplicados` (solo ADMIN, grupos sospechosos).
+3. Web: en el cajón de alta, "¿Es alguno de estos?" mientras se escribe, con elegir el existente o crear igual; en el catálogo del ADMIN, "Posibles duplicados" con el botón Unificar de T61.
+4. `esquema.ts` regenerado y `OpenApiTest` con los endpoints nuevos.
+5. Al cerrar, la decisión de la regla al final de `DECISIONS.md` (hoy sería la 124), con aprobación del usuario.
 
 ### Terminado cuando
 
-- A 375 px, la lista de "+ Ejercicio" queda alineada con el campo y la página no se ensancha.
+- "ARRANQUE DE FZA" da 409 si existe "ARRANQUE DE FUERZA", al crear y al editar.
+- Lo que solo se parece ("ATRANQUE") se avisa y no bloquea.
+- El ADMIN ve los grupos dudosos que quedaron en el catálogo y los unifica desde ahí.
 - `./mvnw clean verify` en verde.
-- El usuario lo prueba en su Android sobre el servidor: con el teclado abierto ve la lista y elige "Activación escapular". Si con el teclado sigue sin verse, eso pasa a una tarea aparte.
 
 ### Fuera de alcance
 
-- Que el `Select` no borre lo escrito al salir sin elegir, o cambiar el aviso "Elegí un ejercicio".
-- Lo de "Sin paso asignado" y el paso 10.
+- Unir o renombrar ejercicios solos: nada se une sin el ADMIN.
+- IA, `pg_trgm` o servicios externos.
+- Las demás tareas del paso 10.
 
-### Avance (2026-11-29)
+### Lo acordado (2026-11-29)
 
-- Hecho: `web/src/tema.ts` (tema de Mantine con `comboboxProps: { position: 'bottom-start' }` por defecto en `Select`), pasado a `MantineProvider` en `main.tsx`, y su test en `tema.test.tsx` (abre un `Select` con el tema y mira `data-position`). `./mvnw clean verify` en verde: 753 del backend y 277 de Vitest.
-- Probado en la web local a 375 px (PostgreSQL descartable, entrenador de prueba): en "+ Ejercicio", con "Activación escapular", la lista arranca en el borde del campo (izquierda 16 px, 343 de ancho, igual que el campo), `innerWidth` y `scrollWidth` quedan en 375, y se elige "ACTIVACION ESCAPULAR CON BANDA".
-- Falta: con permiso del usuario, merge a `main` y deploy (punto 4; preguntar si `a72a44e` va junto), y la prueba del usuario en su Android con el teclado abierto.
-
-## Después: T80, definir el paso 10
-
-El paso 9 terminó con T74 y la hoja de ruta no tiene paso 10 (decisión 115). Proponer al usuario y acordar qué entra (lo de "Sin paso asignado", como instalar en Android y la limpieza interna, o funciones de la sección 6 según lo que pidan los jugadores), en qué orden y la lista de tareas con riesgo y criterio; con el acuerdo, la fila del paso 10 y su lista en `CURRENT_STATE.md` y la decisión nueva al final de `DECISIONS.md`. Sin código ni merge.
-
-### Ya acordado que entra al paso 10 (2026-11-29): detectar ejercicios duplicados
-
-El usuario pidió detectar ejercicios que son el mismo escrito de otra forma, también al crear uno. T80 le pone número, orden, riesgo y criterio; lo de abajo ya está decidido.
+El usuario pidió detectar ejercicios que son el mismo escrito de otra forma, también al crear uno.
 
 - **Medido en `ejercicios.csv` (530 filas):** normalizando, 30 grupos con 65 ejercicios iguales ("ARRANQUE DE FUERZA / ARRANQUE DE FZA / ARRANQUE FZA", "ABD C/DISCO / ABDOMINALES C DISCO / ABDOMINALES CON DISCO"). Por similitud, unos 100 pares más con plurales y errores de tipeo ("ATRANQUE", "ALTOS AL CAJON"), pero también falsos parecidos: "ACT ESCAPULAR SENTADO" y "ACOSTADO", "TIRON + ARRANQUE" y "TIRON DE ARRANQUE", "SALTOS VALLAS" y "SALTOS VALLAS 4 A". Por eso nada se une solo: la app sugiere y el ADMIN unifica con lo de la decisión 81.
 - **Normalizar en `EjercicioService`:** sin tildes ni mayúsculas, signos como espacios salvo el `+` (une ejercicios: cuenta), abreviaturas del gimnasio escritas completas (ABD, FZA, C/, MANC, ACT, COLG, POT, CAB, EXT, LAT…), plural a singular y sin "de", "con", "al", "el", "la". Similitud de texto en memoria sobre el catálogo (unos 500): sin `pg_trgm` ni servicios externos.
@@ -55,17 +37,17 @@ El usuario pidió detectar ejercicios que son el mismo escrito de otra forma, ta
 - **Al crear y al editar se bloquea la coincidencia exacta normalizada** (elegido por el usuario): 409 como el nombre repetido de hoy, con el nombre del que ya existe. Lo que solo se parece no bloquea: se avisa.
 - **`GET /api/ejercicios/similares?nombre=…`:** los más parecidos del catálogo activo con su puntaje. La web los muestra en el cajón de alta mientras se escribe ("¿Es alguno de estos?"), con elegir el existente o crear igual.
 - **`GET /api/ejercicios/duplicados` (ADMIN):** grupos sospechosos. En el catálogo del ADMIN, "Posibles duplicados" con el botón Unificar de T61; así se limpian también los grupos actuales.
-- **Decisión nueva (número al cerrar la tarea, hoy sería la 123), amplía la 18:** el nombre de un ejercicio es único también después de normalizarlo (tildes, mayúsculas, signos salvo `+`, abreviaturas, plurales y palabras de unión); los nombres solo parecidos se avisan y no se bloquean; la detección no usa IA ni servicios externos.
+- **Decisión nueva (número al cerrar la tarea, hoy sería la 124), amplía la 18:** el nombre de un ejercicio es único también después de normalizarlo (tildes, mayúsculas, signos salvo `+`, abreviaturas, plurales y palabras de unión); los nombres solo parecidos se avisan y no se bloquean; la detección no usa IA ni servicios externos.
 - **Catálogo ya limpio (V24, 2026-11-29):** a pedido del usuario se borraron 99 ejercicios iniciales repetidos (72 grupos revisados con él, ninguno en uso) y `ejercicios.csv` quedó en 431. Quedaron sin tocar, por dudosos: "TIRON + ARRANQUE" y "TIRON DE ARRANQUE" (y SALIDA), "FLEX CADERA" y "FLEXIONES DE CADERA", los que traen la dosis en el nombre ("SALTOS VALLAS 4 A", "BICEPS C/MANC 8 A", "…6/6", "…CORTITOSX4"), "PAUSA RODILLAS" y "PAUSA 2\" EN LA RODILLA", "+ METIDAS" y "+ METIDAS DE ARRANQUE", "ARRANQUE DE FZA + SENTADILLA" y "+ SENTADILLA DE ARRANQUE", y "ACT ESCAPULAR (VIDEO 1)" y "ACTIVACION ESCAPULAR VIDEO". Esos y los que choquen después con la regla nueva no se bloquean ni se renombran solos: quedan en "Posibles duplicados" hasta que el ADMIN los unifique.
 
-### Ya acordado que entra al paso 10 (2026-11-30): funciones nuevas
+## Después: T83–T90 (acordado el 2026-11-30, decisión 123)
 
-El usuario eligió estas funciones de una lista de ideas y respondió cómo hacerlas. T80 les pone número, riesgo y criterio. Varias tocan la sección 6 (videos) y las decisiones 13 y 46, así que llevan su decisión nueva.
+El usuario eligió estas funciones de una lista de ideas y respondió cómo hacerlas. Número, riesgo y criterio de cada una en `CURRENT_STATE.md`.
 
 - **Orden:** las rápidas primero. (1) Duplicados (arriba). (2) Panel del entrenador. (3) Duplicar una semana con progresión. (4) Peso corporal. (5) RPE y cómo llega. (6) Videos del catálogo. (7) Clips de técnica.
 - **Panel del entrenador "Hoy / esta semana":** en una sola pantalla, quién entrenó y quién no, el cumplimiento bajo, los RM nuevos y los comentarios sin leer. Junta datos que ya existen.
 - **Duplicar una semana con progresión:** al duplicar, las series en % suben puntos de % (por ejemplo +2,5) y las de kilos fijos suben kg (por ejemplo +5). El entrenador elige cuánto, en la plantilla y en el plan asignado.
-- **Funciones por jugador:** el entrenador activa por jugador el peso corporal, el RPE con el cómo llega y los clips de técnica. Falta decidir si arrancan apagadas.
+- **Funciones por jugador:** el entrenador activa por jugador el peso corporal, el RPE con el cómo llega y los clips de técnica. Arrancan apagadas.
 - **Peso corporal:** el jugador anota su peso, con historial, y el progreso muestra la fuerza relativa.
 - **RPE y cómo llega:** RPE opcional del 1 al 10 al cargar el resultado de una serie, y antes del día tres preguntas: sueño, fatiga y dolor. El entrenador las ve con el plan.
 - **Videos del catálogo:** un link de YouTube (no listado) por ejercicio, uno solo para todos, en la columna `video` que ya existe (decisión 46). Lo cargan el creador o el ADMIN, como la edición (decisión 80). Se ve con un botón ▶ chico al lado del ejercicio, que abre un modal y recién ahí carga el video, con `start` y `end` para mostrar solo el tramo. Sin videos de IA ni GIF.
@@ -78,7 +60,7 @@ El usuario eligió estas funciones de una lista de ideas y respondió cómo hace
   - Sin backup: si falla el disco, se aceptan perder (decisión 117). Se borran solos a los 90 días, y el borrado programado (decisión 84) borra también los archivos.
   - Espacio: el servidor tenía 75 GB libres de 109 el 2026-11-30. Con 20 jugadores y 3 clips por semana, unos 2 GB con el borrado a los 90 días.
 - **Afuera:** calculadora de discos y temporizador de descanso, fotos de seguimiento y nutrición.
-- **Queda para T80:** si las funciones por jugador arrancan apagadas; los límites del clip (propuesta: 30 s y 100 MB); medir cuánto tarda en subir un clip de 30 MB por Funnel desde el celular, antes de los clips; y si el entrenador comenta un clip, que cambia la regla de comentarios sin respuesta (sección 5).
+- **Decidido en T80:** las funciones por jugador arrancan apagadas; un clip tiene hasta 30 s y 100 MB; el entrenador deja un comentario por clip (excepción a la sección 5 solo para los clips); T88 mide la subida por Funnel antes de los clips.
 
 ## Verificación pendiente
 
