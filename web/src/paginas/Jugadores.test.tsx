@@ -26,8 +26,10 @@ const sesionDeEntrenador = http.post('/api/auth/refresh', () =>
 function renderizar(ruta: string) {
   const router = createMemoryRouter(rutas, { initialEntries: [ruta] })
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  // env="test" apaga las transiciones y el hideDetached del Popover: en jsdom todo mide 0, floating-ui da el botón
+  // por fuera de la vista y el menú ya abierto pasa a display: none según cuándo termine de calcular la posición.
   render(
-    <MantineProvider>
+    <MantineProvider env="test">
       <Notifications />
       <QueryClientProvider client={queryClient}>
         <RouterProvider router={router} />

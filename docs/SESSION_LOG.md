@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-01 — Tests intermitentes de Vitest (menús de Mantine)
+
+- **Objetivo:** pedido del usuario: arreglar los 2 tests de Vitest que fallan de vez en cuando, antes de T90.
+- **Resultado:** la causa es el `hideDetached` del Popover de Mantine: en jsdom todo mide 0, floating-ui da el botón por fuera de la vista y el menú ya abierto pasa a `display: none` según cuándo termine de calcular la posición. `<MantineProvider env="test">` (apaga transiciones y ese chequeo) en el `renderizar` de `Jugadores.test.tsx` y `Usuarios.test.tsx`. `NEXT_ACTION.md` sigue en T90.
+- **Verificaciones:** los dos archivos pasaron 5 de 5 veces; `./mvnw clean verify` en verde (838 del backend y 330 de Vitest).
+- **Pendientes:** los otros 16 archivos de test con `MantineProvider` sin `env="test"` pueden fallar igual (anotado en "Sin paso asignado").
+
 ## 2026-12-01 — T91: Plan sin día abierto, "Hecho" rápido y PDF del día
 
 - **Objetivo:** pedido del usuario: que el plan no abra un día por defecto al entrar, botones para marcar lo hecho sin entrar a la serie y un PDF para entrenar fuera de la app.
