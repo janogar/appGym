@@ -2,39 +2,41 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T88: Preparar los clips de técnica
+## T89: Clips de técnica
 
-Séptima tarea del paso 10 (decisión 123; lista en `CURRENT_STATE.md`). Riesgo bajo: antes de programar T89, medir la subida de un clip de ~30 MB desde el celular a través de Tailscale Funnel e instalar `ffmpeg` en `Dockerfile.servidor` del servidor (hoy no lo tiene).
+Octava tarea del paso 10 (decisión 123; lista en `CURRENT_STATE.md`). Riesgo alto. El diseño ya está acordado en "Después" (sección "Clips de técnica") y en "Decidido en T80"; si algo de eso choca con el código, preguntar antes de seguir.
 
 ### Qué hacer
 
-1. Medir el tiempo de subida de un clip de ~30 MB por Tailscale Funnel desde el celular y anotar el resultado (para confirmar que la conexión y los timeouts alcanzan antes de T89).
-2. Instalar `ffmpeg` en `Dockerfile.servidor` del servidor, reconstruir el contenedor y comprobar `ffmpeg -version` dentro del contenedor.
+1. El jugador con la función `clips` activa (T85) sube un clip a una serie desde la cámara o la galería (hasta 30 s y 100 MB). Un comentario del entrenador por clip (excepción a la sección 5 solo para los clips).
+2. El archivo va a una carpeta propia del servidor montada en el contenedor (por ejemplo `/DATA/AppData/app-entrenamiento-videos`), con nombre al azar; la base guarda solo sus datos (migración nueva).
+3. `ffmpeg` (ya instalado en el contenedor, T88) lo convierte a MP4 de 720p sin audio, borra los metadatos (GPS), saca una portada y después borra el original.
+4. Se sirve con un link firmado que vence a los 5 minutos y con pedidos por partes (`Range`) para el iPhone. Lo ven el jugador, su entrenador y el ADMIN (decisión 13).
+5. Sin backup (decisión 117). Se borran solos a los 90 días y el borrado programado (decisión 84) borra también los archivos.
+6. La subida debe aguantar varios minutos: en T88 se midió 6,4 MB en ~30,5 s (1,5–1,7 Mbit/s) por Funnel con datos móviles, o sea unos 3 min para 30 MB y unos 9 min para 100 MB. Mostrar progreso, no cortar por tiempo en el servidor ni en el cliente, y revisar los límites de tamaño y de timeout de Spring y del proxy.
 
 ### Archivos
 
-- `Dockerfile.servidor` (en el servidor) y notas/documentación de cierre.
+- Backend (entidad, repositorio, servicio, controlador, migración), `Dockerfile.servidor`/`docker-compose.servidor.yml` (volumen, en el servidor), web (`web/`) y tests. Ubicarlos con `PROJECT_MAP.md`.
 
 ### Terminado cuando
 
-- Tiempo medido y anotado; `ffmpeg -version` corre en el contenedor del servidor.
+- Un clip subido se ve en el iPhone y en Android; a los 90 días se borra; tests (API y Vitest) en verde.
 
 ### Fuera de alcance
 
-- Endpoints, tablas o UI de clips de técnica (T89) y merge a `main` (T90).
+- Merge a `main` y deploy (T90), fotos de seguimiento, nutrición, calculadora de discos y temporizador de descanso.
 
-### Avance (2026-11-30)
+### Hecho antes (T88, 2026-11-30)
 
-- **Hecho (punto 2):** `ffmpeg` instalado en la etapa final de `Dockerfile.servidor` (en el servidor, `/DATA/AppData/app-entrenamiento/`; copia previa en `Dockerfile.servidor.antes-ffmpeg`). Imagen reconstruida (unos 14 min por la red lenta del servidor) y contenedor recreado con `docker compose -f docker-compose.servidor.yml up -d`; la app responde (`/api/yo` da 401 sin token) y `docker exec app-entrenamiento ffmpeg -version` da `8.0.1-3ubuntu2`. Disco: 74 GB libres de 109. El servidor sigue en el commit `0cadd61` de `main` (no se hizo `git pull`).
-- **Falta (punto 1):** medir desde el celular la subida de un clip de ~30 MB a `https://erreme.tail7a67d4.ts.net` (Tailscale Funnel) y anotar el tiempo aquí. Solo lo puede hacer el usuario. Con eso, T88 queda terminada.
-- **Deploy (2026-11-30):** con aprobación del usuario se mergeó `desarrollo` a `main` y se desplegó T82–T87 (`main` y servidor en `4fe8c03`, V25–V27 aplicadas, backup `antes-deploy-20261130-132527.sql.gz`; decisión 130). Revisión en la web como ENTRENADOR, solo lectura: `/ejercicios` (campo del link y tramo, botón ▶ y modal con el `<iframe>` de `youtube-nocookie.com`), `/hoy` y el modal "Funciones" con 3 switches apagados cargan sin errores. No se vio que el video reproduzca ni el tramo `start`/`end`.
-- **Cómo medir la subida:** la app todavía no tiene dónde recibir un archivo (T89). Propuesta pendiente de aprobar: un receptor temporal en el servidor expuesto por Funnel solo durante la prueba; otras opciones, medir desde la Mac con ese receptor o aproximar con un test de velocidad de subida del celular (no pasa por Funnel).
+- `ffmpeg` 8.0.1 en el contenedor del servidor (`Dockerfile.servidor`, copia previa `Dockerfile.servidor.antes-ffmpeg`). El servidor sigue en `4fe8c03` de `main`.
+- Subida por Funnel medida con un receptor temporal (ya apagado): 6,4 MB en ~30,5 s. No se probó con un archivo de 30 MB.
 
 ## Después: T83–T90 (acordado el 2026-11-30, decisión 123)
 
 El usuario eligió estas funciones de una lista de ideas y respondió cómo hacerlas. Número, riesgo y criterio de cada una en `CURRENT_STATE.md`.
 
-- **Orden:** las rápidas primero. (1) Duplicados (T82, hecha). (2) Panel del entrenador (T83, hecha). (3) Duplicar una semana con progresión (T84, hecha). (4) Peso corporal (T85, hecha). (5) RPE y cómo llega (T86, hecha). (6) Videos del catálogo (T87, hecha). (7) Preparar clips (T88, arriba) y Clips de técnica (T89).
+- **Orden:** las rápidas primero. (1) Duplicados (T82, hecha). (2) Panel del entrenador (T83, hecha). (3) Duplicar una semana con progresión (T84, hecha). (4) Peso corporal (T85, hecha). (5) RPE y cómo llega (T86, hecha). (6) Videos del catálogo (T87, hecha). (7) Preparar clips (T88, hecha) y Clips de técnica (T89, arriba).
 - **Panel del entrenador "Hoy / esta semana":** en una sola pantalla, quién entrenó y quién no, el cumplimiento bajo, los RM nuevos y los comentarios sin leer. Junta datos que ya existen.
 - **Duplicar una semana con progresión:** al duplicar, las series en % suben puntos de % (por ejemplo +2,5) y las de kilos fijos suben kg (por ejemplo +5). El entrenador elige cuánto, en la plantilla y en el plan asignado.
 - **Funciones por jugador:** el entrenador activa por jugador el peso corporal, el RPE con el cómo llega y los clips de técnica. Arrancan apagadas.
@@ -54,6 +56,7 @@ El usuario eligió estas funciones de una lista de ideas y respondió cómo hace
 
 ## Verificación pendiente
 
+- **Subida de un clip de 30 MB por Funnel (T88).** Se midió con un video de 6,4 MB (~30,5 s, 1,5–1,7 Mbit/s); el de 30 MB es extrapolado (~3 min). Confirmarlo con un clip real al probar T89.
 - **Videos del catálogo en la web (T87).** No se vio a mano: carga, edición y borrado de "Link de YouTube (opcional)" con "Inicio (seg)" y "Fin (seg)" en `/ejercicios`, botón `▶` junto a los ejercicios con video en `/ejercicios`, `/plantillas/:id`, `/jugadores/:id/planes/:planId/editar`, `/plan` y `/jugadores/:id/plan`, y apertura del modal con el reproductor `youtube-nocookie.com` respetando el tramo `start`/`end`.
 - **RPE opcional y "cómo llega" en la web (T86).** No se vio a mano: tarjeta "¿Cómo llegás hoy?" (sueño, fatiga y dolor 1–5) arriba de los ejercicios en `/plan` y en lectura ("Cómo llegó") en `/jugadores/:id/plan`, campo opcional de RPE (1–10) en el cajón del resultado y `· RPE N` junto a lo hecho de cada serie, tanto con la función `rpe` activa como apagada conservando lo previo.
 - **Funciones por jugador y peso corporal en la web (T85).** No se vio a mano: modal "Funciones" con los 3 switches en `/jugadores` y en el encabezado de `/jugadores/:id`, sección "Peso corporal" en `/progreso` y `/jugadores/:id/progreso` (visible cuando está activa o con historial, incluso sin plan asignado), carga/edición/borrado, gráfico y fuerza relativa (`× PC`).

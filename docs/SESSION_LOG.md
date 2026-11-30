@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-30 — T88: Preparar los clips de técnica (hecha)
+
+- **Objetivo:** cerrar T88: medir la subida de un clip por Tailscale Funnel desde el celular (`ffmpeg` ya estaba en el servidor).
+- **Resultado:** receptor temporal en el servidor (puerto 8443 de Funnel, token al azar, descartaba los bytes, ya apagado y borrado; el Funnel de la app no se tocó). Subida desde el celular con datos móviles: 6,4 MB en ~30,5 s (1,5–1,7 Mbit/s); extrapolado, 30 MB ≈ 3 min y 100 MB ≈ 9 min. `NEXT_ACTION.md` pasa a T89 con esa condición. Commit solo de documentos.
+- **Verificaciones:** `tailscale funnel status` muestra solo el Funnel de la app; sin cambios de código en el repo, no se corrió la suite.
+- **Pendientes:** la medición fue con 6,4 MB, no con 30 MB; confirmarlo al probar T89.
+
 ## 2026-11-30 — Deploy de T82–T87 a main y revisión de la web (T88 abierta)
 
 - **Objetivo:** probar lo hecho en el paso 10, desplegándolo en el servidor.
