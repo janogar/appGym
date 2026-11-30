@@ -24,6 +24,7 @@ import { Link } from 'react-router'
 import { cliente, pedir } from '../api/cliente'
 import { ErrorApi } from '../api/errores'
 import type { components } from '../api/esquema'
+import { ModalFuncionesJugador } from './ModalFuncionesJugador'
 
 type Jugador = components['schemas']['UsuarioResponse']
 
@@ -195,7 +196,15 @@ interface Confirmar {
 }
 
 /** La tarjeta de un jugador, que lleva a su plan, con su menú "⋯". */
-function Tarjeta({ jugador, alElegir }: { jugador: Jugador; alElegir: (confirmar: Confirmar) => void }) {
+function Tarjeta({
+  jugador,
+  alElegir,
+  alAbrirFunciones,
+}: {
+  jugador: Jugador
+  alElegir: (confirmar: Confirmar) => void
+  alAbrirFunciones: (jugador: Jugador) => void
+}) {
   const nombre = nombreDe(jugador)
   const activo = jugador.activo !== false
   return (
@@ -230,9 +239,12 @@ function Tarjeta({ jugador, alElegir }: { jugador: Jugador; alElegir: (confirmar
           </Menu.Target>
           <Menu.Dropdown>
             {activo ? (
-              <Menu.Item color="red" onClick={() => alElegir({ tipo: 'desactivar', jugador })}>
-                Desactivar
-              </Menu.Item>
+              <>
+                <Menu.Item onClick={() => alAbrirFunciones(jugador)}>Funciones</Menu.Item>
+                <Menu.Item color="red" onClick={() => alElegir({ tipo: 'desactivar', jugador })}>
+                  Desactivar
+                </Menu.Item>
+              </>
             ) : (
               <Menu.Item onClick={() => alElegir({ tipo: 'reactivar', jugador })}>Reactivar</Menu.Item>
             )}
@@ -249,6 +261,7 @@ export function Jugadores() {
   const jugadores = useJugadores()
   const [agregando, setAgregando] = useState(false)
   const [confirmar, setConfirmar] = useState<Confirmar | null>(null)
+  const [funcionesDe, setFuncionesDe] = useState<Jugador | null>(null)
 
   const cambiarEstado = useMutation({
     mutationFn: ({ tipo, jugador }: Confirmar) =>
@@ -303,7 +316,12 @@ export function Jugadores() {
         {activos.length > 0 && (
           <Stack gap="xs" role="list" aria-label="Activos">
             {activos.map((jugador) => (
-              <Tarjeta key={jugador.id} jugador={jugador} alElegir={setConfirmar} />
+              <Tarjeta
+                key={jugador.id}
+                jugador={jugador}
+                alElegir={setConfirmar}
+                alAbrirFunciones={setFuncionesDe}
+              />
             ))}
           </Stack>
         )}
@@ -314,7 +332,12 @@ export function Jugadores() {
             </Title>
             <Stack gap="xs" role="list" aria-label="Desactivados">
               {desactivados.map((jugador) => (
-                <Tarjeta key={jugador.id} jugador={jugador} alElegir={setConfirmar} />
+                <Tarjeta
+                  key={jugador.id}
+                  jugador={jugador}
+                  alElegir={setConfirmar}
+                  alAbrirFunciones={setFuncionesDe}
+                />
               ))}
             </Stack>
           </>
@@ -359,6 +382,7 @@ export function Jugadores() {
           </Text>
         )}
       </Confirmacion>
+      <ModalFuncionesJugador jugador={funcionesDe} alCerrar={() => setFuncionesDe(null)} />
     </Stack>
   )
 }

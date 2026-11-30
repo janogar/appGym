@@ -119,6 +119,7 @@ class AdminAccesoControllerTest extends ApiTest {
         List<String> rutas = List.of(
                 base(),
                 base() + "/rm",
+                base() + "/peso-corporal",
                 base() + "/plan",
                 base() + "/planes",
                 base() + "/planes/" + plan,
@@ -208,5 +209,20 @@ class AdminAccesoControllerTest extends ApiTest {
 
         bajarALaBase();
         assertThat(registrosRM.findById(rm)).hasValueSatisfying(r -> assertThat(r.getPeso()).isEqualTo(100));
+    }
+
+    @Test
+    void elAdminNoCambiaFuncionesNiEscribePesoCorporal() throws Exception {
+        mvc.perform(conCuerpo(patch(base() + "/funciones"), "{\"pesoCorporal\": true}")
+                        .with(conCredenciales(admin)))
+                .andExpect(status().isForbidden());
+        mvc.perform(conCuerpo(post(base() + "/peso-corporal"), "{\"peso\": 80}")
+                        .with(conCredenciales(admin)))
+                .andExpect(status().isForbidden());
+        mvc.perform(conCuerpo(put(base() + "/peso-corporal/1"), "{\"peso\": 80, \"fecha\": \"" + hoy + "\"}")
+                        .with(conCredenciales(admin)))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete(base() + "/peso-corporal/1").with(conCredenciales(admin)))
+                .andExpect(status().isForbidden());
     }
 }

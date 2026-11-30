@@ -1,9 +1,13 @@
 import { Alert, Anchor, Badge, Button, Group, Loader, Stack, Tabs, Text, Title } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { cliente, pedir } from '../api/cliente'
 import { ErrorApi } from '../api/errores'
+import { usePesoCorporal } from './consultaPesoCorporal'
+import { ModalFuncionesJugador } from './ModalFuncionesJugador'
+import { SeccionPesoCorporal } from './PesoCorporal'
 import { VistaPlan } from './Plan'
 import { ConPlanElegido, type PlanDeLaLista, SeccionesDeProgreso } from './Progreso'
 
@@ -29,6 +33,7 @@ function useJugadorDeLaRuta() {
 /** El nombre del jugador, "Desactivado" si lo está (decisión 14) y las pestañas Plan y Progreso. */
 function Encabezado({ jugadorId, vista, elegido }: { jugadorId: number; vista: Vista; elegido: string | null }) {
   const navigate = useNavigate()
+  const [editandoFunciones, setEditandoFunciones] = useState(false)
   const jugador = useQuery({
     queryKey: ['jugador', jugadorId],
     queryFn: () => pedir(cliente.GET('/api/jugadores/{id}', { params: { path: { id: jugadorId } } })),
@@ -54,14 +59,21 @@ function Encabezado({ jugadorId, vista, elegido }: { jugadorId: number; vista: V
         </Alert>
       )}
       {jugador.isSuccess && (
-        <Group gap="xs">
-          <Title order={1} size="h2">
-            {nombre}
-          </Title>
-          {jugador.data.activo === false && (
-            <Badge color="gray" variant="light">
-              Desactivado
-            </Badge>
+        <Group justify="space-between" wrap="nowrap">
+          <Group gap="xs">
+            <Title order={1} size="h2">
+              {nombre}
+            </Title>
+            {jugador.data.activo === false && (
+              <Badge color="gray" variant="light">
+                Desactivado
+              </Badge>
+            )}
+          </Group>
+          {jugador.data.activo !== false && (
+            <Button variant="default" size="xs" onClick={() => setEditandoFunciones(true)}>
+              Funciones
+            </Button>
           )}
         </Group>
       )}
@@ -71,6 +83,10 @@ function Encabezado({ jugadorId, vista, elegido }: { jugadorId: number; vista: V
           <Tabs.Tab value="progreso">Progreso</Tabs.Tab>
         </Tabs.List>
       </Tabs>
+      <ModalFuncionesJugador
+        jugador={editandoFunciones ? (jugador.data ?? null) : null}
+        alCerrar={() => setEditandoFunciones(false)}
+      />
     </Stack>
   )
 }
@@ -149,12 +165,17 @@ export function PlanDeJugador() {
 /** El progreso de un jugador para su entrenador, en /jugadores/:id/progreso (T57). */
 export function ProgresoDeJugador() {
   const { jugadorId, elegido, elegirPlan } = useJugadorDeLaRuta()
+  const pesos = usePesoCorporal(jugadorId)
+  const pesoVigente = pesos.data?.[0]?.peso ?? null
   return (
     <Stack>
       <Encabezado jugadorId={jugadorId} vista="progreso" elegido={elegido} />
       <ConPlanElegido jugadorId={jugadorId} elegido={elegido} alElegir={elegirPlan} sinPlanes={SIN_PLANES}>
-        {(plan) => <SeccionesDeProgreso jugadorId={jugadorId} planId={plan.id ?? 0} />}
+        {(plan) => (
+          <SeccionesDeProgreso jugadorId={jugadorId} planId={plan.id ?? 0} pesoCorporalVigente={pesoVigente} />
+        )}
       </ConPlanElegido>
+      <SeccionPesoCorporal jugadorId={jugadorId} editable={false} />
     </Stack>
   )
 }

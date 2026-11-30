@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-30 — T85: funciones por jugador y peso corporal con fuerza relativa
+
+- **Objetivo:** agregar las banderas de funciones por jugador (peso corporal, RPE, clips) y el registro de peso corporal con historial y fuerza relativa (`× PC`) en `/progreso` (T85).
+- **Resultado:** migración `V26__funciones_y_peso_corporal.sql` con las 3 columnas en `usuario` (`DEFAULT false`) y `registro_peso_corporal` (`ON DELETE CASCADE`); `UsuarioResponse.funciones` y `PATCH /api/jugadores/{id}/funciones` (solo su entrenador, 409 desactivado); CRUD `/api/jugadores/{jugadorId}/peso-corporal` (`GET`, `POST`, `PUT /{pesoId}`, `DELETE /{pesoId}`, 409 con función apagada o desactivado). En `web/`: `esquema.ts` regenerado, `ModalFuncionesJugador.tsx` desde `/jugadores` y `/jugadores/:id`, `SeccionPesoCorporal` en `/progreso` y `/jugadores/:id/progreso` (gráfico, historial, carga/edición/borrado y fuerza relativa en RM vigentes y en `HistorialEjercicio`). Decisión 127.
+- **Verificaciones:** `./mvnw clean verify` en verde, 800 del backend y 300 de Vitest (24 archivos); `npm run lint` limpio.
+- **Pendientes:** probar a mano en el navegador el modal "Funciones", la sección "Peso corporal" (incluido sin plan asignado) y la fuerza relativa (`× PC`).
+
 ## 2026-11-30 — T84: duplicar una semana con progresión
 
 - **Objetivo:** permitir duplicar una semana ajustando opcionalmente las cargas en `%` del RM y kilos fijos, en plantillas y planes asignados (T84).

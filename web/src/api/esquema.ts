@@ -129,6 +129,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jugadores/{jugadorId}/peso-corporal/{pesoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Editar un registro de peso corporal
+         * @description Solo el propio jugador con la función activada, sin plazo.
+         */
+        put: operations["editar_3"];
+        post?: never;
+        /**
+         * Borrar un registro de peso corporal
+         * @description Solo el propio jugador con la función activada, sin plazo.
+         */
+        delete: operations["borrar_3"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ejercicios/{id}": {
         parameters: {
             query?: never;
@@ -145,13 +169,13 @@ export interface paths {
          * Editar el nombre y el tipo de un ejercicio
          * @description Su creador o el ADMIN; también un ejercicio usado o desactivado.
          */
-        put: operations["editar_3"];
+        put: operations["editar_4"];
         post?: never;
         /**
          * Borrar un ejercicio sin uso
          * @description Su creador o el ADMIN. Un ejercicio usado no se borra: se desactiva.
          */
-        delete: operations["borrar_3"];
+        delete: operations["borrar_4"];
         options?: never;
         head?: never;
         patch?: never;
@@ -869,6 +893,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jugadores/{jugadorId}/peso-corporal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Historial de peso corporal del jugador
+         * @description Ordenado del más nuevo al más viejo (el primero es el vigente). Lo ven el propio jugador, su entrenador y el ADMIN, también con la función apagada.
+         */
+        get: operations["listar_2"];
+        put?: never;
+        /**
+         * Cargar un peso corporal
+         * @description Solo el propio jugador con la función activada. Sin fecha, se toma la de hoy.
+         */
+        post: operations["cargar_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jugadores/{id}/reasignar": {
         parameters: {
             query?: never;
@@ -1000,7 +1048,7 @@ export interface paths {
          * Listar el catálogo de ejercicios
          * @description Solo los activos, salvo con incluirInactivos=true.
          */
-        get: operations["listar_2"];
+        get: operations["listar_3"];
         put?: never;
         /**
          * Agregar un ejercicio al catálogo
@@ -1081,7 +1129,7 @@ export interface paths {
             cookie?: never;
         };
         /** Códigos del entrenador autenticado, del más nuevo al más viejo */
-        get: operations["listar_3"];
+        get: operations["listar_4"];
         put?: never;
         /**
          * Generar un código de invitación
@@ -1192,7 +1240,7 @@ export interface paths {
          * Borrar una plantilla con todas sus partes
          * @description No afecta planes asignados.
          */
-        delete: operations["borrar_4"];
+        delete: operations["borrar_5"];
         options?: never;
         head?: never;
         /** Renombrar una plantilla */
@@ -1316,6 +1364,26 @@ export interface paths {
         patch: operations["renombrarDia_1"];
         trace?: never;
     };
+    "/api/jugadores/{id}/funciones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Activar o desactivar funciones de un jugador (su entrenador)
+         * @description Permite activar o desactivar las funciones opcionales del jugador (peso corporal, RPE y clips de técnica). Solo su entrenador.
+         */
+        patch: operations["actualizarFunciones"];
+        trace?: never;
+    };
     "/api/yo": {
         parameters: {
             query?: never;
@@ -1384,7 +1452,7 @@ export interface paths {
          * Planes del jugador, del más nuevo al más viejo
          * @description Activos e inactivos, sin sus partes.
          */
-        get: operations["listar_4"];
+        get: operations["listar_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1524,7 +1592,7 @@ export interface paths {
          * Eventos de auditoría, del más nuevo al más viejo (solo ADMIN)
          * @description Logins fallidos, bloqueos (automático y manual), desbloqueos y resets de contraseña; altas, ediciones y borrados de RM; borrados, desactivaciones, reactivaciones y unificaciones de ejercicios; desactivaciones y reactivaciones de jugadores y entrenadores; reasignaciones de jugadores, y borrados de cuentas (BORRADO_CUENTA). actorId es null cuando el evento lo produjo el sistema (login fallido, bloqueo automático, borrado programado). Cuando se borra una cuenta, sus eventos quedan con actorId o afectadoId en null y las reasignaciones que nombran a un entrenador borrado, sin su nombre; BORRADO_CUENTA no tiene actor ni afectado.
          */
-        get: operations["listar_5"];
+        get: operations["listar_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1818,6 +1886,22 @@ export interface components {
             /** Format: date-time */
             leidoEn?: string;
         };
+        EditarPesoCorporalRequest: {
+            /** Format: double */
+            peso: number;
+            /** Format: date */
+            fecha: string;
+        };
+        RegistroPesoCorporalResponse: {
+            /** Format: int32 */
+            id?: number;
+            /** Format: double */
+            peso?: number;
+            /** Format: date */
+            fecha?: string;
+            /** Format: date-time */
+            creadoEn?: string;
+        };
         CrearEjercicioRequest: {
             nombre?: string;
             tipo?: string;
@@ -1862,6 +1946,12 @@ export interface components {
             activo?: boolean;
             /** Format: int32 */
             entrenadorId?: number;
+            funciones?: components["schemas"]["UsuarioResponseFunciones"];
+        };
+        UsuarioResponseFunciones: {
+            pesoCorporal?: boolean;
+            rpe?: boolean;
+            clips?: boolean;
         };
         CrearPlantillaRequest: {
             nombre: string;
@@ -1937,6 +2027,12 @@ export interface components {
             /** Format: date */
             fecha: string;
         };
+        CargarPesoCorporalRequest: {
+            /** Format: double */
+            peso: number;
+            /** Format: date */
+            fecha?: string;
+        };
         CrearEntrenadorRequest: {
             nombre?: string;
             apellido?: string;
@@ -1991,6 +2087,11 @@ export interface components {
         };
         RenombrarDiaPlantillaRequest: {
             nombre?: string;
+        };
+        FuncionesJugadorRequest: {
+            pesoCorporal?: boolean;
+            rpe?: boolean;
+            clips?: boolean;
         };
         UsuarioAdminResponse: {
             /** Format: int32 */
@@ -3016,6 +3117,135 @@ export interface operations {
             };
         };
     };
+    editar_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jugadorId: number;
+                pesoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditarPesoCorporalRequest"];
+            };
+        };
+        responses: {
+            /** @description Peso corporal editado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RegistroPesoCorporalResponse"];
+                };
+            };
+            /** @description Peso faltante o menor o igual a 0, o fecha faltante o futura */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No es el propio jugador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Jugador inexistente, o registro inexistente o de otro jugador */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El jugador está desactivado o la función de peso corporal está apagada */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    borrar_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jugadorId: number;
+                pesoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Peso corporal borrado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No es el propio jugador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Jugador inexistente, o registro inexistente o de otro jugador */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El jugador está desactivado o la función de peso corporal está apagada */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     obtener: {
         parameters: {
             query?: never;
@@ -3056,7 +3286,7 @@ export interface operations {
             };
         };
     };
-    editar_3: {
+    editar_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -3127,7 +3357,7 @@ export interface operations {
             };
         };
     };
-    borrar_3: {
+    borrar_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -5609,6 +5839,126 @@ export interface operations {
             };
         };
     };
+    listar_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jugadorId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lista de registros de peso corporal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RegistroPesoCorporalResponse"][];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No es el propio jugador, su entrenador ni el ADMIN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Jugador inexistente */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    cargar_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jugadorId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CargarPesoCorporalRequest"];
+            };
+        };
+        responses: {
+            /** @description Peso corporal guardado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RegistroPesoCorporalResponse"];
+                };
+            };
+            /** @description Peso faltante o menor o igual a 0, o fecha futura */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No es el propio jugador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Jugador inexistente */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El jugador está desactivado o la función de peso corporal está apagada */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     reasignarJugador: {
         parameters: {
             query?: never;
@@ -5945,7 +6295,7 @@ export interface operations {
             };
         };
     };
-    listar_2: {
+    listar_3: {
         parameters: {
             query?: {
                 incluirInactivos?: boolean;
@@ -6205,7 +6555,7 @@ export interface operations {
             };
         };
     };
-    listar_3: {
+    listar_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -6476,7 +6826,7 @@ export interface operations {
             };
         };
     };
-    borrar_4: {
+    borrar_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -7199,6 +7549,77 @@ export interface operations {
             };
         };
     };
+    actualizarFunciones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FuncionesJugadorRequest"];
+            };
+        };
+        responses: {
+            /** @description El jugador con sus funciones actualizadas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["UsuarioResponse"];
+                };
+            };
+            /** @description No se envió ninguna función para actualizar */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No es su entrenador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Jugador inexistente, o el id no es de un jugador */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El jugador está desactivado: sus datos son solo de lectura */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     yo: {
         parameters: {
             query?: never;
@@ -7339,7 +7760,7 @@ export interface operations {
             };
         };
     };
-    listar_4: {
+    listar_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -7643,7 +8064,7 @@ export interface operations {
             };
         };
     };
-    listar_5: {
+    listar_6: {
         parameters: {
             query?: never;
             header?: never;

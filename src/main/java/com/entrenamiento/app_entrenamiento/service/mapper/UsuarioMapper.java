@@ -21,7 +21,8 @@ public final class UsuarioMapper {
                 usuario.getEmail(),
                 usuario.getRol(),
                 usuario.isActivo(),
-                entrenadorId(usuario));
+                entrenadorId(usuario),
+                funciones(usuario));
     }
 
     // Listado del ADMIN (decisión 109). ahora sale del Clock: decide si un
@@ -46,6 +47,15 @@ public final class UsuarioMapper {
     private static Integer entrenadorId(Usuario usuario) {
         return usuario.getRol() == Rol.JUGADOR && usuario.getEntrenador() != null
                 ? usuario.getEntrenador().getId()
+                : null;
+    }
+
+    private static UsuarioResponse.Funciones funciones(Usuario usuario) {
+        return usuario.getRol() == Rol.JUGADOR
+                ? new UsuarioResponse.Funciones(
+                        usuario.isUsaPesoCorporal(),
+                        usuario.isUsaRpe(),
+                        usuario.isUsaClips())
                 : null;
     }
 }

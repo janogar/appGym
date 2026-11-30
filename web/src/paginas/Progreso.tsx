@@ -6,8 +6,10 @@ import { cliente, pedir } from '../api/cliente'
 import { ErrorApi } from '../api/errores'
 import type { components } from '../api/esquema'
 import { useSesion } from '../sesion/contexto'
+import { usePesoCorporal } from './consultaPesoCorporal'
 import { fechaLarga } from './formatoRM'
 import { HistorialEjercicio } from './HistorialEjercicio'
+import { SeccionPesoCorporal } from './PesoCorporal'
 import { ProgresoPlan } from './ProgresoPlan'
 
 export type PlanDeLaLista = components['schemas']['PlanAsignadoListaResponse']
@@ -72,11 +74,19 @@ export function ConPlanElegido({
 }
 
 /** El progreso de un plan y el historial por ejercicio (decisión 100). */
-export function SeccionesDeProgreso({ jugadorId, planId }: { jugadorId: number; planId: number }) {
+export function SeccionesDeProgreso({
+  jugadorId,
+  planId,
+  pesoCorporalVigente,
+}: {
+  jugadorId: number
+  planId: number
+  pesoCorporalVigente?: number | null
+}) {
   return (
     <>
       <ProgresoPlan jugadorId={jugadorId} planId={planId} />
-      <HistorialEjercicio jugadorId={jugadorId} planId={planId} />
+      <HistorialEjercicio jugadorId={jugadorId} planId={planId} pesoCorporalVigente={pesoCorporalVigente} />
     </>
   )
 }
@@ -86,6 +96,8 @@ export function Progreso() {
   const { sesion } = useSesion()
   const jugadorId = sesion.estado === 'con-sesion' ? sesion.usuario.id : 0
   const [elegido, setElegido] = useState<string | null>(null)
+  const pesos = usePesoCorporal(jugadorId)
+  const pesoVigente = pesos.data?.[0]?.peso ?? null
 
   return (
     <Stack>
@@ -98,8 +110,11 @@ export function Progreso() {
         alElegir={setElegido}
         sinPlanes={<Text>Todavía no tenés planes; tu progreso va a aparecer acá</Text>}
       >
-        {(plan) => <SeccionesDeProgreso jugadorId={jugadorId} planId={plan.id ?? 0} />}
+        {(plan) => (
+          <SeccionesDeProgreso jugadorId={jugadorId} planId={plan.id ?? 0} pesoCorporalVigente={pesoVigente} />
+        )}
       </ConPlanElegido>
+      <SeccionPesoCorporal jugadorId={jugadorId} editable />
     </Stack>
   )
 }

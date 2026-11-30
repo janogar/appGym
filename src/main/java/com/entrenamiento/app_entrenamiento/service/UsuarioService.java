@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.entrenamiento.app_entrenamiento.dto.CrearEntrenadorRequest;
 import com.entrenamiento.app_entrenamiento.dto.CrearJugadorRequest;
+import com.entrenamiento.app_entrenamiento.dto.FuncionesJugadorRequest;
 import com.entrenamiento.app_entrenamiento.dto.RegistroRequest;
 import com.entrenamiento.app_entrenamiento.dto.UsuarioAdminResponse;
 import com.entrenamiento.app_entrenamiento.dto.UsuarioResponse;
@@ -181,6 +182,28 @@ public class UsuarioService {
     public UsuarioResponse buscarJugador(UsuarioAutenticado autenticado, int jugadorId) {
         accesoJugadorService.verificarLectura(autenticado, jugadorId);
         return buscarPorId(jugadorId);
+    }
+
+    // Activa o desactiva funciones de un jugador (decisión 127): solo su entrenador.
+    @Transactional
+    public UsuarioResponse actualizarFunciones(
+            UsuarioAutenticado autenticado, int jugadorId, FuncionesJugadorRequest request) {
+        accesoJugadorService.verificarEscrituraPlan(autenticado, jugadorId);
+        if (request == null || (request.pesoCorporal() == null && request.rpe() == null && request.clips() == null)) {
+            throw new DatosInvalidosException("Indicá al menos una función para actualizar.");
+        }
+        Usuario jugador = usuarioRepository.findById(jugadorId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Jugador no encontrado"));
+        if (request.pesoCorporal() != null) {
+            jugador.setUsaPesoCorporal(request.pesoCorporal());
+        }
+        if (request.rpe() != null) {
+            jugador.setUsaRpe(request.rpe());
+        }
+        if (request.clips() != null) {
+            jugador.setUsaClips(request.clips());
+        }
+        return UsuarioMapper.aResponse(jugador);
     }
 
     private Usuario cargarEntrenador(UsuarioAutenticado autenticado) {

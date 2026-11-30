@@ -55,6 +55,13 @@ public class Usuario {
     @ManyToOne
     private Usuario entrenador;
 
+    // Funciones habilitadas por su entrenador (T85, decisión 127). Arrancan apagadas.
+    private boolean usaPesoCorporal;
+
+    private boolean usaRpe;
+
+    private boolean usaClips;
+
     public Usuario() {
     }
 
@@ -166,5 +173,29 @@ public class Usuario {
 
     public void setEntrenador(Usuario entrenador) {
         this.entrenador = entrenador;
+    }
+
+    public boolean isUsaPesoCorporal() {
+        return usaPesoCorporal;
+    }
+
+    public void setUsaPesoCorporal(boolean usaPesoCorporal) {
+        this.usaPesoCorporal = usaPesoCorporal;
+    }
+
+    public boolean isUsaRpe() {
+        return usaRpe;
+    }
+
+    public void setUsaRpe(boolean usaRpe) {
+        this.usaRpe = usaRpe;
+    }
+
+    public boolean isUsaClips() {
+        return usaClips;
+    }
+
+    public void setUsaClips(boolean usaClips) {
+        this.usaClips = usaClips;
     }
 }

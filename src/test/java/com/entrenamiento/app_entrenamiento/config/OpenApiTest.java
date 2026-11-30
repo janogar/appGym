@@ -107,7 +107,7 @@ class OpenApiTest extends ApiTest {
             }
         }
 
-        assertThat(operaciones).isEqualTo(96);
+        assertThat(operaciones).isEqualTo(101);
     }
 
     // Endpoints y schemas del panel del entrenador (T83, decisión 125).
@@ -122,5 +122,19 @@ class OpenApiTest extends ApiTest {
                 .andExpect(jsonPath("$.components.schemas.PanelEntrenadorResponseRmNuevo").exists())
                 .andExpect(jsonPath("$.components.schemas.PanelEntrenadorResponseComentarioSinLeer").exists())
                 .andExpect(jsonPath("$.components.schemas.ComentarioDiaResponse.properties.leidoEn").exists());
+    }
+
+    // Endpoints y schemas de funciones por jugador y peso corporal (T85, decisión 127).
+    @Test
+    void funcionesYPesoCorporalEstanEnElEsquema() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.paths['/api/jugadores/{id}/funciones'].patch").exists())
+                .andExpect(jsonPath("$.paths['/api/jugadores/{jugadorId}/peso-corporal'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/jugadores/{jugadorId}/peso-corporal'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/jugadores/{jugadorId}/peso-corporal/{pesoId}'].put").exists())
+                .andExpect(jsonPath("$.paths['/api/jugadores/{jugadorId}/peso-corporal/{pesoId}'].delete").exists())
+                .andExpect(jsonPath("$.components.schemas.UsuarioResponseFunciones").exists())
+                .andExpect(jsonPath("$.components.schemas.FuncionesJugadorRequest").exists())
+                .andExpect(jsonPath("$.components.schemas.RegistroPesoCorporalResponse").exists());
     }
 }

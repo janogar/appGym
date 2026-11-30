@@ -193,6 +193,13 @@ class BorradoProgramadoIntegracionTest extends ApiTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"ejercicioId\": " + sentadilla.getId() + ", \"peso\": 120}"))
                 .andExpect(status().isCreated());
+        jugadorBorrado.setUsaPesoCorporal(true);
+        usuarios.save(jugadorBorrado);
+        mvc.perform(post("/api/jugadores/" + jugadorBorrado.getId() + "/peso-corporal")
+                        .with(conCredenciales(jugadorBorrado))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"peso\": 79.5}"))
+                .andExpect(status().isCreated());
         CodigoInvitacion codigoDelJugador = codigo(entrenadorActivo, jugadorBorrado);
         RefreshToken tokenDelJugador = token(jugadorBorrado);
 
@@ -236,6 +243,8 @@ class BorradoProgramadoIntegracionTest extends ApiTest {
         assertThat(contar("SELECT count(*) FROM resultado_serie_plan WHERE jugador_id = ?", jugadorBorrado.getId()))
                 .isZero();
         assertThat(contar("SELECT count(*) FROM registrorm WHERE jugador_id = ?", jugadorBorrado.getId())).isZero();
+        assertThat(contar("SELECT count(*) FROM registro_peso_corporal WHERE jugador_id = ?", jugadorBorrado.getId()))
+                .isZero();
         assertThat(existe("codigo_invitacion", codigoDelJugador.getId())).isFalse();
         assertThat(existe("refresh_token", tokenDelJugador.getId())).isFalse();
         assertThat(existe("plantilla", plantillaDelJugador)).isTrue();

@@ -14,7 +14,7 @@ import {
   opcionEjercicio,
   porNombre,
 } from '../busqueda'
-import { fechaCorta } from './formatoProgreso'
+import { fechaCorta, fuerzaRelativa } from './formatoProgreso'
 import { fechaLarga, kilos } from './formatoRM'
 
 type Resultado = components['schemas']['HistorialEjercicioPlanResponseResultado']
@@ -71,7 +71,17 @@ function pesoPorFecha(resultados: Resultado[]): { fecha: string; Peso: number }[
     .map(([fecha, peso]) => ({ fecha: fechaCorta(fecha), Peso: peso }))
 }
 
-function Detalle({ jugadorId, ejercicioId, planId }: { jugadorId: number; ejercicioId: number; planId: number }) {
+function Detalle({
+  jugadorId,
+  ejercicioId,
+  planId,
+  pesoCorporalVigente,
+}: {
+  jugadorId: number
+  ejercicioId: number
+  planId: number
+  pesoCorporalVigente?: number | null
+}) {
   const historial = useQuery({
     queryKey: ['historial', jugadorId, ejercicioId],
     queryFn: () =>
@@ -99,7 +109,12 @@ function Detalle({ jugadorId, ejercicioId, planId }: { jugadorId: number; ejerci
   }
   return (
     <Stack gap="sm">
-      <Text fw={600}>Peso máximo: {kilos(maximo)}</Text>
+      <Text fw={600}>
+        Peso máximo: {kilos(maximo)}
+        {pesoCorporalVigente != null && pesoCorporalVigente > 0 && maximo > 0
+          ? ` (${fuerzaRelativa(maximo, pesoCorporalVigente)})`
+          : ''}
+      </Text>
       <LineChart
         h={200}
         data={pesoPorFecha(resultados)}
@@ -134,7 +149,15 @@ function Detalle({ jugadorId, ejercicioId, planId }: { jugadorId: number; ejerci
  * de cada fecha y los resultados (decisión 100). Los ejercicios del plan elegido van primero.
  * Recibe el jugador para que la reuse el entrenador (T57).
  */
-export function HistorialEjercicio({ jugadorId, planId }: { jugadorId: number; planId: number }) {
+export function HistorialEjercicio({
+  jugadorId,
+  planId,
+  pesoCorporalVigente,
+}: {
+  jugadorId: number
+  planId: number
+  pesoCorporalVigente?: number | null
+}) {
   const [ejercicioId, setEjercicioId] = useState<string | null>(null)
   // El progreso no trae los ejercicios del plan: salen del plan completo (decisión 73).
   const plan = useQuery({
@@ -183,7 +206,12 @@ export function HistorialEjercicio({ jugadorId, planId }: { jugadorId: number; p
           error={plan.isError || ejercicios.isError ? 'No se pudieron cargar los ejercicios' : undefined}
         />
         {ejercicioId !== null && (
-          <Detalle jugadorId={jugadorId} ejercicioId={Number(ejercicioId)} planId={planId} />
+          <Detalle
+            jugadorId={jugadorId}
+            ejercicioId={Number(ejercicioId)}
+            planId={planId}
+            pesoCorporalVigente={pesoCorporalVigente}
+          />
         )}
       </Stack>
     </Paper>

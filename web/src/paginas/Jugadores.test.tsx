@@ -46,7 +46,15 @@ function problema(status: number, detail: string) {
   return HttpResponse.json({ title: 'Error', status, detail }, { status })
 }
 
-const ANA = { id: 10, nombre: 'Ana', apellido: 'Pérez', email: 'ana@ejemplo.com', rol: 'JUGADOR', activo: true }
+const ANA = {
+  id: 10,
+  nombre: 'Ana',
+  apellido: 'Pérez',
+  email: 'ana@ejemplo.com',
+  rol: 'JUGADOR',
+  activo: true,
+  funciones: { pesoCorporal: false, rpe: true, clips: false },
+}
 const BRUNO = { id: 11, nombre: 'Bruno', email: 'bruno@ejemplo.com', rol: 'JUGADOR', activo: true }
 const CARLA = { id: 12, nombre: 'Carla', email: 'carla@ejemplo.com', rol: 'JUGADOR', activo: false }
 
@@ -281,5 +289,62 @@ describe('desactivar y reactivar', () => {
 
     expect(await screen.findByText('Jugador no encontrado')).toBeInTheDocument()
     await waitFor(() => expect(pedidos.cantidad).toBe(2))
+  })
+})
+
+describe('funciones del jugador', () => {
+  it('abre el modal con el estado actual, guarda cambios y recarga la lista', async () => {
+    const { pedidos, handler } = jugadoresContados()
+    let cuerpo: unknown
+    servidor.use(
+      sesionDeEntrenador,
+      handler,
+      http.patch('/api/jugadores/10/funciones', async ({ request }) => {
+        cuerpo = await request.json()
+        return HttpResponse.json({ ...ANA, funciones: { pesoCorporal: true, rpe: false, clips: true } })
+      }),
+    )
+    renderizar('/jugadores')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Acciones de Ana Pérez' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Funciones' }))
+    const modal = await screen.findByRole('dialog', { name: 'Funciones' })
+
+    const switchPeso = within(modal).getByRole('switch', { name: 'Peso corporal' })
+    const switchRpe = within(modal).getByRole('switch', { name: 'RPE y cómo llega' })
+    const switchClips = within(modal).getByRole('switch', { name: 'Clips de técnica' })
+    expect(switchPeso).not.toBeChecked()
+    expect(switchRpe).toBeChecked()
+    expect(switchClips).not.toBeChecked()
+
+    await userEvent.click(switchPeso)
+    await userEvent.click(switchRpe)
+    await userEvent.click(switchClips)
+    await userEvent.click(within(modal).getByRole('button', { name: 'Guardar' }))
+
+    expect(await screen.findByText('Guardaste las funciones de Ana Pérez')).toBeInTheDocument()
+    expect(cuerpo).toEqual({ pesoCorporal: true, rpe: false, clips: true })
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Funciones' })).not.toBeInTheDocument())
+    await waitFor(() => expect(pedidos.cantidad).toBe(2))
+  })
+
+  it('un jugador desactivado no ofrece Funciones y un 409 se muestra en el modal', async () => {
+    servidor.use(
+      sesionDeEntrenador,
+      jugadoresContados().handler,
+      http.patch('/api/jugadores/10/funciones', () => problema(409, 'El jugador está desactivado')),
+    )
+    renderizar('/jugadores')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Acciones de Carla' }))
+    expect(await screen.findByRole('menuitem', { name: 'Reactivar' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Funciones' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Acciones de Ana Pérez' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Funciones' }))
+    const modal = await screen.findByRole('dialog', { name: 'Funciones' })
+    await userEvent.click(within(modal).getByRole('button', { name: 'Guardar' }))
+
+    expect(await within(modal).findByRole('alert')).toHaveTextContent('El jugador está desactivado')
   })
 })

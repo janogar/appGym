@@ -322,6 +322,7 @@ describe('plan de un jugador para el entrenador', () => {
         })
       }),
       http.get('/api/ejercicios', () => HttpResponse.json([])),
+      http.get('/api/jugadores/10/peso-corporal', () => HttpResponse.json([])),
     )
     const router = renderizar('/jugadores/10/plan?plan=4')
 
@@ -380,5 +381,64 @@ describe('plan de un jugador para el entrenador', () => {
     renderizar('/jugadores/10/plan')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No es tu jugador')
+  })
+
+  it('el botón Funciones en el encabezado actualiza las funciones y no aparece si está desactivado', async () => {
+    const { handlers } = conAna({
+      jugador: { ...ANA, funciones: { pesoCorporal: false, rpe: false, clips: false } },
+    })
+    let cuerpo: unknown
+    servidor.use(
+      ...handlers,
+      http.patch('/api/jugadores/10/funciones', async ({ request }) => {
+        cuerpo = await request.json()
+        return HttpResponse.json({ ...ANA, funciones: { pesoCorporal: true, rpe: false, clips: false } })
+      }),
+    )
+    renderizar('/jugadores/10/plan')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Funciones' }))
+    const modal = await screen.findByRole('dialog', { name: 'Funciones' })
+    await userEvent.click(within(modal).getByRole('switch', { name: 'Peso corporal' }))
+    await userEvent.click(within(modal).getByRole('button', { name: 'Guardar' }))
+
+    expect(await screen.findByText('Guardaste las funciones de Ana Pérez')).toBeInTheDocument()
+    expect(cuerpo).toEqual({ pesoCorporal: true, rpe: false, clips: false })
+  })
+
+  it('en progreso muestra el peso corporal, la fuerza relativa y sin botones de edición, incluso sin planes', async () => {
+    const { handlers } = conAna({
+      jugador: { ...ANA, funciones: { pesoCorporal: true, rpe: false, clips: false } },
+      planes: [],
+    })
+    servidor.use(
+      ...handlers,
+      http.get('/api/jugadores/10/peso-corporal', () =>
+        HttpResponse.json([
+          { id: 2, peso: 80, fecha: '2026-11-30', creadoEn: '2026-11-30T14:00:00Z' },
+          { id: 1, peso: 81.5, fecha: '2026-11-23', creadoEn: '2026-11-23T14:00:00Z' },
+        ]),
+      ),
+      http.get('/api/jugadores/10/rm', () =>
+        HttpResponse.json([
+          {
+            ejercicioId: 1,
+            ejercicioNombre: 'Sentadilla',
+            vigente: { id: 11, peso: 120, fecha: '2026-11-28' },
+            historial: [{ id: 11, peso: 120, fecha: '2026-11-28' }],
+          },
+        ]),
+      ),
+    )
+    renderizar('/jugadores/10/progreso')
+
+    expect(await screen.findByText('Todavía no tiene planes')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Peso corporal' })).toBeInTheDocument()
+    expect(screen.getByText('Peso actual: 80 kg')).toBeInTheDocument()
+    expect(screen.getByText('120 kg · 1,50 × PC')).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Historial de peso corporal' })).getAllByRole('listitem')).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: 'Cargar peso' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Borrar' })).not.toBeInTheDocument()
   })
 })

@@ -27,6 +27,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.entrenamiento.app_entrenamiento.dto.CrearEntrenadorRequest;
 import com.entrenamiento.app_entrenamiento.dto.CrearJugadorRequest;
+import com.entrenamiento.app_entrenamiento.dto.FuncionesJugadorRequest;
 import com.entrenamiento.app_entrenamiento.dto.RegistroRequest;
 import com.entrenamiento.app_entrenamiento.dto.UsuarioResponse;
 import com.entrenamiento.app_entrenamiento.model.CodigoInvitacion;
@@ -187,6 +188,7 @@ class UsuarioServiceTest {
         assertThat(r.nombre()).isEqualTo("Ana María");
         assertThat(r.apellido()).isEqualTo("Pérez");
         assertThat(r.rol()).isEqualTo(Rol.JUGADOR);
+        assertThat(r.funciones()).isEqualTo(new UsuarioResponse.Funciones(false, false, false));
     }
 
     // Dos altas simultáneas: las dos pasan existsByEmailIgnoreCase y el
@@ -287,6 +289,7 @@ class UsuarioServiceTest {
         assertThat(u.isActivo()).isTrue();
         assertThat(u.getEntrenador()).isSameAs(entrenadorEntidad);
         assertThat(r.rol()).isEqualTo(Rol.JUGADOR);
+        assertThat(r.funciones()).isEqualTo(new UsuarioResponse.Funciones(false, false, false));
     }
 
     // ---------- crearEntrenador ----------
@@ -379,6 +382,7 @@ class UsuarioServiceTest {
         assertThat(u.getEntrenador()).isNull();
         assertThat(r.rol()).isEqualTo(Rol.ENTRENADOR);
         assertThat(r.apellido()).isEqualTo("Pérez");
+        assertThat(r.funciones()).isNull();
     }
 
     // ---------- listarJugadores ----------
@@ -426,5 +430,43 @@ class UsuarioServiceTest {
 
         assertThatThrownBy(() -> service.buscarJugador(entrenador, 99))
                 .isInstanceOf(RecursoNoEncontradoException.class);
+    }
+
+    // ---------- actualizarFunciones ----------
+
+    @Test
+    void actualizarFuncionesVerificaEscrituraPlanYCambiaSoloLasEnviadas() {
+        Usuario j = usuario(JUGADOR_ID, "Ana", Rol.JUGADOR);
+        j.setUsaRpe(true);
+        when(usuarioRepository.findById(JUGADOR_ID)).thenReturn(Optional.of(j));
+
+        UsuarioResponse r = service.actualizarFunciones(
+                entrenador, JUGADOR_ID, new FuncionesJugadorRequest(true, null, true));
+
+        verify(accesoJugadorService).verificarEscrituraPlan(entrenador, JUGADOR_ID);
+        assertThat(r.funciones()).isEqualTo(new UsuarioResponse.Funciones(true, true, true));
+    }
+
+    @Test
+    void actualizarFuncionesSinCamposDa400() {
+        assertThatThrownBy(() -> service.actualizarFunciones(
+                entrenador, JUGADOR_ID, new FuncionesJugadorRequest(null, null, null)))
+                .isInstanceOf(DatosInvalidosException.class);
+        assertThatThrownBy(() -> service.actualizarFunciones(entrenador, JUGADOR_ID, null))
+                .isInstanceOf(DatosInvalidosException.class);
+    }
+
+    @Test
+    void actualizarFuncionesPropaga403Y409DeAcceso() {
+        doThrow(new AccesoDenegadoException("no")).when(accesoJugadorService).verificarEscrituraPlan(admin, JUGADOR_ID);
+        doThrow(new ConflictoException("desactivado"))
+                .when(accesoJugadorService).verificarEscrituraPlan(entrenador, JUGADOR_ID);
+
+        assertThatThrownBy(() -> service.actualizarFunciones(
+                admin, JUGADOR_ID, new FuncionesJugadorRequest(true, false, false)))
+                .isInstanceOf(AccesoDenegadoException.class);
+        assertThatThrownBy(() -> service.actualizarFunciones(
+                entrenador, JUGADOR_ID, new FuncionesJugadorRequest(true, false, false)))
+                .isInstanceOf(ConflictoException.class);
     }
 }

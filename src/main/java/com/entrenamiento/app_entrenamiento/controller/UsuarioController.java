@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.entrenamiento.app_entrenamiento.dto.CrearEntrenadorRequest;
 import com.entrenamiento.app_entrenamiento.dto.CrearJugadorRequest;
 import com.entrenamiento.app_entrenamiento.dto.EntrenadorDestinoRequest;
+import com.entrenamiento.app_entrenamiento.dto.FuncionesJugadorRequest;
 import com.entrenamiento.app_entrenamiento.dto.RegistroRequest;
 import com.entrenamiento.app_entrenamiento.dto.ResetPasswordRequest;
 import com.entrenamiento.app_entrenamiento.dto.UsuarioAdminResponse;
@@ -202,6 +204,23 @@ public class UsuarioController {
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int id) {
         return usuarioService.buscarJugador(principal.usuarioAutenticado(), id);
+    }
+
+    @PatchMapping("/jugadores/{id}/funciones")
+    @Operation(summary = "Activar o desactivar funciones de un jugador (su entrenador)",
+            description = "Permite activar o desactivar las funciones opcionales del jugador (peso corporal, "
+                    + "RPE y clips de técnica). Solo su entrenador.")
+    @ApiResponse(responseCode = "200", description = "El jugador con sus funciones actualizadas")
+    @ApiResponse(responseCode = "400", description = "No se envió ninguna función para actualizar")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = "No es su entrenador")
+    @ApiResponse(responseCode = "404", description = "Jugador inexistente, o el id no es de un jugador")
+    @ApiResponse(responseCode = "409", description = "El jugador está desactivado: sus datos son solo de lectura")
+    public UsuarioResponse actualizarFunciones(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @RequestBody(required = false) FuncionesJugadorRequest request) {
+        return usuarioService.actualizarFunciones(principal.usuarioAutenticado(), id, request);
     }
 
     @PostMapping("/jugadores/{id}/desactivar")

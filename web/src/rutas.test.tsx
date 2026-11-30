@@ -1684,6 +1684,17 @@ describe('progreso del jugador', () => {
           return HttpResponse.json(progresos[String(params.planId)])
         }),
         http.get('/api/jugadores/7/planes/:planId', () => HttpResponse.json(PLAN_2)),
+        http.get('/api/jugadores/7', () =>
+          HttpResponse.json({
+            id: 7,
+            nombre: 'Ana',
+            email: 'ana@ejemplo.com',
+            rol: 'JUGADOR',
+            activo: true,
+            funciones: { pesoCorporal: false, rpe: false, clips: false },
+          }),
+        ),
+        http.get('/api/jugadores/7/peso-corporal', () => HttpResponse.json([])),
         conEjercicios,
       ],
     }
@@ -1805,7 +1816,21 @@ describe('progreso del jugador', () => {
   })
 
   it('un jugador sin planes ve el aviso', async () => {
-    servidor.use(refreshCon(TOKEN_JUGADOR), http.get('/api/jugadores/7/planes', () => HttpResponse.json([])))
+    servidor.use(
+      refreshCon(TOKEN_JUGADOR),
+      http.get('/api/jugadores/7/planes', () => HttpResponse.json([])),
+      http.get('/api/jugadores/7', () =>
+        HttpResponse.json({
+          id: 7,
+          nombre: 'Ana',
+          email: 'ana@ejemplo.com',
+          rol: 'JUGADOR',
+          activo: true,
+          funciones: { pesoCorporal: false, rpe: false, clips: false },
+        }),
+      ),
+      http.get('/api/jugadores/7/peso-corporal', () => HttpResponse.json([])),
+    )
     renderizar('/progreso')
 
     expect(await screen.findByText('Todavía no tenés planes; tu progreso va a aparecer acá')).toBeInTheDocument()

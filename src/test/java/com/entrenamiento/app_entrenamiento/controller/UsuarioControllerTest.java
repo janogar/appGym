@@ -1024,4 +1024,97 @@ class UsuarioControllerTest extends ApiTest {
                     .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
         }
     }
+
+    // ---------- funciones por jugador (T85, decisión 127) ----------
+
+    @Test
+    void lasFuncionesArrancanApagadasYElEntrenadorLasActualiza() throws Exception {
+        Usuario entrenador = datos.entrenador();
+        Usuario jugador = datos.jugadorDe(entrenador);
+
+        mvc.perform(get("/api/jugadores/" + jugador.getId()).with(conCredenciales(entrenador)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.funciones.pesoCorporal").value(false))
+                .andExpect(jsonPath("$.funciones.rpe").value(false))
+                .andExpect(jsonPath("$.funciones.clips").value(false));
+
+        mvc.perform(patch("/api/jugadores/" + jugador.getId() + "/funciones")
+                        .with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pesoCorporal\": true, \"rpe\": false, \"clips\": true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.funciones.pesoCorporal").value(true))
+                .andExpect(jsonPath("$.funciones.rpe").value(false))
+                .andExpect(jsonPath("$.funciones.clips").value(true));
+
+        // PATCH parcial conserva las banderas no enviadas y se refleja en /jugadores y /yo.
+        mvc.perform(patch("/api/jugadores/" + jugador.getId() + "/funciones")
+                        .with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"rpe\": true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.funciones.pesoCorporal").value(true))
+                .andExpect(jsonPath("$.funciones.rpe").value(true))
+                .andExpect(jsonPath("$.funciones.clips").value(true));
+
+        mvc.perform(get("/api/yo").with(conCredenciales(jugador)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.funciones.pesoCorporal").value(true))
+                .andExpect(jsonPath("$.funciones.rpe").value(true))
+                .andExpect(jsonPath("$.funciones.clips").value(true));
+        mvc.perform(get("/api/jugadores").with(conCredenciales(entrenador)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].funciones.pesoCorporal").value(true));
+    }
+
+    @Test
+    void actualizarFuncionesValidaAccesoEstadoYDatos() throws Exception {
+        Usuario entrenador = datos.entrenador();
+        Usuario otroEntrenador = datos.entrenador();
+        Usuario admin = admin();
+        Usuario jugador = datos.jugadorDe(entrenador);
+
+        mvc.perform(patch("/api/jugadores/" + jugador.getId() + "/funciones")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pesoCorporal\": true}"))
+                .andExpect(status().isUnauthorized());
+
+        for (Usuario ajeno : new Usuario[] { otroEntrenador, jugador, admin }) {
+            mvc.perform(patch("/api/jugadores/" + jugador.getId() + "/funciones")
+                            .with(conCredenciales(ajeno))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"pesoCorporal\": true}"))
+                    .andExpect(status().isForbidden());
+        }
+
+        mvc.perform(patch("/api/jugadores/" + jugador.getId() + "/funciones")
+                        .with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+        for (int idInvalido : new int[] { entrenador.getId(), 999_999 }) {
+            mvc.perform(patch("/api/jugadores/" + idInvalido + "/funciones")
+                            .with(conCredenciales(entrenador))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"pesoCorporal\": true}"))
+                    .andExpect(status().isNotFound());
+        }
+
+        cambiarActivo(entrenador, jugador.getId(), "desactivar").andExpect(status().isOk());
+        mvc.perform(patch("/api/jugadores/" + jugador.getId() + "/funciones")
+                        .with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pesoCorporal\": true}"))
+                .andExpect(status().isConflict());
+
+        cambiarActivo(entrenador, jugador.getId(), "reactivar").andExpect(status().isOk());
+        mvc.perform(patch("/api/jugadores/" + jugador.getId() + "/funciones")
+                        .with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pesoCorporal\": true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.funciones.pesoCorporal").value(true));
+    }
 }
