@@ -28,6 +28,7 @@ import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoListaResponse;
 import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoResponse;
 import com.entrenamiento.app_entrenamiento.model.ComentarioDia;
 import com.entrenamiento.app_entrenamiento.model.Ejercicio;
+import com.entrenamiento.app_entrenamiento.model.EstadoDia;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignado;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoEjercicio;
 import com.entrenamiento.app_entrenamiento.model.RegistroRM;
@@ -35,6 +36,7 @@ import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.TipoCarga;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
 import com.entrenamiento.app_entrenamiento.repository.ComentarioDiaRepository;
+import com.entrenamiento.app_entrenamiento.repository.EstadoDiaRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
 import com.entrenamiento.app_entrenamiento.repository.ResultadoSeriePlanRepository;
@@ -68,6 +70,9 @@ class PlanAsignadoServiceTest {
     private ComentarioDiaRepository comentarios;
 
     @Mock
+    private EstadoDiaRepository estados;
+
+    @Mock
     private AccesoJugadorService acceso;
 
     private PlanAsignadoService service;
@@ -81,7 +86,7 @@ class PlanAsignadoServiceTest {
 
     @BeforeEach
     void preparar() {
-        service = new PlanAsignadoService(planes, registrosRM, resultados, comentarios, acceso, RELOJ);
+        service = new PlanAsignadoService(planes, registrosRM, resultados, comentarios, estados, acceso, RELOJ);
         sentadilla = new Ejercicio(10, "Sentadilla", "P");
         plan = plan(PLAN_ID, JUGADOR_ID, true, "2026-12-01T10:00:00Z");
         inactivo = plan(PLAN_INACTIVO_ID, JUGADOR_ID, false, "2026-11-01T10:00:00Z");
@@ -169,13 +174,37 @@ class PlanAsignadoServiceTest {
         assertThat(respuesta.semanas().get(1).dias().get(0).comentario()).isNull();
     }
 
+    // T86: cada día lleva su estado previo; uno sin estado, null.
+    @Test
+    void cadaDiaLlevaSuEstado() {
+        ReflectionTestUtils.setField(plan.getSemanas().get(0).getDias().get(0), "id", 801);
+        ReflectionTestUtils.setField(plan.getSemanas().get(1).getDias().get(0), "id", 802);
+        EstadoDia estado = new EstadoDia(
+                plan.getSemanas().get(0).getDias().get(0), 4, 2, 1,
+                Instant.parse("2026-12-08T12:00:00Z"));
+        ReflectionTestUtils.setField(estado, "id", 55);
+        estado.editar(5, 1, 2, Instant.parse("2026-12-08T13:00:00Z"));
+        when(estados.findByPlanId(PLAN_ID)).thenReturn(List.of(estado));
+
+        PlanAsignadoResponse respuesta = service.activo(jugador, JUGADOR_ID);
+
+        PlanAsignadoResponse.EstadoDia leido = respuesta.semanas().get(0).dias().get(0).estado();
+        assertThat(leido.id()).isEqualTo(55);
+        assertThat(leido.sueno()).isEqualTo(5);
+        assertThat(leido.fatiga()).isEqualTo(1);
+        assertThat(leido.dolor()).isEqualTo(2);
+        assertThat(leido.creadoEn()).isEqualTo(Instant.parse("2026-12-08T12:00:00Z"));
+        assertThat(leido.editadoEn()).isEqualTo(Instant.parse("2026-12-08T13:00:00Z"));
+        assertThat(respuesta.semanas().get(1).dias().get(0).estado()).isNull();
+    }
+
     // "Hoy" sale del Clock: a las 23:30 del 8/12 en Buenos Aires, en UTC ya es
     // el 9. El día del 8/12 es hoy y usa el RM actual (120: 90 kg); con UTC
     // sería pasado y usaría el de 100 (75 kg).
     @Test
     void hoySaleDelRelojConfigurado() {
         Clock tarde = Clock.fixed(Instant.parse("2026-12-09T02:30:00Z"), ZONA);
-        service = new PlanAsignadoService(planes, registrosRM, resultados, comentarios, acceso, tarde);
+        service = new PlanAsignadoService(planes, registrosRM, resultados, comentarios, estados, acceso, tarde);
 
         PlanAsignadoResponse respuesta = service.activo(jugador, JUGADOR_ID);
 

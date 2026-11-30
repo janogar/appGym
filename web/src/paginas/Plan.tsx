@@ -25,6 +25,7 @@ import { agruparEnBloques } from '../bloques'
 import { fechaEnLaApi, hoyEnLaApi } from '../fechas'
 import { useSesion } from '../sesion/contexto'
 import { ComentarioDia } from './ComentarioDia'
+import { EstadoDia } from './EstadoDia'
 import { CajonMoverDia, type DiaAMover } from './MoverDia'
 import { RecuadroBloque } from './RecuadroBloque'
 import { CajonResultado, type SerieElegida } from './ResultadoSerie'
@@ -176,16 +177,19 @@ function Carga({ serie, ejercicio }: { serie: Serie; ejercicio: Ejercicio }) {
   )
 }
 
-/** "80 kg × 5", "80 kg × 5 + 3", "30 s" o "5 rep". */
+/** "80 kg × 5", "80 kg × 5 · RPE 8", "30 s" o "5 rep". */
 function hecho(resultado: Resultado): string {
   const hizo =
     resultado.duracionSegundos != null
       ? `${resultado.duracionSegundos} s`
       : repeticiones(resultado.repeticiones, resultado.repeticionesParte2)
-  if (resultado.peso != null && resultado.peso > 0) {
-    return `Hecho: ${numero(resultado.peso)} kg × ${hizo}`
-  }
-  return resultado.duracionSegundos != null ? `Hecho: ${hizo}` : `Hecho: ${hizo} rep`
+  const base =
+    resultado.peso != null && resultado.peso > 0
+      ? `Hecho: ${numero(resultado.peso)} kg × ${hizo}`
+      : resultado.duracionSegundos != null
+        ? `Hecho: ${hizo}`
+        : `Hecho: ${hizo} rep`
+  return resultado.rpe == null ? base : `${base} · RPE ${resultado.rpe}`
 }
 
 /** "5 + 3 rep · 88 kg (80 %)" o "30 s". */
@@ -315,11 +319,16 @@ function ComentarioDelJugador({ comentario, editadoEl }: { comentario: Comentari
   )
 }
 
+function fechaEdicion(instante: string | null | undefined): string | null {
+  return instante == null ? null : diaYMes(fechaEnLaApi(new Date(instante)))
+}
+
 function ContenidoDelDia({
   dia,
   hoy,
   jugadorId,
   planId,
+  usaRpe,
   soloLectura,
   alElegirSerie,
   alMover,
@@ -328,6 +337,7 @@ function ContenidoDelDia({
   hoy: string
   jugadorId: number
   planId: number
+  usaRpe: boolean
   soloLectura: boolean
   alElegirSerie: (ejercicio: Ejercicio, serie: Serie, numero: number) => void
   alMover: () => void
@@ -335,8 +345,9 @@ function ContenidoDelDia({
   const ejercicios = [...(dia.ejercicios ?? [])].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
   const bloques = agruparEnBloques(ejercicios)
   const movido = dia.fechaOriginal !== undefined && dia.fechaOriginal !== dia.fechaActual
-  const editadoEn = dia.comentario?.editadoEn
-  const editadoEl = editadoEn == null ? null : diaYMes(fechaEnLaApi(new Date(editadoEn)))
+  const esFuturo = (dia.fechaActual ?? '') > hoy
+  const editadoEl = fechaEdicion(dia.comentario?.editadoEn)
+  const estadoEditadoEl = fechaEdicion(dia.estado?.editadoEn)
   return (
     <Stack gap="sm">
       <div>
@@ -361,6 +372,17 @@ function ContenidoDelDia({
           </Text>
         )}
       </div>
+      <EstadoDia
+        key={`estado-${dia.id}`}
+        jugadorId={jugadorId}
+        planId={planId}
+        diaId={dia.id ?? 0}
+        estado={dia.estado ?? null}
+        usaRpe={usaRpe}
+        soloLectura={soloLectura}
+        esFuturo={esFuturo}
+        editadoEl={estadoEditadoEl}
+      />
       {ejercicios.length === 0 ? (
         <Text>Este día no tiene ejercicios.</Text>
       ) : (
@@ -387,7 +409,7 @@ function ContenidoDelDia({
           planId={planId}
           diaId={dia.id ?? 0}
           comentario={dia.comentario ?? null}
-          esFuturo={(dia.fechaActual ?? '') > hoy}
+          esFuturo={esFuturo}
           editadoEl={editadoEl}
         />
       )}
@@ -443,10 +465,12 @@ interface SerieDelCajon {
 export function VistaPlan({
   plan,
   jugadorId,
+  usaRpe = false,
   soloLectura = false,
 }: {
   plan: PlanAsignado
   jugadorId: number
+  usaRpe?: boolean
   soloLectura?: boolean
 }) {
   const [parametros, setParametros] = useSearchParams()
@@ -566,6 +590,7 @@ export function VistaPlan({
           hoy={hoy}
           jugadorId={jugadorId}
           planId={plan.id ?? 0}
+          usaRpe={usaRpe}
           soloLectura={soloLectura}
           alElegirSerie={(ejercicio, serie, numero) =>
             setDelCajon({ ejercicioId: ejercicio.id ?? 0, serieId: serie.id ?? 0, numero })
@@ -579,6 +604,7 @@ export function VistaPlan({
             elegida={elegida}
             jugadorId={jugadorId}
             planId={plan.id ?? 0}
+            usaRpe={usaRpe}
             alCerrar={() => setDelCajon(null)}
           />
           <CajonMoverDia
@@ -605,6 +631,11 @@ export function Plan() {
       pedir(cliente.GET('/api/jugadores/{jugadorId}/plan', { params: { path: { jugadorId } } })),
     enabled: sesion.estado === 'con-sesion',
   })
+  const jugador = useQuery({
+    queryKey: ['jugador', jugadorId],
+    queryFn: () => pedir(cliente.GET('/api/jugadores/{id}', { params: { path: { id: jugadorId } } })),
+    enabled: sesion.estado === 'con-sesion' && plan.isSuccess,
+  })
 
   if (plan.isPending) {
     return <Loader aria-label="Cargando" />
@@ -621,7 +652,7 @@ export function Plan() {
       </Alert>
     )
   }
-  return <VistaPlan plan={plan.data} jugadorId={jugadorId} />
+  return <VistaPlan plan={plan.data} jugadorId={jugadorId} usaRpe={jugador.data?.funciones?.rpe === true} />
 }
 
 /** "/" lleva al JUGADOR a su plan (decisión 96), al ENTRENADOR a Hoy (125) y al ADMIN a los usuarios (110). */

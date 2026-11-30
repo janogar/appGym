@@ -40,6 +40,7 @@ import com.entrenamiento.app_entrenamiento.model.TipoCarga;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
 import com.entrenamiento.app_entrenamiento.repository.ComentarioDiaRepository;
 import com.entrenamiento.app_entrenamiento.repository.EjercicioRepository;
+import com.entrenamiento.app_entrenamiento.repository.EstadoDiaRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
 import com.entrenamiento.app_entrenamiento.repository.ResultadoSeriePlanRepository;
@@ -103,7 +104,9 @@ class EdicionPlanAsignadoServiceTest {
     @BeforeEach
     void preparar() {
         service = new EdicionPlanAsignadoService(planes, ejercicios,
-                new PlanAsignadoService(planes, registrosRM, resultados, mock(ComentarioDiaRepository.class), acceso, RELOJ), acceso, resultados);
+                new PlanAsignadoService(planes, registrosRM, resultados, mock(ComentarioDiaRepository.class),
+                        mock(EstadoDiaRepository.class), acceso, RELOJ),
+                acceso, resultados);
         sentadilla = new Ejercicio(SENTADILLA_ID, "Sentadilla", "P");
         prensa = new Ejercicio(PRENSA_ID, "Prensa", "P");
         plan = plan(PLAN_ID, JUGADOR_ID, true, 0);

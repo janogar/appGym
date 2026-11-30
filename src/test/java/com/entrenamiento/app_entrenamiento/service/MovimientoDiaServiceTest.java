@@ -32,6 +32,7 @@ import com.entrenamiento.app_entrenamiento.model.PlanAsignadoSemana;
 import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
 import com.entrenamiento.app_entrenamiento.repository.ComentarioDiaRepository;
+import com.entrenamiento.app_entrenamiento.repository.EstadoDiaRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
 import com.entrenamiento.app_entrenamiento.repository.ResultadoSeriePlanRepository;
@@ -89,7 +90,9 @@ class MovimientoDiaServiceTest {
     @BeforeEach
     void preparar() {
         service = new MovimientoDiaService(
-                new PlanAsignadoService(planes, registrosRM, resultados, mock(ComentarioDiaRepository.class), acceso, RELOJ), acceso, resultados, RELOJ);
+                new PlanAsignadoService(planes, registrosRM, resultados, mock(ComentarioDiaRepository.class),
+                        mock(EstadoDiaRepository.class), acceso, RELOJ),
+                acceso, resultados, RELOJ);
         plan = plan(PLAN_ID, JUGADOR_ID, true, 0);
         PlanAsignado inactivo = plan(PLAN_INACTIVO_ID, JUGADOR_ID, false, 100);
         PlanAsignado ajeno = plan(PLAN_AJENO_ID, 21, true, 200);

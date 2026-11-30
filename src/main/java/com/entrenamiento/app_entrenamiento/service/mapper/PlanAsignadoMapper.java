@@ -8,11 +8,13 @@ import java.util.List;
 import java.util.Map;
 
 import com.entrenamiento.app_entrenamiento.dto.ComentarioDiaResponse;
+import com.entrenamiento.app_entrenamiento.dto.EstadoDiaResponse;
 import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoListaResponse;
 import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoResponse;
 import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoResumenResponse;
 import com.entrenamiento.app_entrenamiento.dto.ResultadoPlanResponse;
 import com.entrenamiento.app_entrenamiento.model.ComentarioDia;
+import com.entrenamiento.app_entrenamiento.model.EstadoDia;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignado;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoDia;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoEjercicio;
@@ -56,13 +58,14 @@ public final class PlanAsignadoMapper {
 
     // Plan completo con los kilos de cada serie y su resultado. registros son
     // los RM del jugador; resultados, los de las series del plan (T30);
-    // comentarios, los de sus días (T32); hoy sale del Clock de
-    // app.zona-horaria.
+    // comentarios, los de sus días (T32); estados, los de sus días (T86);
+    // hoy sale del Clock de app.zona-horaria.
     public static PlanAsignadoResponse aResponse(
             PlanAsignado plan,
             List<RegistroRM> registros,
             List<ResultadoSeriePlan> resultados,
             List<ComentarioDia> comentarios,
+            List<EstadoDia> estados,
             LocalDate hoy) {
 
         Map<Integer, List<RegistroRM>> rmPorEjercicio = new HashMap<>();
@@ -78,6 +81,10 @@ public final class PlanAsignadoMapper {
         for (ComentarioDia comentario : comentarios) {
             comentarioPorDia.put(comentario.getDia().getId(), comentario);
         }
+        Map<Integer, EstadoDia> estadoPorDia = new HashMap<>();
+        for (EstadoDia estado : estados) {
+            estadoPorDia.put(estado.getDia().getId(), estado);
+        }
         return new PlanAsignadoResponse(
                 plan.getId(),
                 plan.getJugador().getId(),
@@ -87,7 +94,8 @@ public final class PlanAsignadoMapper {
                 plan.isActivo(),
                 plan.getAsignadoEn(),
                 plan.getSemanas().stream()
-                        .map(semana -> semana(semana, rmPorEjercicio, resultadoPorSerie, comentarioPorDia, hoy))
+                        .map(semana -> semana(
+                                semana, rmPorEjercicio, resultadoPorSerie, comentarioPorDia, estadoPorDia, hoy))
                         .toList());
     }
 
@@ -104,6 +112,7 @@ public final class PlanAsignadoMapper {
                 resultado.getRepeticionesParte2(),
                 resultado.getDuracionSegundos(),
                 resultado.getAlturaSaltoCm(),
+                resultado.getRpe(),
                 rmActualizado);
     }
 
@@ -116,6 +125,18 @@ public final class PlanAsignadoMapper {
                 comentario.getCreadoEn(),
                 comentario.getEditadoEn(),
                 comentario.getLeidoEn());
+    }
+
+    // Estado previo de un día (T86).
+    public static EstadoDiaResponse aEstado(EstadoDia estado) {
+        return new EstadoDiaResponse(
+                estado.getId(),
+                estado.getDia().getId(),
+                estado.getSueno(),
+                estado.getFatiga(),
+                estado.getDolor(),
+                estado.getCreadoEn(),
+                estado.getEditadoEn());
     }
 
     // RM según la fecha del día (decisión 29): un día pasado usa el RM vigente
@@ -154,13 +175,20 @@ public final class PlanAsignadoMapper {
             Map<Integer, List<RegistroRM>> rmPorEjercicio,
             Map<Integer, ResultadoSeriePlan> resultadoPorSerie,
             Map<Integer, ComentarioDia> comentarioPorDia,
+            Map<Integer, EstadoDia> estadoPorDia,
             LocalDate hoy) {
 
         return new PlanAsignadoResponse.Semana(
                 semana.getId(),
                 semana.getNumero(),
                 semana.getDias().stream()
-                        .map(dia -> dia(dia, rmPorEjercicio, resultadoPorSerie, comentarioPorDia.get(dia.getId()), hoy))
+                        .map(dia -> dia(
+                                dia,
+                                rmPorEjercicio,
+                                resultadoPorSerie,
+                                comentarioPorDia.get(dia.getId()),
+                                estadoPorDia.get(dia.getId()),
+                                hoy))
                         .toList());
     }
 
@@ -169,6 +197,7 @@ public final class PlanAsignadoMapper {
             Map<Integer, List<RegistroRM>> rmPorEjercicio,
             Map<Integer, ResultadoSeriePlan> resultadoPorSerie,
             ComentarioDia comentario,
+            EstadoDia estado,
             LocalDate hoy) {
 
         return new PlanAsignadoResponse.Dia(
@@ -187,7 +216,16 @@ public final class PlanAsignadoMapper {
                                 comentario.getId(),
                                 comentario.getTexto(),
                                 comentario.getCreadoEn(),
-                                comentario.getEditadoEn()));
+                                comentario.getEditadoEn()),
+                estado == null
+                        ? null
+                        : new PlanAsignadoResponse.EstadoDia(
+                                estado.getId(),
+                                estado.getSueno(),
+                                estado.getFatiga(),
+                                estado.getDolor(),
+                                estado.getCreadoEn(),
+                                estado.getEditadoEn()));
     }
 
     private static PlanAsignadoResponse.Ejercicio ejercicio(
@@ -243,6 +281,7 @@ public final class PlanAsignadoMapper {
                 resultado.getRepeticiones(),
                 resultado.getRepeticionesParte2(),
                 resultado.getDuracionSegundos(),
-                resultado.getAlturaSaltoCm());
+                resultado.getAlturaSaltoCm(),
+                resultado.getRpe());
     }
 }

@@ -143,7 +143,14 @@ function PlanElegido({
           {mensajeDeError(completo.error)}
         </Alert>
       )}
-      {completo.isSuccess && <VistaPlan plan={completo.data} jugadorId={jugadorId} soloLectura />}
+      {completo.isSuccess && (
+        <VistaPlan
+          plan={completo.data}
+          jugadorId={jugadorId}
+          usaRpe={jugador.data?.funciones?.rpe === true}
+          soloLectura
+        />
+      )}
     </>
   )
 }

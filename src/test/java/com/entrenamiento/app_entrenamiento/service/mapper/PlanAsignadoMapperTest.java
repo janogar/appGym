@@ -12,6 +12,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoResponse;
 import com.entrenamiento.app_entrenamiento.model.Ejercicio;
+import com.entrenamiento.app_entrenamiento.model.EstadoDia;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignado;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoDia;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoEjercicio;
@@ -162,7 +163,8 @@ class PlanAsignadoMapperTest {
                 rm(1, prensa, 100, LocalDate.of(2026, 12, 1)),
                 rm(2, prensa, 120, LocalDate.of(2026, 12, 10)));
 
-        PlanAsignadoResponse respuesta = PlanAsignadoMapper.aResponse(plan, registros, List.of(), List.of(), HOY);
+        PlanAsignadoResponse respuesta =
+                PlanAsignadoMapper.aResponse(plan, registros, List.of(), List.of(), List.of(), HOY);
 
         assertThat(respuesta.id()).isEqualTo(5);
         assertThat(respuesta.jugadorId()).isEqualTo(20);
@@ -203,15 +205,22 @@ class PlanAsignadoMapperTest {
         Instant cargado = Instant.parse("2026-12-15T15:00:00Z");
         ResultadoSeriePlan resultado = new ResultadoSeriePlan(hecha, jugador, sentadilla, HOY, cargado);
         ReflectionTestUtils.setField(resultado, "id", 7);
-        resultado.cargar(80, 5, null, null, 42.5);
+        resultado.cargar(80, 5, null, null, 42.5, 8);
+        PlanAsignadoDia dia = delDia.getDia();
+        ReflectionTestUtils.setField(dia, "id", 10);
+        EstadoDia estado = new EstadoDia(dia, 4, 2, 1, cargado);
+        ReflectionTestUtils.setField(estado, "id", 3);
 
-        PlanAsignadoResponse respuesta =
-                PlanAsignadoMapper.aResponse(plan, List.of(), List.of(resultado), List.of(), HOY);
+        PlanAsignadoResponse respuesta = PlanAsignadoMapper.aResponse(
+                plan, List.of(), List.of(resultado), List.of(), List.of(estado), HOY);
 
-        List<PlanAsignadoResponse.Serie> series = respuesta.semanas().get(0).dias().get(0).ejercicios().get(0).series();
+        PlanAsignadoResponse.Dia diaResp = respuesta.semanas().get(0).dias().get(0);
+        assertThat(diaResp.estado()).isEqualTo(
+                new PlanAsignadoResponse.EstadoDia(3, 4, 2, 1, cargado, null));
+        List<PlanAsignadoResponse.Serie> series = diaResp.ejercicios().get(0).series();
         assertThat(series).extracting(PlanAsignadoResponse.Serie::hecha).containsExactly(true, false);
         assertThat(series.get(0).resultado()).isEqualTo(
-                new PlanAsignadoResponse.Resultado(7, HOY, cargado, 80, 5, null, null, 42.5));
+                new PlanAsignadoResponse.Resultado(7, HOY, cargado, 80, 5, null, null, 42.5, 8));
         assertThat(series.get(1).resultado()).isNull();
     }
 }

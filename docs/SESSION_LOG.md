@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-30 — T86: RPE opcional y "cómo llega" antes del día
+
+- **Objetivo:** agregar el RPE opcional (1 a 10) en resultados de series y el estado previo del día (sueño, fatiga y dolor de 1 a 5) condicionados por la bandera `rpe` de T85, con su UI en `/plan` y `/jugadores/:id/plan` (T86).
+- **Resultado:** migración `V27__rpe_y_estado_dia.sql` (`resultado_serie_plan.rpe` y tabla `estado_dia` con `UNIQUE (dia_id)` y `ON DELETE CASCADE`); `rpe` opcional en `ResultadoPlanRequest`/`Response` y `PlanAsignadoResponse.Resultado` (409 si se envía con `rpe` apagada; al editar sin `rpe` con la función apagada se conserva el previo); entidad `EstadoDia`, repositorio, servicio y endpoints `POST`/`PUT`/`DELETE /api/jugadores/{jugadorId}/planes/{planId}/dias/{diaId}/estado` y exposición embebida en `PlanAsignadoResponse.Dia.estado`. En `web/`: `esquema.ts` regenerado, nuevo `EstadoDia.tsx` arriba de los ejercicios en `/plan` y en lectura en `/jugadores/:id/plan`, RPE opcional en `ResultadoSerie.tsx` y `· RPE N` en `Plan.tsx`. Decisión 128.
+- **Verificaciones:** 828/828 tests Java en verde (`./mvnw clean verify`, con `CargaWebTest` y `npm-build`), 306/306 tests Vitest en verde (`npm test`, 24 archivos) y `npm run lint` limpio (dos corridas de `npm-test` dentro de Maven tuvieron timeout intermitente de 1 s en menús de Mantine de `Usuarios.test.tsx` y `Ejercicios.test.tsx`, problema ya listado en `CURRENT_STATE.md`).
+- **Pendientes:** probar a mano en el navegador "¿Cómo llegás hoy?" y el RPE opcional en `/plan` y `/jugadores/:id/plan`.
+
 ## 2026-11-30 — T85: funciones por jugador y peso corporal con fuerza relativa
 
 - **Objetivo:** agregar las banderas de funciones por jugador (peso corporal, RPE, clips) y el registro de peso corporal con historial y fuerza relativa (`× PC`) en `/progreso` (T85).

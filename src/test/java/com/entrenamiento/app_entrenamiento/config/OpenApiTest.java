@@ -107,7 +107,7 @@ class OpenApiTest extends ApiTest {
             }
         }
 
-        assertThat(operaciones).isEqualTo(101);
+        assertThat(operaciones).isEqualTo(104);
     }
 
     // Endpoints y schemas del panel del entrenador (T83, decisión 125).
@@ -136,5 +136,22 @@ class OpenApiTest extends ApiTest {
                 .andExpect(jsonPath("$.components.schemas.UsuarioResponseFunciones").exists())
                 .andExpect(jsonPath("$.components.schemas.FuncionesJugadorRequest").exists())
                 .andExpect(jsonPath("$.components.schemas.RegistroPesoCorporalResponse").exists());
+    }
+
+    // Endpoints y schemas de RPE opcional y estado previo del día (T86, decisión 128).
+    @Test
+    void rpeYEstadoDiaEstanEnElEsquema() throws Exception {
+        String rutaEstado = "/api/jugadores/{jugadorId}/planes/{planId}/dias/{diaId}/estado";
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.paths['" + rutaEstado + "'].post").exists())
+                .andExpect(jsonPath("$.paths['" + rutaEstado + "'].put").exists())
+                .andExpect(jsonPath("$.paths['" + rutaEstado + "'].delete").exists())
+                .andExpect(jsonPath("$.components.schemas.EstadoDiaRequest").exists())
+                .andExpect(jsonPath("$.components.schemas.EstadoDiaResponse").exists())
+                .andExpect(jsonPath("$.components.schemas.PlanAsignadoResponseEstadoDia").exists())
+                .andExpect(jsonPath("$.components.schemas.PlanAsignadoResponseDia.properties.estado").exists())
+                .andExpect(jsonPath("$.components.schemas.ResultadoPlanRequest.properties.rpe").exists())
+                .andExpect(jsonPath("$.components.schemas.ResultadoPlanResponse.properties.rpe").exists())
+                .andExpect(jsonPath("$.components.schemas.PlanAsignadoResponseResultado.properties.rpe").exists());
     }
 }

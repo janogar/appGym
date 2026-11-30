@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, type RouteObject } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { borrarToken, obtenerToken } from './api/sesion'
 import { SinPermiso } from './paginas/SinPermiso'
@@ -630,11 +630,28 @@ describe('plan del jugador', () => {
 
   const conPlan = http.get('/api/jugadores/7/plan', () => HttpResponse.json(PLAN))
 
+  function jugadorConRpe(rpe: boolean) {
+    return http.get('/api/jugadores/7', () =>
+      HttpResponse.json({
+        id: 7,
+        nombre: 'Ana',
+        email: 'ana@ejemplo.com',
+        rol: 'JUGADOR',
+        activo: true,
+        funciones: { pesoCorporal: false, rpe, clips: false },
+      }),
+    )
+  }
+
   /** Fija "ahora" sin tocar los timers (MSW y Testing Library los usan). */
   function ahora(instante: string) {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(instante))
   }
+
+  beforeEach(() => {
+    servidor.use(jugadorConRpe(false))
+  })
 
   afterEach(() => {
     vi.useRealTimers()
@@ -1405,6 +1422,229 @@ describe('plan del jugador', () => {
       expect(within(seccion()).getByText('Vas a poder comentar este día cuando llegue')).toBeInTheDocument()
       expect(within(seccion()).queryByRole('textbox')).not.toBeInTheDocument()
       expect(within(seccion()).queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument()
+    })
+  })
+
+  describe('estado del día y RPE', () => {
+    const RUTA_ESTADO = '/api/jugadores/7/planes/1/dias/:diaId/estado'
+    const RUTA_RESULTADO = '/api/jugadores/7/planes/1/series/:serieId/resultado'
+
+    function seccionEstado(): HTMLElement {
+      return screen.getByRole('region', { name: '¿Cómo llegás hoy?' })
+    }
+
+    function planContado(plan: object = PLAN) {
+      const pedidos = { cantidad: 0 }
+      const handler = http.get('/api/jugadores/7/plan', () => {
+        pedidos.cantidad++
+        return HttpResponse.json(plan)
+      })
+      return { pedidos, handler }
+    }
+
+    it('con rpe apagado oculta lo vacío, pero conserva estado y RPE previos en lectura', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      const cuerpos: Record<string, unknown>[] = []
+      const conDatosPrevios = {
+        ...PLAN,
+        semanas: PLAN.semanas.map((semana) => ({
+          ...semana,
+          dias: semana.dias.map((dia) =>
+            dia.id !== 11
+              ? dia
+              : {
+                  ...dia,
+                  estado: {
+                    id: 9,
+                    sueno: 4,
+                    fatiga: 2,
+                    dolor: 1,
+                    creadoEn: '2026-11-30T14:00:00Z',
+                    editadoEn: '2026-11-30T14:30:00Z',
+                  },
+                  ejercicios: dia.ejercicios.map((ej, i) =>
+                    i !== 0
+                      ? ej
+                      : {
+                          ...ej,
+                          series: ej.series.map((s, j) =>
+                            j !== 0
+                              ? s
+                              : {
+                                  ...s,
+                                  hecha: true,
+                                  resultado: {
+                                    id: 77,
+                                    fecha: '2026-11-30',
+                                    registradoEn: '2026-11-30T14:15:00Z',
+                                    peso: 80,
+                                    repeticiones: 5,
+                                    rpe: 7,
+                                  },
+                                },
+                          ),
+                        },
+                  ),
+                },
+          ),
+        })),
+      }
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        http.get('/api/jugadores/7/plan', () => HttpResponse.json(conDatosPrevios)),
+        http.put(RUTA_RESULTADO, async ({ request }) => {
+          const cuerpo = (await request.json()) as Record<string, unknown>
+          cuerpos.push(cuerpo)
+          return HttpResponse.json({ id: 77, serieId: 1101, fecha: '2026-11-30', ...cuerpo, rpe: 7, rmActualizado: false })
+        }),
+      )
+      renderizar('/plan')
+
+      await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+      expect(within(seccionEstado()).getByText('Función desactivada · solo lectura')).toBeInTheDocument()
+      expect(within(seccionEstado()).getByText('Sueño 4/5 · Fatiga 2/5 · Dolor 1/5')).toBeInTheDocument()
+      expect(within(seccionEstado()).getByText('Editado el 30/11')).toBeInTheDocument()
+      expect(within(seccionEstado()).queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
+      expect(within(fila('Sentadilla', 1)).getByText('Hecho: 80 kg × 5 · RPE 7')).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Serie 1 de Sentadilla' }))
+      const cajon = await screen.findByRole('dialog')
+      await userEvent.click(within(cajon).getByRole('button', { name: 'Editar' }))
+      expect(within(cajon).queryByLabelText(/RPE/)).not.toBeInTheDocument()
+      await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar cambios' }))
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(cuerpos[0].rpe).toBeUndefined()
+    })
+
+    it('con rpe apagado y sin datos previos no muestra "¿Cómo llegás hoy?" ni RPE', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      servidor.use(refreshCon(TOKEN_JUGADOR), conPlan)
+      renderizar('/plan')
+
+      await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+      expect(screen.queryByRole('region', { name: '¿Cómo llegás hoy?' })).not.toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Serie 2 de Sentadilla' }))
+      const cajon = await screen.findByRole('dialog')
+      expect(within(cajon).queryByLabelText(/RPE/)).not.toBeInTheDocument()
+    })
+
+    it('con rpe activo permite cargar, validar, editar y borrar "¿Cómo llegás hoy?"', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      let estadoActual: Record<string, unknown> | null = null
+      const pedidosEstado: unknown[] = []
+      const { pedidos, handler } = (() => {
+        const cont = { cantidad: 0 }
+        return {
+          pedidos: cont,
+          handler: http.get('/api/jugadores/7/plan', () => {
+            cont.cantidad++
+            return HttpResponse.json(planConDia(11, { estado: estadoActual }))
+          }),
+        }
+      })()
+      servidor.use(
+        jugadorConRpe(true),
+        refreshCon(TOKEN_JUGADOR),
+        handler,
+        http.post(RUTA_ESTADO, async ({ request }) => {
+          const cuerpo = (await request.json()) as Record<string, unknown>
+          pedidosEstado.push({ metodo: 'POST', ...cuerpo })
+          estadoActual = { id: 9, ...cuerpo, creadoEn: '2026-11-30T15:00:00Z', editadoEn: null }
+          return HttpResponse.json(estadoActual, { status: 201 })
+        }),
+        http.put(RUTA_ESTADO, async ({ request }) => {
+          const cuerpo = (await request.json()) as Record<string, unknown>
+          pedidosEstado.push({ metodo: 'PUT', ...cuerpo })
+          estadoActual = {
+            id: 9,
+            ...cuerpo,
+            creadoEn: '2026-11-30T15:00:00Z',
+            editadoEn: '2026-12-03T02:00:00Z',
+          }
+          return HttpResponse.json(estadoActual)
+        }),
+        http.delete(RUTA_ESTADO, () => {
+          pedidosEstado.push({ metodo: 'DELETE' })
+          estadoActual = null
+          return new HttpResponse(null, { status: 204 })
+        }),
+      )
+      renderizar('/plan')
+
+      await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+      await screen.findByRole('region', { name: '¿Cómo llegás hoy?' })
+      await userEvent.click(within(within(seccionEstado()).getByRole('group', { name: 'Sueño' })).getByRole('button', { name: '4' }))
+      await userEvent.click(within(seccionEstado()).getByRole('button', { name: 'Guardar' }))
+      expect(within(seccionEstado()).getByText('Elegí un valor de 1 a 5 en sueño, fatiga y dolor')).toBeInTheDocument()
+      expect(pedidosEstado).toHaveLength(0)
+
+      await userEvent.click(within(within(seccionEstado()).getByRole('group', { name: 'Fatiga' })).getByRole('button', { name: '2' }))
+      await userEvent.click(within(within(seccionEstado()).getByRole('group', { name: 'Dolor' })).getByRole('button', { name: '1' }))
+      await userEvent.click(within(seccionEstado()).getByRole('button', { name: 'Guardar' }))
+
+      await waitFor(() => expect(pedidos.cantidad).toBe(2))
+      expect(within(seccionEstado()).getByText('Sueño 4/5 · Fatiga 2/5 · Dolor 1/5')).toBeInTheDocument()
+
+      await userEvent.click(within(seccionEstado()).getByRole('button', { name: 'Editar' }))
+      await userEvent.click(within(within(seccionEstado()).getByRole('group', { name: 'Sueño' })).getByRole('button', { name: '5' }))
+      await userEvent.click(within(seccionEstado()).getByRole('button', { name: 'Guardar cambios' }))
+
+      await waitFor(() => expect(pedidos.cantidad).toBe(3))
+      expect(within(seccionEstado()).getByText('Sueño 5/5 · Fatiga 2/5 · Dolor 1/5')).toBeInTheDocument()
+      expect(within(seccionEstado()).getByText('Editado el 2/12')).toBeInTheDocument()
+
+      await userEvent.click(within(seccionEstado()).getByRole('button', { name: 'Borrar' }))
+      expect(within(seccionEstado()).getByText('¿Borrar cómo llegás?')).toBeInTheDocument()
+      await userEvent.click(within(seccionEstado()).getByRole('button', { name: 'Sí, borrar' }))
+
+      await waitFor(() => expect(pedidos.cantidad).toBe(4))
+      expect(within(seccionEstado()).getByRole('button', { name: 'Guardar' })).toBeInTheDocument()
+      expect(pedidosEstado).toEqual([
+        { metodo: 'POST', sueno: 4, fatiga: 2, dolor: 1 },
+        { metodo: 'PUT', sueno: 5, fatiga: 2, dolor: 1 },
+        { metodo: 'DELETE' },
+      ])
+    })
+
+    it('con rpe activo muestra aviso en día futuro y permite cargar RPE en la serie', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      const cuerpos: Record<string, unknown>[] = []
+      const { handler } = planContado()
+      servidor.use(
+        jugadorConRpe(true),
+        refreshCon(TOKEN_JUGADOR),
+        handler,
+        http.post(RUTA_RESULTADO, async ({ request }) => {
+          const cuerpo = (await request.json()) as Record<string, unknown>
+          cuerpos.push(cuerpo)
+          return HttpResponse.json(
+            { id: 50, serieId: 1102, fecha: '2026-11-30', registradoEn: '2026-11-30T15:00:00Z', ...cuerpo, rmActualizado: false },
+            { status: 201 },
+          )
+        }),
+      )
+      renderizar('/plan')
+
+      await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+      await screen.findByRole('region', { name: '¿Cómo llegás hoy?' })
+      await userEvent.click(screen.getByRole('button', { name: 'Serie 2 de Sentadilla' }))
+      const cajon = await screen.findByRole('dialog')
+      const campoRpe = within(cajon).getByLabelText('RPE (1 a 10, opcional)')
+      await userEvent.type(campoRpe, '11')
+      await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
+      expect(within(cajon).getByText('El RPE tiene que ser un número entero de 1 a 10')).toBeInTheDocument()
+      expect(cuerpos).toHaveLength(0)
+
+      await userEvent.clear(campoRpe)
+      await userEvent.type(campoRpe, '8')
+      await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(cuerpos[0].rpe).toBe(8)
+
+      await userEvent.click(screen.getByRole('button', { name: /mié 2\/12 · Torso/ }))
+      expect(within(seccionEstado()).getByText('Vas a poder cargar cómo llegás ese día')).toBeInTheDocument()
     })
   })
 })

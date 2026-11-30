@@ -48,6 +48,7 @@ interface Campos {
   repeticionesParte2: string
   segundos: string
   alturaSaltoCm: string
+  rpe: string
 }
 
 type Errores = Partial<Record<keyof Campos, string>>
@@ -65,6 +66,7 @@ function camposIniciales(serie: Serie, resultado: Resultado | undefined): Campos
       repeticionesParte2: String(resultado.repeticionesParte2 ?? ''),
       segundos: String(resultado.duracionSegundos ?? ''),
       alturaSaltoCm: conComa(resultado.alturaSaltoCm),
+      rpe: resultado.rpe == null ? '' : String(resultado.rpe),
     }
   }
   return {
@@ -73,10 +75,11 @@ function camposIniciales(serie: Serie, resultado: Resultado | undefined): Campos
     repeticionesParte2: String(serie.repeticionesParte2 ?? ''),
     segundos: porTiempo(serie) ? String(serie.segundos) : '',
     alturaSaltoCm: '',
+    rpe: '',
   }
 }
 
-function validar(campos: Campos, serie: Serie): Errores {
+function validar(campos: Campos, serie: Serie, usaRpe: boolean): Errores {
   const errores: Errores = {}
   const entero = (campo: keyof Campos, obligatorio: boolean, mensaje: string) => {
     const valor = campos[campo].trim()
@@ -98,11 +101,20 @@ function validar(campos: Campos, serie: Serie): Errores {
   if (altura !== '' && !DECIMAL.test(altura)) {
     errores.alturaSaltoCm = 'La altura tiene que ser un número mayor o igual a 0 (con coma decimal)'
   }
+  if (usaRpe) {
+    const rpe = campos.rpe.trim()
+    if (rpe !== '') {
+      const numero = Number(rpe)
+      if (!ENTERO.test(rpe) || numero < 1 || numero > 10) {
+        errores.rpe = 'El RPE tiene que ser un número entero de 1 a 10'
+      }
+    }
+  }
   return errores
 }
 
 /** Una serie por tiempo manda repeticiones: 0, así no sube el RM (decisión 68). */
-function cuerpo(campos: Campos, serie: Serie): ResultadoRequest {
+function cuerpo(campos: Campos, serie: Serie, usaRpe: boolean): ResultadoRequest {
   const opcional = (texto: string, convertir: (t: string) => number) =>
     texto.trim() === '' ? undefined : convertir(texto)
   return {
@@ -111,18 +123,21 @@ function cuerpo(campos: Campos, serie: Serie): ResultadoRequest {
     repeticionesParte2: porTiempo(serie) ? undefined : opcional(campos.repeticionesParte2, Number),
     duracionSegundos: opcional(campos.segundos, Number),
     alturaSaltoCm: opcional(campos.alturaSaltoCm, decimal),
+    rpe: usaRpe ? opcional(campos.rpe, Number) : undefined,
   }
 }
 
 function Formulario({
   serie,
   resultado,
+  usaRpe,
   enviando,
   alEnviar,
   alCancelar,
 }: {
   serie: Serie
   resultado: Resultado | undefined
+  usaRpe: boolean
   enviando: boolean
   alEnviar: (cuerpo: ResultadoRequest) => void
   alCancelar?: () => void
@@ -147,10 +162,10 @@ function Formulario({
 
   function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
-    const encontrados = validar(campos, serie)
+    const encontrados = validar(campos, serie, usaRpe)
     setErrores(encontrados)
     if (Object.keys(encontrados).length === 0) {
-      alEnviar(cuerpo(campos, serie))
+      alEnviar(cuerpo(campos, serie, usaRpe))
     }
   }
 
@@ -168,6 +183,7 @@ function Formulario({
             )}
           </>
         )}
+        {usaRpe && <TextInput label="RPE (1 a 10, opcional)" inputMode="numeric" {...campo('rpe')} />}
         <Button variant="subtle" size="compact-sm" onClick={() => setMasDatos((abierto) => !abierto)} w="fit-content">
           {masDatos ? 'Menos datos' : 'Más datos'}
         </Button>
@@ -200,11 +216,13 @@ function Contenido({
   elegida,
   jugadorId,
   planId,
+  usaRpe,
   alCerrar,
 }: {
   elegida: SerieElegida
   jugadorId: number
   planId: number
+  usaRpe: boolean
   alCerrar: () => void
 }) {
   const { serie, esFuturo, editable } = elegida
@@ -260,13 +278,22 @@ function Contenido({
       return <Text>Vas a poder cargar resultados ese día</Text>
     }
     if (resultado === undefined) {
-      return <Formulario serie={serie} resultado={undefined} enviando={guardar.isPending} alEnviar={guardar.mutate} />
+      return (
+        <Formulario
+          serie={serie}
+          resultado={undefined}
+          usaRpe={usaRpe}
+          enviando={guardar.isPending}
+          alEnviar={guardar.mutate}
+        />
+      )
     }
     if (modo === 'editar') {
       return (
         <Formulario
           serie={serie}
           resultado={resultado}
+          usaRpe={usaRpe}
           enviando={guardar.isPending}
           alEnviar={guardar.mutate}
           alCancelar={() => setModo('ver')}
@@ -322,11 +349,13 @@ export function CajonResultado({
   elegida,
   jugadorId,
   planId,
+  usaRpe = false,
   alCerrar,
 }: {
   elegida: SerieElegida | null
   jugadorId: number
   planId: number
+  usaRpe?: boolean
   alCerrar: () => void
 }) {
   return (
@@ -345,6 +374,7 @@ export function CajonResultado({
           elegida={elegida}
           jugadorId={jugadorId}
           planId={planId}
+          usaRpe={usaRpe}
           alCerrar={alCerrar}
         />
       )}

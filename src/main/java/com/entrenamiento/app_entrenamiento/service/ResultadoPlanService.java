@@ -78,10 +78,13 @@ public class ResultadoPlanService {
         if (resultados.existsBySerieId(serieId)) {
             throw new ConflictoException("La serie ya está registrada.");
         }
+        if (request.rpe() != null && !plan.getJugador().isUsaRpe()) {
+            throw new ConflictoException("La función de RPE no está activada para este jugador.");
+        }
         Ejercicio ejercicio = serie.getEjercicioDia().getEjercicio();
         ResultadoSeriePlan resultado = new ResultadoSeriePlan(
                 serie, plan.getJugador(), ejercicio, dia.getFechaActual(), clock.instant());
-        cargar(resultado, request);
+        cargar(resultado, request, request.rpe());
         try {
             resultado = resultados.saveAndFlush(resultado);
         } catch (DataIntegrityViolationException e) {
@@ -95,8 +98,12 @@ public class ResultadoPlanService {
             UsuarioAutenticado autenticado, int jugadorId, int planId, int serieId, ResultadoPlanRequest request) {
 
         PlanAsignado plan = planActivo(autenticado, jugadorId, planId);
+        if (request.rpe() != null && !plan.getJugador().isUsaRpe()) {
+            throw new ConflictoException("La función de RPE no está activada para este jugador.");
+        }
         ResultadoSeriePlan resultado = editable(plan, serieId);
-        cargar(resultado, request);
+        Integer rpe = plan.getJugador().isUsaRpe() ? request.rpe() : resultado.getRpe();
+        cargar(resultado, request, rpe);
         return PlanAsignadoMapper.aResultado(resultado, subirRM(autenticado, plan, resultado, LocalDate.now(clock)));
     }
 
@@ -127,13 +134,14 @@ public class ResultadoPlanService {
         return resultado;
     }
 
-    private static void cargar(ResultadoSeriePlan resultado, ResultadoPlanRequest request) {
+    private static void cargar(ResultadoSeriePlan resultado, ResultadoPlanRequest request, Integer rpe) {
         resultado.cargar(
                 request.peso(),
                 request.repeticiones(),
                 request.repeticionesParte2(),
                 request.duracionSegundos(),
-                request.alturaSaltoCm());
+                request.alturaSaltoCm(),
+                rpe);
     }
 
     // Decisión 68: 1 repetición, sin parte 2, y más peso que el RM vigente (o

@@ -17,5 +17,6 @@ public record ResultadoPlanResponse(
         Integer repeticionesParte2,
         Integer duracionSegundos,
         Double alturaSaltoCm,
+        Integer rpe,
         boolean rmActualizado) {
 }

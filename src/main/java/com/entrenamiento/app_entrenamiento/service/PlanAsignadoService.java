@@ -11,6 +11,7 @@ import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoListaResponse;
 import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoResponse;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignado;
 import com.entrenamiento.app_entrenamiento.repository.ComentarioDiaRepository;
+import com.entrenamiento.app_entrenamiento.repository.EstadoDiaRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
 import com.entrenamiento.app_entrenamiento.repository.ResultadoSeriePlanRepository;
@@ -31,6 +32,7 @@ public class PlanAsignadoService {
     private final RegistroRMRepository registrosRM;
     private final ResultadoSeriePlanRepository resultados;
     private final ComentarioDiaRepository comentarios;
+    private final EstadoDiaRepository estados;
     private final AccesoJugadorService acceso;
     private final Clock clock;
 
@@ -39,6 +41,7 @@ public class PlanAsignadoService {
             RegistroRMRepository registrosRM,
             ResultadoSeriePlanRepository resultados,
             ComentarioDiaRepository comentarios,
+            EstadoDiaRepository estados,
             AccesoJugadorService acceso,
             Clock clock) {
 
@@ -46,6 +49,7 @@ public class PlanAsignadoService {
         this.registrosRM = registrosRM;
         this.resultados = resultados;
         this.comentarios = comentarios;
+        this.estados = estados;
         this.acceso = acceso;
         this.clock = clock;
     }
@@ -76,7 +80,7 @@ public class PlanAsignadoService {
     }
 
     // También lo usan EdicionPlanAsignadoService, MovimientoDiaService,
-    // ResultadoPlanService y ComentarioDiaService.
+    // ResultadoPlanService, ComentarioDiaService y EstadoDiaService.
     PlanAsignado delJugador(int jugadorId, int planId) {
         return planes.findById(planId)
                 .filter(plan -> plan.getJugador().getId() == jugadorId)
@@ -89,6 +93,7 @@ public class PlanAsignadoService {
                 registrosRM.findByJugadorId(plan.getJugador().getId()),
                 resultados.findByPlanId(plan.getId()),
                 comentarios.findByPlanId(plan.getId()),
+                estados.findByPlanId(plan.getId()),
                 LocalDate.now(clock));
     }
 }

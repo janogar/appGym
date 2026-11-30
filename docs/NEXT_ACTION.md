@@ -2,42 +2,38 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T86: RPE opcional y "cómo llega" antes del día
+## T87: Videos del catálogo
 
-Quinta tarea del paso 10 (decisión 123; lista en `CURRENT_STATE.md`). Riesgo medio: agrega migración V27, `rpe` en los resultados de las series, estado del día ("cómo llega": sueño, fatiga y dolor) y su UI en `/plan` y `/jugadores/:id/plan`, condicionado por la bandera `rpe` de T85 (decisión 127).
+Sexta tarea del paso 10 (decisión 123; lista en `CURRENT_STATE.md`). Riesgo bajo: expone la columna `video` que ya existe en `ejercicio` (decisión 46) para cargar un link de YouTube no listado (con tramo `start` y `end`) por el creador o el ADMIN (decisión 80) y abrirlo bajo demanda en un modal con botón ▶ desde el catálogo, el editor y el plan.
 
 ### Qué hacer
 
-1. **Proponer al usuario y acordar antes de codificar:** escala de sueño, fatiga y dolor (ej. 1 a 5), comportamiento de escritura cuando la función `rpe` está apagada (`409` vs ignorar), ubicación en `/plan` y `/jugadores/:id/plan`, y redactar la decisión 128.
-2. Migración `V27__rpe_y_estado_dia.sql`: agregar `rpe` opcional a `resultado_serie_plan` y crear `estado_dia` (`dia_id` FK a `plan_asignado_dia(id)` `ON DELETE CASCADE`, `UNIQUE`, sueño, fatiga, dolor, `creado_en`, `editado_en`).
-3. Backend: incluir `rpe` en `ResultadoPlanRequest`, `ResultadoPlanResponse` y `PlanAsignadoResponse.Resultado`; crear endpoints de estado del día en el plan asignado y exponer `estado` en `PlanAsignadoResponse.Dia`. Tests de servicio, API y migración.
-4. Web: regenerar `web/src/api/esquema.ts`; mostrar "¿Cómo llegás hoy?" y el campo opcional de RPE en el cajón del resultado (según la función `rpe`), y en lectura para el entrenador en `/jugadores/:id/plan`. Tests de Vitest.
-5. Al cerrar, pasar la decisión 128 al final de `docs/DECISIONS.md` y actualizar `docs/PROJECT_MAP.md`.
+1. **Proponer al usuario y acordar antes de codificar:** formatos de link de YouTube aceptados (`watch?v=`, `youtu.be/`, `shorts/`), cómo se guardan/ingresan `start` y `end`, validación (`400` si no es YouTube o vacío/null borra) y redactar la decisión 129.
+2. Backend: exponer `video` en `EjercicioResponse`, aceptarlo y validarlo en `CrearEjercicioRequest` / `EjercicioService` (solo creador o ADMIN al editar, decisión 80), e incluir `ejercicioVideo` en las respuestas de plantilla y plan asignado. Tests de servicio y API.
+3. Web: regenerar `web/src/api/esquema.ts`; agregar el campo de link de YouTube en alta/edición de `/ejercicios`, y un botón ▶ chico al lado de cada ejercicio con video en el catálogo/editor y en `/plan` (y `/jugadores/:id/plan`), que abre un modal y recién ahí carga el iframe de YouTube con `start`/`end`. Tests de Vitest.
+4. Al cerrar, pasar la decisión 129 al final de `docs/DECISIONS.md` y actualizar `docs/PROJECT_MAP.md`.
 
 ### Archivos
 
-- `src/main/resources/db/migration/V27__rpe_y_estado_dia.sql`.
-- `ResultadoSeriePlan.java`, `ResultadoPlanRequest.java`, `ResultadoPlanResponse.java`, `PlanAsignadoResponse.java`, `ResultadoPlanService.java`, `PlanAsignadoMapper.java`.
-- Nueva entidad `EstadoDia`, repositorio, DTOs, servicio y controller (o endpoints en el plan asignado).
-- Tests en `src/test/java/com/entrenamiento/app_entrenamiento/` (API, servicio y migración).
-- `web/src/api/esquema.ts`, `web/src/paginas/Plan.tsx`, `web/src/paginas/ResultadoSerie.tsx`, `web/src/paginas/JugadorEntrenador.tsx` (o componente nuevo para el estado del día) y sus tests de Vitest.
+- `EjercicioResponse.java`, `CrearEjercicioRequest.java`, `EjercicioService.java`, `EjercicioMapper.java`, `PlantillaResponse.java`, `PlantillaMapper.java`, `PlanAsignadoResponse.java`, `PlanAsignadoMapper.java`.
+- Tests en `src/test/java/com/entrenamiento/app_entrenamiento/` (API, servicio y mapper).
+- `web/src/api/esquema.ts`, `web/src/paginas/Ejercicios.tsx`, `web/src/paginas/EditorPlantilla.tsx`, `web/src/paginas/Plan.tsx` (y modal de video) y sus tests de Vitest.
 
 ### Terminado cuando
 
-- Con `rpe` activo, el jugador puede guardar su estado del día (sueño, fatiga, dolor) y opcionalmente el RPE (1 a 10) al cargar/editar el resultado de una serie; el entrenador los ve con el plan.
-- Con `rpe` apagado, la escritura de estado/RPE responde según lo acordado y la lectura conserva lo previo.
+- Un ejercicio con link de YouTube muestra ▶ en el catálogo/editor y en el plan y abre un modal que recién al tocarlo carga el video (respetando `start`/`end`).
 - `./mvnw clean verify` en verde y `npm run lint` limpio.
 
 ### Fuera de alcance
 
-- Videos del catálogo (T87) y clips de técnica (T88–T89).
-- Promedios o gráficos históricos de RPE o "cómo llega" en `/progreso`.
+- Clips de técnica (T88–T89).
+- Videos de IA, GIFs o subida de archivos de video al servidor.
 
 ## Después: T83–T90 (acordado el 2026-11-30, decisión 123)
 
 El usuario eligió estas funciones de una lista de ideas y respondió cómo hacerlas. Número, riesgo y criterio de cada una en `CURRENT_STATE.md`.
 
-- **Orden:** las rápidas primero. (1) Duplicados (T82, hecha). (2) Panel del entrenador (T83, hecha). (3) Duplicar una semana con progresión (T84, hecha). (4) Peso corporal (T85, hecha). (5) RPE y cómo llega (arriba). (6) Videos del catálogo. (7) Clips de técnica.
+- **Orden:** las rápidas primero. (1) Duplicados (T82, hecha). (2) Panel del entrenador (T83, hecha). (3) Duplicar una semana con progresión (T84, hecha). (4) Peso corporal (T85, hecha). (5) RPE y cómo llega (T86, hecha). (6) Videos del catálogo (arriba). (7) Clips de técnica.
 - **Panel del entrenador "Hoy / esta semana":** en una sola pantalla, quién entrenó y quién no, el cumplimiento bajo, los RM nuevos y los comentarios sin leer. Junta datos que ya existen.
 - **Duplicar una semana con progresión:** al duplicar, las series en % suben puntos de % (por ejemplo +2,5) y las de kilos fijos suben kg (por ejemplo +5). El entrenador elige cuánto, en la plantilla y en el plan asignado.
 - **Funciones por jugador:** el entrenador activa por jugador el peso corporal, el RPE con el cómo llega y los clips de técnica. Arrancan apagadas.
@@ -57,6 +53,7 @@ El usuario eligió estas funciones de una lista de ideas y respondió cómo hace
 
 ## Verificación pendiente
 
+- **RPE opcional y "cómo llega" en la web (T86).** No se vio a mano: tarjeta "¿Cómo llegás hoy?" (sueño, fatiga y dolor 1–5) arriba de los ejercicios en `/plan` y en lectura ("Cómo llegó") en `/jugadores/:id/plan`, campo opcional de RPE (1–10) en el cajón del resultado y `· RPE N` junto a lo hecho de cada serie, tanto con la función `rpe` activa como apagada conservando lo previo.
 - **Funciones por jugador y peso corporal en la web (T85).** No se vio a mano: modal "Funciones" con los 3 switches en `/jugadores` y en el encabezado de `/jugadores/:id`, sección "Peso corporal" en `/progreso` y `/jugadores/:id/progreso` (visible cuando está activa o con historial, incluso sin plan asignado), carga/edición/borrado, gráfico y fuerza relativa (`× PC`).
 - **Duplicar semana con progresión en la web (T84).** No se vio a mano: modal "Duplicar semana N" desde el menú de la semana con +% y +kg, descarga con negativos (incluido escribir '-' en Safari de iPhone) y aviso bloqueante fuera de rango, tanto en plantillas como en planes asignados.
 - **Panel del entrenador en la web (T83).** No se vio a mano: `/hoy` como inicio del entrenador y primera entrada del menú, estado de hoy y semana, cumplimiento bajo, RM nuevos y comentarios sin leer con el botón "Leído" (también en el celular).

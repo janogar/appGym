@@ -45,6 +45,7 @@ import com.entrenamiento.app_entrenamiento.model.TipoCarga;
 import com.entrenamiento.app_entrenamiento.model.TipoEventoAuditoria;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
 import com.entrenamiento.app_entrenamiento.repository.ComentarioDiaRepository;
+import com.entrenamiento.app_entrenamiento.repository.EstadoDiaRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
 import com.entrenamiento.app_entrenamiento.repository.ResultadoSeriePlanRepository;
@@ -105,7 +106,8 @@ class ResultadoPlanServiceTest {
     @BeforeEach
     void preparar() {
         service = new ResultadoPlanService(
-                new PlanAsignadoService(planes, registrosRM, resultados, mock(ComentarioDiaRepository.class), acceso, RELOJ),
+                new PlanAsignadoService(planes, registrosRM, resultados, mock(ComentarioDiaRepository.class),
+                        mock(EstadoDiaRepository.class), acceso, RELOJ),
                 acceso, resultados, registrosRM, auditoria, RELOJ);
         sentadilla = new Ejercicio(10, "Sentadilla", "P");
         plan = plan(PLAN_ID, JUGADOR_ID, true, 0);
@@ -176,7 +178,7 @@ class ResultadoPlanServiceTest {
     }
 
     private static ResultadoPlanRequest pedido(double peso, int repeticiones) {
-        return new ResultadoPlanRequest(peso, repeticiones, null, null, null);
+        return new ResultadoPlanRequest(peso, repeticiones, null, null, null, null);
     }
 
     // Alta
@@ -184,7 +186,7 @@ class ResultadoPlanServiceTest {
     @Test
     void elJugadorRegistraUnaSerieDeHoy() {
         ResultadoPlanResponse respuesta = service.registrar(jugador, JUGADOR_ID, PLAN_ID, SERIE_HOY,
-                new ResultadoPlanRequest(80.0, 5, null, 40, 35.5));
+                new ResultadoPlanRequest(80.0, 5, null, 40, 35.5, null));
 
         verify(acceso).verificarEscrituraPropia(jugador, JUGADOR_ID);
         ArgumentCaptor<ResultadoSeriePlan> guardado = ArgumentCaptor.forClass(ResultadoSeriePlan.class);
@@ -281,7 +283,7 @@ class ResultadoPlanServiceTest {
 
         for (ResultadoPlanRequest request : List.of(
                 pedido(200, 2),
-                new ResultadoPlanRequest(200.0, 1, 1, null, null),
+                new ResultadoPlanRequest(200.0, 1, 1, null, null, null),
                 pedido(100, 1),
                 pedido(0, 1))) {
             assertThat(service.registrar(jugador, JUGADOR_ID, PLAN_ID, SERIE_HOY, request).rmActualizado())
@@ -299,7 +301,7 @@ class ResultadoPlanServiceTest {
         ResultadoSeriePlan resultado = guardado(SERIE_PASADA, "2026-11-24T12:00:00Z");
 
         ResultadoPlanResponse respuesta = service.editar(jugador, JUGADOR_ID, PLAN_ID, SERIE_PASADA,
-                new ResultadoPlanRequest(85.0, 4, null, null, 30.0));
+                new ResultadoPlanRequest(85.0, 4, null, null, 30.0, null));
 
         assertThat(resultado.getPeso()).isEqualTo(85.0);
         assertThat(resultado.getRepeticiones()).isEqualTo(4);
@@ -392,5 +394,50 @@ class ResultadoPlanServiceTest {
                 pedido(80, 5)))
                 .isInstanceOf(RecursoNoEncontradoException.class);
         verify(resultados, never()).saveAndFlush(any());
+    }
+
+    // RPE opcional (T86, decisión 128)
+
+    @Test
+    void rpeConFuncionActivaSeGuardaEditaYSeLimpia() {
+        plan.getJugador().setUsaRpe(true);
+
+        ResultadoPlanResponse creado = service.registrar(jugador, JUGADOR_ID, PLAN_ID, SERIE_HOY,
+                new ResultadoPlanRequest(80.0, 5, null, null, null, 8));
+        assertThat(creado.rpe()).isEqualTo(8);
+
+        ResultadoSeriePlan guardado = guardado(SERIE_HOY, "2026-12-01T11:00:00Z");
+        ResultadoPlanResponse editado = service.editar(jugador, JUGADOR_ID, PLAN_ID, SERIE_HOY,
+                new ResultadoPlanRequest(82.5, 5, null, null, null, 9));
+        assertThat(editado.rpe()).isEqualTo(9);
+        assertThat(guardado.getRpe()).isEqualTo(9);
+
+        ResultadoPlanResponse limpiado = service.editar(jugador, JUGADOR_ID, PLAN_ID, SERIE_HOY,
+                new ResultadoPlanRequest(82.5, 5, null, null, null, null));
+        assertThat(limpiado.rpe()).isNull();
+        assertThat(guardado.getRpe()).isNull();
+    }
+
+    @Test
+    void enviarRpeConFuncionApagadaDa409YEditarSinRpeConservaElPrevio() {
+        assertThatThrownBy(() -> service.registrar(jugador, JUGADOR_ID, PLAN_ID, SERIE_HOY,
+                new ResultadoPlanRequest(80.0, 5, null, null, null, 8)))
+                .isInstanceOf(ConflictoException.class);
+        verify(resultados, never()).saveAndFlush(any());
+
+        ResultadoSeriePlan guardado = guardado(SERIE_HOY, "2026-12-01T11:00:00Z");
+        guardado.cargar(80, 5, null, null, null, 7);
+
+        assertThatThrownBy(() -> service.editar(jugador, JUGADOR_ID, PLAN_ID, SERIE_HOY,
+                new ResultadoPlanRequest(85.0, 5, null, null, null, 9)))
+                .isInstanceOf(ConflictoException.class);
+        assertThat(guardado.getPeso()).isEqualTo(80.0);
+        assertThat(guardado.getRpe()).isEqualTo(7);
+
+        ResultadoPlanResponse editado = service.editar(jugador, JUGADOR_ID, PLAN_ID, SERIE_HOY,
+                new ResultadoPlanRequest(85.0, 5, null, null, null, null));
+        assertThat(editado.peso()).isEqualTo(85.0);
+        assertThat(editado.rpe()).isEqualTo(7);
+        assertThat(guardado.getRpe()).isEqualTo(7);
     }
 }

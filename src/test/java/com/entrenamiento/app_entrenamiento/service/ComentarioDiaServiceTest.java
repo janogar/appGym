@@ -37,6 +37,7 @@ import com.entrenamiento.app_entrenamiento.model.PlanAsignadoSemana;
 import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
 import com.entrenamiento.app_entrenamiento.repository.ComentarioDiaRepository;
+import com.entrenamiento.app_entrenamiento.repository.EstadoDiaRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
 import com.entrenamiento.app_entrenamiento.repository.ResultadoSeriePlanRepository;
@@ -91,7 +92,8 @@ class ComentarioDiaServiceTest {
     void preparar() {
         service = new ComentarioDiaService(
                 new PlanAsignadoService(planes, mock(RegistroRMRepository.class),
-                        mock(ResultadoSeriePlanRepository.class), comentarios, acceso, RELOJ),
+                        mock(ResultadoSeriePlanRepository.class), comentarios, mock(EstadoDiaRepository.class), acceso,
+                        RELOJ),
                 acceso, comentarios, RELOJ);
         plan = plan(PLAN_ID, JUGADOR_ID, true, 0);
         PlanAsignado inactivo = plan(PLAN_INACTIVO_ID, JUGADOR_ID, false, 100);

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -435,5 +436,60 @@ class ResultadoPlanControllerTest extends ApiTest {
         assertThat(conservado.getSerie()).isNull();
         assertThat(conservado.getJugador().getId()).isEqualTo(jugador.getId());
         assertThat(conservado.getPeso()).isEqualTo(80.0);
+    }
+
+    // RPE opcional (T86, decisión 128)
+
+    @Test
+    void rpeConFuncionActivaSeGuardaLeeEditaYValidaRango() throws Exception {
+        como(entrenador, conCuerpo(patch("/api/jugadores/" + jugador.getId() + "/funciones"), "{\"rpe\": true}"))
+                .andExpect(status().isOk());
+
+        como(jugador, conCuerpo(post(ruta(deHoy)), "{\"peso\": 80, \"repeticiones\": 5, \"rpe\": 8}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.rpe").value(8));
+
+        leer(jugador, "/plan")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[1].dias[0].ejercicios[0].series[0].resultado.rpe").value(8));
+
+        como(jugador, conCuerpo(put(ruta(deHoy)), "{\"peso\": 85, \"repeticiones\": 5, \"rpe\": 9}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rpe").value(9));
+
+        for (int invalido : List.of(0, 11)) {
+            como(jugador, conCuerpo(put(ruta(deHoy)), "{\"peso\": 85, \"repeticiones\": 5, \"rpe\": " + invalido + "}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+        }
+
+        assertThat(desdeLaBase(deHoy).getRpe()).isEqualTo(9);
+    }
+
+    @Test
+    void rpeConFuncionApagadaDa409YEditarSinRpeConservaElPrevio() throws Exception {
+        como(jugador, conCuerpo(post(ruta(deHoy)), "{\"peso\": 80, \"repeticiones\": 5, \"rpe\": 7}"))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+
+        como(entrenador, conCuerpo(patch("/api/jugadores/" + jugador.getId() + "/funciones"), "{\"rpe\": true}"))
+                .andExpect(status().isOk());
+        como(jugador, conCuerpo(post(ruta(deHoy)), "{\"peso\": 80, \"repeticiones\": 5, \"rpe\": 7}"))
+                .andExpect(status().isCreated());
+
+        como(entrenador, conCuerpo(patch("/api/jugadores/" + jugador.getId() + "/funciones"), "{\"rpe\": false}"))
+                .andExpect(status().isOk());
+
+        como(jugador, conCuerpo(put(ruta(deHoy)), "{\"peso\": 85, \"repeticiones\": 5, \"rpe\": 9}"))
+                .andExpect(status().isConflict());
+
+        como(jugador, conCuerpo(put(ruta(deHoy)), "{\"peso\": 85, \"repeticiones\": 5}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rpe").value(7));
+
+        leer(entrenador, "/plan")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[1].dias[0].ejercicios[0].series[0].resultado.rpe").value(7));
+        assertThat(desdeLaBase(deHoy).getRpe()).isEqualTo(7);
     }
 }

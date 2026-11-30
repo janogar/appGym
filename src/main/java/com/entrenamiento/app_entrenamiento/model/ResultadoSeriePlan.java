@@ -47,6 +47,8 @@ public class ResultadoSeriePlan {
 
     private Double alturaSaltoCm;
 
+    private Integer rpe;
+
     public ResultadoSeriePlan() {
     }
 
@@ -66,12 +68,24 @@ public class ResultadoSeriePlan {
             Integer repeticionesParte2,
             Integer duracionSegundos,
             Double alturaSaltoCm) {
+        cargar(peso, repeticiones, repeticionesParte2, duracionSegundos, alturaSaltoCm, null);
+    }
+
+    // Reemplaza los valores reales incluyendo el RPE opcional (T86, decisión 128).
+    public void cargar(
+            double peso,
+            int repeticiones,
+            Integer repeticionesParte2,
+            Integer duracionSegundos,
+            Double alturaSaltoCm,
+            Integer rpe) {
 
         this.peso = peso;
         this.repeticiones = repeticiones;
         this.repeticionesParte2 = repeticionesParte2;
         this.duracionSegundos = duracionSegundos;
         this.alturaSaltoCm = alturaSaltoCm;
+        this.rpe = rpe;
     }
 
     public int getId() {
@@ -116,5 +130,9 @@ public class ResultadoSeriePlan {
 
     public Double getAlturaSaltoCm() {
         return alturaSaltoCm;
+    }
+
+    public Integer getRpe() {
+        return rpe;
     }
 }

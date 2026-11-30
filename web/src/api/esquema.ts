@@ -86,12 +86,12 @@ export interface paths {
         get?: never;
         /**
          * Editar el resultado de una serie
-         * @description Hasta 7 días después de la carga; reemplaza todos los campos. Una serie de 1 repetición con más peso que el RM vigente del ejercicio sube el RM (rmActualizado) y queda en la auditoría; las de más repeticiones no lo tocan. Editar nunca baja el RM.
+         * @description Hasta 7 días después de la carga; reemplaza todos los campos (con la función rpe apagada conserva el rpe previo si no se envía rpe). Una serie de 1 repetición con más peso que el RM vigente del ejercicio sube el RM (rmActualizado) y queda en la auditoría; las de más repeticiones no lo tocan. Editar nunca baja el RM.
          */
         put: operations["editar_1"];
         /**
          * Registrar el resultado de una serie
-         * @description Solo en un día de hoy o pasado (según su fechaActual). Peso y repeticiones son obligatorios; repeticionesParte2, duracionSegundos y alturaSaltoCm, opcionales. Una serie de 1 repetición con más peso que el RM vigente del ejercicio sube el RM (rmActualizado) y queda en la auditoría; las de más repeticiones no lo tocan.
+         * @description Solo en un día de hoy o pasado (según su fechaActual). Peso y repeticiones son obligatorios; repeticionesParte2, duracionSegundos, alturaSaltoCm y rpe (1 a 10, solo con la función rpe activa), opcionales. Una serie de 1 repetición con más peso que el RM vigente del ejercicio sube el RM (rmActualizado) y queda en la auditoría; las de más repeticiones no lo tocan.
          */
         post: operations["registrar"];
         /**
@@ -99,6 +99,31 @@ export interface paths {
          * @description Hasta 7 días después de la carga. El RM que haya subido se queda.
          */
         delete: operations["borrar_1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jugadores/{jugadorId}/planes/{planId}/dias/{diaId}/estado": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Editar cómo llega el jugador en un día del plan
+         * @description Reemplaza sueño, fatiga y dolor y guarda la fecha de edición (editadoEn).
+         */
+        put: operations["editar_2"];
+        /**
+         * Registrar cómo llega el jugador a un día del plan
+         * @description Solo en un día de hoy o pasado (según su fechaActual) y con la función rpe activa; un estado por día.
+         */
+        post: operations["crear"];
+        /** Borrar cómo llega el jugador en un día del plan */
+        delete: operations["borrar_2"];
         options?: never;
         head?: never;
         patch?: never;
@@ -116,14 +141,14 @@ export interface paths {
          * Editar el comentario de un día
          * @description Reemplaza el texto y guarda la fecha de edición (editadoEn).
          */
-        put: operations["editar_2"];
+        put: operations["editar_3"];
         /**
          * Comentar un día del plan
          * @description Solo en un día de hoy o pasado (según su fechaActual); un comentario por día.
          */
-        post: operations["crear"];
+        post: operations["crear_1"];
         /** Borrar el comentario de un día */
-        delete: operations["borrar_2"];
+        delete: operations["borrar_3"];
         options?: never;
         head?: never;
         patch?: never;
@@ -141,13 +166,13 @@ export interface paths {
          * Editar un registro de peso corporal
          * @description Solo el propio jugador con la función activada, sin plazo.
          */
-        put: operations["editar_3"];
+        put: operations["editar_4"];
         post?: never;
         /**
          * Borrar un registro de peso corporal
          * @description Solo el propio jugador con la función activada, sin plazo.
          */
-        delete: operations["borrar_3"];
+        delete: operations["borrar_4"];
         options?: never;
         head?: never;
         patch?: never;
@@ -169,13 +194,13 @@ export interface paths {
          * Editar el nombre y el tipo de un ejercicio
          * @description Su creador o el ADMIN; también un ejercicio usado o desactivado.
          */
-        put: operations["editar_4"];
+        put: operations["editar_5"];
         post?: never;
         /**
          * Borrar un ejercicio sin uso
          * @description Su creador o el ADMIN. Un ejercicio usado no se borra: se desactiva.
          */
-        delete: operations["borrar_4"];
+        delete: operations["borrar_5"];
         options?: never;
         head?: never;
         patch?: never;
@@ -298,7 +323,7 @@ export interface paths {
          * Crear una plantilla completa
          * @description Semanas numeradas por su posición; días con número de 1 a 7 sin repetir en la semana; ejercicios y series en el orden de la lista. Cada serie usa los campos de su tipo de carga: PORCENTAJE_RM {porcentaje (más de 0 a 115), ejercicioBaseId opcional, por defecto el mismo ejercicio}, KILOS_FIJOS {kilos}, SIN_CARGA ninguno. Repeticiones o segundos, uno solo; repeticionesParte2 solo con repeticiones.
          */
-        post: operations["crear_1"];
+        post: operations["crear_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1054,7 +1079,7 @@ export interface paths {
          * Agregar un ejercicio al catálogo
          * @description El tipo es texto libre (WU, P, PLIO…).
          */
-        post: operations["crear_2"];
+        post: operations["crear_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1240,7 +1265,7 @@ export interface paths {
          * Borrar una plantilla con todas sus partes
          * @description No afecta planes asignados.
          */
-        delete: operations["borrar_5"];
+        delete: operations["borrar_6"];
         options?: never;
         head?: never;
         /** Renombrar una plantilla */
@@ -1774,6 +1799,7 @@ export interface components {
             movidoPorEntrenador?: boolean;
             ejercicios?: components["schemas"]["PlanAsignadoResponseEjercicio"][];
             comentario?: components["schemas"]["PlanAsignadoResponseComentario"];
+            estado?: components["schemas"]["PlanAsignadoResponseEstadoDia"];
         };
         PlanAsignadoResponseEjercicio: {
             /** Format: int32 */
@@ -1786,6 +1812,20 @@ export interface components {
             observacion?: string;
             combinadoConAnterior?: boolean;
             series?: components["schemas"]["PlanAsignadoResponseSerie"][];
+        };
+        PlanAsignadoResponseEstadoDia: {
+            /** Format: int32 */
+            id?: number;
+            /** Format: int32 */
+            sueno?: number;
+            /** Format: int32 */
+            fatiga?: number;
+            /** Format: int32 */
+            dolor?: number;
+            /** Format: date-time */
+            creadoEn?: string;
+            /** Format: date-time */
+            editadoEn?: string;
         };
         PlanAsignadoResponseResultado: {
             /** Format: int32 */
@@ -1804,6 +1844,8 @@ export interface components {
             duracionSegundos?: number;
             /** Format: double */
             alturaSaltoCm?: number;
+            /** Format: int32 */
+            rpe?: number;
         };
         PlanAsignadoResponseSemana: {
             /** Format: int32 */
@@ -1846,6 +1888,8 @@ export interface components {
             duracionSegundos?: number;
             /** Format: double */
             alturaSaltoCm?: number;
+            /** Format: int32 */
+            rpe?: number;
         };
         ResultadoPlanResponse: {
             /** Format: int32 */
@@ -1868,7 +1912,33 @@ export interface components {
             duracionSegundos?: number;
             /** Format: double */
             alturaSaltoCm?: number;
+            /** Format: int32 */
+            rpe?: number;
             rmActualizado?: boolean;
+        };
+        EstadoDiaRequest: {
+            /** Format: int32 */
+            sueno: number;
+            /** Format: int32 */
+            fatiga: number;
+            /** Format: int32 */
+            dolor: number;
+        };
+        EstadoDiaResponse: {
+            /** Format: int32 */
+            id?: number;
+            /** Format: int32 */
+            diaId?: number;
+            /** Format: int32 */
+            sueno?: number;
+            /** Format: int32 */
+            fatiga?: number;
+            /** Format: int32 */
+            dolor?: number;
+            /** Format: date-time */
+            creadoEn?: string;
+            /** Format: date-time */
+            editadoEn?: string;
         };
         ComentarioDiaRequest: {
             texto: string;
@@ -2762,7 +2832,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description El plan no está activo, o el jugador está desactivado */
+            /** @description El plan no está activo, o el jugador está desactivado, o se envió rpe con la función apagada */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2835,7 +2905,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description La serie ya tiene un resultado, el plan no está activo o el jugador está desactivado */
+            /** @description La serie ya tiene un resultado, el plan no está activo, el jugador está desactivado o se envió rpe con la función apagada */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2926,6 +2996,210 @@ export interface operations {
         };
         requestBody: {
             content: {
+                "application/json": components["schemas"]["EstadoDiaRequest"];
+            };
+        };
+        responses: {
+            /** @description El estado editado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EstadoDiaResponse"];
+                };
+            };
+            /** @description Sueño, fatiga o dolor faltantes o fuera de 1 a 5 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El usuario no es el propio jugador (su entrenador, el ADMIN u otro jugador) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Jugador, plan o día inexistente, o día de otro plan, o el día no tiene estado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El plan no está activo, el jugador está desactivado o la función de RPE está apagada */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    crear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jugadorId: number;
+                planId: number;
+                diaId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EstadoDiaRequest"];
+            };
+        };
+        responses: {
+            /** @description El estado creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EstadoDiaResponse"];
+                };
+            };
+            /** @description Sueño, fatiga o dolor faltantes o fuera de 1 a 5, o un día futuro */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El usuario no es el propio jugador (su entrenador, el ADMIN u otro jugador) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Jugador, plan o día inexistente, o día de otro plan */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El día ya tiene un estado, el plan no está activo, el jugador está desactivado o la función de RPE está apagada */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    borrar_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jugadorId: number;
+                planId: number;
+                diaId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Estado borrado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El usuario no es el propio jugador (su entrenador, el ADMIN u otro jugador) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Jugador, plan o día inexistente, o día de otro plan, o el día no tiene estado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El plan no está activo, el jugador está desactivado o la función de RPE está apagada */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    editar_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jugadorId: number;
+                planId: number;
+                diaId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
                 "application/json": components["schemas"]["ComentarioDiaRequest"];
             };
         };
@@ -2986,7 +3260,7 @@ export interface operations {
             };
         };
     };
-    crear: {
+    crear_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -3059,7 +3333,7 @@ export interface operations {
             };
         };
     };
-    borrar_2: {
+    borrar_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -3117,7 +3391,7 @@ export interface operations {
             };
         };
     };
-    editar_3: {
+    editar_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -3189,7 +3463,7 @@ export interface operations {
             };
         };
     };
-    borrar_3: {
+    borrar_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -3286,7 +3560,7 @@ export interface operations {
             };
         };
     };
-    editar_4: {
+    editar_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -3357,7 +3631,7 @@ export interface operations {
             };
         };
     };
-    borrar_4: {
+    borrar_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -3700,7 +3974,7 @@ export interface operations {
             };
         };
     };
-    crear_1: {
+    crear_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -6326,7 +6600,7 @@ export interface operations {
             };
         };
     };
-    crear_2: {
+    crear_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -6826,7 +7100,7 @@ export interface operations {
             };
         };
     };
-    borrar_5: {
+    borrar_6: {
         parameters: {
             query?: never;
             header?: never;

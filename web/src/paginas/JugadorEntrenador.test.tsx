@@ -441,4 +441,76 @@ describe('plan de un jugador para el entrenador', () => {
     expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Borrar' })).not.toBeInTheDocument()
   })
+
+  it('muestra "Cómo llegó" y el RPE de la serie al entrenador según la función rpe', async () => {
+    const planConEstadoYRpe = {
+      ...PLAN_ACTIVO,
+      semanas: [
+        {
+          ...PLAN_ACTIVO.semanas[0],
+          dias: [
+            {
+              ...PLAN_ACTIVO.semanas[0].dias[0],
+              estado: {
+                id: 3,
+                sueno: 4,
+                fatiga: 2,
+                dolor: 1,
+                creadoEn: '2026-11-30T12:00:00Z',
+                editadoEn: '2026-11-30T13:00:00Z',
+              },
+              ejercicios: [
+                {
+                  ...PLAN_ACTIVO.semanas[0].dias[0].ejercicios[0],
+                  series: [
+                    {
+                      ...PLAN_ACTIVO.semanas[0].dias[0].ejercicios[0].series[0],
+                      resultado: {
+                        id: 9,
+                        fecha: '2026-11-30',
+                        registradoEn: '2026-11-30T14:00:00Z',
+                        peso: 80,
+                        repeticiones: 5,
+                        rpe: 8,
+                      },
+                    },
+                    PLAN_ACTIVO.semanas[0].dias[0].ejercicios[0].series[1],
+                  ],
+                },
+                PLAN_ACTIVO.semanas[0].dias[0].ejercicios[1],
+              ],
+            },
+            PLAN_ACTIVO.semanas[0].dias[1],
+          ],
+        },
+      ],
+    }
+    const { handlers } = conAna({
+      jugador: { ...ANA, funciones: { pesoCorporal: false, rpe: true, clips: false } },
+    })
+    servidor.use(
+      http.get('/api/jugadores/10/planes/5', () => HttpResponse.json(planConEstadoYRpe)),
+      ...handlers,
+    )
+    renderizar('/jugadores/10/plan')
+
+    const seccion = await screen.findByRole('region', { name: 'Cómo llegó' })
+    expect(within(seccion).getByText('Sueño 4/5 · Fatiga 2/5 · Dolor 1/5')).toBeInTheDocument()
+    expect(within(seccion).getByText('Editado el 30/11')).toBeInTheDocument()
+    expect(screen.getByText('Hecho: 80 kg × 5 · RPE 8')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /jue 3\/12 · Torso/ }))
+    expect(within(screen.getByRole('region', { name: 'Cómo llegó' })).getByText('Sin cargar')).toBeInTheDocument()
+  })
+
+  it('con rpe apagado y sin estado previo no muestra "Cómo llegó" al entrenador', async () => {
+    const { handlers } = conAna({
+      jugador: { ...ANA, funciones: { pesoCorporal: false, rpe: false, clips: false } },
+    })
+    servidor.use(...handlers)
+    renderizar('/jugadores/10/plan')
+
+    await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+    expect(screen.queryByRole('region', { name: 'Cómo llegó' })).not.toBeInTheDocument()
+  })
 })

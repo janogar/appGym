@@ -50,7 +50,8 @@ public class ResultadoPlanController {
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Registrar el resultado de una serie",
             description = "Solo en un día de hoy o pasado (según su fechaActual). Peso y repeticiones son "
-                    + "obligatorios; repeticionesParte2, duracionSegundos y alturaSaltoCm, opcionales. " + RM,
+                    + "obligatorios; repeticionesParte2, duracionSegundos, alturaSaltoCm y rpe (1 a 10, solo con "
+                    + "la función rpe activa), opcionales. " + RM,
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(
                     mediaType = "application/json",
                     schema = @Schema(implementation = ResultadoPlanRequest.class),
@@ -61,8 +62,8 @@ public class ResultadoPlanController {
     @ApiResponse(responseCode = "401", description = SIN_CREDENCIALES)
     @ApiResponse(responseCode = "403", description = PROHIBIDO)
     @ApiResponse(responseCode = "404", description = NO_ENCONTRADO)
-    @ApiResponse(responseCode = "409", description = "La serie ya tiene un resultado, el plan no está activo o el "
-            + "jugador está desactivado")
+    @ApiResponse(responseCode = "409", description = "La serie ya tiene un resultado, el plan no está activo, el "
+            + "jugador está desactivado o se envió rpe con la función apagada")
     public ResultadoPlanResponse registrar(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int jugadorId,
@@ -74,8 +75,8 @@ public class ResultadoPlanController {
 
     @PutMapping
     @Operation(summary = "Editar el resultado de una serie",
-            description = "Hasta 7 días después de la carga; reemplaza todos los campos. " + RM
-                    + " Editar nunca baja el RM.",
+            description = "Hasta 7 días después de la carga; reemplaza todos los campos (con la función rpe "
+                    + "apagada conserva el rpe previo si no se envía rpe). " + RM + " Editar nunca baja el RM.",
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(
                     mediaType = "application/json",
                     schema = @Schema(implementation = ResultadoPlanRequest.class),
@@ -86,7 +87,7 @@ public class ResultadoPlanController {
     @ApiResponse(responseCode = "401", description = SIN_CREDENCIALES)
     @ApiResponse(responseCode = "403", description = PROHIBIDO)
     @ApiResponse(responseCode = "404", description = NO_ENCONTRADO + ", o la serie no tiene resultado")
-    @ApiResponse(responseCode = "409", description = INACTIVO)
+    @ApiResponse(responseCode = "409", description = INACTIVO + ", o se envió rpe con la función apagada")
     public ResultadoPlanResponse editar(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int jugadorId,
