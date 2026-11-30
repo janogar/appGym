@@ -65,6 +65,7 @@ class BorradoProgramadoServiceTest {
     @Mock private PlantillaRepository plantillaRepository;
     @Mock private EventoAuditoriaRepository eventoAuditoriaRepository;
     @Mock private AuditoriaService auditoriaService;
+    @Mock private ClipTecnicaService clipTecnicaService;
     @Mock private PlatformTransactionManager transactionManager;
 
     private BorradoProgramadoService service;
@@ -84,7 +85,8 @@ class BorradoProgramadoServiceTest {
         service = new BorradoProgramadoService(usuarioRepository, planAsignadoRepository,
                 resultadoSeriePlanRepository, registroRMRepository, refreshTokenRepository,
                 codigoInvitacionRepository, plantillaRepository, eventoAuditoriaRepository, auditoriaService,
-                transactionManager, Clock.fixed(AHORA, ZoneId.of("America/Argentina/Buenos_Aires")));
+                clipTecnicaService, transactionManager,
+                Clock.fixed(AHORA, ZoneId.of("America/Argentina/Buenos_Aires")));
         entrenador = usuario(ENTRENADOR_ID, Rol.ENTRENADOR);
         jugador = usuario(JUGADOR_ID, Rol.JUGADOR);
         otroJugador = usuario(OTRO_JUGADOR_ID, Rol.JUGADOR);

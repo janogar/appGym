@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-30 — T89: Clips de técnica
+
+- **Objetivo:** implementar clips de técnica por serie (hasta 30 s y 100 MB, conversión con `ffmpeg`, enlaces firmados de 5 min con `Range`, comentario del entrenador, borrado a los 90 días y subida con progreso en la web).
+- **Resultado:** V28 (`clip_tecnica`), entidad/repositorio/servicio/controlador de clips, `ConversorFfmpeg` (MP4 720p `+faststart` sin audio ni metadatos y portada JPEG), `EnlacesClip` (HMAC-SHA256) con soporte `206 Partial Content` para iPhone, `SecurityConfig`, `BorradoProgramadoService` (90 días, huérfanos y cuentas), subida con `XMLHttpRequest` (`subidaClip.ts`), `ClipSerie.tsx` (`ModalClip` con `playsInline` y comentario del entrenador) integrado en `Plan.tsx` y `ResultadoSerie.tsx`, y decisión 131. `NEXT_ACTION.md` pasa a T90.
+- **Verificaciones:** `./mvnw clean verify` corrió los 838 tests de backend en verde (incluyendo `MigracionClipsTecnicaTest`, `ConversorFfmpegTest`, `ClipTecnicaControllerTest` y `OpenApiTest`); en `web/`, `npm run lint`, `npm run build` y `ClipSerie.test.tsx` (4/4) en verde, y en la suite paralela de Vitest hubo 1 flake de tiempo previo en `Usuarios.test.tsx` (pasó 19/19 por separado).
+- **Pendientes:** montar `/DATA/AppData/app-entrenamiento-videos` en el servidor y probar el flujo real en iPhone y Android tras el deploy (T90).
+
 ## 2026-11-30 — T88: Preparar los clips de técnica (hecha)
 
 - **Objetivo:** cerrar T88: medir la subida de un clip por Tailscale Funnel desde el celular (`ffmpeg` ya estaba en el servidor).

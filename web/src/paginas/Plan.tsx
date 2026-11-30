@@ -25,6 +25,7 @@ import { agruparEnBloques } from '../bloques'
 import { fechaEnLaApi, hoyEnLaApi } from '../fechas'
 import { useSesion } from '../sesion/contexto'
 import { ComentarioDia } from './ComentarioDia'
+import { type ClipAbierto, type ClipTecnica, ModalClip } from './ClipSerie'
 import { EstadoDia } from './EstadoDia'
 import { BotonVideo, ModalVideo, type VideoAbierto } from './ModalVideo'
 import { CajonMoverDia, type DiaAMover } from './MoverDia'
@@ -213,13 +214,17 @@ function Planificado({ serie, ejercicio }: { serie: Serie; ejercicio: Ejercicio 
 function TarjetaEjercicio({
   ejercicio,
   soloLectura,
+  clipsPorSerie,
   alElegirSerie,
   alVerVideo,
+  alVerClip,
 }: {
   ejercicio: Ejercicio
   soloLectura: boolean
+  clipsPorSerie: Map<number, ClipTecnica>
   alElegirSerie: (serie: Serie, numero: number) => void
   alVerVideo: (video: VideoAbierto) => void
+  alVerClip: (clip: ClipTecnica, serieNumero: number, ejercicioNombre: string) => void
 }) {
   const lasSeries = [...(ejercicio.series ?? [])].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
   // Un aviso por ejercicio base sin RM (en % sin kilos), con el link al alta de su RM (decisión 99).
@@ -264,39 +269,55 @@ function TarjetaEjercicio({
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
-          {lasSeries.map((serie, indice) => (
-            // Tocar la fila abre el cajón del resultado; el botón es el acceso por teclado
-            // y su click también llega a la fila. En lectura no hay cajón.
-            <Table.Tr
-              key={serie.id}
-              onClick={soloLectura ? undefined : () => alElegirSerie(serie, indice + 1)}
-              style={soloLectura ? undefined : { cursor: 'pointer' }}
-            >
-              <Table.Td>
-                {soloLectura ? (
-                  indice + 1
-                ) : (
-                  <UnstyledButton aria-label={`Serie ${indice + 1} de ${ejercicio.ejercicioNombre}`}>
-                    {indice + 1}
-                  </UnstyledButton>
-                )}
-                {serie.hecha && (
-                  <Text span c="teal" ml={4} aria-label="hecha">
-                    ✓
-                  </Text>
-                )}
-              </Table.Td>
-              <Table.Td>{volumen(serie)}</Table.Td>
-              <Table.Td>
-                <Carga serie={serie} ejercicio={ejercicio} />
-                {serie.resultado && (
-                  <Text size="sm" c="dimmed">
-                    {hecho(serie.resultado)}
-                  </Text>
-                )}
-              </Table.Td>
-            </Table.Tr>
-          ))}
+          {lasSeries.map((serie, indice) => {
+            const clip = serie.id !== undefined ? clipsPorSerie.get(serie.id) : undefined
+            return (
+              // Tocar la fila abre el cajón del resultado; el botón es el acceso por teclado
+              // y su click también llega a la fila. En lectura no hay cajón.
+              <Table.Tr
+                key={serie.id}
+                onClick={soloLectura ? undefined : () => alElegirSerie(serie, indice + 1)}
+                style={soloLectura ? undefined : { cursor: 'pointer' }}
+              >
+                <Table.Td>
+                  {soloLectura ? (
+                    indice + 1
+                  ) : (
+                    <UnstyledButton aria-label={`Serie ${indice + 1} de ${ejercicio.ejercicioNombre}`}>
+                      {indice + 1}
+                    </UnstyledButton>
+                  )}
+                  {serie.hecha && (
+                    <Text span c="teal" ml={4} aria-label="hecha">
+                      ✓
+                    </Text>
+                  )}
+                  {clip !== undefined && (
+                    <Button
+                      variant="light"
+                      size="compact-xs"
+                      ml={6}
+                      onClick={(evento) => {
+                        evento.stopPropagation()
+                        alVerClip(clip, indice + 1, nombre)
+                      }}
+                    >
+                      Clip{clip.comentario != null ? ' · 💬' : ''}
+                    </Button>
+                  )}
+                </Table.Td>
+                <Table.Td>{volumen(serie)}</Table.Td>
+                <Table.Td>
+                  <Carga serie={serie} ejercicio={ejercicio} />
+                  {serie.resultado && (
+                    <Text size="sm" c="dimmed">
+                      {hecho(serie.resultado)}
+                    </Text>
+                  )}
+                </Table.Td>
+              </Table.Tr>
+            )
+          })}
         </Table.Tbody>
       </Table>
     </Card>
@@ -337,9 +358,11 @@ function ContenidoDelDia({
   planId,
   usaRpe,
   soloLectura,
+  clipsPorSerie,
   alElegirSerie,
   alMover,
   alVerVideo,
+  alVerClip,
 }: {
   dia: Dia
   hoy: string
@@ -347,9 +370,11 @@ function ContenidoDelDia({
   planId: number
   usaRpe: boolean
   soloLectura: boolean
+  clipsPorSerie: Map<number, ClipTecnica>
   alElegirSerie: (ejercicio: Ejercicio, serie: Serie, numero: number) => void
   alMover: () => void
   alVerVideo: (video: VideoAbierto) => void
+  alVerClip: (clip: ClipTecnica, serieNumero: number, ejercicioNombre: string) => void
 }) {
   const ejercicios = [...(dia.ejercicios ?? [])].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
   const bloques = agruparEnBloques(ejercicios)
@@ -402,8 +427,10 @@ function ContenidoDelDia({
                 key={ejercicio.id}
                 ejercicio={ejercicio}
                 soloLectura={soloLectura}
+                clipsPorSerie={clipsPorSerie}
                 alElegirSerie={(serie, numero) => alElegirSerie(ejercicio, serie, numero)}
                 alVerVideo={alVerVideo}
+                alVerClip={alVerClip}
               />
             ))}
           </RecuadroBloque>
@@ -476,13 +503,16 @@ export function VistaPlan({
   plan,
   jugadorId,
   usaRpe = false,
+  usaClips = false,
   soloLectura = false,
 }: {
   plan: PlanAsignado
   jugadorId: number
   usaRpe?: boolean
+  usaClips?: boolean
   soloLectura?: boolean
 }) {
+  const { sesion } = useSesion()
   const [parametros, setParametros] = useSearchParams()
   // Solo los ids: la serie se busca en el plan de cada render, así el cajón ve el plan recién pedido.
   const [delCajon, setDelCajon] = useState<SerieDelCajon | null>(null)
@@ -491,6 +521,18 @@ export function VistaPlan({
   // El cajón de mover el día visible.
   const [moviendo, setMoviendo] = useState(false)
   const [videoAbierto, setVideoAbierto] = useState<VideoAbierto | null>(null)
+  const [clipAbierto, setClipAbierto] = useState<ClipAbierto | null>(null)
+  const clipsQuery = useQuery({
+    queryKey: ['clips', jugadorId, plan.id ?? 0],
+    queryFn: () =>
+      pedir(
+        cliente.GET('/api/jugadores/{jugadorId}/planes/{planId}/clips', {
+          params: { path: { jugadorId, planId: plan.id ?? 0 } },
+        }),
+      ),
+    enabled: (plan.id ?? 0) > 0,
+  })
+  const clipsPorSerie = new Map((clipsQuery.data ?? []).map((clip) => [clip.serieId, clip] as const))
   const hoy = hoyEnLaApi()
   const semanas = semanasOrdenadas(plan)
   const dias = semanas.flatMap((semana) => semana.dias ?? [])
@@ -603,14 +645,26 @@ export function VistaPlan({
           planId={plan.id ?? 0}
           usaRpe={usaRpe}
           soloLectura={soloLectura}
+          clipsPorSerie={clipsPorSerie}
           alElegirSerie={(ejercicio, serie, numero) =>
             setDelCajon({ ejercicioId: ejercicio.id ?? 0, serieId: serie.id ?? 0, numero })
           }
           alMover={() => setMoviendo(true)}
           alVerVideo={setVideoAbierto}
+          alVerClip={(clip, serieNumero, ejercicioNombre) =>
+            setClipAbierto({ clip, titulo: `${ejercicioNombre} · Serie ${serieNumero}` })
+          }
         />
       )}
       <ModalVideo video={videoAbierto} alCerrar={() => setVideoAbierto(null)} />
+      <ModalClip
+        abierto={clipAbierto}
+        jugadorId={jugadorId}
+        planId={plan.id ?? 0}
+        puedeComentar={soloLectura && sesion.estado === 'con-sesion' && sesion.usuario.rol === 'ENTRENADOR'}
+        puedeBorrar={!soloLectura}
+        alCerrar={() => setClipAbierto(null)}
+      />
       {!soloLectura && (
         <>
           <CajonResultado
@@ -618,6 +672,14 @@ export function VistaPlan({
             jugadorId={jugadorId}
             planId={plan.id ?? 0}
             usaRpe={usaRpe}
+            usaClips={usaClips}
+            planActivo={plan.activo ?? true}
+            clip={elegida?.serie.id !== undefined ? clipsPorSerie.get(elegida.serie.id) : undefined}
+            alVerClip={(clip) => {
+              if (elegida !== null) {
+                setClipAbierto({ clip, titulo: `${elegida.ejercicioNombre} · Serie ${elegida.numero}` })
+              }
+            }}
             alCerrar={() => setDelCajon(null)}
           />
           <CajonMoverDia
@@ -665,7 +727,14 @@ export function Plan() {
       </Alert>
     )
   }
-  return <VistaPlan plan={plan.data} jugadorId={jugadorId} usaRpe={jugador.data?.funciones?.rpe === true} />
+  return (
+    <VistaPlan
+      plan={plan.data}
+      jugadorId={jugadorId}
+      usaRpe={jugador.data?.funciones?.rpe === true}
+      usaClips={jugador.data?.funciones?.clips === true}
+    />
+  )
 }
 
 /** "/" lleva al JUGADOR a su plan (decisión 96), al ENTRENADOR a Hoy (125) y al ADMIN a los usuarios (110). */

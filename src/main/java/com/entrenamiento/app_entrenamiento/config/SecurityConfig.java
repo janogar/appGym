@@ -108,6 +108,10 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/swagger-ui.html")
                         .permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/clips/*/*")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/api/clips/*/*")
+                        .permitAll()
                         .requestMatchers(rutasDeLaWeb())
                         .permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/yo/password")

@@ -63,6 +63,7 @@ class BorradoProgramadoIntegracionTest extends ApiTest {
     @Autowired EjercicioRepository ejercicios;
     @Autowired EventoAuditoriaRepository eventos;
     @Autowired AuditoriaService auditoriaService;
+    @Autowired ClipTecnicaService clipTecnicaService;
     @Autowired PlatformTransactionManager transactionManager;
     @Autowired JdbcTemplate jdbc;
     @Autowired EntityManager em;
@@ -81,7 +82,7 @@ class BorradoProgramadoIntegracionTest extends ApiTest {
     void preparar() {
         ahora = Instant.now();
         service = new BorradoProgramadoService(usuarios, planes, resultados, registrosRM, refreshTokens, codigos,
-                plantillas, eventos, auditoriaService, transactionManager,
+                plantillas, eventos, auditoriaService, clipTecnicaService, transactionManager,
                 Clock.fixed(ahora, ZoneId.of("America/Argentina/Buenos_Aires")));
         admin = usuarios.save(new Usuario("Admin", "admin-borrado@test", "x", Rol.ADMIN, true));
         entrenadorBorrado = datos.entrenador();

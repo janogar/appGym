@@ -50,6 +50,7 @@ public class BorradoProgramadoService {
     private final PlantillaRepository plantillaRepository;
     private final EventoAuditoriaRepository eventoAuditoriaRepository;
     private final AuditoriaService auditoriaService;
+    private final ClipTecnicaService clipTecnicaService;
     private final TransactionTemplate transaccion;
     private final Clock clock;
 
@@ -63,6 +64,7 @@ public class BorradoProgramadoService {
             PlantillaRepository plantillaRepository,
             EventoAuditoriaRepository eventoAuditoriaRepository,
             AuditoriaService auditoriaService,
+            ClipTecnicaService clipTecnicaService,
             PlatformTransactionManager transactionManager,
             Clock clock) {
         this.usuarioRepository = usuarioRepository;
@@ -74,6 +76,7 @@ public class BorradoProgramadoService {
         this.plantillaRepository = plantillaRepository;
         this.eventoAuditoriaRepository = eventoAuditoriaRepository;
         this.auditoriaService = auditoriaService;
+        this.clipTecnicaService = clipTecnicaService;
         this.transaccion = new TransactionTemplate(transactionManager);
         this.clock = clock;
     }
@@ -95,6 +98,7 @@ public class BorradoProgramadoService {
         }
         Instant limiteEventos = ahora.minusYears(2).toInstant();
         transaccion.executeWithoutResult(estado -> eventoAuditoriaRepository.borrarAnterioresA(limiteEventos));
+        clipTecnicaService.borrarVencidosYHuerfanos();
     }
 
     private void borrar(int id, Rol rol) {
@@ -113,9 +117,10 @@ public class BorradoProgramadoService {
         auditoriaService.registrar(TipoEventoAuditoria.BORRADO_CUENTA, null, null, "Rol: " + rol.name());
     }
 
-    // Los resultados antes que los planes; los comentarios caen con sus días
+    // Los resultados y clips antes que los planes; los comentarios caen con sus días
     // (ON DELETE CASCADE de V14).
     private void borrarDatosDelJugador(int jugadorId) {
+        clipTecnicaService.borrarDelJugador(jugadorId);
         resultadoSeriePlanRepository.borrarDelJugador(jugadorId);
         planAsignadoRepository.deleteAll(planAsignadoRepository.findByJugadorIdOrderByAsignadoEnDescIdDesc(jugadorId));
         registroRMRepository.borrarDelJugador(jugadorId);

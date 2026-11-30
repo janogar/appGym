@@ -88,7 +88,8 @@ class OpenApiTest extends ApiTest {
                                 .asString().contains("application/problem+json", "ProblemDetail");
                     }
                 });
-                if (ruta.getKey().equals("/api/registro") || ruta.getKey().equals("/api/auth/logout")) {
+                if (ruta.getKey().equals("/api/registro") || ruta.getKey().equals("/api/auth/logout")
+                        || ruta.getKey().equals("/api/clips/{clipId}/{tipo}")) {
                     assertThat(respuestas).as(nombre).doesNotContainKey("401");
                 } else {
                     assertThat(respuestas).as(nombre).containsKey("401");
@@ -107,7 +108,7 @@ class OpenApiTest extends ApiTest {
             }
         }
 
-        assertThat(operaciones).isEqualTo(104);
+        assertThat(operaciones).isEqualTo(111);
     }
 
     // Endpoints y schemas del panel del entrenador (T83, decisión 125).

@@ -6,6 +6,7 @@ import { type ChangeEvent, type FormEvent, type ReactNode, useState } from 'reac
 import { cliente, pedir } from '../api/cliente'
 import { ErrorApi } from '../api/errores'
 import type { components } from '../api/esquema'
+import { type ClipTecnica, SeccionClipJugador } from './ClipSerie'
 
 type Serie = components['schemas']['PlanAsignadoResponseSerie']
 type Resultado = components['schemas']['PlanAsignadoResponseResultado']
@@ -217,12 +218,20 @@ function Contenido({
   jugadorId,
   planId,
   usaRpe,
+  usaClips,
+  planActivo,
+  clip,
+  alVerClip,
   alCerrar,
 }: {
   elegida: SerieElegida
   jugadorId: number
   planId: number
   usaRpe: boolean
+  usaClips: boolean
+  planActivo: boolean
+  clip: ClipTecnica | undefined
+  alVerClip: (clip: ClipTecnica) => void
   alCerrar: () => void
 }) {
   const { serie, esFuturo, editable } = elegida
@@ -340,6 +349,17 @@ function Contenido({
         </Alert>
       )}
       {cuerpoSegunModo()}
+      {!esFuturo && (
+        <SeccionClipJugador
+          jugadorId={jugadorId}
+          planId={planId}
+          serieId={serie.id ?? 0}
+          clip={clip}
+          usaClips={usaClips}
+          planActivo={planActivo}
+          alVerClip={alVerClip}
+        />
+      )}
     </Stack>
   )
 }
@@ -350,12 +370,20 @@ export function CajonResultado({
   jugadorId,
   planId,
   usaRpe = false,
+  usaClips = false,
+  planActivo = true,
+  clip,
+  alVerClip = () => {},
   alCerrar,
 }: {
   elegida: SerieElegida | null
   jugadorId: number
   planId: number
   usaRpe?: boolean
+  usaClips?: boolean
+  planActivo?: boolean
+  clip?: ClipTecnica
+  alVerClip?: (clip: ClipTecnica) => void
   alCerrar: () => void
 }) {
   return (
@@ -375,6 +403,10 @@ export function CajonResultado({
           jugadorId={jugadorId}
           planId={planId}
           usaRpe={usaRpe}
+          usaClips={usaClips}
+          planActivo={planActivo}
+          clip={clip}
+          alVerClip={alVerClip}
           alCerrar={alCerrar}
         />
       )}
