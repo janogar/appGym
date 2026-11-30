@@ -58,6 +58,28 @@ El usuario pidió detectar ejercicios que son el mismo escrito de otra forma, ta
 - **Decisión nueva (número al cerrar la tarea, hoy sería la 123), amplía la 18:** el nombre de un ejercicio es único también después de normalizarlo (tildes, mayúsculas, signos salvo `+`, abreviaturas, plurales y palabras de unión); los nombres solo parecidos se avisan y no se bloquean; la detección no usa IA ni servicios externos.
 - **Catálogo ya limpio (V24, 2026-11-29):** a pedido del usuario se borraron 99 ejercicios iniciales repetidos (72 grupos revisados con él, ninguno en uso) y `ejercicios.csv` quedó en 431. Quedaron sin tocar, por dudosos: "TIRON + ARRANQUE" y "TIRON DE ARRANQUE" (y SALIDA), "FLEX CADERA" y "FLEXIONES DE CADERA", los que traen la dosis en el nombre ("SALTOS VALLAS 4 A", "BICEPS C/MANC 8 A", "…6/6", "…CORTITOSX4"), "PAUSA RODILLAS" y "PAUSA 2\" EN LA RODILLA", "+ METIDAS" y "+ METIDAS DE ARRANQUE", "ARRANQUE DE FZA + SENTADILLA" y "+ SENTADILLA DE ARRANQUE", y "ACT ESCAPULAR (VIDEO 1)" y "ACTIVACION ESCAPULAR VIDEO". Esos y los que choquen después con la regla nueva no se bloquean ni se renombran solos: quedan en "Posibles duplicados" hasta que el ADMIN los unifique.
 
+### Ya acordado que entra al paso 10 (2026-11-30): funciones nuevas
+
+El usuario eligió estas funciones de una lista de ideas y respondió cómo hacerlas. T80 les pone número, riesgo y criterio. Varias tocan la sección 6 (videos) y las decisiones 13 y 46, así que llevan su decisión nueva.
+
+- **Orden:** las rápidas primero. (1) Duplicados (arriba). (2) Panel del entrenador. (3) Duplicar una semana con progresión. (4) Peso corporal. (5) RPE y cómo llega. (6) Videos del catálogo. (7) Clips de técnica.
+- **Panel del entrenador "Hoy / esta semana":** en una sola pantalla, quién entrenó y quién no, el cumplimiento bajo, los RM nuevos y los comentarios sin leer. Junta datos que ya existen.
+- **Duplicar una semana con progresión:** al duplicar, las series en % suben puntos de % (por ejemplo +2,5) y las de kilos fijos suben kg (por ejemplo +5). El entrenador elige cuánto, en la plantilla y en el plan asignado.
+- **Funciones por jugador:** el entrenador activa por jugador el peso corporal, el RPE con el cómo llega y los clips de técnica. Falta decidir si arrancan apagadas.
+- **Peso corporal:** el jugador anota su peso, con historial, y el progreso muestra la fuerza relativa.
+- **RPE y cómo llega:** RPE opcional del 1 al 10 al cargar el resultado de una serie, y antes del día tres preguntas: sueño, fatiga y dolor. El entrenador las ve con el plan.
+- **Videos del catálogo:** un link de YouTube (no listado) por ejercicio, uno solo para todos, en la columna `video` que ya existe (decisión 46). Lo cargan el creador o el ADMIN, como la edición (decisión 80). Se ve con un botón ▶ chico al lado del ejercicio, que abre un modal y recién ahí carga el video, con `start` y `end` para mostrar solo el tramo. Sin videos de IA ni GIF.
+- **Clips de técnica:**
+  - El jugador sube un clip a una serie desde la cámara o la galería.
+  - El archivo va al disco del servidor, en una carpeta propia montada en el contenedor (por ejemplo `/DATA/AppData/app-entrenamiento-videos`), con un nombre al azar. La base guarda solo sus datos.
+  - ffmpeg lo convierte a MP4 de 720p sin audio, le borra los metadatos (GPS) y saca una portada; después borra el original. Hay que instalar ffmpeg en `Dockerfile.servidor`, que hoy no lo tiene.
+  - Se sirve con un link firmado que vence a los 5 minutos, porque el `<video>` no manda el token, y con pedidos por partes (`Range`) para el iPhone.
+  - Los ven el jugador, su entrenador y el ADMIN, como el resto (decisión 13).
+  - Sin backup: si falla el disco, se aceptan perder (decisión 117). Se borran solos a los 90 días, y el borrado programado (decisión 84) borra también los archivos.
+  - Espacio: el servidor tenía 75 GB libres de 109 el 2026-11-30. Con 20 jugadores y 3 clips por semana, unos 2 GB con el borrado a los 90 días.
+- **Afuera:** calculadora de discos y temporizador de descanso, fotos de seguimiento y nutrición.
+- **Queda para T80:** si las funciones por jugador arrancan apagadas; los límites del clip (propuesta: 30 s y 100 MB); medir cuánto tarda en subir un clip de 30 MB por Funnel desde el celular, antes de los clips; y si el entrenador comenta un clip, que cambia la regla de comentarios sin respuesta (sección 5).
+
 ## Verificación pendiente
 
 - **Bloques en el celular (T79).** No se vio a mano: las etiquetas A1, A2, B1… y el menú "Unir con el anterior" / "Separar" en el editor de la plantilla y del plan, y las etiquetas en el plan del jugador.
