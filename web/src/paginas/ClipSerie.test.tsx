@@ -85,7 +85,7 @@ function montarPlan({
     <MantineProvider>
       <QueryClientProvider client={queryClient}>
         <ContextoSesion.Provider value={{ sesion: sesionDe(rol), entrar: () => {}, salir: async () => {} }}>
-          <MemoryRouter>
+          <MemoryRouter initialEntries={['/?dia=20']}>
             <VistaPlan plan={planBase()} jugadorId={10} usaClips={usaClips} soloLectura={soloLectura} />
           </MemoryRouter>
         </ContextoSesion.Provider>

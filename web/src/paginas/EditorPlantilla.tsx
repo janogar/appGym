@@ -47,6 +47,7 @@ import { AsignarPlantilla } from './AsignarPlantilla'
 import { Confirmacion } from './Jugadores'
 import { FormularioMoverDia } from './MoverDia'
 import { nombreDeUsuario, useEntrenadores } from './entrenadores'
+import { fechaCorta } from './formatoPlan'
 import { PasarPlantilla } from './PasarPlantilla'
 import { BotonVideo, ModalVideo, type VideoAbierto } from './ModalVideo'
 import { RecuadroBloque } from './RecuadroBloque'
@@ -164,15 +165,6 @@ function numero(valor: number): string {
 /** "su día" o "sus 3 días". */
 function conSus(cantidad: number, singular: string, plural: string): string {
   return cantidad === 1 ? `con su ${singular}` : `con sus ${cantidad} ${plural}`
-}
-
-const DIAS_DE_LA_SEMANA = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
-
-/** "2026-12-08" → "mar 8/12" (como en la vista del plan). */
-function fechaCorta(fecha: string): string {
-  const [anio, mes, dia] = fecha.split('-').map(Number)
-  const diaDeLaSemana = new Date(Date.UTC(anio, mes - 1, dia)).getUTCDay()
-  return `${DIAS_DE_LA_SEMANA[diaDeLaSemana]} ${dia}/${mes}`
 }
 
 /** Las series con resultado de un ejercicio, un día o una semana del plan asignado. */

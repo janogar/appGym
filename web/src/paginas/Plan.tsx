@@ -13,7 +13,9 @@ import {
   Text,
   Title,
   UnstyledButton,
+  VisuallyHidden,
 } from '@mantine/core'
+import { notifications } from '@mantine/notifications'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
@@ -27,6 +29,9 @@ import { useSesion } from '../sesion/contexto'
 import { ComentarioDia } from './ComentarioDia'
 import { type ClipAbierto, type ClipTecnica, ModalClip } from './ClipSerie'
 import { EstadoDia } from './EstadoDia'
+import { fechaCorta, hecho, nombreDelBase, numero, volumen } from './formatoPlan'
+import { pendiente, type SerieAMarcar, sePuedeMarcar, useMarcarHecho } from './HechoRapido'
+import { Confirmacion } from './Jugadores'
 import { BotonVideo, ModalVideo, type VideoAbierto } from './ModalVideo'
 import { CajonMoverDia, type DiaAMover } from './MoverDia'
 import { RecuadroBloque } from './RecuadroBloque'
@@ -59,29 +64,10 @@ function sePuedeEditar(resultado: Resultado, hoy: string): boolean {
   return hoy <= sumarDias(fechaEnLaApi(new Date(resultado.registradoEn)), DIAS_DE_EDICION)
 }
 
-const DIAS_DE_LA_SEMANA = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
-
-/** "2026-12-01" → "mar 1/12". */
-function fechaCorta(fecha: string | undefined): string {
-  if (fecha === undefined) {
-    return ''
-  }
-  const [anio, mes, dia] = fecha.split('-').map(Number)
-  const diaDeLaSemana = new Date(Date.UTC(anio, mes - 1, dia)).getUTCDay()
-  return `${DIAS_DE_LA_SEMANA[diaDeLaSemana]} ${dia}/${mes}`
-}
-
 /** "2026-12-02" → "2/12". */
 function diaYMes(fecha: string): string {
   const [, mes, dia] = fecha.split('-').map(Number)
   return `${dia}/${mes}`
-}
-
-const NUMERO = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 })
-
-/** Kilos y porcentajes con coma decimal (es-AR). */
-function numero(valor: number): string {
-  return NUMERO.format(valor)
 }
 
 function porFecha(a: Dia, b: Dia): number {
@@ -137,23 +123,6 @@ function sePuedeMover(dia: Dia, hoy: string): boolean {
   return !dia.movidoPorEntrenador && (dia.fechaActual ?? '') >= hoy && !series(dia).some((serie) => serie.hecha)
 }
 
-function repeticiones(repes: number | undefined, parte2: number | undefined): string {
-  return parte2 === undefined || parte2 === null ? `${repes ?? ''}` : `${repes ?? ''} + ${parte2}`
-}
-
-/** "5", "5 + 3" o "30 s". */
-function volumen(serie: Serie): string {
-  if (serie.segundos !== undefined && serie.segundos !== null) {
-    return `${serie.segundos} s`
-  }
-  return repeticiones(serie.repeticiones, serie.repeticionesParte2)
-}
-
-/** El nombre del ejercicio base de una serie en %; si no viene, el del propio ejercicio. */
-function nombreDelBase(serie: Serie, ejercicio: Ejercicio): string {
-  return serie.ejercicioBaseNombre ?? ejercicio.ejercicioNombre ?? ''
-}
-
 function Carga({ serie, ejercicio }: { serie: Serie; ejercicio: Ejercicio }) {
   if (serie.tipoCarga === 'KILOS_FIJOS' && serie.kilos != null) {
     return <Text span>{numero(serie.kilos)} kg</Text>
@@ -179,21 +148,6 @@ function Carga({ serie, ejercicio }: { serie: Serie; ejercicio: Ejercicio }) {
   )
 }
 
-/** "80 kg × 5", "80 kg × 5 · RPE 8", "30 s" o "5 rep". */
-function hecho(resultado: Resultado): string {
-  const hizo =
-    resultado.duracionSegundos != null
-      ? `${resultado.duracionSegundos} s`
-      : repeticiones(resultado.repeticiones, resultado.repeticionesParte2)
-  const base =
-    resultado.peso != null && resultado.peso > 0
-      ? `Hecho: ${numero(resultado.peso)} kg × ${hizo}`
-      : resultado.duracionSegundos != null
-        ? `Hecho: ${hizo}`
-        : `Hecho: ${hizo} rep`
-  return resultado.rpe == null ? base : `${base} · RPE ${resultado.rpe}`
-}
-
 /** "5 + 3 rep · 88 kg (80 %)" o "30 s". */
 function Planificado({ serie, ejercicio }: { serie: Serie; ejercicio: Ejercicio }) {
   const conCarga = serie.tipoCarga !== 'SIN_CARGA' && (serie.kilos != null || serie.porcentaje != null)
@@ -211,9 +165,47 @@ function Planificado({ serie, ejercicio }: { serie: Serie; ejercicio: Ejercicio 
   )
 }
 
+/** Varias series para marcar con lo planificado, a confirmar. */
+interface PedidoDeVarias {
+  titulo: string
+  lista: SerieAMarcar[]
+  /** Pendientes que no se pueden marcar rápido (en % sin RM). */
+  sinCarga: number
+}
+
+/** El "Hecho" rápido del día visible (decisión 132). */
+interface MarcadoRapido {
+  /** El jugador, en un plan activo y un día de hoy o pasado. */
+  activo: boolean
+  enviando: boolean
+  marcar: (lista: SerieAMarcar[]) => void
+  confirmar: (pedido: PedidoDeVarias) => void
+}
+
+function ordenadas(ejercicio: Ejercicio): Serie[] {
+  return [...(ejercicio.series ?? [])].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
+}
+
+/** Las series marcables y las pendientes sin carga de unos ejercicios, en orden. */
+function paraMarcar(ejercicios: Ejercicio[]): { lista: SerieAMarcar[]; sinCarga: number } {
+  const lista: SerieAMarcar[] = []
+  let sinCarga = 0
+  for (const ejercicio of ejercicios) {
+    for (const serie of ordenadas(ejercicio)) {
+      if (sePuedeMarcar(serie)) {
+        lista.push({ serie, ejercicioNombre: ejercicio.ejercicioNombre ?? '' })
+      } else if (pendiente(serie)) {
+        sinCarga++
+      }
+    }
+  }
+  return { lista, sinCarga }
+}
+
 function TarjetaEjercicio({
   ejercicio,
   soloLectura,
+  marcado,
   clipsPorSerie,
   alElegirSerie,
   alVerVideo,
@@ -221,12 +213,15 @@ function TarjetaEjercicio({
 }: {
   ejercicio: Ejercicio
   soloLectura: boolean
+  marcado: MarcadoRapido
   clipsPorSerie: Map<number, ClipTecnica>
   alElegirSerie: (serie: Serie, numero: number) => void
   alVerVideo: (video: VideoAbierto) => void
   alVerClip: (clip: ClipTecnica, serieNumero: number, ejercicioNombre: string) => void
 }) {
-  const lasSeries = [...(ejercicio.series ?? [])].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
+  const lasSeries = ordenadas(ejercicio)
+  const marcables = marcado.activo ? paraMarcar([ejercicio]) : { lista: [], sinCarga: 0 }
+  const conBotones = marcables.lista.length > 0
   // Un aviso por ejercicio base sin RM (en % sin kilos), con el link al alta de su RM (decisión 99).
   const sinRm = [
     ...new Map(
@@ -266,6 +261,11 @@ function TarjetaEjercicio({
             <Table.Th>Serie</Table.Th>
             <Table.Th>Reps</Table.Th>
             <Table.Th>Carga</Table.Th>
+            {conBotones && (
+              <Table.Th>
+                <VisuallyHidden>Marcar hecha</VisuallyHidden>
+              </Table.Th>
+            )}
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
@@ -315,12 +315,64 @@ function TarjetaEjercicio({
                     </Text>
                   )}
                 </Table.Td>
+                {conBotones && (
+                  <Table.Td ta="right">
+                    {sePuedeMarcar(serie) && (
+                      <Button
+                        variant="light"
+                        color="teal"
+                        size="compact-sm"
+                        disabled={marcado.enviando}
+                        aria-label={`Marcar hecha la serie ${indice + 1} de ${nombre}`}
+                        onClick={(evento) => {
+                          evento.stopPropagation()
+                          marcado.marcar([{ serie, ejercicioNombre: nombre }])
+                        }}
+                      >
+                        Hecho
+                      </Button>
+                    )}
+                  </Table.Td>
+                )}
               </Table.Tr>
             )
           })}
         </Table.Tbody>
       </Table>
+      {marcables.lista.length >= 2 && (
+        <Button
+          variant="light"
+          color="teal"
+          size="xs"
+          mt="xs"
+          disabled={marcado.enviando}
+          onClick={() => marcado.confirmar({ titulo: `${nombre} hecho`, ...marcables })}
+        >
+          Ejercicio hecho
+        </Button>
+      )}
     </Card>
+  )
+}
+
+/** "Bloque terminado": todas las series pendientes de un bloque de combinados, con lo planificado. */
+function BloqueTerminado({ bloque, marcado }: { bloque: Ejercicio[]; marcado: MarcadoRapido }) {
+  if (!marcado.activo || bloque.length < 2) {
+    return null
+  }
+  const marcables = paraMarcar(bloque)
+  if (marcables.lista.length === 0) {
+    return null
+  }
+  return (
+    <Button
+      color="teal"
+      size="xs"
+      disabled={marcado.enviando}
+      onClick={() => marcado.confirmar({ titulo: 'Bloque terminado', ...marcables })}
+    >
+      Bloque terminado
+    </Button>
   )
 }
 
@@ -351,25 +403,50 @@ function fechaEdicion(instante: string | null | undefined): string | null {
   return instante == null ? null : diaYMes(fechaEnLaApi(new Date(instante)))
 }
 
+/** Baja el PDF del día (decisión 132); jsPDF se carga recién acá. */
+function BotonPdf({ planNombre, dia }: { planNombre: string; dia: Dia }) {
+  const [armando, setArmando] = useState(false)
+  async function descargar() {
+    setArmando(true)
+    try {
+      const { descargarPdfDia } = await import('../pdfDia')
+      await descargarPdfDia(planNombre, dia)
+    } catch {
+      notifications.show({ color: 'red', message: 'No se pudo armar el PDF. Probá de nuevo.' })
+    } finally {
+      setArmando(false)
+    }
+  }
+  return (
+    <Button variant="default" size="xs" loading={armando} onClick={() => void descargar()} style={{ flexShrink: 0 }}>
+      Descargar PDF
+    </Button>
+  )
+}
+
 function ContenidoDelDia({
+  planNombre,
   dia,
   hoy,
   jugadorId,
   planId,
   usaRpe,
   soloLectura,
+  marcado,
   clipsPorSerie,
   alElegirSerie,
   alMover,
   alVerVideo,
   alVerClip,
 }: {
+  planNombre: string
   dia: Dia
   hoy: string
   jugadorId: number
   planId: number
   usaRpe: boolean
   soloLectura: boolean
+  marcado: MarcadoRapido
   clipsPorSerie: Map<number, ClipTecnica>
   alElegirSerie: (ejercicio: Ejercicio, serie: Serie, numero: number) => void
   alMover: () => void
@@ -389,11 +466,14 @@ function ContenidoDelDia({
           <Title order={2} size="h3">
             {fechaCorta(dia.fechaActual)} · {dia.nombre}
           </Title>
-          {!soloLectura && sePuedeMover(dia, hoy) && (
-            <Button variant="light" size="xs" onClick={alMover} style={{ flexShrink: 0 }}>
-              Mover día
-            </Button>
-          )}
+          <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
+            {!soloLectura && sePuedeMover(dia, hoy) && (
+              <Button variant="light" size="xs" onClick={alMover}>
+                Mover día
+              </Button>
+            )}
+            <BotonPdf planNombre={planNombre} dia={dia} />
+          </Group>
         </Group>
         {movido && (
           <Text size="sm" c="dimmed">
@@ -421,12 +501,17 @@ function ContenidoDelDia({
         <Text>Este día no tiene ejercicios.</Text>
       ) : (
         bloques.map((bloque) => (
-          <RecuadroBloque key={bloque[0].id} cantidad={bloque.length}>
+          <RecuadroBloque
+            key={bloque[0].id}
+            cantidad={bloque.length}
+            pie={<BloqueTerminado bloque={bloque} marcado={marcado} />}
+          >
             {bloque.map((ejercicio) => (
               <TarjetaEjercicio
                 key={ejercicio.id}
                 ejercicio={ejercicio}
                 soloLectura={soloLectura}
+                marcado={marcado}
                 clipsPorSerie={clipsPorSerie}
                 alElegirSerie={(serie, numero) => alElegirSerie(ejercicio, serie, numero)}
                 alVerVideo={alVerVideo}
@@ -488,6 +573,13 @@ function conDia(actuales: URLSearchParams, dia: Dia): URLSearchParams {
   return nuevos
 }
 
+/** Los parámetros sin ?dia=, conservando los demás. */
+function sinDia(actuales: URLSearchParams): URLSearchParams {
+  const nuevos = new URLSearchParams(actuales)
+  nuevos.delete('dia')
+  return nuevos
+}
+
 interface SerieDelCajon {
   ejercicioId: number
   serieId: number
@@ -495,7 +587,7 @@ interface SerieDelCajon {
 }
 
 /**
- * Un plan por semanas, con el día de hoy abierto (decisión 96). Con `soloLectura` es la vista
+ * Un plan por semanas, sin día abierto hasta que se elige uno (decisión 132). Con `soloLectura` es la vista
  * del entrenador (T57): sin el cajón del resultado, sin mover días ni comentar, y sin el
  * título, que lo da su selector de planes.
  */
@@ -516,12 +608,14 @@ export function VistaPlan({
   const [parametros, setParametros] = useSearchParams()
   // Solo los ids: la serie se busca en el plan de cada render, así el cajón ve el plan recién pedido.
   const [delCajon, setDelCajon] = useState<SerieDelCajon | null>(null)
-  // La semana elegida a mano, solo si no tiene días (con días, la da el día elegido).
-  const [semanaSinDias, setSemanaSinDias] = useState<number | null>(null)
+  // La semana elegida a mano (sin día abierto); con un día abierto, la da el día.
+  const [semanaManual, setSemanaManual] = useState<number | null>(null)
   // El cajón de mover el día visible.
   const [moviendo, setMoviendo] = useState(false)
   const [videoAbierto, setVideoAbierto] = useState<VideoAbierto | null>(null)
   const [clipAbierto, setClipAbierto] = useState<ClipAbierto | null>(null)
+  const [aConfirmar, setAConfirmar] = useState<PedidoDeVarias | null>(null)
+  const marcarHecho = useMarcarHecho(jugadorId, plan.id ?? 0)
   const clipsQuery = useQuery({
     queryKey: ['clips', jugadorId, plan.id ?? 0],
     queryFn: () =>
@@ -538,28 +632,28 @@ export function VistaPlan({
   const dias = semanas.flatMap((semana) => semana.dias ?? [])
 
   const idPedido = Number(parametros.get('dia'))
-  const pedido = dias.find((dia) => dia.id === idPedido)
-  const alAbrir = pedido === undefined ? diaQueSeAbre(dias, hoy) : { dia: pedido, esElProximo: false }
-  const diaElegido = alAbrir?.dia
-  const semanaDelDia = semanas.find((semana) => semana.dias?.some((dia) => dia.id === diaElegido?.id))
+  const diaElegido = dias.find((dia) => dia.id === idPedido)
+  // Sin ?dia= no se abre ningún día: el jugador elige (decisión 132). Se muestra la semana
+  // del día de hoy, del próximo o del último (decisión 96).
+  const deReferencia = diaElegido === undefined ? diaQueSeAbre(dias, hoy) : null
+  const diaDeLaSemana = diaElegido ?? deReferencia?.dia
+  const semanaDelDia = semanas.find((semana) => semana.dias?.some((dia) => dia.id === diaDeLaSemana?.id))
   const semanaElegida =
-    semanas.find((semana) => semana.numero === semanaSinDias) ?? semanaDelDia ?? semanas[0]
+    semanas.find((semana) => semana.numero === semanaManual) ?? semanaDelDia ?? semanas[0]
 
   function elegirDia(dia: Dia) {
-    setSemanaSinDias(null)
+    setSemanaManual(null)
     setDelCajon(null)
     setMoviendo(false)
     setParametros((actuales) => conDia(actuales, dia))
   }
 
+  // Cambiar de semana no abre ningún día: se ven sus días para elegir.
   function elegirSemana(numero: string) {
-    const semana = semanas.find((s) => String(s.numero) === numero)
-    const primero = semana?.dias?.[0]
-    if (primero === undefined) {
-      setSemanaSinDias(Number(numero))
-    } else {
-      elegirDia(primero)
-    }
+    setSemanaManual(Number(numero))
+    setDelCajon(null)
+    setMoviendo(false)
+    setParametros((actuales) => sinDia(actuales))
   }
 
   const diaVisible = semanaElegida?.dias?.some((dia) => dia.id === diaElegido?.id) ? diaElegido : undefined
@@ -592,13 +686,20 @@ export function VistaPlan({
               : null,
         }
 
-  // Después de mover se queda en el mismo día, que se reordena en su semana por la fecha nueva.
-  // Si el día se abrió solo (sin ?dia=), se fija: si no, se abriría otro.
+  const marcado: MarcadoRapido = {
+    activo:
+      !soloLectura &&
+      (plan.activo ?? true) &&
+      diaVisible !== undefined &&
+      (diaVisible.fechaActual ?? '') <= hoy,
+    enviando: marcarHecho.isPending,
+    marcar: (lista) => marcarHecho.mutate(lista),
+    confirmar: setAConfirmar,
+  }
+
+  // Después de mover se queda en el mismo día (está en ?dia=), que se reordena en su semana por la fecha nueva.
   function alMover() {
     setMoviendo(false)
-    if (diaVisible !== undefined) {
-      setParametros((actuales) => conDia(actuales, diaVisible), { replace: true })
-    }
   }
 
   return (
@@ -632,19 +733,25 @@ export function VistaPlan({
           <Text c="dimmed">Esta semana no tiene días.</Text>
         )}
       </Stack>
-      {alAbrir?.esElProximo && diaVisible !== undefined && (
+      {deReferencia?.esElProximo && semanaManual === null && (
         <Alert color="blue">
-          Hoy no {soloLectura ? 'tiene' : 'tenés'} entrenamiento. El próximo es el {fechaCorta(diaVisible.fechaActual)}
+          Hoy no {soloLectura ? 'tiene' : 'tenés'} entrenamiento. El próximo es el{' '}
+          {fechaCorta(deReferencia.dia.fechaActual)}
         </Alert>
+      )}
+      {diaVisible === undefined && (semanaElegida?.dias ?? []).length > 0 && (
+        <Text c="dimmed">Elegí un día para ver sus ejercicios.</Text>
       )}
       {diaVisible !== undefined && (
         <ContenidoDelDia
+          planNombre={plan.nombre ?? ''}
           dia={diaVisible}
           hoy={hoy}
           jugadorId={jugadorId}
           planId={plan.id ?? 0}
           usaRpe={usaRpe}
           soloLectura={soloLectura}
+          marcado={marcado}
           clipsPorSerie={clipsPorSerie}
           alElegirSerie={(ejercicio, serie, numero) =>
             setDelCajon({ ejercicioId: ejercicio.id ?? 0, serieId: serie.id ?? 0, numero })
@@ -656,6 +763,29 @@ export function VistaPlan({
           }
         />
       )}
+      <Confirmacion
+        abierto={aConfirmar !== null}
+        titulo={aConfirmar?.titulo ?? ''}
+        boton="Marcar hechas"
+        enviando={marcarHecho.isPending}
+        alConfirmar={() => {
+          if (aConfirmar !== null) {
+            marcarHecho.mutate(aConfirmar.lista, { onSettled: () => setAConfirmar(null) })
+          }
+        }}
+        alCerrar={() => setAConfirmar(null)}
+      >
+        <Text>
+          ¿Marcar hechas {aConfirmar?.lista.length} series con lo planificado? Si algo cambió, cargalo desde la serie.
+        </Text>
+        {(aConfirmar?.sinCarga ?? 0) > 0 && (
+          <Text size="sm" c="dimmed">
+            {aConfirmar?.sinCarga === 1
+              ? '1 serie en % sin RM queda sin marcar: cargala desde la serie.'
+              : `${aConfirmar?.sinCarga} series en % sin RM quedan sin marcar: cargalas desde la serie.`}
+          </Text>
+        )}
+      </Confirmacion>
       <ModalVideo video={videoAbierto} alCerrar={() => setVideoAbierto(null)} />
       <ModalClip
         abierto={clipAbierto}
@@ -696,7 +826,7 @@ export function VistaPlan({
   )
 }
 
-/** El plan activo del jugador por semanas, con el día de hoy abierto (decisión 96). */
+/** El plan activo del jugador por semanas; se abre el día que elige (decisiones 96 y 132). */
 export function Plan() {
   const { sesion } = useSesion()
   const jugadorId = sesion.estado === 'con-sesion' ? sesion.usuario.id : 0

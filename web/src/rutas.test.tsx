@@ -686,34 +686,45 @@ describe('plan del jugador', () => {
     expect(await screen.findByRole('heading', { name: 'No tenés permiso para ver esto' })).toBeInTheDocument()
   })
 
-  it('abre el día de hoy en Buenos Aires, aunque en UTC ya sea mañana', async () => {
+  it('no abre ningún día: muestra la semana de hoy en Buenos Aires (aunque en UTC ya sea mañana)', async () => {
     // 01:00 UTC del 1/12 son las 22:00 del 30/11 en Buenos Aires.
     ahora('2026-12-01T01:00:00Z')
     servidor.use(refreshCon(TOKEN_JUGADOR), conPlan)
-    renderizar('/plan')
+    const router = renderizar('/plan')
 
-    expect(await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /lun 30\/11 · Piernas.*Hoy/ })).toHaveAttribute('aria-pressed', 'true')
+    const hoy = await screen.findByRole('button', { name: /lun 30\/11 · Piernas.*Hoy/ })
+    expect(hoy).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByRole('button', { name: /mié 2\/12 · Torso.*Pendiente/ })).toBeInTheDocument()
+    expect(screen.getByText('Elegí un día para ver sus ejercicios.')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'lun 30/11 · Piernas' })).not.toBeInTheDocument()
     expect(screen.queryByText(/Hoy no tenés entrenamiento/)).not.toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Sem 1' })).toBeChecked()
+
+    await userEvent.click(hoy)
+    expect(await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })).toBeInTheDocument()
+    expect(router.state.location.search).toBe('?dia=11')
+    expect(screen.queryByText('Elegí un día para ver sus ejercicios.')).not.toBeInTheDocument()
   })
 
-  it('sin entrenamiento hoy, abre el próximo con el aviso', async () => {
+  it('sin entrenamiento hoy, avisa cuál es el próximo sin abrirlo', async () => {
     ahora('2026-12-01T15:00:00Z')
     servidor.use(refreshCon(TOKEN_JUGADOR), conPlan)
     renderizar('/plan')
 
+    expect(await screen.findByText('Hoy no tenés entrenamiento. El próximo es el mié 2/12')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'mié 2/12 · Torso' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /mié 2\/12 · Torso/ }))
     expect(await screen.findByRole('heading', { name: 'mié 2/12 · Torso' })).toBeInTheDocument()
-    expect(screen.getByText('Hoy no tenés entrenamiento. El próximo es el mié 2/12')).toBeInTheDocument()
+    expect(screen.queryByText(/Hoy no tenés entrenamiento/)).not.toBeInTheDocument()
     expect(screen.getByText('Movido del mar 1/12')).toBeInTheDocument()
     expect(screen.getByText('Movido por tu entrenador')).toBeInTheDocument()
   })
 
-  it('con el plan terminado, abre el último día', async () => {
+  it('con el plan terminado, muestra la última semana sin abrir un día', async () => {
     ahora('2026-12-20T15:00:00Z')
     servidor.use(refreshCon(TOKEN_JUGADOR), conPlan)
-    renderizar('/plan')
+    renderizar('/plan?dia=22')
 
     expect(await screen.findByRole('heading', { name: 'mié 9/12 · Torso' })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Sem 2' })).toBeChecked()
@@ -721,10 +732,19 @@ describe('plan del jugador', () => {
     expect(screen.queryByText(/Hoy no tenés entrenamiento/)).not.toBeInTheDocument()
   })
 
+  it('con el plan terminado y sin ?dia=, se ve la última semana', async () => {
+    ahora('2026-12-20T15:00:00Z')
+    servidor.use(refreshCon(TOKEN_JUGADOR), conPlan)
+    renderizar('/plan')
+
+    expect(await screen.findByRole('radio', { name: 'Sem 2' })).toBeChecked()
+    expect(screen.getByText('Elegí un día para ver sus ejercicios.')).toBeInTheDocument()
+  })
+
   it('muestra los kilos en %, fijos y sin carga, y la serie hecha', async () => {
     ahora('2026-11-30T15:00:00Z')
     servidor.use(refreshCon(TOKEN_JUGADOR), conPlan)
-    renderizar('/plan')
+    renderizar('/plan?dia=11')
     await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
 
     expect(screen.getByText('Bajar controlado')).toBeInTheDocument()
@@ -735,8 +755,9 @@ describe('plan del jugador', () => {
     // En % de otro ejercicio.
     expect(fila('Sentadilla búlgara', 1)).toHaveTextContent('66 kg (60 % de Sentadilla)')
     // Kilos fijos y sin carga.
-    expect(fila('Peso muerto', 1)).toHaveTextContent(/^1560 kg$/)
-    expect(fila('Plancha', 1)).toHaveTextContent(/^130 s$/)
+    // Las pendientes de hoy tienen el botón "Hecho" al final (decisión 132).
+    expect(fila('Peso muerto', 1)).toHaveTextContent(/^1560 kgHecho$/)
+    expect(fila('Plancha', 1)).toHaveTextContent(/^130 sHecho$/)
   })
 
   it('muestra cada bloque de ejercicios combinados en un recuadro', async () => {
@@ -751,7 +772,7 @@ describe('plan del jugador', () => {
       }
     }
     servidor.use(refreshCon(TOKEN_JUGADOR), http.get('/api/jugadores/7/plan', () => HttpResponse.json(conBloques)))
-    renderizar('/plan')
+    renderizar('/plan?dia=11')
     await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
 
     const recuadros = screen.getAllByRole('group', { name: 'Ejercicios combinados' })
@@ -771,7 +792,7 @@ describe('plan del jugador', () => {
   it('en % sin RM, muestra el % y un aviso por ejercicio', async () => {
     ahora('2026-11-30T15:00:00Z')
     servidor.use(refreshCon(TOKEN_JUGADOR), conPlan)
-    renderizar('/plan')
+    renderizar('/plan?dia=11')
     await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
 
     expect(fila('Hip thrust', 1)).toHaveTextContent(/^11072,5 %$/)
@@ -782,7 +803,7 @@ describe('plan del jugador', () => {
   it('el aviso sin RM lleva al alta de su RM con el ejercicio elegido', async () => {
     ahora('2026-11-30T15:00:00Z')
     servidor.use(refreshCon(TOKEN_JUGADOR), conPlan, rmsContados().handler, conEjercicios)
-    const router = renderizar('/plan')
+    const router = renderizar('/plan?dia=11')
     await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
 
     await userEvent.click(screen.getByRole('link', { name: 'Cargá tu RM de Hip thrust para ver los kilos' }))
@@ -794,7 +815,7 @@ describe('plan del jugador', () => {
     await waitFor(() => expect(within(cajon).getByRole('combobox', { name: /Ejercicio/ })).toHaveValue('Hip thrust'))
   })
 
-  it('el día elegido queda en ?dia= y cambiar de semana abre su primer día', async () => {
+  it('el día elegido queda en ?dia= y cambiar de semana no abre ningún día', async () => {
     ahora('2026-11-30T15:00:00Z')
     servidor.use(refreshCon(TOKEN_JUGADOR), conPlan)
     const router = renderizar('/plan?dia=12')
@@ -806,6 +827,11 @@ describe('plan del jugador', () => {
     expect(router.state.location.search).toBe('?dia=11')
 
     await userEvent.click(screen.getByRole('radio', { name: 'Sem 2' }))
+    expect(await screen.findByText('Elegí un día para ver sus ejercicios.')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'lun 30/11 · Piernas' })).not.toBeInTheDocument()
+    expect(router.state.location.search).toBe('')
+
+    await userEvent.click(screen.getByRole('button', { name: /lun 7\/12 · Piernas/ }))
     expect(await screen.findByRole('heading', { name: 'lun 7/12 · Piernas' })).toBeInTheDocument()
     expect(router.state.location.search).toBe('?dia=21')
   })
@@ -859,7 +885,7 @@ describe('plan del jugador', () => {
       refreshCon(TOKEN_JUGADOR),
       http.get('/api/jugadores/7/plan', () => HttpResponse.json(conVideo)),
     )
-    renderizar('/plan')
+    renderizar('/plan?dia=11')
 
     await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
     expect(document.querySelector('iframe')).not.toBeInTheDocument()
@@ -925,7 +951,7 @@ describe('plan del jugador', () => {
           return HttpResponse.json(respuestaResultado(params.serieId as string, cuerpo), { status: 201 })
         }),
       )
-      renderizar('/plan')
+      renderizar('/plan?dia=11')
 
       const cajon = await abrirSerie('Serie 2 de Sentadilla')
       expect(within(cajon).getByText('Sentadilla · Serie 2')).toBeInTheDocument()
@@ -965,7 +991,7 @@ describe('plan del jugador', () => {
           return HttpResponse.json(respuestaResultado(params.serieId as string, cuerpo))
         }),
       )
-      renderizar('/plan')
+      renderizar('/plan?dia=11')
 
       const cajon = await abrirSerie('Serie 1 de Sentadilla')
       expect(within(cajon).getByText('Hecho: 80 kg × 5')).toBeInTheDocument()
@@ -993,7 +1019,7 @@ describe('plan del jugador', () => {
           return new HttpResponse(null, { status: 204 })
         }),
       )
-      renderizar('/plan')
+      renderizar('/plan?dia=11')
 
       const cajon = await abrirSerie('Serie 1 de Sentadilla')
       await userEvent.click(within(cajon).getByRole('button', { name: 'Borrar' }))
@@ -1023,7 +1049,7 @@ describe('plan del jugador', () => {
           return HttpResponse.json(respuestaResultado(params.serieId as string, cuerpo, true), { status: 201 })
         }),
       )
-      renderizar('/plan')
+      renderizar('/plan?dia=11')
 
       const cajon = await abrirSerie('Serie 1 de Peso muerto')
       expect(within(cajon).getByLabelText(/Peso/)).toHaveValue('60')
@@ -1051,7 +1077,7 @@ describe('plan del jugador', () => {
           ),
         ),
       )
-      renderizar('/plan')
+      renderizar('/plan?dia=11')
 
       const cajon = await abrirSerie('Serie 1 de Sentadilla')
       await userEvent.click(within(cajon).getByRole('button', { name: 'Editar' }))
@@ -1077,7 +1103,7 @@ describe('plan del jugador', () => {
           ),
         ),
       )
-      renderizar('/plan')
+      renderizar('/plan?dia=11')
 
       const cajon = await abrirSerie('Serie 2 de Sentadilla')
       await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
@@ -1126,7 +1152,7 @@ describe('plan del jugador', () => {
           return HttpResponse.json(respuestaResultado(params.serieId as string, cuerpo), { status: 201 })
         }),
       )
-      renderizar('/plan')
+      renderizar('/plan?dia=11')
 
       const cajon = await abrirSerie('Serie 1 de Plancha')
       expect(within(cajon).getByLabelText(/Peso/)).toHaveValue('0')
@@ -1283,6 +1309,160 @@ describe('plan del jugador', () => {
     })
   })
 
+  describe('hecho rápido (decisión 132)', () => {
+    const RUTA_RESULTADO = '/api/jugadores/7/planes/1/series/:serieId/resultado'
+
+    afterEach(() => {
+      notifications.clean()
+    })
+
+    /** El POST del resultado: guarda los cuerpos y responde con lo que diga `respuesta`. */
+    function postContado(respuesta: (serieId: string) => { status: number; rm?: boolean } = () => ({ status: 201 })) {
+      const cuerpos: Record<string, unknown>[] = []
+      const handler = http.post(RUTA_RESULTADO, async ({ request, params }) => {
+        const cuerpo = (await request.json()) as Record<string, unknown>
+        const serieId = params.serieId as string
+        cuerpos.push({ serieId, ...cuerpo })
+        const { status, rm = false } = respuesta(serieId)
+        if (status !== 201) {
+          return HttpResponse.json({ title: 'Conflicto', detail: 'El plan no está activo', status }, { status })
+        }
+        return HttpResponse.json(
+          { id: 50, serieId: Number(serieId), fecha: '2026-11-30', ...cuerpo, rmActualizado: rm },
+          { status: 201 },
+        )
+      })
+      return { cuerpos, handler }
+    }
+
+    /** El plan con cambios en los ejercicios del lunes 30/11 (día 11). */
+    function planCon(cambiar: (ejercicios: Record<string, unknown>[]) => void) {
+      const plan = structuredClone(PLAN)
+      cambiar(plan.semanas[1].dias[1].ejercicios as unknown as Record<string, unknown>[])
+      return http.get('/api/jugadores/7/plan', () => HttpResponse.json(plan))
+    }
+
+    it('"Hecho" manda lo planificado sin abrir el cajón, también sin carga y por tiempo', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      let pedidosDelPlan = 0
+      const { cuerpos, handler } = postContado()
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        http.get('/api/jugadores/7/plan', () => {
+          pedidosDelPlan++
+          return HttpResponse.json(PLAN)
+        }),
+        handler,
+      )
+      renderizar('/plan?dia=11')
+      await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+
+      // La serie hecha y la de % sin RM no tienen el botón.
+      expect(screen.queryByRole('button', { name: 'Marcar hecha la serie 1 de Sentadilla' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Marcar hecha la serie 1 de Hip thrust' })).not.toBeInTheDocument()
+      // Con una sola serie para marcar no hay "Ejercicio hecho".
+      expect(screen.queryByRole('button', { name: 'Ejercicio hecho' })).not.toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Marcar hecha la serie 2 de Sentadilla' }))
+      await waitFor(() => expect(cuerpos).toHaveLength(1))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      await waitFor(() => expect(pedidosDelPlan).toBe(2))
+
+      await userEvent.click(screen.getByRole('button', { name: 'Marcar hecha la serie 1 de Peso muerto' }))
+      await waitFor(() => expect(cuerpos).toHaveLength(2))
+      await userEvent.click(screen.getByRole('button', { name: 'Marcar hecha la serie 1 de Plancha' }))
+      await waitFor(() => expect(cuerpos).toHaveLength(3))
+
+      expect(cuerpos).toEqual([
+        { serieId: '1102', peso: 88, repeticiones: 5, repeticionesParte2: 3 },
+        { serieId: '1131', peso: 60, repeticiones: 5 },
+        { serieId: '1141', peso: 0, repeticiones: 0, duracionSegundos: 30 },
+      ])
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('un día futuro no tiene botones para marcar, pero sí el PDF', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      servidor.use(refreshCon(TOKEN_JUGADOR), conPlan)
+      renderizar('/plan?dia=12')
+
+      await screen.findByRole('heading', { name: 'mié 2/12 · Torso' })
+      expect(screen.queryByRole('button', { name: /^Marcar hecha/ })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Descargar PDF' })).toBeInTheDocument()
+    })
+
+    it('"Ejercicio hecho" confirma y manda un POST por serie pendiente, en orden', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      const { cuerpos, handler } = postContado()
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        planCon((ejercicios) => {
+          const series = ejercicios[0].series as Record<string, unknown>[]
+          Object.assign(series[0], { hecha: false, resultado: null })
+        }),
+        handler,
+      )
+      renderizar('/plan?dia=11')
+      await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+
+      await userEvent.click(screen.getByRole('button', { name: 'Ejercicio hecho' }))
+      const confirmacion = await screen.findByRole('dialog', { name: 'Sentadilla hecho' })
+      expect(within(confirmacion).getByText(/¿Marcar hechas 2 series con lo planificado\?/)).toBeInTheDocument()
+      // Cancelar no manda nada.
+      await userEvent.click(within(confirmacion).getByRole('button', { name: 'Cancelar' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(cuerpos).toHaveLength(0)
+
+      await userEvent.click(screen.getByRole('button', { name: 'Ejercicio hecho' }))
+      await userEvent.click(
+        within(await screen.findByRole('dialog', { name: 'Sentadilla hecho' })).getByRole('button', {
+          name: 'Marcar hechas',
+        }),
+      )
+
+      expect(await screen.findByText('Se marcaron 2 series')).toBeInTheDocument()
+      expect(cuerpos.map((c) => c.serieId)).toEqual(['1101', '1102'])
+      expect(cuerpos[0]).toEqual({ serieId: '1101', peso: 82.5, repeticiones: 5 })
+    })
+
+    it('"Bloque terminado" marca el bloque, avisa las de % sin RM y corta con un error', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      const { cuerpos, handler } = postContado((serieId) => ({ status: serieId === '1141' ? 409 : 201 }))
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        // Hip thrust (sin RM), Peso muerto y Plancha combinados.
+        planCon((ejercicios) => {
+          ejercicios[3].combinadoConAnterior = true
+          ejercicios[4].combinadoConAnterior = true
+        }),
+        handler,
+      )
+      renderizar('/plan?dia=11')
+      await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+
+      const bloque = screen.getByRole('group', { name: 'Ejercicios combinados' })
+      await userEvent.click(within(bloque).getByRole('button', { name: 'Bloque terminado' }))
+      const confirmacion = await screen.findByRole('dialog', { name: 'Bloque terminado' })
+      expect(within(confirmacion).getByText(/¿Marcar hechas 2 series/)).toBeInTheDocument()
+      expect(within(confirmacion).getByText('1 serie en % sin RM queda sin marcar: cargala desde la serie.')).toBeInTheDocument()
+      await userEvent.click(within(confirmacion).getByRole('button', { name: 'Marcar hechas' }))
+
+      expect(await screen.findByText('Se marcó 1 serie y después falló: El plan no está activo')).toBeInTheDocument()
+      expect(cuerpos.map((c) => c.serieId)).toEqual(['1131', '1141'])
+    })
+
+    it('un RM que sube se avisa como en el cajón', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      const { handler } = postContado(() => ({ status: 201, rm: true }))
+      servidor.use(refreshCon(TOKEN_JUGADOR), conPlan, handler)
+      renderizar('/plan?dia=11')
+      await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+
+      await userEvent.click(screen.getByRole('button', { name: 'Marcar hecha la serie 1 de Peso muerto' }))
+      expect(await screen.findByText('¡Nuevo RM en Peso muerto: 60 kg!')).toBeInTheDocument()
+    })
+  })
+
   describe('comentario del día', () => {
     const RUTA_COMENTARIO = '/api/jugadores/7/planes/1/dias/:diaId/comentario'
 
@@ -1323,7 +1503,7 @@ describe('plan del jugador', () => {
           return HttpResponse.json({ id: 5, diaId: 11, ...cuerpo, creadoEn: '2026-11-30T15:00:00Z' }, { status: 201 })
         }),
       )
-      renderizar('/plan')
+      renderizar('/plan?dia=11')
 
       await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
       expect(within(seccion()).getByText('0/1000')).toBeInTheDocument()
@@ -1346,7 +1526,7 @@ describe('plan del jugador', () => {
           return HttpResponse.json({}, { status: 201 })
         }),
       )
-      renderizar('/plan')
+      renderizar('/plan?dia=11')
 
       await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
       await userEvent.type(within(seccion()).getByRole('textbox', { name: 'Comentario' }), '   ')
@@ -1427,7 +1607,7 @@ describe('plan del jugador', () => {
           ),
         ),
       )
-      renderizar('/plan')
+      renderizar('/plan?dia=11')
 
       await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
       await userEvent.type(within(seccion()).getByRole('textbox', { name: 'Comentario' }), 'Hola')
@@ -1521,7 +1701,7 @@ describe('plan del jugador', () => {
           return HttpResponse.json({ id: 77, serieId: 1101, fecha: '2026-11-30', ...cuerpo, rpe: 7, rmActualizado: false })
         }),
       )
-      renderizar('/plan')
+      renderizar('/plan?dia=11')
 
       await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
       expect(within(seccionEstado()).getByText('Función desactivada · solo lectura')).toBeInTheDocument()
@@ -1543,7 +1723,7 @@ describe('plan del jugador', () => {
     it('con rpe apagado y sin datos previos no muestra "¿Cómo llegás hoy?" ni RPE', async () => {
       ahora('2026-11-30T15:00:00Z')
       servidor.use(refreshCon(TOKEN_JUGADOR), conPlan)
-      renderizar('/plan')
+      renderizar('/plan?dia=11')
 
       await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
       expect(screen.queryByRole('region', { name: '¿Cómo llegás hoy?' })).not.toBeInTheDocument()
@@ -1594,7 +1774,7 @@ describe('plan del jugador', () => {
           return new HttpResponse(null, { status: 204 })
         }),
       )
-      renderizar('/plan')
+      renderizar('/plan?dia=11')
 
       await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
       await screen.findByRole('region', { name: '¿Cómo llegás hoy?' })
@@ -1648,7 +1828,7 @@ describe('plan del jugador', () => {
           )
         }),
       )
-      renderizar('/plan')
+      renderizar('/plan?dia=11')
 
       await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
       await screen.findByRole('region', { name: '¿Cómo llegás hoy?' })

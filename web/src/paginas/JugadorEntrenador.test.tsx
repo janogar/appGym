@@ -245,7 +245,7 @@ describe('plan de un jugador para el entrenador', () => {
   it('muestra el plan activo en lectura, con los resultados y el comentario del jugador', async () => {
     const { pedidos, handlers } = conAna()
     servidor.use(...handlers)
-    renderizar('/jugadores/10/plan')
+    renderizar('/jugadores/10/plan?dia=501')
 
     expect(await screen.findByRole('heading', { name: 'Ana Pérez', level: 1 })).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'Plan' })).toHaveValue('Fuerza 2 (desde 30/11/2026) · activo')
@@ -300,9 +300,11 @@ describe('plan de un jugador para el entrenador', () => {
     expect(await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })).toBeInTheDocument()
     await elegirPlan(/Fuerza 1/)
 
+    expect(router.state.location.search).toBe('?plan=4')
+    await userEvent.click(await screen.findByRole('button', { name: /lun 5\/10 · Básico/ }))
     expect(await screen.findByRole('heading', { name: 'lun 5/10 · Básico' })).toBeInTheDocument()
     expect(within(tarjeta('Peso muerto')).getByText('Hecho: 65 kg × 5')).toBeInTheDocument()
-    expect(router.state.location.search).toBe('?plan=4')
+    expect(router.state.location.search).toBe('?plan=4&dia=401')
     expect(pedidos).toEqual(['5', '4'])
   })
 
@@ -340,7 +342,7 @@ describe('plan de un jugador para el entrenador', () => {
   it('un jugador desactivado se ve igual, con la etiqueta (decisión 14)', async () => {
     const { handlers } = conAna({ jugador: { ...ANA, activo: false } })
     servidor.use(...handlers)
-    renderizar('/jugadores/10/plan')
+    renderizar('/jugadores/10/plan?dia=501')
 
     expect(await screen.findByText('Desactivado')).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })).toBeInTheDocument()
@@ -366,7 +368,25 @@ describe('plan de un jugador para el entrenador', () => {
     renderizar('/jugadores/10/plan')
 
     expect(await screen.findByText('No tiene un plan activo')).toBeInTheDocument()
-    expect(await screen.findByRole('heading', { name: 'lun 5/10 · Básico' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /lun 5\/10 · Básico/ })).toBeInTheDocument()
+  })
+
+  it('no abre ningún día hasta que el entrenador elige uno (decisión 132)', async () => {
+    const { handlers } = conAna()
+    servidor.use(...handlers)
+    const router = renderizar('/jugadores/10/plan')
+
+    expect(await screen.findByRole('button', { name: /lun 30\/11 · Piernas/ })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByText('Elegí un día para ver sus ejercicios.')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'lun 30/11 · Piernas' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /lun 30\/11 · Piernas/ }))
+    expect(await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })).toBeInTheDocument()
+    expect(router.state.location.search).toBe('?dia=501')
+    // En lectura hay PDF, pero no se marca nada.
+    expect(screen.getByRole('button', { name: 'Descargar PDF' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Marcar hecha/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ejercicio hecho' })).not.toBeInTheDocument()
   })
 
   it('un error de la API se muestra con su detalle', async () => {
@@ -492,7 +512,7 @@ describe('plan de un jugador para el entrenador', () => {
       http.get('/api/jugadores/10/planes/5', () => HttpResponse.json(planConEstadoYRpe)),
       ...handlers,
     )
-    renderizar('/jugadores/10/plan')
+    renderizar('/jugadores/10/plan?dia=501')
 
     const seccion = await screen.findByRole('region', { name: 'Cómo llegó' })
     expect(within(seccion).getByText('Sueño 4/5 · Fatiga 2/5 · Dolor 1/5')).toBeInTheDocument()
@@ -508,7 +528,7 @@ describe('plan de un jugador para el entrenador', () => {
       jugador: { ...ANA, funciones: { pesoCorporal: false, rpe: false, clips: false } },
     })
     servidor.use(...handlers)
-    renderizar('/jugadores/10/plan')
+    renderizar('/jugadores/10/plan?dia=501')
 
     await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
     expect(screen.queryByRole('region', { name: 'Cómo llegó' })).not.toBeInTheDocument()
@@ -520,7 +540,7 @@ describe('plan de un jugador para el entrenador', () => {
     dias[0].ejercicios[0].ejercicioVideo = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=15&end=45'
     const { handlers } = conAna()
     servidor.use(http.get('/api/jugadores/10/planes/5', () => HttpResponse.json(conVideo)), ...handlers)
-    renderizar('/jugadores/10/plan')
+    renderizar('/jugadores/10/plan?dia=501')
 
     await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
     expect(document.querySelector('iframe')).not.toBeInTheDocument()

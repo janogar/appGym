@@ -614,7 +614,7 @@ describe('"Editar plan" en la vista del plan', () => {
   it('no está en un plan inactivo', async () => {
     const ana = conAna()
     servidor.use(...ana.handlers)
-    renderizar('/jugadores/10/plan?plan=4')
+    renderizar('/jugadores/10/plan?plan=4&dia=501')
 
     expect(await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Editar plan' })).not.toBeInTheDocument()
@@ -623,7 +623,7 @@ describe('"Editar plan" en la vista del plan', () => {
   it('no está en el plan de un jugador desactivado', async () => {
     const ana = conAna({ jugador: { ...ANA, activo: false } })
     servidor.use(...ana.handlers)
-    renderizar('/jugadores/10/plan')
+    renderizar('/jugadores/10/plan?dia=501')
 
     expect(await screen.findByText('Desactivado')).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })).toBeInTheDocument()

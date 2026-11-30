@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-01 — T91: Plan sin día abierto, "Hecho" rápido y PDF del día
+
+- **Objetivo:** pedido del usuario: que el plan no abra un día por defecto al entrar, botones para marcar lo hecho sin entrar a la serie y un PDF para entrenar fuera de la app.
+- **Resultado:** `VistaPlan` sin día abierto sin `?dia=` (jugador y entrenador; cambiar de semana tampoco abre); "Hecho" por serie, "Ejercicio hecho" y "Bloque terminado" con lo planificado (`HechoRapido.ts`, un `POST …/resultado` por serie, con confirmación en los de varias); "Descargar PDF" del día (`pdfDia.ts`, `jspdf` 4.2.1 y `jspdf-autotable` 5.0.9 en chunks aparte); formatos compartidos en `formatoPlan.ts`; decisión 132 (tacha en la 96 la apertura del día de hoy). T91 sumada al paso 10 antes de T90; `NEXT_ACTION.md` sigue en T90.
+- **Verificaciones:** `./mvnw clean verify` en verde (838 del backend y 330 de Vitest, con los tests nuevos de `rutas.test.tsx`, `JugadorEntrenador.test.tsx` y `pdfDia.test.ts`); lint y build de la web en verde. En una corrida suelta de Vitest fallaron por tiempo `Ejercicios.test.tsx` › "cancelar no borra" y `Usuarios.test.tsx` › "desactiva y reactiva con confirmación" (no tocados por T91), que pasaron solos (50/50). No se probó a mano en el navegador ni en el celular.
+- **Pendientes:** ver a mano en iPhone y Android el plan sin día abierto, los botones de "Hecho" y el PDF (anotado en `NEXT_ACTION.md` para T90); los 2 tests de Vitest que fallan por tiempo con carga, sumados al problema conocido de "Sin paso asignado".
+
 ## 2026-11-30 — T89: Clips de técnica
 
 - **Objetivo:** implementar clips de técnica por serie (hasta 30 s y 100 MB, conversión con `ffmpeg`, enlaces firmados de 5 min con `Range`, comentario del entrenador, borrado a los 90 días y subida con progreso en la web).
