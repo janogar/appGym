@@ -96,4 +96,20 @@ public class ComentarioDiaController {
             @PathVariable int diaId) {
         comentarios.borrar(principal.usuarioAutenticado(), jugadorId, planId, diaId);
     }
+
+    @PostMapping("/leido")
+    @Operation(summary = "Marcar como leído el comentario de un día",
+            description = "Solo el entrenador del jugador; idempotente.")
+    @ApiResponse(responseCode = "200", description = "El comentario marcado como leído")
+    @ApiResponse(responseCode = "401", description = SIN_CREDENCIALES)
+    @ApiResponse(responseCode = "403", description = "El usuario no es el entrenador del jugador")
+    @ApiResponse(responseCode = "404", description = NO_ENCONTRADO + ", o el día no tiene comentario")
+    @ApiResponse(responseCode = "409", description = "El jugador está desactivado")
+    public ComentarioDiaResponse marcarLeido(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int jugadorId,
+            @PathVariable int planId,
+            @PathVariable int diaId) {
+        return comentarios.marcarLeido(principal.usuarioAutenticado(), jugadorId, planId, diaId);
+    }
 }

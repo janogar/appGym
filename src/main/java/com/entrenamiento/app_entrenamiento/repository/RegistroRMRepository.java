@@ -6,6 +6,7 @@ import com.entrenamiento.app_entrenamiento.config.*;
 import com.entrenamiento.app_entrenamiento.init.*;
 import com.entrenamiento.app_entrenamiento.util.*;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -32,6 +33,19 @@ public interface RegistroRMRepository
     List<RegistroRM> findByJugadorIdAndEjercicioId(
             int jugadorId,
             int ejercicioId);
+
+    // RM registrados en un rango de fechas para un conjunto de jugadores (T83).
+    @Query("""
+            SELECT r FROM RegistroRM r
+            JOIN FETCH r.ejercicio
+            WHERE r.jugador.id IN :jugadorIds
+              AND r.fecha BETWEEN :desde AND :hasta
+            ORDER BY r.fecha DESC, r.id DESC
+            """)
+    List<RegistroRM> findDeJugadoresEnRango(
+            @Param("jugadorIds") List<Integer> jugadorIds,
+            @Param("desde") LocalDate desde,
+            @Param("hasta") LocalDate hasta);
 
     // Unificar (decisión 81): los dos historiales se juntan; el vigente sigue la decisión 28.
     @Modifying(flushAutomatically = true, clearAutomatically = true)

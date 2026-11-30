@@ -165,6 +165,7 @@ class ComentarioDiaServiceTest {
         assertThat(respuesta.texto()).isEqualTo("Bien");
         assertThat(respuesta.creadoEn()).isEqualTo(RELOJ.instant());
         assertThat(respuesta.editadoEn()).isNull();
+        assertThat(respuesta.leidoEn()).isNull();
     }
 
     @Test
@@ -221,6 +222,52 @@ class ComentarioDiaServiceTest {
         assertThat(respuesta.texto()).isEqualTo("Mejor de lo que pensaba");
         assertThat(respuesta.creadoEn()).isEqualTo(Instant.parse("2026-11-20T12:00:00Z"));
         assertThat(respuesta.editadoEn()).isEqualTo(RELOJ.instant());
+    }
+
+    @Test
+    void editarUnComentarioLeidoLoVuelveASinLeer() {
+        ComentarioDia comentario = guardado(DIA_PASADO);
+        comentario.marcarLeido(Instant.parse("2026-11-21T10:00:00Z"));
+
+        ComentarioDiaResponse respuesta = service.editar(jugador, JUGADOR_ID, PLAN_ID, DIA_PASADO,
+                pedido("Editado"));
+
+        assertThat(comentario.getLeidoEn()).isNull();
+        assertThat(respuesta.leidoEn()).isNull();
+    }
+
+    @Test
+    void elEntrenadorMarcaLeidoDeFormaIdempotenteTambienEnPlanInactivo() {
+        ComentarioDia comentario = guardado(DIA_HOY);
+
+        ComentarioDiaResponse primera = service.marcarLeido(entrenador, JUGADOR_ID, PLAN_ID, DIA_HOY);
+        assertThat(primera.leidoEn()).isEqualTo(RELOJ.instant());
+        assertThat(comentario.getLeidoEn()).isEqualTo(RELOJ.instant());
+
+        Instant previo = Instant.parse("2026-11-22T15:00:00Z");
+        ReflectionTestUtils.setField(comentario, "leidoEn", previo);
+        ComentarioDiaResponse segunda = service.marcarLeido(entrenador, JUGADOR_ID, PLAN_ID, DIA_HOY);
+        assertThat(segunda.leidoEn()).isEqualTo(previo);
+        assertThat(comentario.getLeidoEn()).isEqualTo(previo);
+
+        ComentarioDia comentarioInactivo = new ComentarioDia(
+                plan(PLAN_INACTIVO_ID, JUGADOR_ID, false, 100).getSemanas().get(0).getDias().get(0),
+                "Viejo", Instant.parse("2026-11-10T10:00:00Z"));
+        when(comentarios.findByDiaId(DIA_PASADO + 100)).thenReturn(Optional.of(comentarioInactivo));
+        assertThat(service.marcarLeido(entrenador, JUGADOR_ID, PLAN_INACTIVO_ID, DIA_PASADO + 100).leidoEn())
+                .isEqualTo(RELOJ.instant());
+    }
+
+    @Test
+    void marcarLeidoRechazaAQuienNoEsSuEntrenadorYDa404SinComentario() {
+        for (UsuarioAutenticado sinPermiso : List.of(jugador, admin, otroJugador, new UsuarioAutenticado(999, Rol.ENTRENADOR))) {
+            doThrow(new AccesoDenegadoException("No tenés acceso a este jugador"))
+                    .when(acceso).verificarEscrituraPlan(sinPermiso, JUGADOR_ID);
+            assertThatThrownBy(() -> service.marcarLeido(sinPermiso, JUGADOR_ID, PLAN_ID, DIA_HOY))
+                    .isInstanceOf(AccesoDenegadoException.class);
+        }
+        assertThatThrownBy(() -> service.marcarLeido(entrenador, JUGADOR_ID, PLAN_ID, DIA_HOY))
+                .isInstanceOf(RecursoNoEncontradoException.class);
     }
 
     @Test

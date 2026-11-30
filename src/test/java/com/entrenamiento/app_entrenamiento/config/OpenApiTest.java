@@ -107,6 +107,20 @@ class OpenApiTest extends ApiTest {
             }
         }
 
-        assertThat(operaciones).isEqualTo(94);
+        assertThat(operaciones).isEqualTo(96);
+    }
+
+    // Endpoints y schemas del panel del entrenador (T83, decisión 125).
+    @Test
+    void elPanelDelEntrenadorYElLeidoEstanEnElEsquema() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.paths['/api/entrenador/panel'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/jugadores/{jugadorId}/planes/{planId}/dias/{diaId}/comentario/leido'].post")
+                        .exists())
+                .andExpect(jsonPath("$.components.schemas.PanelEntrenadorResponse").exists())
+                .andExpect(jsonPath("$.components.schemas.PanelEntrenadorResponseJugador").exists())
+                .andExpect(jsonPath("$.components.schemas.PanelEntrenadorResponseRmNuevo").exists())
+                .andExpect(jsonPath("$.components.schemas.PanelEntrenadorResponseComentarioSinLeer").exists())
+                .andExpect(jsonPath("$.components.schemas.ComentarioDiaResponse.properties.leidoEn").exists());
     }
 }

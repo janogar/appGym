@@ -24,7 +24,7 @@ function token(payload: Record<string, unknown>): string {
 }
 
 const TOKEN_JUGADOR = token({ sub: '7', rol: 'JUGADOR' })
-// "/" lleva al JUGADOR a /plan (decisión 96), al ENTRENADOR a /jugadores (103) y al ADMIN
+// "/" lleva al JUGADOR a /plan (decisión 96), al ENTRENADOR a /hoy (125) y al ADMIN
 // a /usuarios (110).
 const TOKEN_ADMIN = token({ sub: '7', rol: 'ADMIN' })
 const TOKEN_A_CAMBIAR = token({ sub: '7', rol: 'ADMIN', debeCambiarPassword: true })
@@ -1832,18 +1832,32 @@ describe('progreso del jugador', () => {
 })
 
 describe('inicio del entrenador', () => {
-  it('al ENTRENADOR, "/" lo lleva a /jugadores y el menú tiene sus entradas sin "Inicio"', async () => {
+  it('al ENTRENADOR, "/" lo lleva a /hoy y el menú tiene "Hoy" primero sin "Inicio"', async () => {
     servidor.use(
       refreshCon(TOKEN_ENTRENADOR),
-      http.get('/api/jugadores', () => HttpResponse.json([])),
+      http.get('/api/entrenador/panel', () =>
+        HttpResponse.json({
+          hoy: '2026-12-02',
+          inicioSemana: '2026-11-30',
+          finSemana: '2026-12-06',
+          jugadores: [],
+        }),
+      ),
     )
     const router = renderizar('/')
 
-    expect(await screen.findByRole('heading', { name: 'Jugadores' })).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/jugadores')
-    expect(screen.getByRole('link', { name: 'Jugadores' })).toHaveAttribute('href', '/jugadores')
-    expect(screen.getByRole('link', { name: 'Invitaciones' })).toHaveAttribute('href', '/codigos')
-    expect(screen.getByRole('link', { name: 'Cambiar contraseña' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Hoy' })).toBeInTheDocument()
+    expect(await screen.findByText('Todavía no tenés jugadores activos')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/hoy')
+    const menu = screen.getByRole('navigation', { name: 'Menú principal' })
+    expect(within(menu).getAllByRole('link').map((enlace) => [enlace.textContent, enlace.getAttribute('href')])).toEqual([
+      ['Hoy', '/hoy'],
+      ['Jugadores', '/jugadores'],
+      ['Invitaciones', '/codigos'],
+      ['Plantillas', '/plantillas'],
+      ['Ejercicios', '/ejercicios'],
+      ['Cambiar contraseña', '/cambiar-password'],
+    ])
     expect(screen.queryByRole('link', { name: 'Inicio' })).not.toBeInTheDocument()
   })
 
@@ -1879,12 +1893,15 @@ describe('inicio del entrenador', () => {
     expect(marcadas().map((link) => link.textContent)).toEqual(['Jugadores'])
   })
 
-  it('un JUGADOR que entra a /jugadores o /codigos va a /sin-permiso', async () => {
+  it('un JUGADOR que entra a /hoy, /jugadores o /codigos va a /sin-permiso', async () => {
     servidor.use(refreshCon(TOKEN_JUGADOR))
-    const router = renderizar('/jugadores')
+    const router = renderizar('/hoy')
 
     expect(await screen.findByRole('heading', { name: 'No tenés permiso para ver esto' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/sin-permiso')
+
+    await router.navigate('/jugadores')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/sin-permiso'))
 
     await router.navigate('/codigos')
     await waitFor(() => expect(router.state.location.pathname).toBe('/sin-permiso'))

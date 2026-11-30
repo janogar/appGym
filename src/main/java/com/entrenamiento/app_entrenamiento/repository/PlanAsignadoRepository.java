@@ -1,5 +1,6 @@
 package com.entrenamiento.app_entrenamiento.repository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -14,8 +15,46 @@ import com.entrenamiento.app_entrenamiento.model.PlanAsignado;
 // PlanAsignado.
 public interface PlanAsignadoRepository extends JpaRepository<PlanAsignado, Integer> {
 
+    // Resumen por día del plan activo en la semana ISO hasta hoy (T83, decisión 125).
+    record ResumenDiaSemana(
+            int jugadorId,
+            int diaId,
+            LocalDate fechaActual,
+            long seriesPlanificadas,
+            long seriesHechas) {
+    }
+
     // A lo sumo uno: lo asegura el índice único parcial ux_plan_asignado_activo.
     Optional<PlanAsignado> findByJugadorIdAndActivoTrue(int jugadorId);
+
+    // Planes activos de los jugadores dados (a lo sumo uno por jugador).
+    @Query("SELECT p FROM PlanAsignado p WHERE p.activo = true AND p.jugador.id IN :jugadorIds")
+    List<PlanAsignado> findActivosPorJugadores(@Param("jugadorIds") List<Integer> jugadorIds);
+
+    // Días del plan activo con fechaActual en [desde, hasta], con sus series
+    // planificadas (incluidas SIN_CARGA, decisión 76) y las hechas.
+    @Query("""
+            SELECT new com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository$ResumenDiaSemana(
+                    p.jugador.id,
+                    d.id,
+                    d.fechaActual,
+                    COUNT(DISTINCT s.id),
+                    COUNT(DISTINCT r.id))
+            FROM PlanAsignadoDia d
+            JOIN d.semana sem
+            JOIN sem.plan p
+            LEFT JOIN d.ejercicios e
+            LEFT JOIN e.series s
+            LEFT JOIN ResultadoSeriePlan r ON r.serie = s
+            WHERE p.activo = true
+              AND p.jugador.id IN :jugadorIds
+              AND d.fechaActual BETWEEN :desde AND :hasta
+            GROUP BY p.jugador.id, d.id, d.fechaActual
+            """)
+    List<ResumenDiaSemana> resumenDiasSemana(
+            @Param("jugadorIds") List<Integer> jugadorIds,
+            @Param("desde") LocalDate desde,
+            @Param("hasta") LocalDate hasta);
 
     // Del más nuevo al más viejo.
     List<PlanAsignado> findByJugadorIdOrderByAsignadoEnDescIdDesc(int jugadorId);

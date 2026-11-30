@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-30 — T83: panel del entrenador "Hoy / esta semana"
+
+- **Objetivo:** armar el panel del entrenador con sus jugadores activos de hoy y la semana, cumplimiento bajo, RM nuevos y comentarios sin leer (T83).
+- **Resultado:** V25 suma `leido_en` a `comentario_dia` (editarlo lo vuelve a null). `GET /api/entrenador/panel` (solo `ENTRENADOR`) devuelve todos los jugadores activos en un pedido con hoy, días y cumplimiento de la semana ISO hasta hoy (< 70 % bajo), RM nuevos y comentarios sin leer; `POST …/comentario/leido` marca leído de forma idempotente. En la web, `/hoy` pasa a ser la página de inicio del entrenador y primera del menú, con botón "Leído"; `esquema.ts` regenerado. Decisión 125. Acuerdo adelantado de T84 (decisión 126 en `NEXT_ACTION.md`).
+- **Verificaciones:** `./mvnw clean verify` en verde, 779 del backend y 287 de Vitest; `npm run lint` limpio.
+- **Pendientes:** probar `/hoy` a mano en el navegador y el celular (no probado a mano).
+
 ## 2026-11-30 — T82: detectar ejercicios duplicados
 
 - **Objetivo:** que la app detecte ejercicios que son el mismo escrito de otra forma, también al crear uno (T82).

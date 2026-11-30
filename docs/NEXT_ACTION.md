@@ -2,52 +2,46 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T83: panel del entrenador "Hoy / esta semana"
+## T84: duplicar una semana con progresión
 
-Segunda tarea del paso 10 (decisión 123; lista en `CURRENT_STATE.md`). Riesgo medio: suma una migración, dos endpoints y la página de inicio del entrenador.
+Tercera tarea del paso 10 (decisión 123; lista en `CURRENT_STATE.md`). Riesgo bajo: se resuelve en la web sobre el editor compartido de plantillas y planes asignados, reutilizando `POST …/semanas`.
 
 ### Qué hacer
 
-1. V25: `leido_en` en `comentario_dia` (null = sin leer). Editar un comentario lo vuelve a sin leer.
-2. `GET /api/entrenador/panel` (solo ENTRENADOR; otro rol 403): sus jugadores activos en un solo pedido, cada uno con si tiene día hoy y si lo entrenó, los días entrenados y planificados de la semana, el cumplimiento de la semana (decisión 76) y si es bajo, sus RM nuevos de la semana y sus comentarios sin leer.
-3. `POST …/planes/{planId}/dias/{diaId}/comentario/leido` (su entrenador): marca el comentario como leído, idempotente.
-4. Web: página "Hoy", primera del menú del entrenador y su inicio al loguearse ("Jugadores" sigue en el menú), con "Leído" en cada comentario.
-5. `esquema.ts` regenerado, `OpenApiTest` con los endpoints nuevos, tests de API, de la migración y de Vitest.
-6. Al cerrar, la decisión 125 (abajo) al final de `DECISIONS.md`.
+1. En `web/src/paginas/EditorPlantilla.tsx`, cambiar "Duplicar" en el menú de la semana para abrir un modal/cajón chico con dos campos opcionales: ajuste en puntos de % para `PORCENTAJE_RM` y ajuste en kg para `KILOS_FIJOS` (vacío o 0 = copia exacta; acepta negativos para descarga).
+2. Aplicar la progresión en `copiaDeSemana` (redondeando a 2 decimales por punto flotante; `SIN_CARGA`, volumen, bloques y observaciones sin cambios). Si alguna serie quedara fuera de los límites de la API (`%` ≤ 0 o > 115, `kg` ≤ 0), mostrar el aviso en el modal y no enviar el alta hasta ajustar.
+3. Tests de Vitest en `EditorPlantilla.test.tsx` y `EditorPlanAsignado.test.tsx`: duplicar sin cambios, duplicar con +% y +kg, descarga con valores negativos, `SIN_CARGA` intacta y bloqueo con aviso al superar 115 % o quedar ≤ 0.
+4. Al cerrar, la decisión 126 (abajo) al final de `DECISIONS.md`.
 
 ### Archivos
 
-- `src/main/resources/db/migration/V25__comentario_leido.sql` (nueva) y `model/ComentarioDia.java`.
-- `service/` (un service nuevo para el panel, y el de comentarios para el leído y la edición), `controller/` y `dto/` nuevos.
-- `web/src/paginas/` (página nueva y su test), `web/src/rutas.tsx`, `web/src/sesion/Marco.tsx` (menú), `web/src/api/esquema.ts`.
-- Tests: `config/OpenApiTest`, tests de API del panel y del comentario, test de la migración.
+- `web/src/paginas/EditorPlantilla.tsx`.
+- `web/src/paginas/EditorPlantilla.test.tsx` y `web/src/paginas/EditorPlanAsignado.test.tsx`.
 
 ### Terminado cuando
 
-- El entrenador ve a todos sus jugadores activos en un solo pedido, con quién entrenó hoy y en la semana, el cumplimiento bajo (menos de 70 %), los RM nuevos y los comentarios sin leer.
-- "Leído" saca un comentario de los sin leer; editarlo lo vuelve a mostrar.
-- Otro rol recibe 403 en el panel, y otro entrenador o el jugador reciben 403 en el leído.
-- `./mvnw clean verify` en verde.
+- Duplicar una semana con +2,5 % y +5 kg crea la semana nueva con las cargas subidas tanto en la plantilla como en el plan asignado, dejando `SIN_CARGA`, volumen, bloques y observaciones sin cambios.
+- Duplicar con 0/vacío copia la semana tal cual; con valores que dejen alguna serie > 115 % o ≤ 0 avisa y no envía el pedido.
+- `./mvnw clean verify` en verde (y `npm run lint` limpio).
 
 ### Fuera de alcance
 
-- Notificaciones o avisos fuera de la app.
-- Responder comentarios (sección 5; la excepción de la decisión 123 es solo para los clips).
+- Endpoints nuevos en el backend o migraciones.
+- Progresión automática por ejercicio individual o de repeticiones/segundos.
 - Las demás tareas del paso 10.
 
-### Acordado con el usuario (2026-11-30, en el cierre de T82)
+### Acordado con el usuario (2026-11-30, en el cierre de T83)
 
-- **Comentarios sin leer:** V25 suma `leido_en` al comentario del día. Null es sin leer, y editar un comentario lo vuelve a sin leer. En el panel, "Leído" lo marca con un POST del entrenador.
-- **Cumplimiento bajo:** menos de 70 % de series hechas sobre planificadas en la semana, hasta hoy (decisión 76). Sin series planificadas no es bajo.
-- **Semana:** la semana ISO, de lunes a hoy (como el progreso de la decisión 76), para quién entrenó, el cumplimiento y los RM nuevos.
-- **Lugar:** página nueva "Hoy", primera en el menú del entrenador y su inicio al loguearse. "Jugadores" sigue en el menú.
-- **Decisión nueva (125, entra a `DECISIONS.md` al cerrar T83):** panel del entrenador "Hoy / esta semana". `GET /api/entrenador/panel` (solo ENTRENADOR) devuelve en un pedido sus jugadores activos con: si tiene día hoy y si lo entrenó; los días entrenados y planificados de la semana ISO hasta hoy; el cumplimiento de la semana (76), bajo si es menos de 70 %; los RM nuevos de la semana; y los comentarios sin leer. El comentario del día guarda `leidoEn` (V25): null es sin leer, su entrenador lo marca leído con un POST idempotente y editarlo lo vuelve a sin leer. En la web es la página "Hoy", inicio del entrenador.
+- **Dónde se aplica:** solo en la web, al armar `copiaDeSemana` sobre el `POST …/semanas` existente (cubre plantillas y planes asignados sin endpoints nuevos).
+- **Interacción:** una sola entrada **"Duplicar"** en el menú de la semana que abre un modal/cajón chico con dos campos opcionales (ajuste en % y ajuste en kg, vacío/0 = copia exacta; acepta negativos para descarga) y botón "Duplicar".
+- **Límites de la API (`%` en `(0, 115]`, `kg > 0`):** si alguna serie quedaría fuera de rango, mostrar aviso en el modal indicando cuántas series quedan fuera y no enviar hasta ajustar.
+- **Decisión nueva (126, entra a `DECISIONS.md` al cerrar T84):** duplicar una semana con progresión. En el editor de plantillas y del plan asignado (`EditorPlantilla.tsx`), duplicar una semana permite sumar o restar puntos de % a las series `PORCENTAJE_RM` y kilos a las series `KILOS_FIJOS` (0 o vacío copia igual), manteniendo `SIN_CARGA`, volumen, bloques y observaciones sin cambios. Si alguna serie resultaría fuera de los límites de la API (`%` fuera de `(0, 115]` o `kg ≤ 0`), la web avisa y no envía el alta. Se resuelve en la web sobre `POST …/semanas`, sin endpoints nuevos.
 
 ## Después: T83–T90 (acordado el 2026-11-30, decisión 123)
 
 El usuario eligió estas funciones de una lista de ideas y respondió cómo hacerlas. Número, riesgo y criterio de cada una en `CURRENT_STATE.md`.
 
-- **Orden:** las rápidas primero. (1) Duplicados (T82, hecha). (2) Panel del entrenador (arriba). (3) Duplicar una semana con progresión. (4) Peso corporal. (5) RPE y cómo llega. (6) Videos del catálogo. (7) Clips de técnica.
+- **Orden:** las rápidas primero. (1) Duplicados (T82, hecha). (2) Panel del entrenador (T83, hecha). (3) Duplicar una semana con progresión (arriba). (4) Peso corporal. (5) RPE y cómo llega. (6) Videos del catálogo. (7) Clips de técnica.
 - **Panel del entrenador "Hoy / esta semana":** en una sola pantalla, quién entrenó y quién no, el cumplimiento bajo, los RM nuevos y los comentarios sin leer. Junta datos que ya existen.
 - **Duplicar una semana con progresión:** al duplicar, las series en % suben puntos de % (por ejemplo +2,5) y las de kilos fijos suben kg (por ejemplo +5). El entrenador elige cuánto, en la plantilla y en el plan asignado.
 - **Funciones por jugador:** el entrenador activa por jugador el peso corporal, el RPE con el cómo llega y los clips de técnica. Arrancan apagadas.
@@ -67,6 +61,7 @@ El usuario eligió estas funciones de una lista de ideas y respondió cómo hace
 
 ## Verificación pendiente
 
+- **Panel del entrenador en la web (T83).** No se vio a mano: `/hoy` como inicio del entrenador y primera entrada del menú, estado de hoy y semana, cumplimiento bajo, RM nuevos y comentarios sin leer con el botón "Leído" (también en el celular).
 - **Duplicados en la web (T82).** No se vio a mano: "¿Es alguno de estos?" mientras se escribe en el alta de `/ejercicios` (también en el celular), "Usar este", y "Posibles duplicados" del ADMIN con Unificar.
 - **Bloques en el celular (T79).** No se vio a mano: las etiquetas A1, A2, B1… y el menú "Unir con el anterior" / "Separar" en el editor de la plantilla y del plan, y las etiquetas en el plan del jugador.
 - **Varias series en el celular (T78).** No se vio a mano: el campo "Series × volumen" con lo que entendió debajo, en "+ Ejercicio" y en el cajón "+ Varias", en el editor de la plantilla y del plan.

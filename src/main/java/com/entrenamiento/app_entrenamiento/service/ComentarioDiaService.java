@@ -80,6 +80,20 @@ public class ComentarioDiaService {
         comentarios.delete(existente(planActivo(autenticado, jugadorId, planId), diaId));
     }
 
+    // Marca como leído el comentario de un día (T83, decisión 125). Solo su
+    // entrenador (403 otro entrenador, jugador o ADMIN; 409 jugador desactivado).
+    // También funciona en un plan inactivo para poder limpiar comentarios previos.
+    // Idempotente: repetirlo conserva el leidoEn original.
+    public ComentarioDiaResponse marcarLeido(
+            UsuarioAutenticado autenticado, int jugadorId, int planId, int diaId) {
+
+        acceso.verificarEscrituraPlan(autenticado, jugadorId);
+        PlanAsignado plan = planService.delJugador(jugadorId, planId);
+        ComentarioDia comentario = existente(plan, diaId);
+        comentario.marcarLeido(clock.instant());
+        return PlanAsignadoMapper.aComentario(comentario);
+    }
+
     private PlanAsignado planActivo(UsuarioAutenticado autenticado, int jugadorId, int planId) {
         acceso.verificarEscrituraPropia(autenticado, jugadorId);
         PlanAsignado plan = planService.delJugador(jugadorId, planId);

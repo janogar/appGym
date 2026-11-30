@@ -114,7 +114,8 @@ public final class PlanAsignadoMapper {
                 comentario.getDia().getId(),
                 comentario.getTexto(),
                 comentario.getCreadoEn(),
-                comentario.getEditadoEn());
+                comentario.getEditadoEn(),
+                comentario.getLeidoEn());
     }
 
     // RM según la fecha del día (decisión 29): un día pasado usa el RM vigente

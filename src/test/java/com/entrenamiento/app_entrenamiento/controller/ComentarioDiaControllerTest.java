@@ -164,6 +164,7 @@ class ComentarioDiaControllerTest extends ApiTest {
         assertThat(guardado.getTexto()).isEqualTo("Me costó la última serie");
         assertThat(guardado.getCreadoEn()).isNotNull();
         assertThat(guardado.getEditadoEn()).isNull();
+        assertThat(guardado.getLeidoEn()).isNull();
         for (Usuario lector : List.of(jugador, entrenador, admin)) {
             leer(lector, "/plan")
                     .andExpect(status().isOk())
@@ -341,5 +342,59 @@ class ComentarioDiaControllerTest extends ApiTest {
 
         bajarALaBase();
         assertThat(comentarios.findById(id)).isEmpty();
+    }
+
+    // Marcar leído (T83, decisión 125)
+
+    @Test
+    void elEntrenadorMarcaLeidoIdempotenteYEditarLoVuelveASinLeer() throws Exception {
+        comentar(diaPasado, "Cargado").andExpect(status().isCreated());
+        bajarALaBase();
+
+        String primero = como(entrenador, post(ruta(diaPasado) + "/leido"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.leidoEn").isNotEmpty())
+                .andReturn().getResponse().getContentAsString();
+        String leidoEn = JsonPath.read(primero, "$.leidoEn");
+        assertThat(desdeLaBase(diaPasado).getLeidoEn()).isNotNull();
+
+        como(entrenador, post(ruta(diaPasado) + "/leido"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.leidoEn").value(leidoEn));
+
+        como(jugador, conCuerpo(put(ruta(diaPasado)), cuerpo("Actualizado")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.leidoEn").value(nullValue()));
+        assertThat(desdeLaBase(diaPasado).getLeidoEn()).isNull();
+    }
+
+    @Test
+    void marcarLeidoRechazaAQuienNoEsSuEntrenadorYRespetaEstadoY404() throws Exception {
+        comentar(diaPasado, "Bien").andExpect(status().isCreated());
+        bajarALaBase();
+
+        Usuario otroEntrenador = datos.entrenador();
+        for (Usuario sinPermiso : List.of(otroEntrenador, jugador, otroJugador, admin)) {
+            como(sinPermiso, post(ruta(diaPasado) + "/leido"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+        }
+        assertThat(desdeLaBase(diaPasado).getLeidoEn()).isNull();
+
+        mvc.perform(post(ruta(diaPasado) + "/leido")).andExpect(status().isUnauthorized());
+
+        como(entrenador, post(ruta(diaDeHoy) + "/leido")).andExpect(status().isNotFound());
+        como(entrenador, post(ruta(999999) + "/leido")).andExpect(status().isNotFound());
+        como(entrenador, post(ruta(999999, plan, diaPasado) + "/leido")).andExpect(status().isNotFound());
+
+        como(entrenador, post("/api/jugadores/" + jugador.getId() + "/desactivar")).andExpect(status().isOk());
+        como(entrenador, post(ruta(diaPasado) + "/leido")).andExpect(status().isConflict());
+        assertThat(desdeLaBase(diaPasado).getLeidoEn()).isNull();
+
+        como(entrenador, post("/api/jugadores/" + jugador.getId() + "/reactivar")).andExpect(status().isOk());
+        asignar(jugador);
+        como(entrenador, post(ruta(diaPasado) + "/leido"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.leidoEn").isNotEmpty());
     }
 }

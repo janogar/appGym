@@ -624,12 +624,12 @@ export function Plan() {
   return <VistaPlan plan={plan.data} jugadorId={jugadorId} />
 }
 
-/** "/" lleva al JUGADOR a su plan (decisión 96), al ENTRENADOR a sus jugadores (103) y al ADMIN a los usuarios (110). */
+/** "/" lleva al JUGADOR a su plan (decisión 96), al ENTRENADOR a Hoy (125) y al ADMIN a los usuarios (110). */
 export function InicioSegunRol() {
   const { sesion } = useSesion()
   if (sesion.estado !== 'con-sesion') {
     return null
   }
-  const destino = { JUGADOR: '/plan', ENTRENADOR: '/jugadores', ADMIN: '/usuarios' }[sesion.usuario.rol]
+  const destino = { JUGADOR: '/plan', ENTRENADOR: '/hoy', ADMIN: '/usuarios' }[sesion.usuario.rol]
   return <Navigate to={destino} replace />
 }

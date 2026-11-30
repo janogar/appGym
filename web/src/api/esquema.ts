@@ -849,6 +849,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jugadores/{jugadorId}/planes/{planId}/dias/{diaId}/comentario/leido": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Marcar como leído el comentario de un día
+         * @description Solo el entrenador del jugador; idempotente.
+         */
+        post: operations["marcarLeido"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jugadores/{id}/reasignar": {
         parameters: {
             query?: never;
@@ -1433,6 +1453,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/entrenador/panel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Panel de hoy y esta semana del entrenador
+         * @description Devuelve todos los jugadores activos del entrenador con su estado de hoy, cumplimiento semanal, RM nuevos y comentarios sin leer.
+         */
+        get: operations["obtener_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ejercicios/similares": {
         parameters: {
             query?: never;
@@ -1775,6 +1815,8 @@ export interface components {
             creadoEn?: string;
             /** Format: date-time */
             editadoEn?: string;
+            /** Format: date-time */
+            leidoEn?: string;
         };
         CrearEjercicioRequest: {
             nombre?: string;
@@ -2064,6 +2106,66 @@ export interface components {
             porcentaje?: number;
             /** Format: double */
             volumen?: number;
+        };
+        PanelEntrenadorResponse: {
+            /** Format: date */
+            hoy?: string;
+            /** Format: date */
+            inicioSemana?: string;
+            /** Format: date */
+            finSemana?: string;
+            jugadores?: components["schemas"]["PanelEntrenadorResponseJugador"][];
+        };
+        PanelEntrenadorResponseComentarioSinLeer: {
+            /** Format: int32 */
+            id?: number;
+            /** Format: int32 */
+            planId?: number;
+            /** Format: int32 */
+            diaId?: number;
+            /** Format: date */
+            fechaDia?: string;
+            nombreDia?: string;
+            texto?: string;
+            /** Format: date-time */
+            creadoEn?: string;
+            /** Format: date-time */
+            editadoEn?: string;
+        };
+        PanelEntrenadorResponseJugador: {
+            /** Format: int32 */
+            id?: number;
+            nombre?: string;
+            apellido?: string;
+            /** Format: int32 */
+            planActivoId?: number;
+            planActivoNombre?: string;
+            tieneDiaHoy?: boolean;
+            entrenoHoy?: boolean;
+            /** Format: int32 */
+            diasPlanificadosSemana?: number;
+            /** Format: int32 */
+            diasEntrenadosSemana?: number;
+            /** Format: int32 */
+            seriesPlanificadasSemana?: number;
+            /** Format: int32 */
+            seriesHechasSemana?: number;
+            /** Format: double */
+            cumplimientoSemana?: number;
+            cumplimientoBajo?: boolean;
+            rmNuevos?: components["schemas"]["PanelEntrenadorResponseRmNuevo"][];
+            comentariosSinLeer?: components["schemas"]["PanelEntrenadorResponseComentarioSinLeer"][];
+        };
+        PanelEntrenadorResponseRmNuevo: {
+            /** Format: int32 */
+            id?: number;
+            /** Format: int32 */
+            ejercicioId?: number;
+            ejercicioNombre?: string;
+            /** Format: double */
+            peso?: number;
+            /** Format: date */
+            fecha?: string;
         };
         EjercicioSimilarResponse: {
             /** Format: int32 */
@@ -5447,6 +5549,66 @@ export interface operations {
             };
         };
     };
+    marcarLeido: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jugadorId: number;
+                planId: number;
+                diaId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description El comentario marcado como leído */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ComentarioDiaResponse"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El usuario no es el entrenador del jugador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Jugador, plan o día inexistente, o día de otro plan, o el día no tiene comentario */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El jugador está desactivado */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     reasignarJugador: {
         parameters: {
             query?: never;
@@ -7365,6 +7527,44 @@ export interface operations {
             };
             /** @description Jugador inexistente, o el id no es de un jugador */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    obtener_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description El panel del entrenador */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PanelEntrenadorResponse"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El usuario no es entrenador */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

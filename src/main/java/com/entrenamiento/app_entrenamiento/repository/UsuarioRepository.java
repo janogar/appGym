@@ -25,6 +25,11 @@ public interface UsuarioRepository
         Rol rol,
         int entrenadorId);
 
+    // Panel del entrenador (T83, decisión 125): sus jugadores activos ordenados.
+    List<Usuario> findByRolAndEntrenadorIdAndActivoTrueOrderByNombreAscApellidoAscIdAsc(
+            Rol rol,
+            int entrenadorId);
+
     // Baja de entrenador (decisión 83): ¿le quedan jugadores activos?
     boolean existsByRolAndEntrenadorIdAndActivoTrue(Rol rol, int entrenadorId);
 
