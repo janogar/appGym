@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-30 — T84: duplicar una semana con progresión
+
+- **Objetivo:** permitir duplicar una semana ajustando opcionalmente las cargas en `%` del RM y kilos fijos, en plantillas y planes asignados (T84).
+- **Resultado:** en `EditorPlantilla.tsx`, "Duplicar" en el menú de la semana abre el modal `FormularioDuplicarSemana` con dos campos opcionales (`Ajuste en % del RM` y `Ajuste en kilos fijos`, acepta negativos para descarga; vacío/0 copia igual). `copiaDeSemana` aplica la progresión con redondeo a 2 decimales dejando `SIN_CARGA`, volumen, bloques y observaciones sin cambios; si alguna serie quedaría fuera de `(0, 115]` % o `≤ 0` kg, avisa cuántas quedan fuera y bloquea el alta. Tests en `EditorPlantilla.test.tsx` y `EditorPlanAsignado.test.tsx`. Decisión 126. Acuerdo adelantado de T85 (decisión 127 en `NEXT_ACTION.md`).
+- **Verificaciones:** `./mvnw clean verify` en verde, 779 del backend y 292 de Vitest; `npm run lint` limpio.
+- **Pendientes:** probar a mano en el navegador y el celular el modal de duplicar con progresión y el ingreso de negativos en Safari de iPhone.
+
 ## 2026-11-30 — T83: panel del entrenador "Hoy / esta semana"
 
 - **Objetivo:** armar el panel del entrenador con sus jugadores activos de hoy y la semana, cumplimiento bajo, RM nuevos y comentarios sin leer (T83).

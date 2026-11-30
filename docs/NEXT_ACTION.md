@@ -2,46 +2,48 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T84: duplicar una semana con progresión
+## T85: funciones por jugador y peso corporal con fuerza relativa
 
-Tercera tarea del paso 10 (decisión 123; lista en `CURRENT_STATE.md`). Riesgo bajo: se resuelve en la web sobre el editor compartido de plantillas y planes asignados, reutilizando `POST …/semanas`.
+Cuarta tarea del paso 10 (decisión 123; lista en `CURRENT_STATE.md`). Riesgo medio: agrega migración V26, endpoints de funciones por jugador y peso corporal, y su interfaz en `/jugadores`, `/jugadores/:id` y `/progreso`.
 
 ### Qué hacer
 
-1. En `web/src/paginas/EditorPlantilla.tsx`, cambiar "Duplicar" en el menú de la semana para abrir un modal/cajón chico con dos campos opcionales: ajuste en puntos de % para `PORCENTAJE_RM` y ajuste en kg para `KILOS_FIJOS` (vacío o 0 = copia exacta; acepta negativos para descarga).
-2. Aplicar la progresión en `copiaDeSemana` (redondeando a 2 decimales por punto flotante; `SIN_CARGA`, volumen, bloques y observaciones sin cambios). Si alguna serie quedara fuera de los límites de la API (`%` ≤ 0 o > 115, `kg` ≤ 0), mostrar el aviso en el modal y no enviar el alta hasta ajustar.
-3. Tests de Vitest en `EditorPlantilla.test.tsx` y `EditorPlanAsignado.test.tsx`: duplicar sin cambios, duplicar con +% y +kg, descarga con valores negativos, `SIN_CARGA` intacta y bloqueo con aviso al superar 115 % o quedar ≤ 0.
-4. Al cerrar, la decisión 126 (abajo) al final de `DECISIONS.md`.
+1. Migración `V26__funciones_y_peso_corporal.sql`: agregar en `usuario` las 3 banderas booleanas con `DEFAULT FALSE` (`usa_peso_corporal`, `usa_rpe`, `usa_clips`) y crear `registro_peso_corporal` (`id`, `jugador_id` FK a `usuario(id)` con `ON DELETE CASCADE`, `fecha`, `peso` > 0, `creado_en`), asegurándose de que el borrado programado de cuenta (decisión 84) también la limpie.
+2. Backend: exponer `funciones` (`pesoCorporal`, `rpe`, `clips`) en `UsuarioResponse`, agregar `PATCH /api/jugadores/{id}/funciones` (solo su entrenador; 403 otro rol/entrenador; 409 jugador desactivado), y crear entidad/repositorio/servicio/controller para `/api/jugadores/{jugadorId}/peso-corporal` (`GET`, `POST`, `PUT /{pesoId}`, `DELETE /{pesoId}`: lectura para jugador/entrenador/ADMIN; escritura solo propio jugador, 400 peso ≤ 0 o fecha futura, 409 función apagada o jugador desactivado). Tests de servicio, API y migración.
+3. Web: regenerar `web/src/api/esquema.ts`; agregar modal/cajón **"Funciones"** con los 3 switches en el entrenador (`/jugadores` y encabezado de `/jugadores/:id`); en `/progreso` (jugador y entrenador), mostrar sección **"Peso corporal"** (visible cuando está activa o si hay registros previos, incluso sin plan asignado) con gráfico, historial, alta/edición/borrado para el jugador y **fuerza relativa** (`RM ÷ peso corporal vigente`, en `× PC`, 2 decimales) junto a los RM vigentes y en el historial del ejercicio. Tests de Vitest.
+4. Al cerrar, pasar la decisión 127 (abajo) al final de `docs/DECISIONS.md` y actualizar `docs/PROJECT_MAP.md`.
 
 ### Archivos
 
-- `web/src/paginas/EditorPlantilla.tsx`.
-- `web/src/paginas/EditorPlantilla.test.tsx` y `web/src/paginas/EditorPlanAsignado.test.tsx`.
+- `src/main/resources/db/migration/V26__funciones_y_peso_corporal.sql`.
+- `Usuario.java`, `UsuarioResponse.java`, `UsuarioService.java`, `JugadorController.java` (y `BorradoProgramadoService.java` si borra explícitamente tablas del jugador).
+- Nueva entidad `RegistroPesoCorporal`, repositorio, DTOs, servicio y controller de peso corporal.
+- Tests en `src/test/java/com/entrenamiento/app_entrenamiento/` (API, servicio y migración).
+- `web/src/api/esquema.ts`, `web/src/paginas/Jugadores.tsx`, `web/src/paginas/JugadorEntrenador.tsx`, `web/src/paginas/Progreso.tsx`, `web/src/paginas/HistorialEjercicio.tsx` (o componente nuevo para peso corporal/funciones) y sus tests de Vitest.
 
 ### Terminado cuando
 
-- Duplicar una semana con +2,5 % y +5 kg crea la semana nueva con las cargas subidas tanto en la plantilla como en el plan asignado, dejando `SIN_CARGA`, volumen, bloques y observaciones sin cambios.
-- Duplicar con 0/vacío copia la semana tal cual; con valores que dejen alguna serie > 115 % o ≤ 0 avisa y no envía el pedido.
-- `./mvnw clean verify` en verde (y `npm run lint` limpio).
+- El entrenador activa/desactiva las 3 funciones de un jugador (arrancan en `false`); con `pesoCorporal` apagada, `POST`/`PUT`/`DELETE` de peso corporal dan 409 y `GET` sigue legible.
+- Con `pesoCorporal` activa, el jugador carga, edita y borra su peso corporal con historial, y `/progreso` muestra la evolución del peso y la fuerza relativa (`× PC`) tanto para el jugador como para el entrenador.
+- `./mvnw clean verify` en verde y `npm run lint` limpio.
 
 ### Fuera de alcance
 
-- Endpoints nuevos en el backend o migraciones.
-- Progresión automática por ejercicio individual o de repeticiones/segundos.
-- Las demás tareas del paso 10.
+- RPE y "cómo llega" (T86), videos del catálogo (T87), clips de técnica (T88–T89).
+- Cálculo histórico de fuerza relativa por fecha exacta de cada RM en el backend.
 
-### Acordado con el usuario (2026-11-30, en el cierre de T83)
+### Acordado con el usuario (2026-11-30, en el cierre de T84)
 
-- **Dónde se aplica:** solo en la web, al armar `copiaDeSemana` sobre el `POST …/semanas` existente (cubre plantillas y planes asignados sin endpoints nuevos).
-- **Interacción:** una sola entrada **"Duplicar"** en el menú de la semana que abre un modal/cajón chico con dos campos opcionales (ajuste en % y ajuste en kg, vacío/0 = copia exacta; acepta negativos para descarga) y botón "Duplicar".
-- **Límites de la API (`%` en `(0, 115]`, `kg > 0`):** si alguna serie quedaría fuera de rango, mostrar aviso en el modal indicando cuántas series quedan fuera y no enviar hasta ajustar.
-- **Decisión nueva (126, entra a `DECISIONS.md` al cerrar T84):** duplicar una semana con progresión. En el editor de plantillas y del plan asignado (`EditorPlantilla.tsx`), duplicar una semana permite sumar o restar puntos de % a las series `PORCENTAJE_RM` y kilos a las series `KILOS_FIJOS` (0 o vacío copia igual), manteniendo `SIN_CARGA`, volumen, bloques y observaciones sin cambios. Si alguna serie resultaría fuera de los límites de la API (`%` fuera de `(0, 115]` o `kg ≤ 0`), la web avisa y no envía el alta. Se resuelve en la web sobre `POST …/semanas`, sin endpoints nuevos.
+- **Funciones apagadas:** escritura (`POST`/`PUT`/`DELETE`) de peso corporal da **409**; lectura (`GET`) sigue permitida (para consultar historial previo si antes estuvo prendida).
+- **Ubicación en la web:** sección **"Peso corporal"** dentro de `/progreso` (visible cuando está activa o si ya tiene registros previos, incluso sin plan asignado), con peso actual, gráfico, historial y alta/edición/borrado, sin agregar pestaña nueva al menú. En el entrenador, modal **"Funciones"** con los 3 switches desde `/jugadores` y el encabezado de `/jugadores/:id`.
+- **Fuerza relativa:** calculada en la web a partir de `/rm` y `/peso-corporal` como `RM vigente ÷ peso corporal vigente` (en `× PC`, 2 decimales), mostrada junto a los RM vigentes y en el historial del ejercicio (`pesoMaximo ÷ peso vigente`), sin endpoints nuevos de cálculo.
+- **Decisión nueva (127, entra a `DECISIONS.md` al cerrar T85):** funciones por jugador y peso corporal. `usuario` guarda tres banderas booleanas por jugador (`usa_peso_corporal`, `usa_rpe`, `usa_clips`, V26, por defecto `false`), expuestas en `UsuarioResponse` y editables solo por su entrenador con `PATCH /api/jugadores/{id}/funciones` (403 otro rol/entrenador, 409 jugador desactivado). El peso corporal se guarda en `registro_peso_corporal` (V26, se borra con la cuenta, decisión 84) con `/api/jugadores/{jugadorId}/peso-corporal`: `GET` lo leen el jugador, su entrenador y el ADMIN; `POST`, `PUT /{pesoId}` y `DELETE /{pesoId}` son solo del propio jugador (peso > 0, fecha no futura, sin plazo, como RM en decisión 79) y dan 409 si la función está apagada o el jugador desactivado. En la web, el entrenador activa las funciones por jugador y `/progreso` muestra el peso corporal (cuando está activa o hay historial) y la fuerza relativa (`RM ÷ peso corporal vigente`, en `× PC`).
 
 ## Después: T83–T90 (acordado el 2026-11-30, decisión 123)
 
 El usuario eligió estas funciones de una lista de ideas y respondió cómo hacerlas. Número, riesgo y criterio de cada una en `CURRENT_STATE.md`.
 
-- **Orden:** las rápidas primero. (1) Duplicados (T82, hecha). (2) Panel del entrenador (T83, hecha). (3) Duplicar una semana con progresión (arriba). (4) Peso corporal. (5) RPE y cómo llega. (6) Videos del catálogo. (7) Clips de técnica.
+- **Orden:** las rápidas primero. (1) Duplicados (T82, hecha). (2) Panel del entrenador (T83, hecha). (3) Duplicar una semana con progresión (T84, hecha). (4) Peso corporal (arriba). (5) RPE y cómo llega. (6) Videos del catálogo. (7) Clips de técnica.
 - **Panel del entrenador "Hoy / esta semana":** en una sola pantalla, quién entrenó y quién no, el cumplimiento bajo, los RM nuevos y los comentarios sin leer. Junta datos que ya existen.
 - **Duplicar una semana con progresión:** al duplicar, las series en % suben puntos de % (por ejemplo +2,5) y las de kilos fijos suben kg (por ejemplo +5). El entrenador elige cuánto, en la plantilla y en el plan asignado.
 - **Funciones por jugador:** el entrenador activa por jugador el peso corporal, el RPE con el cómo llega y los clips de técnica. Arrancan apagadas.
@@ -61,6 +63,7 @@ El usuario eligió estas funciones de una lista de ideas y respondió cómo hace
 
 ## Verificación pendiente
 
+- **Duplicar semana con progresión en la web (T84).** No se vio a mano: modal "Duplicar semana N" desde el menú de la semana con +% y +kg, descarga con negativos (incluido escribir '-' en Safari de iPhone) y aviso bloqueante fuera de rango, tanto en plantillas como en planes asignados.
 - **Panel del entrenador en la web (T83).** No se vio a mano: `/hoy` como inicio del entrenador y primera entrada del menú, estado de hoy y semana, cumplimiento bajo, RM nuevos y comentarios sin leer con el botón "Leído" (también en el celular).
 - **Duplicados en la web (T82).** No se vio a mano: "¿Es alguno de estos?" mientras se escribe en el alta de `/ejercicios` (también en el celular), "Usar este", y "Posibles duplicados" del ADMIN con Unificar.
 - **Bloques en el celular (T79).** No se vio a mano: las etiquetas A1, A2, B1… y el menú "Unir con el anterior" / "Separar" en el editor de la plantilla y del plan, y las etiquetas en el plan del jugador.

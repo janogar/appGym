@@ -415,6 +415,95 @@ describe('editar el plan asignado', () => {
     expect(within(dia(3)).queryByText('Movido por vos')).not.toBeInTheDocument()
     expect(recibido.cuerpo).toEqual({ fecha: '2026-12-02' })
   })
+
+  it('duplica una semana con +% y +kg dejando sin carga, bloques y observaciones igual', async () => {
+    const conExtra = plan()
+    diaDe(conExtra, 1).ejercicios![0].observacion = 'Controlado'
+    diaDe(conExtra, 1).ejercicios?.push({
+      id: 5011,
+      orden: 2,
+      ejercicioId: 3,
+      ejercicioNombre: 'Press banca',
+      combinadoConAnterior: true,
+      series: [{ id: 50111, orden: 1, tipoCarga: 'SIN_CARGA', segundos: 30, hecha: false }],
+    })
+    const conTres = structuredClone(conExtra)
+    conTres.semanas!.push({ ...structuredClone(conTres.semanas![0]), id: 52, numero: 3 })
+    const { recibido, handler } = cambio('post', '/semanas', conTres)
+    const ana = conAna({ inicial: conExtra })
+    servidor.use(...ana.handlers, handler)
+    const router = renderizar('/jugadores/10/planes/5/editar')
+    await screen.findByRole('heading', { name: 'Fuerza 2' })
+
+    await elegirEnMenu('Acciones de la semana 1', 'Duplicar')
+    const modal = await screen.findByRole('dialog', { name: 'Duplicar semana 1' })
+    await userEvent.type(within(modal).getByLabelText(/Ajuste en % del RM/), '+2,5')
+    await userEvent.type(within(modal).getByLabelText(/Ajuste en kilos fijos/), '+5')
+    await userEvent.click(within(modal).getByRole('button', { name: 'Duplicar' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Duplicar semana/ })).not.toBeInTheDocument())
+    await waitFor(() => expect(router.state.location.search).toBe('?semana=3'))
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Sem 3' })).toBeChecked())
+    expect(recibido.cuerpo).toEqual({
+      dias: [
+        {
+          numero: 1,
+          nombre: 'Piernas',
+          ejercicios: [
+            {
+              ejercicioId: 1,
+              observacion: 'Controlado',
+              combinadoConAnterior: false,
+              series: [
+                { tipoCarga: 'PORCENTAJE_RM', repeticiones: 5, porcentaje: 77.5 },
+                { tipoCarga: 'PORCENTAJE_RM', repeticiones: 5, porcentaje: 82.5 },
+              ],
+            },
+            {
+              ejercicioId: 3,
+              combinadoConAnterior: true,
+              series: [{ tipoCarga: 'SIN_CARGA', segundos: 30 }],
+            },
+          ],
+        },
+        {
+          numero: 3,
+          nombre: 'Torso',
+          ejercicios: [
+            {
+              ejercicioId: 3,
+              combinadoConAnterior: false,
+              series: [{ tipoCarga: 'KILOS_FIJOS', repeticiones: 8, kilos: 45 }],
+            },
+          ],
+        },
+      ],
+    })
+  })
+
+  it('duplicar una semana bloquea con aviso si alguna serie supera 115 % o queda en 0 o menos', async () => {
+    const { recibido, handler } = cambio('post', '/semanas', plan())
+    await abrirEditor(handler)
+
+    await elegirEnMenu('Acciones de la semana 1', 'Duplicar')
+    const modal = await screen.findByRole('dialog', { name: 'Duplicar semana 1' })
+    const campoPorcentaje = within(modal).getByLabelText(/Ajuste en % del RM/)
+    const campoKilos = within(modal).getByLabelText(/Ajuste en kilos fijos/)
+    const boton = within(modal).getByRole('button', { name: 'Duplicar' })
+
+    // 80 + 36 = 116 > 115 (1 serie fuera)
+    await userEvent.type(campoPorcentaje, '36')
+    expect(within(modal).getByRole('alert')).toHaveTextContent('1 serie queda fuera de los límites')
+    await userEvent.click(boton)
+    expect(recibido.veces).toBe(0)
+
+    // 40 - 40 = 0 (1 serie fuera)
+    await userEvent.clear(campoPorcentaje)
+    await userEvent.type(campoKilos, '-40')
+    expect(within(modal).getByRole('alert')).toHaveTextContent('1 serie queda fuera de los límites')
+    await userEvent.click(boton)
+    expect(recibido.veces).toBe(0)
+  })
 })
 
 describe('quitar con series hechas', () => {

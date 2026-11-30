@@ -147,6 +147,7 @@ const ERROR_INESPERADO = 'Ocurrió un error inesperado. Probá de nuevo en un ra
 const NUMERO = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 })
 const ENTERO = /^\d+$/
 const DECIMAL = /^\d+([.,]\d+)?$/
+const AJUSTE = /^[+-]?\d+([.,]\d+)?$/
 const DIAS_POSIBLES = [1, 2, 3, 4, 5, 6, 7]
 const CAJON = { content: { flex: '0 0 auto', width: '100%', height: 'auto', maxHeight: '90dvh' } } as const
 
@@ -222,8 +223,32 @@ function textoSerie(serie: SerieEditable, ejercicio: EjercicioEditable): string 
   return `${volumen} · ${carga}`
 }
 
+interface Progresion {
+  porcentaje: number
+  kilos: number
+}
+
+/** Redondeo a 2 decimales para evitar ruido de punto flotante (ej. 70.1 + 0.2). */
+function redondear(valor: number): number {
+  const resultado = Math.round(valor * 100) / 100
+  return resultado === 0 ? 0 : resultado
+}
+
+/** Vacío devuelve 0; número válido (positivo, negativo o 0, con coma o punto) devuelve su valor; inválido devuelve null. */
+function ajusteDecimal(texto: string): number | null {
+  const limpio = texto.trim()
+  if (limpio === '') {
+    return 0
+  }
+  if (!AJUSTE.test(limpio)) {
+    return null
+  }
+  const valor = Number(limpio.replace(',', '.'))
+  return valor === 0 ? 0 : valor
+}
+
 /** Los campos de una serie que pide su tipo de carga, para copiarla o duplicar su semana. */
-function camposDeSerie(serie: SerieEditable, ejercicioId: number): NuevaSerie {
+function camposDeSerie(serie: SerieEditable, ejercicioId: number, progresion?: Progresion): NuevaSerie {
   const campos: NuevaSerie = { tipoCarga: serie.tipoCarga }
   if (serie.segundos != null) {
     campos.segundos = serie.segundos
@@ -234,19 +259,31 @@ function camposDeSerie(serie: SerieEditable, ejercicioId: number): NuevaSerie {
     }
   }
   if (serie.tipoCarga === 'PORCENTAJE_RM') {
-    campos.porcentaje = serie.porcentaje ?? undefined
+    const base = serie.porcentaje
+    campos.porcentaje =
+      base == null
+        ? undefined
+        : progresion !== undefined && progresion.porcentaje !== 0
+          ? redondear(base + progresion.porcentaje)
+          : base
     if (baseEsOtro(serie, ejercicioId)) {
       campos.ejercicioBaseId = serie.ejercicioBaseId ?? undefined
     }
   }
   if (serie.tipoCarga === 'KILOS_FIJOS') {
-    campos.kilos = serie.kilos ?? undefined
+    const base = serie.kilos
+    campos.kilos =
+      base == null
+        ? undefined
+        : progresion !== undefined && progresion.kilos !== 0
+          ? redondear(base + progresion.kilos)
+          : base
   }
   return campos
 }
 
 /** Una copia completa de la semana, para "Duplicar". */
-function copiaDeSemana(semana: SemanaEditable): NuevaSemana {
+function copiaDeSemana(semana: SemanaEditable, progresion?: Progresion): NuevaSemana {
   return {
     dias: semana.dias.map((dia) => ({
       numero: dia.numero,
@@ -255,10 +292,37 @@ function copiaDeSemana(semana: SemanaEditable): NuevaSemana {
         ejercicioId: ejercicio.ejercicioId,
         observacion: ejercicio.observacion ?? undefined,
         combinadoConAnterior: ejercicio.combinadoConAnterior ?? false,
-        series: ejercicio.series.map((serie) => camposDeSerie(serie, ejercicio.ejercicioId)),
+        series: ejercicio.series.map((serie) => camposDeSerie(serie, ejercicio.ejercicioId, progresion)),
       })),
     })),
   }
+}
+
+/** Cantidad de series cuya carga queda fuera de los límites de la API (% en (0, 115], kg > 0). */
+function seriesFueraDeRango(copia: NuevaSemana): number {
+  let fuera = 0
+  for (const dia of copia.dias ?? []) {
+    for (const ejercicio of dia.ejercicios ?? []) {
+      for (const serie of ejercicio.series ?? []) {
+        if (
+          serie.tipoCarga === 'PORCENTAJE_RM' &&
+          serie.porcentaje !== undefined &&
+          (serie.porcentaje <= 0 || serie.porcentaje > 115)
+        ) {
+          fuera++
+        }
+        if (serie.tipoCarga === 'KILOS_FIJOS' && serie.kilos !== undefined && serie.kilos <= 0) {
+          fuera++
+        }
+      }
+    }
+  }
+  return fuera
+}
+
+function avisoFueraDeRango(cantidad: number): string {
+  const sujeto = cantidad === 1 ? '1 serie queda' : `${cantidad} series quedan`
+  return `${sujeto} fuera de los límites (% mayor que 0 hasta 115, kg mayor que 0). Ajustá los valores para duplicar.`
 }
 
 // ---------------------------------------------------------------------------
@@ -933,6 +997,100 @@ function FormularioReemplazo({
   )
 }
 
+/** "Duplicar": ajusta opcionalmente los porcentajes y kilos fijos antes de copiar la semana (decisión 126). */
+function FormularioDuplicarSemana({
+  semana,
+  alDuplicar,
+  alCerrar,
+}: {
+  semana: SemanaEditable
+  alDuplicar: (copia: NuevaSemana) => Promise<boolean>
+  alCerrar: () => void
+}) {
+  const [porcentaje, setPorcentaje] = useState('')
+  const [kilos, setKilos] = useState('')
+  const [errores, setErrores] = useState<{ porcentaje?: string; kilos?: string }>({})
+  const [enviando, setEnviando] = useState(false)
+
+  const ajustePorcentaje = ajusteDecimal(porcentaje)
+  const ajusteKilos = ajusteDecimal(kilos)
+  const fueraDeRango = seriesFueraDeRango(
+    copiaDeSemana(semana, {
+      porcentaje: ajustePorcentaje ?? 0,
+      kilos: ajusteKilos ?? 0,
+    }),
+  )
+
+  async function enviar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault()
+    const encontrados: { porcentaje?: string; kilos?: string } = {}
+    if (ajustePorcentaje === null) {
+      encontrados.porcentaje = 'Ingresá un número (con coma decimal; puede ser negativo)'
+    }
+    if (ajusteKilos === null) {
+      encontrados.kilos = 'Ingresá un número (con coma decimal; puede ser negativo)'
+    }
+    setErrores(encontrados)
+    if (ajustePorcentaje === null || ajusteKilos === null) {
+      return
+    }
+    const copia = copiaDeSemana(semana, { porcentaje: ajustePorcentaje, kilos: ajusteKilos })
+    if (seriesFueraDeRango(copia) > 0) {
+      return
+    }
+    setEnviando(true)
+    const guardado = await alDuplicar(copia)
+    setEnviando(false)
+    if (guardado) {
+      alCerrar()
+    }
+  }
+
+  return (
+    <form onSubmit={(evento) => void enviar(evento)} noValidate>
+      <Stack gap="sm">
+        <Text size="sm" c="dimmed">
+          Dejá vacío o en 0 para copiar igual. Usá valores negativos para descarga.
+        </Text>
+        <Group grow align="flex-start">
+          <TextInput
+            label="Ajuste en % del RM"
+            placeholder="0"
+            rightSection={<Text size="sm">%</Text>}
+            value={porcentaje}
+            error={errores.porcentaje}
+            onChange={(evento) => {
+              setPorcentaje(evento.currentTarget.value)
+              if (errores.porcentaje !== undefined) {
+                setErrores((actual) => ({ ...actual, porcentaje: undefined }))
+              }
+            }}
+          />
+          <TextInput
+            label="Ajuste en kilos fijos"
+            placeholder="0"
+            rightSection={<Text size="sm">kg</Text>}
+            value={kilos}
+            error={errores.kilos}
+            onChange={(evento) => {
+              setKilos(evento.currentTarget.value)
+              if (errores.kilos !== undefined) {
+                setErrores((actual) => ({ ...actual, kilos: undefined }))
+              }
+            }}
+          />
+        </Group>
+        {fueraDeRango > 0 && (
+          <Alert color="red" role="alert">
+            {avisoFueraDeRango(fueraDeRango)}
+          </Alert>
+        )}
+        <Botones enviando={enviando} boton="Duplicar" alCerrar={alCerrar} />
+      </Stack>
+    </form>
+  )
+}
+
 /** Una serie: la edición (PUT y "Quitar") o, si el ejercicio no tiene, el alta de una. */
 function FormularioSerie({
   ejercicio,
@@ -1471,6 +1629,7 @@ export function Editor({
   const [variasEn, setVariasEn] = useState<number | null>(null)
   const [reemplazandoEn, setReemplazandoEn] = useState<number | null>(null)
   const [cambiandoDia, setCambiandoDia] = useState<number | null>(null)
+  const [duplicando, setDuplicando] = useState<number | null>(null)
   const [aConfirmar, setAConfirmar] = useState<Confirmar | null>(null)
   const [confirmando, setConfirmando] = useState(false)
 
@@ -1491,6 +1650,14 @@ export function Editor({
     if (await pedido) {
       irASemana(semanaFinal, true)
     }
+  }
+
+  async function duplicarSemana(copia: NuevaSemana): Promise<boolean> {
+    const guardado = await operaciones.agregarSemana(copia)
+    if (guardado) {
+      irASemana(semanas.length + 1, true)
+    }
+    return guardado
   }
 
   function quitarSemana(elegida: SemanaEditable) {
@@ -1539,6 +1706,7 @@ export function Editor({
 
   const diaACambiar = semana?.dias.find((d) => d.id === cambiandoDia && d.fechaActual === undefined)
   const diaAMover = semana?.dias.find((d) => d.id === cambiandoDia && d.fechaActual !== undefined)
+  const semanaADuplicar = semanas.find((s) => s.id === duplicando)
   const libres = DIAS_POSIBLES.filter((n) => !semana?.dias.some((d) => d.numero === n))
 
   return (
@@ -1568,11 +1736,7 @@ export function Editor({
               total={semanas.length}
               alMover={(a) => void despues(operaciones.moverSemana(semana.id, a), a)}
             />
-            <Menu.Item
-              onClick={() => void despues(operaciones.agregarSemana(copiaDeSemana(semana)), semanas.length + 1)}
-            >
-              Duplicar
-            </Menu.Item>
+            <Menu.Item onClick={() => setDuplicando(semana.id)}>Duplicar</Menu.Item>
             <Menu.Item color="red" onClick={() => quitarSemana(semana)}>
               Quitar
             </Menu.Item>
@@ -1743,6 +1907,23 @@ export function Editor({
             </Group>
           )}
         </Stack>
+      </Modal>
+
+      <Modal
+        opened={semanaADuplicar !== undefined}
+        onClose={() => setDuplicando(null)}
+        title={`Duplicar semana ${semanaADuplicar?.numero ?? ''}`}
+        size="sm"
+        centered
+      >
+        {semanaADuplicar !== undefined && (
+          <FormularioDuplicarSemana
+            key={semanaADuplicar.id}
+            semana={semanaADuplicar}
+            alDuplicar={duplicarSemana}
+            alCerrar={() => setDuplicando(null)}
+          />
+        )}
       </Modal>
 
       <Confirmacion
