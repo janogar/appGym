@@ -672,8 +672,92 @@ class EjercicioControllerTest extends ApiTest {
         assertThat(ejercicios.findById(duplicado.getId()).orElseThrow().isActivo()).isTrue();
     }
 
+    // ---------- Duplicados (T82) ----------
+
+    // El catálogo inicial puede traerlo ya; si no, lo guarda.
+    private Ejercicio existente(String nombre) {
+        return ejercicios.findAll().stream()
+                .filter(e -> e.getNombre().equals(nombre))
+                .findFirst()
+                .orElseGet(() -> ejercicios.save(new Ejercicio(nombre, "P")));
+    }
+
+    @Test
+    void elMismoNombreEscritoDeOtraFormaDa409AlCrearYAlEditarConElNombreDelQueExiste() throws Exception {
+        Usuario entrenador = datos.entrenador();
+        existente("ARRANQUE DE FUERZA");
+        int id = crearComo(entrenador, "Remo T82");
+
+        mvc.perform(post("/api/ejercicios").with(conCredenciales(entrenador))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(nuevoEjercicio("ARRANQUE DE FZA", "P")))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("Ya existe un ejercicio con ese nombre: ARRANQUE DE FUERZA."));
+        mvc.perform(editar(id, "Arranque de fza", "P").with(conCredenciales(entrenador)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Ya existe un ejercicio con ese nombre: ARRANQUE DE FUERZA."));
+
+        bajarALaBase();
+        assertThat(ejercicios.findById(id).orElseThrow().getNombre()).isEqualTo("Remo T82");
+    }
+
+    @Test
+    void loQueSoloSePareceSeAvisaEnSimilaresYNoBloquea() throws Exception {
+        Usuario entrenador = datos.entrenador();
+        Ejercicio arranque = existente("ARRANQUE DE FUERZA");
+
+        mvc.perform(get("/api/ejercicios/similares").param("nombre", "ATRANQUE DE FZA")
+                        .with(conCredenciales(datos.jugadorDe(entrenador))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(arranque.getId()))
+                .andExpect(jsonPath("$[0].nombre").value("ARRANQUE DE FUERZA"))
+                .andExpect(jsonPath("$[0].tipo").value(arranque.getTipo()))
+                .andExpect(jsonPath("$[0].puntaje").value(org.hamcrest.Matchers.both(
+                        org.hamcrest.Matchers.greaterThanOrEqualTo(90)).and(org.hamcrest.Matchers.lessThan(100))))
+                .andExpect(jsonPath("$.length()").value(org.hamcrest.Matchers.lessThanOrEqualTo(5)));
+        mvc.perform(get("/api/ejercicios/similares").with(conCredenciales(entrenador)))
+                .andExpect(status().isOk())
+                .andExpect(content().json("[]"));
+
+        crearComo(entrenador, "ATRANQUE DE FUERZA");
+    }
+
+    @Test
+    void elAdminVeLosPosiblesDuplicadosActivosYLosDemasReciben403() throws Exception {
+        Usuario admin = admin();
+        // Dos que ya coincidían antes de la regla: se guardan sin pasar por la API.
+        Ejercicio remo = ejercicios.save(new Ejercicio("Remo con barra T82", "P"));
+        Ejercicio remos = ejercicios.save(new Ejercicio("REMOS C/BARRA T82", "P"));
+        Ejercicio desactivado = ejercicios.save(new Ejercicio("Remo c barra T82", "P"));
+        desactivado.setActivo(false);
+        bajarALaBase();
+
+        String json = mvc.perform(get("/api/ejercicios/duplicados").with(conCredenciales(admin)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        int grupos = JsonPath.read(json, "$.length()");
+        int i = 0;
+        while (!JsonPath.<List<Integer>>read(json, "$[" + i + "].ejercicios[*].id").contains(remo.getId())) {
+            i++;
+            assertThat(i).as("grupo con el remo").isLessThan(grupos);
+        }
+        assertThat(JsonPath.<List<Integer>>read(json, "$[" + i + "].ejercicios[*].id"))
+                .containsExactlyInAnyOrder(remo.getId(), remos.getId());
+        assertThat(JsonPath.<Integer>read(json, "$[" + i + "].puntaje")).isEqualTo(100);
+
+        Usuario entrenador = datos.entrenador();
+        for (Usuario usuario : List.of(entrenador, datos.jugadorDe(entrenador))) {
+            mvc.perform(get("/api/ejercicios/duplicados").with(conCredenciales(usuario)))
+                    .andExpect(status().isForbidden())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+        }
+    }
+
     @Test
     void lasOperacionesNuevasSinTokenDan401() throws Exception {
+        mvc.perform(get("/api/ejercicios/similares").param("nombre", "Remo")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/ejercicios/duplicados")).andExpect(status().isUnauthorized());
         mvc.perform(editar(1, "X", "P")).andExpect(status().isUnauthorized());
         mvc.perform(delete("/api/ejercicios/1")).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/ejercicios/1/desactivar")).andExpect(status().isUnauthorized());

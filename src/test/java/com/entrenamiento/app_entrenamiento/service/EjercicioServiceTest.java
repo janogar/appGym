@@ -26,6 +26,8 @@ import org.mockito.quality.Strictness;
 
 import com.entrenamiento.app_entrenamiento.dto.CrearEjercicioRequest;
 import com.entrenamiento.app_entrenamiento.dto.EjercicioResponse;
+import com.entrenamiento.app_entrenamiento.dto.EjercicioSimilarResponse;
+import com.entrenamiento.app_entrenamiento.dto.GrupoDuplicadosResponse;
 import com.entrenamiento.app_entrenamiento.model.Ejercicio;
 import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.TipoEventoAuditoria;
@@ -62,8 +64,6 @@ class EjercicioServiceTest {
     @BeforeEach
     void preparar() {
         when(ejercicioRepository.save(any(Ejercicio.class))).thenAnswer(i -> i.getArgument(0));
-        when(ejercicioRepository.existsByNombreIgnoreCase(anyString())).thenReturn(false);
-        when(ejercicioRepository.existsByNombreIgnoreCaseAndIdNot(anyString(), anyInt())).thenReturn(false);
         when(usuarioRepository.getReferenceById(anyInt())).thenAnswer(i -> usuario(i.getArgument(0)));
     }
 
@@ -166,11 +166,34 @@ class EjercicioServiceTest {
 
     @Test
     void crearConNombreRepetidoLanzaConflicto() {
-        when(ejercicioRepository.existsByNombreIgnoreCase("Sentadilla")).thenReturn(true);
+        when(ejercicioRepository.findAll()).thenReturn(List.of(new Ejercicio(1, "Sentadilla", "P")));
 
-        assertThatThrownBy(() -> service.crear(entrenador, new CrearEjercicioRequest(" Sentadilla ", "P")))
-                .isInstanceOf(ConflictoException.class);
+        assertThatThrownBy(() -> service.crear(entrenador, new CrearEjercicioRequest(" sentadilla ", "P")))
+                .isInstanceOf(ConflictoException.class)
+                .hasMessage("Ya existe un ejercicio con ese nombre: Sentadilla.");
         verify(ejercicioRepository, never()).save(any());
+    }
+
+    // El nombre es único después de normalizarlo (T82), también contra un
+    // ejercicio desactivado; lo que solo se parece no bloquea.
+    @Test
+    void crearConElMismoNombreEscritoDeOtraFormaLanzaConflicto() {
+        Ejercicio desactivado = new Ejercicio(2, "ABDOMINALES CON DISCO", "WU");
+        desactivado.setActivo(false);
+        when(ejercicioRepository.findAll()).thenReturn(List.of(new Ejercicio(1, "ARRANQUE DE FUERZA", "P"), desactivado));
+
+        for (String nombre : List.of("ARRANQUE DE FZA", "Arranque fza", "arranque  de  fuerza.")) {
+            assertThatThrownBy(() -> service.crear(entrenador, new CrearEjercicioRequest(nombre, "P")))
+                    .as(nombre)
+                    .isInstanceOf(ConflictoException.class)
+                    .hasMessage("Ya existe un ejercicio con ese nombre: ARRANQUE DE FUERZA.");
+        }
+        assertThatThrownBy(() -> service.crear(entrenador, new CrearEjercicioRequest("ABD C/DISCO", "WU")))
+                .hasMessage("Ya existe un ejercicio con ese nombre: ABDOMINALES CON DISCO.");
+        verify(ejercicioRepository, never()).save(any());
+
+        assertThat(service.crear(entrenador, new CrearEjercicioRequest("ATRANQUE DE FUERZA", "P")).nombre())
+                .isEqualTo("ATRANQUE DE FUERZA");
     }
 
     @Test
@@ -191,7 +214,6 @@ class EjercicioServiceTest {
         assertThat(ejercicio.getNombre()).isEqualTo("Remo bajo");
         assertThat(ejercicio.getTipo()).isEqualTo("PLIO");
         assertThat(respuesta.nombre()).isEqualTo("Remo bajo");
-        verify(ejercicioRepository).existsByNombreIgnoreCaseAndIdNot("Remo bajo", 5);
     }
 
     @Test
@@ -219,15 +241,102 @@ class EjercicioServiceTest {
     @Test
     void editarConNombreDeOtroDatosInvalidosOInexistenteFalla() {
         Ejercicio ejercicio = guardado(1);
-        when(ejercicioRepository.existsByNombreIgnoreCaseAndIdNot("Sentadilla", 5)).thenReturn(true);
+        when(ejercicioRepository.findAll()).thenReturn(List.of(ejercicio, new Ejercicio(1, "Sentadilla", "P")));
 
-        assertThatThrownBy(() -> service.editar(entrenador, 5, new CrearEjercicioRequest("Sentadilla", "P")))
-                .isInstanceOf(ConflictoException.class);
+        assertThatThrownBy(() -> service.editar(entrenador, 5, new CrearEjercicioRequest("Sentadillas", "P")))
+                .isInstanceOf(ConflictoException.class)
+                .hasMessage("Ya existe un ejercicio con ese nombre: Sentadilla.");
         assertThatThrownBy(() -> service.editar(entrenador, 5, new CrearEjercicioRequest(" ", "P")))
                 .isInstanceOf(DatosInvalidosException.class);
         assertThatThrownBy(() -> service.editar(entrenador, 6, new CrearEjercicioRequest("Remo", "P")))
                 .isInstanceOf(RecursoNoEncontradoException.class);
         assertThat(ejercicio.getNombre()).isEqualTo("Remo");
+    }
+
+    // Uno que ya coincidía con otro al normalizar (de antes de T82) se sigue
+    // editando si su nombre normalizado no cambia; queda para unificar.
+    @Test
+    void editarSinCambiarElNombreNormalizadoPasaAunqueYaCoincidiera() {
+        Ejercicio ejercicio = guardado(1);
+        when(ejercicioRepository.findAll()).thenReturn(List.of(ejercicio, new Ejercicio(1, "REMOS", "P")));
+
+        assertThat(service.editar(entrenador, 5, new CrearEjercicioRequest("remo", "WU")).tipo()).isEqualTo("WU");
+        assertThat(ejercicio.getNombre()).isEqualTo("remo");
+    }
+
+    // ---------- similares y duplicados (T82) ----------
+
+    @Test
+    void normalizaTildesMayusculasSignosAbreviaturasPluralesYPalabrasDeUnion() {
+        assertThat(NombresEjercicio.normalizar("Arranque de FZA")).isEqualTo("ARRANQUE FUERZA");
+        assertThat(NombresEjercicio.normalizar("ABD C/DISCO")).isEqualTo("ABDOMINAL DISCO");
+        assertThat(NombresEjercicio.normalizar("Abdominales c disco")).isEqualTo("ABDOMINAL DISCO");
+        assertThat(NombresEjercicio.normalizar("Saltos al cajón")).isEqualTo("SALTO CAJON");
+        assertThat(NombresEjercicio.normalizar("Act. escapular (sentado) c/manc"))
+                .isEqualTo("ACTIVACION ESCAPULAR SENTADO MANCUERNA");
+        assertThat(NombresEjercicio.normalizar("Flexiones de la cadera")).isEqualTo("FLEXION CADERA");
+        assertThat(NombresEjercicio.normalizar("Press")).isEqualTo("PRESS");
+        // El "+" une ejercicios: cuenta.
+        assertThat(NombresEjercicio.normalizar("TIRON+ARRANQUE")).isEqualTo("TIRON + ARRANQUE");
+        assertThat(NombresEjercicio.normalizar("TIRON DE ARRANQUE")).isEqualTo("TIRON ARRANQUE");
+    }
+
+    @Test
+    void similaresDevuelveLosMasParecidosDelCatalogoActivoConSuPuntaje() {
+        when(ejercicioRepository.findByActivoTrue()).thenReturn(List.of(
+                new Ejercicio(1, "ARRANQUE DE FUERZA", "P"),
+                new Ejercicio(2, "ARRANQUE DE POTENCIA", "P"),
+                new Ejercicio(3, "SALTOS AL CAJON", "PLIO")));
+
+        List<EjercicioSimilarResponse> similares = service.similares("arranque fza");
+
+        assertThat(similares).extracting(EjercicioSimilarResponse::nombre)
+                .containsExactly("ARRANQUE DE FUERZA", "ARRANQUE DE POTENCIA");
+        assertThat(similares.get(0)).isEqualTo(new EjercicioSimilarResponse(1, "ARRANQUE DE FUERZA", "P", 100));
+        assertThat(similares.get(1).puntaje()).isBetween(EjercicioService.SIMILAR, 99);
+
+        List<EjercicioSimilarResponse> conError = service.similares("Atranque de fza");
+        assertThat(conError).extracting(EjercicioSimilarResponse::nombre).containsExactly("ARRANQUE DE FUERZA");
+        assertThat(conError.get(0).puntaje()).isBetween(90, 99);
+        assertThat(service.similares(" ")).isEmpty();
+        assertThat(service.similares(null)).isEmpty();
+    }
+
+    @Test
+    void similaresDevuelveHastaCinco() {
+        when(ejercicioRepository.findByActivoTrue()).thenReturn(java.util.stream.IntStream.range(0, 8)
+                .mapToObj(i -> new Ejercicio(i, "REMO " + i, "P"))
+                .toList());
+
+        assertThat(service.similares("REMO")).hasSize(5);
+    }
+
+    @Test
+    void duplicadosAgrupaLosParecidosDelCatalogoActivo() {
+        when(ejercicioRepository.findByActivoTrue()).thenReturn(List.of(
+                new Ejercicio(1, "ARRANQUE DE FUERZA", "P"),
+                new Ejercicio(2, "ARRANQUE FZA", "P"),
+                new Ejercicio(3, "ATRANQUE DE FUERZA", "P"),
+                new Ejercicio(4, "SALTOS AL CAJON", "PLIO"),
+                new Ejercicio(5, "ALTOS AL CAJON", "PLIO"),
+                new Ejercicio(6, "PESO MUERTO", "P")));
+
+        List<GrupoDuplicadosResponse> grupos = service.duplicados(admin);
+
+        assertThat(grupos).hasSize(2);
+        assertThat(grupos.get(0).puntaje()).isEqualTo(100);
+        assertThat(grupos.get(0).ejercicios()).extracting(EjercicioResponse::nombre)
+                .containsExactly("ARRANQUE DE FUERZA", "ARRANQUE FZA", "ATRANQUE DE FUERZA");
+        assertThat(grupos.get(1).ejercicios()).extracting(EjercicioResponse::nombre)
+                .containsExactly("ALTOS AL CAJON", "SALTOS AL CAJON");
+        assertThat(grupos.get(1).puntaje()).isBetween(EjercicioService.DUPLICADO, 99);
+    }
+
+    @Test
+    void soloElAdminVeLosDuplicados() {
+        for (UsuarioAutenticado usuario : List.of(entrenador, jugador)) {
+            assertThatThrownBy(() -> service.duplicados(usuario)).isInstanceOf(AccesoDenegadoException.class);
+        }
     }
 
     // ---------- borrar ----------

@@ -1433,6 +1433,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ejercicios/similares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ejercicios activos parecidos a un nombre
+         * @description Hasta 5, del más parecido al menos, con su puntaje de 0 a 100 (100: el mismo nombre sin tildes, mayúsculas, signos, abreviaturas, plurales ni palabras de unión). Solo avisan: no bloquean el alta. Sin nombre, la lista vacía.
+         */
+        get: operations["similares"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ejercicios/duplicados": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Posibles duplicados del catálogo activo
+         * @description Solo ADMIN. Grupos de ejercicios que pueden ser el mismo, del más parecido al menos; nada se une solo: se unifican con POST /api/ejercicios/{id}/unificar.
+         */
+        get: operations["duplicados"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auditoria": {
         parameters: {
             query?: never;
@@ -2024,6 +2064,19 @@ export interface components {
             porcentaje?: number;
             /** Format: double */
             volumen?: number;
+        };
+        EjercicioSimilarResponse: {
+            /** Format: int32 */
+            id?: number;
+            nombre?: string;
+            tipo?: string;
+            /** Format: int32 */
+            puntaje?: number;
+        };
+        GrupoDuplicadosResponse: {
+            /** Format: int32 */
+            puntaje?: number;
+            ejercicios?: components["schemas"]["EjercicioResponse"][];
         };
         EventoAuditoriaResponse: {
             /** Format: int32 */
@@ -2961,7 +3014,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description Otro ejercicio ya tiene ese nombre (sin distinguir mayúsculas) */
+            /** @description Otro ejercicio ya tiene ese nombre, también escrito de otra forma */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5810,7 +5863,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description Ya existe un ejercicio con ese nombre (sin distinguir mayúsculas) */
+            /** @description Ya existe un ejercicio con ese nombre, también escrito de otra forma (tildes, mayúsculas, signos, abreviaturas, plurales o palabras de unión) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7312,6 +7365,75 @@ export interface operations {
             };
             /** @description Jugador inexistente, o el id no es de un jugador */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    similares: {
+        parameters: {
+            query?: {
+                nombre?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Los ejercicios parecidos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EjercicioSimilarResponse"][];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    duplicados: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Los grupos de posibles duplicados */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GrupoDuplicadosResponse"][];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El usuario no es ADMIN */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

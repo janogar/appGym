@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.entrenamiento.app_entrenamiento.dto.CrearEjercicioRequest;
 import com.entrenamiento.app_entrenamiento.dto.EjercicioResponse;
+import com.entrenamiento.app_entrenamiento.dto.EjercicioSimilarResponse;
+import com.entrenamiento.app_entrenamiento.dto.GrupoDuplicadosResponse;
 import com.entrenamiento.app_entrenamiento.dto.UnificacionEjercicioResponse;
 import com.entrenamiento.app_entrenamiento.dto.UnificarEjercicioRequest;
 import com.entrenamiento.app_entrenamiento.security.UsuarioPrincipal;
@@ -55,6 +57,28 @@ public class EjercicioController {
         return ejercicioService.listar(incluirInactivos);
     }
 
+    @GetMapping("/similares")
+    @Operation(summary = "Ejercicios activos parecidos a un nombre",
+            description = "Hasta 5, del más parecido al menos, con su puntaje de 0 a 100 (100: el mismo nombre "
+                    + "sin tildes, mayúsculas, signos, abreviaturas, plurales ni palabras de unión). Solo avisan: "
+                    + "no bloquean el alta. Sin nombre, la lista vacía.")
+    @ApiResponse(responseCode = "200", description = "Los ejercicios parecidos")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    public List<EjercicioSimilarResponse> similares(@RequestParam(defaultValue = "") String nombre) {
+        return ejercicioService.similares(nombre);
+    }
+
+    @GetMapping("/duplicados")
+    @Operation(summary = "Posibles duplicados del catálogo activo",
+            description = "Solo ADMIN. Grupos de ejercicios que pueden ser el mismo, del más parecido al menos; "
+                    + "nada se une solo: se unifican con POST /api/ejercicios/{id}/unificar.")
+    @ApiResponse(responseCode = "200", description = "Los grupos de posibles duplicados")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = "El usuario no es ADMIN")
+    public List<GrupoDuplicadosResponse> duplicados(@AuthenticationPrincipal UsuarioPrincipal principal) {
+        return ejercicioService.duplicados(principal.usuarioAutenticado());
+    }
+
     @GetMapping("/{id}")
     @Operation(summary = "Detalle de un ejercicio del catálogo", description = "También uno desactivado.")
     @ApiResponse(responseCode = "200", description = "El ejercicio")
@@ -72,7 +96,8 @@ public class EjercicioController {
     @ApiResponse(responseCode = "400", description = "Falta el nombre o el tipo")
     @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
     @ApiResponse(responseCode = "403", description = "El usuario es JUGADOR")
-    @ApiResponse(responseCode = "409", description = "Ya existe un ejercicio con ese nombre (sin distinguir mayúsculas)")
+    @ApiResponse(responseCode = "409", description = "Ya existe un ejercicio con ese nombre, también escrito de "
+            + "otra forma (tildes, mayúsculas, signos, abreviaturas, plurales o palabras de unión)")
     public EjercicioResponse crear(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @RequestBody CrearEjercicioRequest request) {
@@ -87,7 +112,7 @@ public class EjercicioController {
     @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
     @ApiResponse(responseCode = "403", description = "No es su creador ni el ADMIN")
     @ApiResponse(responseCode = "404", description = "Ejercicio inexistente")
-    @ApiResponse(responseCode = "409", description = "Otro ejercicio ya tiene ese nombre (sin distinguir mayúsculas)")
+    @ApiResponse(responseCode = "409", description = "Otro ejercicio ya tiene ese nombre, también escrito de otra forma")
     public EjercicioResponse editar(
             @AuthenticationPrincipal UsuarioPrincipal principal,
             @PathVariable int id,

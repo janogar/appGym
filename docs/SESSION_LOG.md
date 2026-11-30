@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-30 — T82: detectar ejercicios duplicados
+
+- **Objetivo:** que la app detecte ejercicios que son el mismo escrito de otra forma, también al crear uno (T82).
+- **Resultado:** `NombresEjercicio` normaliza los nombres (tildes, mayúsculas, signos salvo `+`, abreviaturas, plurales y palabras de unión) y calcula la similitud en memoria. Crear o editar con el nombre normalizado de otro da 409 con el nombre del que existe. `GET /api/ejercicios/similares` y `GET /api/ejercicios/duplicados` (ADMIN). En la web, "¿Es alguno de estos?" en el alta y "Posibles duplicados" con Unificar para el ADMIN. Umbrales medidos con `ejercicios.csv`: 60 para avisar y 85 para duplicados (31 grupos hoy). Decisión 124. Acuerdo adelantado de T83 (decisión 125 en `NEXT_ACTION.md`).
+- **Verificaciones:** `./mvnw clean verify` en verde, 767 del backend y 282 de Vitest; `npm run lint` limpio. `esquema.ts` regenerado con la API levantada contra la base de desarrollo.
+- **Pendientes:** ver a mano en el navegador "¿Es alguno de estos?" y "Posibles duplicados" (no probado a mano).
+
 ## 2026-11-29 — T81: lista de los buscadores alineada con el campo
 
 - **Objetivo:** que la lista de los `Select` no se salga de la pantalla en Android (T81).

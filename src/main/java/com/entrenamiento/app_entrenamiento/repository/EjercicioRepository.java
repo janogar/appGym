@@ -17,9 +17,6 @@ public interface EjercicioRepository
 
     boolean existsByNombreIgnoreCase(String nombre);
 
-    // Para editar: el nombre de otro ejercicio, no el propio.
-    boolean existsByNombreIgnoreCaseAndIdNot(String nombre, int id);
-
     List<Ejercicio> findByActivoTrue();
 
     // Usado (sección 5, decisión 80): aparece en una plantilla o un plan

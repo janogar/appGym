@@ -1,4 +1,5 @@
 import {
+  Accordion,
   ActionIcon,
   Alert,
   Badge,
@@ -17,6 +18,7 @@ import {
   TextInput,
   Title,
 } from '@mantine/core'
+import { useDebouncedValue } from '@mantine/hooks'
 import { notifications } from '@mantine/notifications'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
@@ -30,10 +32,11 @@ import { AYUDA_TIPOS, TIPOS } from './tiposEjercicio'
 
 type Ejercicio = components['schemas']['EjercicioResponse']
 type Unificacion = components['schemas']['UnificacionEjercicioResponse']
+type Similar = components['schemas']['EjercicioSimilarResponse']
+type Grupo = components['schemas']['GrupoDuplicadosResponse']
 
 const ERROR_INESPERADO = 'Ocurrió un error inesperado. Probá de nuevo en un rato.'
 const POR_VEZ = 50
-const NOMBRE_REPETIDO = 'Ya existe un ejercicio con ese nombre'
 const EN_USO =
   'No se puede borrar: ya está en una plantilla, un plan o un RM. Si querés que no se use más, pedíselo al administrador'
 const EN_USO_ADMIN =
@@ -102,14 +105,77 @@ interface Errores {
   tipo?: string
 }
 
+/** Desde cuántas letras se buscan los parecidos mientras se escribe. */
+const MINIMO_SIMILARES = 3
+
+/**
+ * Los ejercicios del catálogo activo parecidos al nombre que se escribe en el alta (T82): se
+ * elige uno o se guarda igual. Solo avisan; el igual escrito de otra forma lo frena el 409.
+ */
+function Similares({ nombre, alUsar }: { nombre: string; alUsar: (similar: Similar) => void }) {
+  const [buscado] = useDebouncedValue(nombre.trim(), 300)
+  const similares = useQuery({
+    queryKey: ['ejercicios', 'similares', buscado],
+    queryFn: () => pedir(cliente.GET('/api/ejercicios/similares', { params: { query: { nombre: buscado } } })),
+    enabled: buscado.length >= MINIMO_SIMILARES,
+  })
+
+  if (buscado.length < MINIMO_SIMILARES || !similares.isSuccess || similares.data.length === 0) {
+    return null
+  }
+  return (
+    <Stack gap={6} role="group" aria-label="¿Es alguno de estos?">
+      <Text size="sm" fw={500}>
+        ¿Es alguno de estos?
+      </Text>
+      {similares.data.map((similar) => (
+        <Group key={similar.id} justify="space-between" wrap="nowrap" gap="xs">
+          <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
+            <Text size="sm" style={{ overflowWrap: 'anywhere' }}>
+              {similar.nombre}
+            </Text>
+            <Badge variant="light" style={{ flexShrink: 0 }}>
+              {similar.tipo}
+            </Badge>
+            {similar.puntaje === 100 && (
+              <Badge color="red" variant="light" style={{ flexShrink: 0 }}>
+                Mismo nombre
+              </Badge>
+            )}
+          </Group>
+          <Button
+            size="compact-sm"
+            variant="default"
+            style={{ flexShrink: 0 }}
+            aria-label={`Usar ${similar.nombre ?? ''}`}
+            onClick={() => alUsar(similar)}
+          >
+            Usar este
+          </Button>
+        </Group>
+      ))}
+      <Text size="xs" c="dimmed">
+        Si no es ninguno, guardalo igual
+      </Text>
+    </Stack>
+  )
+}
+
+/** "Ya existe un ejercicio con ese nombre: X", sin el punto final del detalle de la API. */
+function sinPunto(texto: string): string {
+  return texto.replace(/\.$/, '')
+}
+
 /** El formulario del cajón, con nombre y tipo (decisión 80). */
 function Formulario({
   edicion,
   alGuardar,
+  alUsar,
   alCerrar,
 }: {
   edicion: Edicion
   alGuardar: (ejercicio: Ejercicio) => void
+  alUsar: (similar: Similar) => void
   alCerrar: () => void
 }) {
   const queryClient = useQueryClient()
@@ -133,7 +199,7 @@ function Formulario({
     onSuccess: alGuardar,
     onError: (e) => {
       if (e instanceof ErrorApi && e.status === 409) {
-        setErrores({ nombre: NOMBRE_REPETIDO })
+        setErrores({ nombre: sinPunto(e.detalle) })
       } else if (esListaVieja(e)) {
         notifications.show({ color: 'red', message: mensajeDeError(e) })
         void queryClient.invalidateQueries({ queryKey: ['ejercicios'] })
@@ -175,6 +241,7 @@ function Formulario({
           error={errores.nombre}
           onChange={(evento) => setNombre(evento.currentTarget.value)}
         />
+        {original === null && <Similares nombre={nombre} alUsar={alUsar} />}
         <Stack gap={4} role="group" aria-label="Tipo">
           <Text size="sm" fw={500}>
             Tipo{' '}
@@ -377,14 +444,18 @@ function ConfirmarDesactivar({ ejercicio, alCerrar }: { ejercicio: Ejercicio | n
 function FormularioUnificar({
   duplicado,
   catalogo,
+  destinoInicial,
   alCerrar,
 }: {
   duplicado: Ejercicio
   catalogo: Ejercicio[]
+  destinoInicial?: number
   alCerrar: () => void
 }) {
   const queryClient = useQueryClient()
-  const [destino, setDestino] = useState<string | null>(null)
+  const [destino, setDestino] = useState<string | null>(
+    destinoInicial === undefined ? null : String(destinoInicial),
+  )
   const [error, setError] = useState<string | null>(null)
   const [hecha, setHecha] = useState<Unificacion | null>(null)
   const nombre = duplicado.nombre ?? ''
@@ -467,6 +538,82 @@ function FormularioUnificar({
   )
 }
 
+/** Lo que abre el cajón de unificar: el duplicado y, desde "Posibles duplicados", el que queda. */
+interface Unificando {
+  duplicado: Ejercicio
+  destino?: number
+}
+
+/**
+ * "Posibles duplicados" del ADMIN (T82): grupos del catálogo activo que pueden ser el mismo
+ * ejercicio. Nada se une solo: cada uno se unifica con el cajón de unificar (decisión 81), con
+ * otro del grupo ya elegido como el que queda. Sin grupos, no se muestra.
+ */
+function PosiblesDuplicados({ alUnificar }: { alUnificar: (unificando: Unificando) => void }) {
+  const duplicados = useQuery({
+    queryKey: ['ejercicios', 'duplicados'],
+    queryFn: () => pedir(cliente.GET('/api/ejercicios/duplicados')),
+  })
+
+  if (!duplicados.isSuccess || duplicados.data.length === 0) {
+    return null
+  }
+  const grupos: Grupo[] = duplicados.data
+  return (
+    <Accordion variant="contained">
+      <Accordion.Item value="duplicados">
+        <Accordion.Control>Posibles duplicados ({grupos.length})</Accordion.Control>
+        <Accordion.Panel>
+          <Stack gap="xs">
+            <Text size="sm" c="dimmed">
+              Pueden ser el mismo ejercicio escrito de otra forma. Unificá los que lo sean; los demás dejalos
+            </Text>
+            {grupos.map((grupo) => {
+              const ejercicios = grupo.ejercicios ?? []
+              return (
+                <Card
+                  key={ejercicios.map((ejercicio) => ejercicio.id).join('-')}
+                  withBorder
+                  padding="xs"
+                  role="group"
+                  aria-label={ejercicios.map((ejercicio) => ejercicio.nombre).join(' / ')}
+                >
+                  <Stack gap={6}>
+                    {ejercicios.map((ejercicio) => {
+                      const otro = ejercicios.find((candidato) => candidato.id !== ejercicio.id)
+                      return (
+                        <Group key={ejercicio.id} justify="space-between" wrap="nowrap" gap="xs">
+                          <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
+                            <Text size="sm" style={{ overflowWrap: 'anywhere' }}>
+                              {ejercicio.nombre}
+                            </Text>
+                            <Badge variant="light" style={{ flexShrink: 0 }}>
+                              {ejercicio.tipo}
+                            </Badge>
+                          </Group>
+                          <Button
+                            size="compact-sm"
+                            variant="default"
+                            style={{ flexShrink: 0 }}
+                            aria-label={`Unificar ${ejercicio.nombre ?? ''}`}
+                            onClick={() => alUnificar({ duplicado: ejercicio, destino: otro?.id })}
+                          >
+                            Unificar…
+                          </Button>
+                        </Group>
+                      )
+                    })}
+                  </Stack>
+                </Card>
+              )
+            })}
+          </Stack>
+        </Accordion.Panel>
+      </Accordion.Item>
+    </Accordion>
+  )
+}
+
 /**
  * El catálogo de ejercicios: el entrenador busca, crea y edita y borra los suyos (decisión
  * 104); el ADMIN ve también los desactivados y edita, desactiva, reactiva, unifica y borra
@@ -486,7 +633,7 @@ export function Ejercicios() {
   const [edicion, setEdicion] = useState<Edicion | null>(null)
   const [borrando, setBorrando] = useState<Ejercicio | null>(null)
   const [desactivando, setDesactivando] = useState<Ejercicio | null>(null)
-  const [unificando, setUnificando] = useState<Ejercicio | null>(null)
+  const [unificando, setUnificando] = useState<Unificando | null>(null)
 
   const reactivar = useMutation({
     mutationFn: (ejercicio: Ejercicio) =>
@@ -507,7 +654,7 @@ export function Ejercicios() {
     } else if (accion === 'reactivar') {
       reactivar.mutate(ejercicio)
     } else {
-      setUnificando(ejercicio)
+      setUnificando({ duplicado: ejercicio })
     }
   }
 
@@ -524,6 +671,15 @@ export function Ejercicios() {
     // El buscador queda con el nombre nuevo, para verlo en la lista.
     filtrar(() => {
       setBusqueda(ejercicio.nombre ?? '')
+      setTipo('Todos')
+    })
+    setEdicion(null)
+  }
+
+  // Eligió uno que ya existe en lugar de crearlo: el buscador queda con su nombre.
+  function alUsar(similar: Similar) {
+    filtrar(() => {
+      setBusqueda(similar.nombre ?? '')
       setTipo('Todos')
     })
     setEdicion(null)
@@ -591,6 +747,7 @@ export function Ejercicios() {
       <Group>
         <Button onClick={() => setEdicion({ tipo: 'alta' })}>Nuevo ejercicio</Button>
       </Group>
+      {esAdmin && <PosiblesDuplicados alUnificar={setUnificando} />}
       <TextInput
         label="Buscar"
         placeholder="Nombre del ejercicio"
@@ -640,6 +797,7 @@ export function Ejercicios() {
             key={edicion.tipo === 'editar' ? edicion.ejercicio.id : 'alta'}
             edicion={edicion}
             alGuardar={alGuardar}
+            alUsar={alUsar}
             alCerrar={() => setEdicion(null)}
           />
         )}
@@ -651,12 +809,13 @@ export function Ejercicios() {
         onClose={() => setUnificando(null)}
         position="bottom"
         styles={CAJON}
-        title={`Unificar ${unificando?.nombre ?? ''} en…`}
+        title={`Unificar ${unificando?.duplicado.nombre ?? ''} en…`}
       >
         {unificando !== null && (
           <FormularioUnificar
-            key={unificando.id}
-            duplicado={unificando}
+            key={unificando.duplicado.id}
+            duplicado={unificando.duplicado}
+            destinoInicial={unificando.destino}
             catalogo={ejercicios.data ?? []}
             alCerrar={() => setUnificando(null)}
           />

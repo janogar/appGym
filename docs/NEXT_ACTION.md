@@ -2,49 +2,52 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T82: detectar ejercicios duplicados
+## T83: panel del entrenador "Hoy / esta semana"
 
-Primera tarea del paso 10 (decisión 123; lista en `CURRENT_STATE.md`). Riesgo medio: cambia una regla de la API (el nombre único pasa a contar después de normalizar) y suma dos endpoints y avisos en la web.
+Segunda tarea del paso 10 (decisión 123; lista en `CURRENT_STATE.md`). Riesgo medio: suma una migración, dos endpoints y la página de inicio del entrenador.
 
 ### Qué hacer
 
-1. Normalizar nombres en `EjercicioService` con las reglas de "Lo acordado" (abajo) y bloquear con 409 la coincidencia exacta normalizada al crear y al editar, con el nombre del que ya existe.
-2. Similitud de texto en memoria sobre el catálogo activo: `GET /api/ejercicios/similares?nombre=…` (los más parecidos con su puntaje) y `GET /api/ejercicios/duplicados` (solo ADMIN, grupos sospechosos).
-3. Web: en el cajón de alta, "¿Es alguno de estos?" mientras se escribe, con elegir el existente o crear igual; en el catálogo del ADMIN, "Posibles duplicados" con el botón Unificar de T61.
-4. `esquema.ts` regenerado y `OpenApiTest` con los endpoints nuevos.
-5. Al cerrar, la decisión de la regla al final de `DECISIONS.md` (hoy sería la 124), con aprobación del usuario.
+1. V25: `leido_en` en `comentario_dia` (null = sin leer). Editar un comentario lo vuelve a sin leer.
+2. `GET /api/entrenador/panel` (solo ENTRENADOR; otro rol 403): sus jugadores activos en un solo pedido, cada uno con si tiene día hoy y si lo entrenó, los días entrenados y planificados de la semana, el cumplimiento de la semana (decisión 76) y si es bajo, sus RM nuevos de la semana y sus comentarios sin leer.
+3. `POST …/planes/{planId}/dias/{diaId}/comentario/leido` (su entrenador): marca el comentario como leído, idempotente.
+4. Web: página "Hoy", primera del menú del entrenador y su inicio al loguearse ("Jugadores" sigue en el menú), con "Leído" en cada comentario.
+5. `esquema.ts` regenerado, `OpenApiTest` con los endpoints nuevos, tests de API, de la migración y de Vitest.
+6. Al cerrar, la decisión 125 (abajo) al final de `DECISIONS.md`.
+
+### Archivos
+
+- `src/main/resources/db/migration/V25__comentario_leido.sql` (nueva) y `model/ComentarioDia.java`.
+- `service/` (un service nuevo para el panel, y el de comentarios para el leído y la edición), `controller/` y `dto/` nuevos.
+- `web/src/paginas/` (página nueva y su test), `web/src/rutas.tsx`, `web/src/sesion/Marco.tsx` (menú), `web/src/api/esquema.ts`.
+- Tests: `config/OpenApiTest`, tests de API del panel y del comentario, test de la migración.
 
 ### Terminado cuando
 
-- "ARRANQUE DE FZA" da 409 si existe "ARRANQUE DE FUERZA", al crear y al editar.
-- Lo que solo se parece ("ATRANQUE") se avisa y no bloquea.
-- El ADMIN ve los grupos dudosos que quedaron en el catálogo y los unifica desde ahí.
+- El entrenador ve a todos sus jugadores activos en un solo pedido, con quién entrenó hoy y en la semana, el cumplimiento bajo (menos de 70 %), los RM nuevos y los comentarios sin leer.
+- "Leído" saca un comentario de los sin leer; editarlo lo vuelve a mostrar.
+- Otro rol recibe 403 en el panel, y otro entrenador o el jugador reciben 403 en el leído.
 - `./mvnw clean verify` en verde.
 
 ### Fuera de alcance
 
-- Unir o renombrar ejercicios solos: nada se une sin el ADMIN.
-- IA, `pg_trgm` o servicios externos.
+- Notificaciones o avisos fuera de la app.
+- Responder comentarios (sección 5; la excepción de la decisión 123 es solo para los clips).
 - Las demás tareas del paso 10.
 
-### Lo acordado (2026-11-29)
+### Acordado con el usuario (2026-11-30, en el cierre de T82)
 
-El usuario pidió detectar ejercicios que son el mismo escrito de otra forma, también al crear uno.
-
-- **Medido en `ejercicios.csv` (530 filas):** normalizando, 30 grupos con 65 ejercicios iguales ("ARRANQUE DE FUERZA / ARRANQUE DE FZA / ARRANQUE FZA", "ABD C/DISCO / ABDOMINALES C DISCO / ABDOMINALES CON DISCO"). Por similitud, unos 100 pares más con plurales y errores de tipeo ("ATRANQUE", "ALTOS AL CAJON"), pero también falsos parecidos: "ACT ESCAPULAR SENTADO" y "ACOSTADO", "TIRON + ARRANQUE" y "TIRON DE ARRANQUE", "SALTOS VALLAS" y "SALTOS VALLAS 4 A". Por eso nada se une solo: la app sugiere y el ADMIN unifica con lo de la decisión 81.
-- **Normalizar en `EjercicioService`:** sin tildes ni mayúsculas, signos como espacios salvo el `+` (une ejercicios: cuenta), abreviaturas del gimnasio escritas completas (ABD, FZA, C/, MANC, ACT, COLG, POT, CAB, EXT, LAT…), plural a singular y sin "de", "con", "al", "el", "la". Similitud de texto en memoria sobre el catálogo (unos 500): sin `pg_trgm` ni servicios externos.
-- **Sin IA** (elegido por el usuario): ni en la app ni para la limpieza del catálogo.
-- **Al crear y al editar se bloquea la coincidencia exacta normalizada** (elegido por el usuario): 409 como el nombre repetido de hoy, con el nombre del que ya existe. Lo que solo se parece no bloquea: se avisa.
-- **`GET /api/ejercicios/similares?nombre=…`:** los más parecidos del catálogo activo con su puntaje. La web los muestra en el cajón de alta mientras se escribe ("¿Es alguno de estos?"), con elegir el existente o crear igual.
-- **`GET /api/ejercicios/duplicados` (ADMIN):** grupos sospechosos. En el catálogo del ADMIN, "Posibles duplicados" con el botón Unificar de T61; así se limpian también los grupos actuales.
-- **Decisión nueva (número al cerrar la tarea, hoy sería la 124), amplía la 18:** el nombre de un ejercicio es único también después de normalizarlo (tildes, mayúsculas, signos salvo `+`, abreviaturas, plurales y palabras de unión); los nombres solo parecidos se avisan y no se bloquean; la detección no usa IA ni servicios externos.
-- **Catálogo ya limpio (V24, 2026-11-29):** a pedido del usuario se borraron 99 ejercicios iniciales repetidos (72 grupos revisados con él, ninguno en uso) y `ejercicios.csv` quedó en 431. Quedaron sin tocar, por dudosos: "TIRON + ARRANQUE" y "TIRON DE ARRANQUE" (y SALIDA), "FLEX CADERA" y "FLEXIONES DE CADERA", los que traen la dosis en el nombre ("SALTOS VALLAS 4 A", "BICEPS C/MANC 8 A", "…6/6", "…CORTITOSX4"), "PAUSA RODILLAS" y "PAUSA 2\" EN LA RODILLA", "+ METIDAS" y "+ METIDAS DE ARRANQUE", "ARRANQUE DE FZA + SENTADILLA" y "+ SENTADILLA DE ARRANQUE", y "ACT ESCAPULAR (VIDEO 1)" y "ACTIVACION ESCAPULAR VIDEO". Esos y los que choquen después con la regla nueva no se bloquean ni se renombran solos: quedan en "Posibles duplicados" hasta que el ADMIN los unifique.
+- **Comentarios sin leer:** V25 suma `leido_en` al comentario del día. Null es sin leer, y editar un comentario lo vuelve a sin leer. En el panel, "Leído" lo marca con un POST del entrenador.
+- **Cumplimiento bajo:** menos de 70 % de series hechas sobre planificadas en la semana, hasta hoy (decisión 76). Sin series planificadas no es bajo.
+- **Semana:** la semana ISO, de lunes a hoy (como el progreso de la decisión 76), para quién entrenó, el cumplimiento y los RM nuevos.
+- **Lugar:** página nueva "Hoy", primera en el menú del entrenador y su inicio al loguearse. "Jugadores" sigue en el menú.
+- **Decisión nueva (125, entra a `DECISIONS.md` al cerrar T83):** panel del entrenador "Hoy / esta semana". `GET /api/entrenador/panel` (solo ENTRENADOR) devuelve en un pedido sus jugadores activos con: si tiene día hoy y si lo entrenó; los días entrenados y planificados de la semana ISO hasta hoy; el cumplimiento de la semana (76), bajo si es menos de 70 %; los RM nuevos de la semana; y los comentarios sin leer. El comentario del día guarda `leidoEn` (V25): null es sin leer, su entrenador lo marca leído con un POST idempotente y editarlo lo vuelve a sin leer. En la web es la página "Hoy", inicio del entrenador.
 
 ## Después: T83–T90 (acordado el 2026-11-30, decisión 123)
 
 El usuario eligió estas funciones de una lista de ideas y respondió cómo hacerlas. Número, riesgo y criterio de cada una en `CURRENT_STATE.md`.
 
-- **Orden:** las rápidas primero. (1) Duplicados (arriba). (2) Panel del entrenador. (3) Duplicar una semana con progresión. (4) Peso corporal. (5) RPE y cómo llega. (6) Videos del catálogo. (7) Clips de técnica.
+- **Orden:** las rápidas primero. (1) Duplicados (T82, hecha). (2) Panel del entrenador (arriba). (3) Duplicar una semana con progresión. (4) Peso corporal. (5) RPE y cómo llega. (6) Videos del catálogo. (7) Clips de técnica.
 - **Panel del entrenador "Hoy / esta semana":** en una sola pantalla, quién entrenó y quién no, el cumplimiento bajo, los RM nuevos y los comentarios sin leer. Junta datos que ya existen.
 - **Duplicar una semana con progresión:** al duplicar, las series en % suben puntos de % (por ejemplo +2,5) y las de kilos fijos suben kg (por ejemplo +5). El entrenador elige cuánto, en la plantilla y en el plan asignado.
 - **Funciones por jugador:** el entrenador activa por jugador el peso corporal, el RPE con el cómo llega y los clips de técnica. Arrancan apagadas.
@@ -64,6 +67,7 @@ El usuario eligió estas funciones de una lista de ideas y respondió cómo hace
 
 ## Verificación pendiente
 
+- **Duplicados en la web (T82).** No se vio a mano: "¿Es alguno de estos?" mientras se escribe en el alta de `/ejercicios` (también en el celular), "Usar este", y "Posibles duplicados" del ADMIN con Unificar.
 - **Bloques en el celular (T79).** No se vio a mano: las etiquetas A1, A2, B1… y el menú "Unir con el anterior" / "Separar" en el editor de la plantilla y del plan, y las etiquetas en el plan del jugador.
 - **Varias series en el celular (T78).** No se vio a mano: el campo "Series × volumen" con lo que entendió debajo, en "+ Ejercicio" y en el cajón "+ Varias", en el editor de la plantilla y del plan.
 - **Tipo al lado en los buscadores (T77).** No se vio a mano: en el celular, que el tipo atenuado entre a la derecha del nombre en las opciones de los `Select` de ejercicios (alta de RM, historial, editor) sin cortar los nombres largos.

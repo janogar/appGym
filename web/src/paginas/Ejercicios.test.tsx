@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { borrarToken } from '../api/sesion'
 import { rutas } from '../rutas'
@@ -41,6 +41,14 @@ function renderizar(ruta: string) {
 afterEach(() => {
   borrarToken()
   notifications.clean()
+})
+
+// Sin parecidos ni posibles duplicados, salvo que el test diga otra cosa (T82).
+beforeEach(() => {
+  servidor.use(
+    http.get('/api/ejercicios/similares', () => HttpResponse.json([])),
+    http.get('/api/ejercicios/duplicados', () => HttpResponse.json([])),
+  )
 })
 
 function problema(status: number, detail: string) {
@@ -201,24 +209,92 @@ describe('alta y edición', () => {
     expect(screen.getByLabelText('Buscar')).toHaveValue('Estocadas')
   })
 
-  it('un nombre repetido (409) se muestra en el campo', async () => {
+  it('un nombre repetido (409) se muestra en el campo, con el nombre del que ya existe', async () => {
     servidor.use(
       sesionDeEntrenador,
       catalogoContado().handler,
-      http.post('/api/ejercicios', () => problema(409, 'Ya existe un ejercicio con ese nombre.')),
+      http.post('/api/ejercicios', () => problema(409, 'Ya existe un ejercicio con ese nombre: SENTADILLA.')),
     )
     renderizar('/ejercicios')
     await nombresEnLaLista()
 
     await userEvent.click(screen.getByRole('button', { name: 'Nuevo ejercicio' }))
     const cajon = await screen.findByRole('dialog', { name: 'Nuevo ejercicio' })
-    await userEvent.type(within(cajon).getByLabelText(/Nombre/), 'sentadilla')
+    await userEvent.type(within(cajon).getByLabelText(/Nombre/), 'sentadillas')
     await userEvent.click(within(cajon).getByRole('radio', { name: 'WU' }))
     await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
 
-    expect(await within(cajon).findByText('Ya existe un ejercicio con ese nombre')).toBeInTheDocument()
+    expect(await within(cajon).findByText('Ya existe un ejercicio con ese nombre: SENTADILLA')).toBeInTheDocument()
     expect(within(cajon).getByLabelText(/Nombre/)).toHaveAttribute('aria-invalid', 'true')
     expect(within(cajon).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('mientras se escribe pregunta "¿Es alguno de estos?" y se puede usar el que existe', async () => {
+    const pedidos: string[] = []
+    let creados = 0
+    servidor.use(
+      sesionDeEntrenador,
+      catalogoContado().handler,
+      http.get('/api/ejercicios/similares', ({ request }) => {
+        const nombre = new URL(request.url).searchParams.get('nombre') ?? ''
+        pedidos.push(nombre)
+        return HttpResponse.json([
+          { id: 1, nombre: 'SENTADILLA', tipo: 'P', puntaje: 100 },
+          { id: 5, nombre: 'Peso muerto rumano', tipo: 'FUERZA', puntaje: 61 },
+        ])
+      }),
+      http.post('/api/ejercicios', () => {
+        creados++
+        return HttpResponse.json({}, { status: 201 })
+      }),
+    )
+    renderizar('/ejercicios')
+    await nombresEnLaLista()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Nuevo ejercicio' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Nuevo ejercicio' })
+    await userEvent.type(within(cajon).getByLabelText(/Nombre/), 'se')
+    expect(within(cajon).queryByText('¿Es alguno de estos?')).not.toBeInTheDocument()
+
+    await userEvent.type(within(cajon).getByLabelText(/Nombre/), 'ntadillas ')
+    const sugerencias = await within(cajon).findByRole('group', { name: '¿Es alguno de estos?' })
+    expect(pedidos.at(-1)).toBe('sentadillas')
+    expect(within(sugerencias).getByText('Mismo nombre')).toBeInTheDocument()
+    expect(within(sugerencias).getByText('Peso muerto rumano')).toBeInTheDocument()
+    expect(within(sugerencias).getByText('Si no es ninguno, guardalo igual')).toBeInTheDocument()
+
+    await userEvent.click(within(sugerencias).getByRole('button', { name: 'Usar SENTADILLA' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nuevo ejercicio' })).not.toBeInTheDocument())
+    expect(screen.getByLabelText('Buscar')).toHaveValue('SENTADILLA')
+    expect(await nombresEnLaLista()).toEqual(['SENTADILLA'])
+    expect(creados).toBe(0)
+  })
+
+  it('lo parecido no impide guardar igual', async () => {
+    let cuerpo: unknown
+    servidor.use(
+      sesionDeEntrenador,
+      catalogoContado().handler,
+      http.get('/api/ejercicios/similares', () =>
+        HttpResponse.json([{ id: 3, nombre: 'Salto al cajón', tipo: 'PLIO', puntaje: 91 }]),
+      ),
+      http.post('/api/ejercicios', async ({ request }) => {
+        cuerpo = await request.json()
+        return HttpResponse.json({ id: 9, nombre: 'Altos al cajón', tipo: 'PLIO', activo: true }, { status: 201 })
+      }),
+    )
+    renderizar('/ejercicios')
+    await nombresEnLaLista()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Nuevo ejercicio' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Nuevo ejercicio' })
+    await userEvent.type(within(cajon).getByLabelText(/Nombre/), 'Altos al cajón')
+    expect(await within(cajon).findByRole('group', { name: '¿Es alguno de estos?' })).toBeInTheDocument()
+    await userEvent.click(within(cajon).getByRole('radio', { name: 'PLIO' }))
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
+
+    expect(await screen.findByText('Creaste Altos al cajón')).toBeInTheDocument()
+    expect(cuerpo).toEqual({ nombre: 'Altos al cajón', tipo: 'PLIO' })
   })
 
   it('un 400 va en un Alert del cajón', async () => {
@@ -609,6 +685,73 @@ describe('catálogo del ADMIN', () => {
 
     await userEvent.clear(select)
     expect(opciones()).toHaveLength(20)
+  })
+
+  it('"Posibles duplicados" muestra los grupos y unifica con otro del grupo ya elegido', async () => {
+    const { handler } = catalogoDelAdmin()
+    let cuerpo: unknown
+    let grupos = [{ puntaje: 92, ejercicios: [SENTADILLA, SENTADILLA_BIS] }]
+    servidor.use(
+      sesionDeAdmin,
+      handler,
+      http.get('/api/ejercicios/duplicados', () => HttpResponse.json(grupos)),
+      http.post('/api/ejercicios/7/unificar', async ({ request }) => {
+        cuerpo = await request.json()
+        grupos = []
+        return HttpResponse.json({ ejercicio: SENTADILLA, ejerciciosPlantilla: 0, seriesPlantilla: 0 })
+      }),
+    )
+    renderizar('/ejercicios')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Posibles duplicados (1)' }))
+    const grupo = await screen.findByRole('group', { name: 'SENTADILLA / Sentadilla bis' })
+    await userEvent.click(within(grupo).getByRole('button', { name: 'Unificar Sentadilla bis' }))
+
+    const cajon = await screen.findByRole('dialog', { name: 'Unificar Sentadilla bis en…' })
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Unificar Sentadilla bis en SENTADILLA' }))
+
+    expect(await within(cajon).findByText('Sentadilla bis quedó unificado en SENTADILLA')).toBeInTheDocument()
+    expect(cuerpo).toEqual({ ejercicioId: 1 })
+    // Unificado, vuelve a pedir los duplicados y el grupo ya no está.
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Posibles duplicados (1)' })).not.toBeInTheDocument(),
+    )
+  })
+
+  it('sin posibles duplicados no muestra la sección', async () => {
+    let pedidos = 0
+    servidor.use(
+      sesionDeAdmin,
+      catalogoDelAdmin().handler,
+      http.get('/api/ejercicios/duplicados', () => {
+        pedidos++
+        return HttpResponse.json([])
+      }),
+    )
+    renderizar('/ejercicios')
+    await nombresEnLaLista()
+
+    await waitFor(() => expect(pedidos).toBe(1))
+    expect(screen.queryByText(/Posibles duplicados/)).not.toBeInTheDocument()
+  })
+})
+
+describe('posibles duplicados del entrenador', () => {
+  it('el entrenador no pide los duplicados', async () => {
+    let pedidos = 0
+    servidor.use(
+      sesionDeEntrenador,
+      catalogoContado().handler,
+      http.get('/api/ejercicios/duplicados', () => {
+        pedidos++
+        return HttpResponse.json([])
+      }),
+    )
+    renderizar('/ejercicios')
+    await nombresEnLaLista()
+
+    expect(pedidos).toBe(0)
+    expect(screen.queryByText(/Posibles duplicados/)).not.toBeInTheDocument()
   })
 })
 

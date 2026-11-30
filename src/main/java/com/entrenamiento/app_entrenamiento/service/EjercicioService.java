@@ -1,6 +1,10 @@
 package com.entrenamiento.app_entrenamiento.service;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -8,6 +12,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.entrenamiento.app_entrenamiento.dto.CrearEjercicioRequest;
 import com.entrenamiento.app_entrenamiento.dto.EjercicioResponse;
+import com.entrenamiento.app_entrenamiento.dto.EjercicioSimilarResponse;
+import com.entrenamiento.app_entrenamiento.dto.GrupoDuplicadosResponse;
 import com.entrenamiento.app_entrenamiento.model.Ejercicio;
 import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.TipoEventoAuditoria;
@@ -26,6 +32,13 @@ import com.entrenamiento.app_entrenamiento.service.mapper.EjercicioMapper;
 @Service
 @Transactional(readOnly = true)
 public class EjercicioService {
+
+    // Puntajes de NombresEjercicio.similitud, medidos sobre ejercicios.csv
+    // (T82): desde SIMILAR se avisa al escribir; desde DUPLICADO, el par va a
+    // "Posibles duplicados".
+    static final int SIMILAR = 60;
+    static final int DUPLICADO = 85;
+    private static final int MAX_SIMILARES = 5;
 
     private final EjercicioRepository ejercicioRepository;
     private final UsuarioRepository usuarioRepository;
@@ -56,9 +69,79 @@ public class EjercicioService {
         return EjercicioMapper.aResponse(buscar(id));
     }
 
+    // Los más parecidos a un nombre en el catálogo activo, del más parecido al
+    // menos (T82). Sin nombre, ninguno. Solo avisan: no bloquean nada.
+    public List<EjercicioSimilarResponse> similares(String nombre) {
+        String buscado = NombresEjercicio.normalizar(nombre);
+        if (buscado.isEmpty()) {
+            return List.of();
+        }
+        record Puntuado(Ejercicio ejercicio, int puntaje) {
+        }
+        return ejercicioRepository.findByActivoTrue().stream()
+                .map(e -> new Puntuado(e, NombresEjercicio.similitud(buscado, NombresEjercicio.normalizar(e.getNombre()))))
+                .filter(p -> p.puntaje() >= SIMILAR)
+                .sorted(Comparator.comparingInt(Puntuado::puntaje).reversed()
+                        .thenComparing(p -> p.ejercicio().getNombre(), String.CASE_INSENSITIVE_ORDER))
+                .limit(MAX_SIMILARES)
+                .map(p -> new EjercicioSimilarResponse(
+                        p.ejercicio().getId(), p.ejercicio().getNombre(), p.ejercicio().getTipo(), p.puntaje()))
+                .toList();
+    }
+
+    // Grupos de ejercicios activos que pueden ser el mismo (T82), solo para el
+    // ADMIN: dos con puntaje DUPLICADO o más van al mismo grupo, y los grupos
+    // se juntan si comparten un ejercicio. Del más parecido al menos.
+    public List<GrupoDuplicadosResponse> duplicados(UsuarioAutenticado autenticado) {
+        if (autenticado.rol() != Rol.ADMIN) {
+            throw new AccesoDenegadoException("Solo un administrador puede hacer esto");
+        }
+        List<Ejercicio> activos = ejercicioRepository.findByActivoTrue();
+        List<String> normalizados = activos.stream().map(e -> NombresEjercicio.normalizar(e.getNombre())).toList();
+
+        int[] grupo = new int[activos.size()];
+        int[] puntaje = new int[activos.size()];
+        for (int i = 0; i < grupo.length; i++) {
+            grupo[i] = i;
+        }
+        for (int i = 0; i < activos.size(); i++) {
+            for (int j = i + 1; j < activos.size(); j++) {
+                int similitud = NombresEjercicio.similitud(normalizados.get(i), normalizados.get(j));
+                if (similitud >= DUPLICADO) {
+                    int a = raiz(grupo, i);
+                    int b = raiz(grupo, j);
+                    grupo[b] = a;
+                    puntaje[a] = Math.max(similitud, Math.max(puntaje[a], puntaje[b]));
+                }
+            }
+        }
+
+        Map<Integer, List<Ejercicio>> porGrupo = new HashMap<>();
+        for (int i = 0; i < activos.size(); i++) {
+            porGrupo.computeIfAbsent(raiz(grupo, i), k -> new ArrayList<>()).add(activos.get(i));
+        }
+        return porGrupo.entrySet().stream()
+                .filter(e -> e.getValue().size() > 1)
+                .map(e -> new GrupoDuplicadosResponse(puntaje[e.getKey()], e.getValue().stream()
+                        .sorted(Comparator.comparing(Ejercicio::getNombre, String.CASE_INSENSITIVE_ORDER))
+                        .map(EjercicioMapper::aResponse)
+                        .toList()))
+                .sorted(Comparator.comparingInt(GrupoDuplicadosResponse::puntaje).reversed()
+                        .thenComparing(g -> g.ejercicios().get(0).nombre(), String.CASE_INSENSITIVE_ORDER))
+                .toList();
+    }
+
+    private static int raiz(int[] grupo, int i) {
+        while (grupo[i] != i) {
+            grupo[i] = grupo[grupo[i]];
+            i = grupo[i];
+        }
+        return i;
+    }
+
     // Alta en el catálogo: un entrenador o el ADMIN, que queda como creador.
     // Nombre y tipo obligatorios (el tipo es texto libre: WU, P, PLIO…); el
-    // nombre no se puede repetir.
+    // nombre no se puede repetir, tampoco escrito de otra forma (T82).
     @Transactional
     public EjercicioResponse crear(UsuarioAutenticado autenticado, CrearEjercicioRequest request) {
         if (autenticado.rol() == Rol.JUGADOR) {
@@ -68,9 +151,7 @@ public class EjercicioService {
         String nombre = limpiar(request.nombre());
         String tipo = limpiar(request.tipo());
         validar(nombre, tipo);
-        if (ejercicioRepository.existsByNombreIgnoreCase(nombre)) {
-            throw nombreRepetido();
-        }
+        verificarNombreLibre(nombre, null);
 
         Ejercicio ejercicio = new Ejercicio(nombre, tipo, usuarioRepository.getReferenceById(autenticado.id()));
         return EjercicioMapper.aResponse(ejercicioRepository.save(ejercicio));
@@ -86,9 +167,7 @@ public class EjercicioService {
         String nombre = limpiar(request.nombre());
         String tipo = limpiar(request.tipo());
         validar(nombre, tipo);
-        if (ejercicioRepository.existsByNombreIgnoreCaseAndIdNot(nombre, id)) {
-            throw nombreRepetido();
-        }
+        verificarNombreLibre(nombre, ejercicio);
 
         ejercicio.setNombre(nombre);
         ejercicio.setTipo(tipo);
@@ -173,8 +252,23 @@ public class EjercicioService {
         return detalle.length() <= 255 ? detalle : detalle.substring(0, 255);
     }
 
-    private static ConflictoException nombreRepetido() {
-        return new ConflictoException("Ya existe un ejercicio con ese nombre.");
+    // El nombre es único después de normalizarlo (T82), entre todos los
+    // ejercicios, también los desactivados; el 409 nombra al que ya existe. Al
+    // editar no cuenta el propio, y un nombre que normalizado no cambia pasa
+    // igual: los que ya coincidían quedan para que el ADMIN los unifique.
+    private void verificarNombreLibre(String nombre, Ejercicio propio) {
+        String normalizado = NombresEjercicio.normalizar(nombre);
+        if (normalizado.isEmpty()
+                || propio != null && normalizado.equals(NombresEjercicio.normalizar(propio.getNombre()))) {
+            return;
+        }
+        ejercicioRepository.findAll().stream()
+                .filter(otro -> propio == null || otro.getId() != propio.getId())
+                .filter(otro -> normalizado.equals(NombresEjercicio.normalizar(otro.getNombre())))
+                .findFirst()
+                .ifPresent(otro -> {
+                    throw new ConflictoException("Ya existe un ejercicio con ese nombre: " + otro.getNombre() + ".");
+                });
     }
 
     private static ConflictoException enUso() {
