@@ -78,6 +78,7 @@ class PlantillaServiceTest {
         entrenadorEntidad = new Usuario("Entrenador", "e@test", "hash", Rol.ENTRENADOR, true);
         ReflectionTestUtils.setField(entrenadorEntidad, "id", ENTRENADOR_ID);
         sentadilla = new Ejercicio(SENTADILLA_ID, "Sentadilla", "P");
+        sentadilla.setVideo("https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=5&end=25");
         prensa = new Ejercicio(PRENSA_ID, "Prensa", "P");
         when(usuarios.getReferenceById(ENTRENADOR_ID)).thenReturn(entrenadorEntidad);
         when(ejercicios.findById(SENTADILLA_ID)).thenReturn(Optional.of(sentadilla));
@@ -130,8 +131,10 @@ class PlantillaServiceTest {
         assertThat(dia.nombre()).isEqualTo("Fuerza");
         assertThat(dia.ejercicios()).extracting(PlantillaResponse.Ejercicio::orden).containsExactly(1, 2);
         assertThat(dia.ejercicios().get(1).observacion()).isNull();
+        assertThat(dia.ejercicios().get(1).ejercicioVideo()).isNull();
         PlantillaResponse.Ejercicio delDia = dia.ejercicios().get(0);
         assertThat(delDia.ejercicioId()).isEqualTo(SENTADILLA_ID);
+        assertThat(delDia.ejercicioVideo()).isEqualTo("https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=5&end=25");
         assertThat(delDia.observacion()).isEqualTo("Lento");
         assertThat(delDia.series()).extracting(PlantillaResponse.Serie::orden).containsExactly(1, 2, 3, 4);
         assertThat(delDia.series()).extracting(PlantillaResponse.Serie::tipoCarga).containsExactly(

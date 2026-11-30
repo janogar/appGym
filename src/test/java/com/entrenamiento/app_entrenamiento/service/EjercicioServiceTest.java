@@ -90,12 +90,12 @@ class EjercicioServiceTest {
     void listarMapeaLosActivos() {
         Ejercicio sentadilla = new Ejercicio(1, "Sentadilla", "P");
         sentadilla.setFoto("foto.jpg");
-        sentadilla.setVideo("https://video");
+        sentadilla.setVideo("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
         when(ejercicioRepository.findByActivoTrue()).thenReturn(List.of(sentadilla, new Ejercicio(2, "Saltos", "PLIO")));
 
         assertThat(service.listar(false)).containsExactly(
-                new EjercicioResponse(1, "Sentadilla", "P", true, null),
-                new EjercicioResponse(2, "Saltos", "PLIO", true, null));
+                new EjercicioResponse(1, "Sentadilla", "P", true, null, "https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
+                new EjercicioResponse(2, "Saltos", "PLIO", true, null, null));
         verify(ejercicioRepository, never()).findAll();
     }
 
@@ -106,15 +106,15 @@ class EjercicioServiceTest {
         when(ejercicioRepository.findAll()).thenReturn(List.of(new Ejercicio(1, "Sentadilla", "P"), desactivado));
 
         assertThat(service.listar(true)).containsExactly(
-                new EjercicioResponse(1, "Sentadilla", "P", true, null),
-                new EjercicioResponse(2, "Saltos", "PLIO", false, null));
+                new EjercicioResponse(1, "Sentadilla", "P", true, null, null),
+                new EjercicioResponse(2, "Saltos", "PLIO", false, null, null));
     }
 
     @Test
     void obtenerDevuelveElEjercicio() {
         when(ejercicioRepository.findById(5)).thenReturn(Optional.of(new Ejercicio(5, "Peso muerto", "P")));
 
-        assertThat(service.obtener(5)).isEqualTo(new EjercicioResponse(5, "Peso muerto", "P", true, null));
+        assertThat(service.obtener(5)).isEqualTo(new EjercicioResponse(5, "Peso muerto", "P", true, null, null));
     }
 
     @Test
@@ -129,37 +129,40 @@ class EjercicioServiceTest {
 
     @Test
     void crearGuardaElEjercicioConNombreYTipoSinEspacios() {
-        EjercicioResponse respuesta = service.crear(entrenador, new CrearEjercicioRequest("  Sentadilla  ", " P "));
+        EjercicioResponse respuesta = service.crear(entrenador,
+                new CrearEjercicioRequest("  Sentadilla  ", " P ", null));
 
         ArgumentCaptor<Ejercicio> guardado = ArgumentCaptor.forClass(Ejercicio.class);
         verify(ejercicioRepository).save(guardado.capture());
         assertThat(guardado.getValue().getNombre()).isEqualTo("Sentadilla");
         assertThat(guardado.getValue().getTipo()).isEqualTo("P");
+        assertThat(guardado.getValue().getVideo()).isNull();
         assertThat(respuesta.nombre()).isEqualTo("Sentadilla");
         assertThat(respuesta.tipo()).isEqualTo("P");
         assertThat(respuesta.activo()).isTrue();
         assertThat(respuesta.creadoPorId()).isEqualTo(1);
+        assertThat(respuesta.video()).isNull();
     }
 
     @Test
     void elAdminTambienCreaYQuedaComoCreador() {
-        assertThat(service.crear(admin, new CrearEjercicioRequest("Remo", "P")).creadoPorId()).isEqualTo(99);
+        assertThat(service.crear(admin, new CrearEjercicioRequest("Remo", "P", null)).creadoPorId()).isEqualTo(99);
     }
 
     @Test
     void crearSinNombreLanzaDatosInvalidos() {
-        assertThatThrownBy(() -> service.crear(entrenador, new CrearEjercicioRequest(null, "P")))
+        assertThatThrownBy(() -> service.crear(entrenador, new CrearEjercicioRequest(null, "P", null)))
                 .isInstanceOf(DatosInvalidosException.class);
-        assertThatThrownBy(() -> service.crear(entrenador, new CrearEjercicioRequest("   ", "P")))
+        assertThatThrownBy(() -> service.crear(entrenador, new CrearEjercicioRequest("   ", "P", null)))
                 .isInstanceOf(DatosInvalidosException.class);
         verify(ejercicioRepository, never()).save(any());
     }
 
     @Test
     void crearSinTipoLanzaDatosInvalidos() {
-        assertThatThrownBy(() -> service.crear(entrenador, new CrearEjercicioRequest("Sentadilla", null)))
+        assertThatThrownBy(() -> service.crear(entrenador, new CrearEjercicioRequest("Sentadilla", null, null)))
                 .isInstanceOf(DatosInvalidosException.class);
-        assertThatThrownBy(() -> service.crear(entrenador, new CrearEjercicioRequest("Sentadilla", " ")))
+        assertThatThrownBy(() -> service.crear(entrenador, new CrearEjercicioRequest("Sentadilla", " ", null)))
                 .isInstanceOf(DatosInvalidosException.class);
         verify(ejercicioRepository, never()).save(any());
     }
@@ -168,7 +171,7 @@ class EjercicioServiceTest {
     void crearConNombreRepetidoLanzaConflicto() {
         when(ejercicioRepository.findAll()).thenReturn(List.of(new Ejercicio(1, "Sentadilla", "P")));
 
-        assertThatThrownBy(() -> service.crear(entrenador, new CrearEjercicioRequest(" sentadilla ", "P")))
+        assertThatThrownBy(() -> service.crear(entrenador, new CrearEjercicioRequest(" sentadilla ", "P", null)))
                 .isInstanceOf(ConflictoException.class)
                 .hasMessage("Ya existe un ejercicio con ese nombre: Sentadilla.");
         verify(ejercicioRepository, never()).save(any());
@@ -183,22 +186,22 @@ class EjercicioServiceTest {
         when(ejercicioRepository.findAll()).thenReturn(List.of(new Ejercicio(1, "ARRANQUE DE FUERZA", "P"), desactivado));
 
         for (String nombre : List.of("ARRANQUE DE FZA", "Arranque fza", "arranque  de  fuerza.")) {
-            assertThatThrownBy(() -> service.crear(entrenador, new CrearEjercicioRequest(nombre, "P")))
+            assertThatThrownBy(() -> service.crear(entrenador, new CrearEjercicioRequest(nombre, "P", null)))
                     .as(nombre)
                     .isInstanceOf(ConflictoException.class)
                     .hasMessage("Ya existe un ejercicio con ese nombre: ARRANQUE DE FUERZA.");
         }
-        assertThatThrownBy(() -> service.crear(entrenador, new CrearEjercicioRequest("ABD C/DISCO", "WU")))
+        assertThatThrownBy(() -> service.crear(entrenador, new CrearEjercicioRequest("ABD C/DISCO", "WU", null)))
                 .hasMessage("Ya existe un ejercicio con ese nombre: ABDOMINALES CON DISCO.");
         verify(ejercicioRepository, never()).save(any());
 
-        assertThat(service.crear(entrenador, new CrearEjercicioRequest("ATRANQUE DE FUERZA", "P")).nombre())
+        assertThat(service.crear(entrenador, new CrearEjercicioRequest("ATRANQUE DE FUERZA", "P", null)).nombre())
                 .isEqualTo("ATRANQUE DE FUERZA");
     }
 
     @Test
     void crearComoJugadorLanzaAccesoDenegado() {
-        assertThatThrownBy(() -> service.crear(jugador, new CrearEjercicioRequest("Sentadilla", "P")))
+        assertThatThrownBy(() -> service.crear(jugador, new CrearEjercicioRequest("Sentadilla", "P", null)))
                 .isInstanceOf(AccesoDenegadoException.class);
         verify(ejercicioRepository, never()).save(any());
     }
@@ -209,7 +212,8 @@ class EjercicioServiceTest {
     void elCreadorEditaNombreYTipoSinEspacios() {
         Ejercicio ejercicio = guardado(1);
 
-        EjercicioResponse respuesta = service.editar(entrenador, 5, new CrearEjercicioRequest(" Remo bajo ", " PLIO "));
+        EjercicioResponse respuesta = service.editar(entrenador, 5,
+                new CrearEjercicioRequest(" Remo bajo ", " PLIO ", null));
 
         assertThat(ejercicio.getNombre()).isEqualTo("Remo bajo");
         assertThat(ejercicio.getTipo()).isEqualTo("PLIO");
@@ -219,22 +223,22 @@ class EjercicioServiceTest {
     @Test
     void elAdminEditaUnoAjenoOSinCreador() {
         guardado(1);
-        assertThat(service.editar(admin, 5, new CrearEjercicioRequest("Remo A", "P")).nombre()).isEqualTo("Remo A");
+        assertThat(service.editar(admin, 5, new CrearEjercicioRequest("Remo A", "P", null)).nombre()).isEqualTo("Remo A");
         guardado(null);
-        assertThat(service.editar(admin, 5, new CrearEjercicioRequest("Remo B", "P")).nombre()).isEqualTo("Remo B");
+        assertThat(service.editar(admin, 5, new CrearEjercicioRequest("Remo B", "P", null)).nombre()).isEqualTo("Remo B");
     }
 
     @Test
     void otroEntrenadorUnJugadorOUnEntrenadorSobreUnoSinCreadorNoEditan() {
         Ejercicio ejercicio = guardado(1);
         for (UsuarioAutenticado usuario : List.of(otroEntrenador, jugador)) {
-            assertThatThrownBy(() -> service.editar(usuario, 5, new CrearEjercicioRequest("Otro", "P")))
+            assertThatThrownBy(() -> service.editar(usuario, 5, new CrearEjercicioRequest("Otro", "P", null)))
                     .isInstanceOf(AccesoDenegadoException.class);
         }
         assertThat(ejercicio.getNombre()).isEqualTo("Remo");
 
         guardado(null);
-        assertThatThrownBy(() -> service.editar(entrenador, 5, new CrearEjercicioRequest("Otro", "P")))
+        assertThatThrownBy(() -> service.editar(entrenador, 5, new CrearEjercicioRequest("Otro", "P", null)))
                 .isInstanceOf(AccesoDenegadoException.class);
     }
 
@@ -243,12 +247,12 @@ class EjercicioServiceTest {
         Ejercicio ejercicio = guardado(1);
         when(ejercicioRepository.findAll()).thenReturn(List.of(ejercicio, new Ejercicio(1, "Sentadilla", "P")));
 
-        assertThatThrownBy(() -> service.editar(entrenador, 5, new CrearEjercicioRequest("Sentadillas", "P")))
+        assertThatThrownBy(() -> service.editar(entrenador, 5, new CrearEjercicioRequest("Sentadillas", "P", null)))
                 .isInstanceOf(ConflictoException.class)
                 .hasMessage("Ya existe un ejercicio con ese nombre: Sentadilla.");
-        assertThatThrownBy(() -> service.editar(entrenador, 5, new CrearEjercicioRequest(" ", "P")))
+        assertThatThrownBy(() -> service.editar(entrenador, 5, new CrearEjercicioRequest(" ", "P", null)))
                 .isInstanceOf(DatosInvalidosException.class);
-        assertThatThrownBy(() -> service.editar(entrenador, 6, new CrearEjercicioRequest("Remo", "P")))
+        assertThatThrownBy(() -> service.editar(entrenador, 6, new CrearEjercicioRequest("Remo", "P", null)))
                 .isInstanceOf(RecursoNoEncontradoException.class);
         assertThat(ejercicio.getNombre()).isEqualTo("Remo");
     }
@@ -260,8 +264,66 @@ class EjercicioServiceTest {
         Ejercicio ejercicio = guardado(1);
         when(ejercicioRepository.findAll()).thenReturn(List.of(ejercicio, new Ejercicio(1, "REMOS", "P")));
 
-        assertThat(service.editar(entrenador, 5, new CrearEjercicioRequest("remo", "WU")).tipo()).isEqualTo("WU");
+        assertThat(service.editar(entrenador, 5, new CrearEjercicioRequest("remo", "WU", null)).tipo()).isEqualTo("WU");
         assertThat(ejercicio.getNombre()).isEqualTo("remo");
+    }
+
+    // ---------- videos de YouTube (T87, decisión 129) ----------
+
+    @Test
+    void crearYEditarAceptanYNormalizanLinksDeYoutubeConTramo() {
+        EjercicioResponse creado = service.crear(entrenador, new CrearEjercicioRequest(
+                "Sentadilla", "P", " https://youtu.be/dQw4w9WgXcQ?si=abc&t=1m30s&end=120 "));
+        assertThat(creado.video()).isEqualTo("https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=90&end=120");
+
+        assertThat(service.crear(entrenador, new CrearEjercicioRequest(
+                "Salto", "PLIO", "http://m.youtube.com/watch?v=dQw4w9WgXcQ&start=0&end=15")).video())
+                .isEqualTo("https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=0&end=15");
+        assertThat(service.crear(entrenador, new CrearEjercicioRequest(
+                "Plancha", "WU", "https://youtube.com/shorts/dQw4w9WgXcQ/")).video())
+                .isEqualTo("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+        assertThat(service.crear(entrenador, new CrearEjercicioRequest(
+                "Press", "P", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=45")).video())
+                .isEqualTo("https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=45");
+
+        Ejercicio ejercicio = guardado(1);
+        ejercicio.setVideo("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+        EjercicioResponse editado = service.editar(entrenador, 5,
+                new CrearEjercicioRequest("Remo", "P", "https://www.youtube.com/embed/AbCdEf_12-3?t=45"));
+        assertThat(editado.video()).isEqualTo("https://www.youtube.com/watch?v=AbCdEf_12-3&start=45");
+
+        // Vacío o null borra el video.
+        assertThat(service.editar(entrenador, 5, new CrearEjercicioRequest("Remo", "P", "   ")).video()).isNull();
+        ejercicio.setVideo("https://www.youtube.com/watch?v=AbCdEf_12-3");
+        assertThat(service.editar(entrenador, 5, new CrearEjercicioRequest("Remo", "P", null)).video()).isNull();
+    }
+
+    @Test
+    void crearOEditarConVideoInvalidoLanzaDatosInvalidos() {
+        Ejercicio ejercicio = guardado(1);
+        ejercicio.setVideo("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+
+        for (String invalido : List.of(
+                "https://vimeo.com/12345",
+                "https://youtube.com.evil.com/watch?v=dQw4w9WgXcQ",
+                "javascript:alert(1)",
+                "https://www.youtube.com/watch?v=corto",
+                "https://www.youtube.com/watch",
+                "https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=60&end=60",
+                "https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=60&end=30",
+                "https://www.youtube.com/watch?v=dQw4w9WgXcQ&end=0",
+                "https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=-1",
+                "https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=abc",
+                "https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=")) {
+            assertThatThrownBy(() -> service.crear(entrenador, new CrearEjercicioRequest("X", "P", invalido)))
+                    .as(invalido)
+                    .isInstanceOf(DatosInvalidosException.class);
+            assertThatThrownBy(() -> service.editar(entrenador, 5, new CrearEjercicioRequest("Remo", "P", invalido)))
+                    .as(invalido)
+                    .isInstanceOf(DatosInvalidosException.class);
+        }
+        verify(ejercicioRepository, never()).save(any());
+        assertThat(ejercicio.getVideo()).isEqualTo("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
     }
 
     // ---------- similares y duplicados (T82) ----------

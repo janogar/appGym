@@ -62,6 +62,8 @@ class PlantillaControllerTest extends ApiTest {
         jugador = datos.jugadorDe(entrenador);
         admin = usuarios.save(new Usuario("Admin", "admin-plantillas@test", "x", Rol.ADMIN, true));
         sentadilla = datos.ejercicio("P");
+        sentadilla.setVideo("https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=10");
+        ejercicios.save(sentadilla);
         prensa = datos.ejercicio("P");
     }
 
@@ -131,7 +133,10 @@ class PlantillaControllerTest extends ApiTest {
                 .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].orden", contains(1, 2)))
                 .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].ejercicioId").value(sentadilla.getId()))
                 .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].ejercicioNombre").value(sentadilla.getNombre()))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].ejercicioVideo")
+                        .value("https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=10"))
                 .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].observacion").value("Bajar lento"))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[1].ejercicioVideo", nullValue()))
                 .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[1].series", hasSize(0)))
                 .andExpect(jsonPath(serie + "[*].orden", contains(1, 2, 3, 4)))
                 .andExpect(jsonPath(serie + "[*].tipoCarga",

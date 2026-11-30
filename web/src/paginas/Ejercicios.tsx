@@ -28,7 +28,9 @@ import { ErrorApi } from '../api/errores'
 import type { components } from '../api/esquema'
 import { coincide, filtroEjercicios, LIMITE_EJERCICIOS, opcionConTipo, opcionEjercicio, porNombre } from '../busqueda'
 import { useSesion } from '../sesion/contexto'
+import { BotonVideo, ModalVideo, type VideoAbierto } from './ModalVideo'
 import { AYUDA_TIPOS, TIPOS } from './tiposEjercicio'
+import { construirUrlYoutube, extraerYoutube, parsearYoutube, urlBaseYoutube } from './youtube'
 
 type Ejercicio = components['schemas']['EjercicioResponse']
 type Unificacion = components['schemas']['UnificacionEjercicioResponse']
@@ -103,7 +105,12 @@ type Edicion = { tipo: 'alta' } | { tipo: 'editar'; ejercicio: Ejercicio }
 interface Errores {
   nombre?: string
   tipo?: string
+  video?: string
+  inicio?: string
+  fin?: string
 }
+
+const ENTERO_CERO_O_MAS = /^\d+$/
 
 /** Desde cuántas letras se buscan los parecidos mientras se escribe. */
 const MINIMO_SIMILARES = 3
@@ -166,7 +173,22 @@ function sinPunto(texto: string): string {
   return texto.replace(/\.$/, '')
 }
 
-/** El formulario del cajón, con nombre y tipo (decisión 80). */
+function estadoInicialVideo(url: string | null | undefined) {
+  if (!url) {
+    return { video: '', inicio: '', fin: '' }
+  }
+  const parsed = parsearYoutube(url)
+  if (parsed === null) {
+    return { video: url, inicio: '', fin: '' }
+  }
+  return {
+    video: urlBaseYoutube(parsed.id),
+    inicio: parsed.start !== null ? String(parsed.start) : '',
+    fin: parsed.end !== null ? String(parsed.end) : '',
+  }
+}
+
+/** El formulario del cajón, con nombre, tipo y link de YouTube opcional (decisiones 80 y 129). */
 function Formulario({
   edicion,
   alGuardar,
@@ -180,8 +202,12 @@ function Formulario({
 }) {
   const queryClient = useQueryClient()
   const original = edicion.tipo === 'editar' ? edicion.ejercicio : null
+  const videoInicial = estadoInicialVideo(original?.video)
   const [nombre, setNombre] = useState(original?.nombre ?? '')
   const [tipo, setTipo] = useState(original?.tipo ?? '')
+  const [video, setVideo] = useState(videoInicial.video)
+  const [inicio, setInicio] = useState(videoInicial.inicio)
+  const [fin, setFin] = useState(videoInicial.fin)
   const [errores, setErrores] = useState<Errores>({})
   const [error, setError] = useState<string | null>(null)
 
@@ -189,7 +215,7 @@ function Formulario({
   const opciones = original?.tipo && !TIPOS.includes(original.tipo) ? [...TIPOS, original.tipo] : TIPOS
 
   const guardar = useMutation({
-    mutationFn: (body: { nombre: string; tipo: string }) =>
+    mutationFn: (body: { nombre: string; tipo: string; video?: string }) =>
       pedir(
         original === null
           ? cliente.POST('/api/ejercicios', { body })
@@ -219,10 +245,54 @@ function Formulario({
     if (tipo === '') {
       encontrados.tipo = 'Elegí el tipo'
     }
+
+    let videoFinal: string | undefined
+    const videoLimpio = video.trim()
+    if (videoLimpio !== '') {
+      const parsed = extraerYoutube(videoLimpio)
+      if (parsed === null) {
+        encontrados.video = 'Ingresá un link válido de YouTube'
+      }
+      const inicioLimpio = inicio.trim()
+      let inicioValor: number | null = parsed?.start ?? null
+      if (inicioLimpio !== '') {
+        if (!ENTERO_CERO_O_MAS.test(inicioLimpio)) {
+          encontrados.inicio = 'Ingresá un número entero (0 o más)'
+        } else {
+          inicioValor = Number(inicioLimpio)
+        }
+      }
+      const finLimpio = fin.trim()
+      let finValor: number | null = parsed?.end ?? null
+      if (finLimpio !== '') {
+        if (!ENTERO_CERO_O_MAS.test(finLimpio) || Number(finLimpio) <= 0) {
+          encontrados.fin = 'Ingresá un número entero mayor que 0'
+        } else {
+          finValor = Number(finLimpio)
+        }
+      }
+      if (
+        encontrados.video === undefined &&
+        encontrados.inicio === undefined &&
+        encontrados.fin === undefined &&
+        parsed !== null
+      ) {
+        if (inicioValor !== null && finValor !== null && finValor <= inicioValor) {
+          encontrados.fin = 'El fin tiene que ser mayor que el inicio'
+        } else {
+          videoFinal = construirUrlYoutube(parsed.id, inicioValor, finValor)
+        }
+      }
+    }
+
     setErrores(encontrados)
     if (Object.keys(encontrados).length === 0) {
       // El nombre va tal cual lo escribió, sin pasarlo a mayúsculas.
-      guardar.mutate({ nombre: nombre.trim(), tipo })
+      const cuerpo: { nombre: string; tipo: string; video?: string } = { nombre: nombre.trim(), tipo }
+      if (videoFinal !== undefined) {
+        cuerpo.video = videoFinal
+      }
+      guardar.mutate(cuerpo)
     }
   }
 
@@ -261,6 +331,29 @@ function Formulario({
             </Text>
           ))}
         </Stack>
+        <TextInput
+          label="Link de YouTube (opcional)"
+          placeholder="https://www.youtube.com/watch?v=…"
+          value={video}
+          error={errores.video}
+          onChange={(evento) => setVideo(evento.currentTarget.value)}
+        />
+        <Group grow align="flex-start">
+          <TextInput
+            label="Inicio (seg)"
+            inputMode="numeric"
+            value={inicio}
+            error={errores.inicio}
+            onChange={(evento) => setInicio(evento.currentTarget.value)}
+          />
+          <TextInput
+            label="Fin (seg)"
+            inputMode="numeric"
+            value={fin}
+            error={errores.fin}
+            onChange={(evento) => setFin(evento.currentTarget.value)}
+          />
+        </Group>
         <Group grow>
           <Button variant="default" onClick={alCerrar}>
             Cancelar
@@ -350,11 +443,13 @@ function Fila({
   conMenu,
   esAdmin,
   alElegir,
+  alVerVideo,
 }: {
   ejercicio: Ejercicio
   conMenu: boolean
   esAdmin: boolean
   alElegir: (accion: AccionFila) => void
+  alVerVideo: (video: VideoAbierto) => void
 }) {
   const nombre = ejercicio.nombre ?? ''
   const desactivado = ejercicio.activo === false
@@ -363,6 +458,7 @@ function Fila({
       <Group justify="space-between" wrap="nowrap" gap="xs">
         <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
           <Text style={{ overflowWrap: 'anywhere' }}>{nombre}</Text>
+          <BotonVideo nombre={nombre} video={ejercicio.video} alAbrir={alVerVideo} />
           <Badge variant="light" style={{ flexShrink: 0 }}>
             {ejercicio.tipo}
           </Badge>
@@ -634,6 +730,7 @@ export function Ejercicios() {
   const [borrando, setBorrando] = useState<Ejercicio | null>(null)
   const [desactivando, setDesactivando] = useState<Ejercicio | null>(null)
   const [unificando, setUnificando] = useState<Unificando | null>(null)
+  const [videoAbierto, setVideoAbierto] = useState<VideoAbierto | null>(null)
 
   const reactivar = useMutation({
     mutationFn: (ejercicio: Ejercicio) =>
@@ -720,6 +817,7 @@ export function Ejercicios() {
               conMenu={esAdmin || ejercicio.creadoPorId === miId}
               esAdmin={esAdmin}
               alElegir={(accion) => elegir(ejercicio, accion)}
+              alVerVideo={setVideoAbierto}
             />
           ))}
         </Stack>
@@ -804,6 +902,7 @@ export function Ejercicios() {
       </Drawer>
       <ConfirmarBorrado ejercicio={borrando} esAdmin={esAdmin} alCerrar={() => setBorrando(null)} />
       <ConfirmarDesactivar ejercicio={desactivando} alCerrar={() => setDesactivando(null)} />
+      <ModalVideo video={videoAbierto} alCerrar={() => setVideoAbierto(null)} />
       <Drawer
         opened={unificando !== null}
         onClose={() => setUnificando(null)}

@@ -48,6 +48,7 @@ import { Confirmacion } from './Jugadores'
 import { FormularioMoverDia } from './MoverDia'
 import { nombreDeUsuario, useEntrenadores } from './entrenadores'
 import { PasarPlantilla } from './PasarPlantilla'
+import { BotonVideo, ModalVideo, type VideoAbierto } from './ModalVideo'
 import { RecuadroBloque } from './RecuadroBloque'
 import { TIPOS } from './tiposEjercicio'
 
@@ -78,6 +79,7 @@ export interface EjercicioEditable {
   id: number
   ejercicioId: number
   ejercicioNombre: string
+  ejercicioVideo?: string | null
   observacion?: string | null
   /** Va en el mismo bloque que el ejercicio anterior del día (decisión 121). */
   combinadoConAnterior?: boolean
@@ -1285,6 +1287,7 @@ function TarjetaEjercicio({
   alAbrirVarias,
   alReemplazar,
   alConfirmar,
+  alVerVideo,
 }: {
   ejercicio: EjercicioEditable
   posicion: number
@@ -1296,6 +1299,7 @@ function TarjetaEjercicio({
   alAbrirVarias: () => void
   alReemplazar: () => void
   alConfirmar: (confirmar: Confirmar) => void
+  alVerVideo: (video: VideoAbierto) => void
 }) {
   const nombre = ejercicio.ejercicioNombre
   const series = ejercicio.series
@@ -1322,6 +1326,7 @@ function TarjetaEjercicio({
           <Text fw={500} style={{ overflowWrap: 'anywhere' }}>
             {nombre}
           </Text>
+          <BotonVideo nombre={nombre} video={ejercicio.ejercicioVideo} alAbrir={alVerVideo} />
           {desactivado && (
             <Badge color="gray" variant="light" style={{ flexShrink: 0 }}>
               Desactivado
@@ -1436,6 +1441,7 @@ function TarjetaDia({
   alReemplazar,
   alCambiarNumero,
   alConfirmar,
+  alVerVideo,
 }: {
   dia: DiaEditable
   activos: Set<number> | null
@@ -1447,6 +1453,7 @@ function TarjetaDia({
   alReemplazar: (ejercicioId: number) => void
   alCambiarNumero: () => void
   alConfirmar: (confirmar: Confirmar) => void
+  alVerVideo: (video: VideoAbierto) => void
 }) {
   const ejercicios = dia.ejercicios
   const bloques = agruparEnBloques(ejercicios)
@@ -1536,6 +1543,7 @@ function TarjetaDia({
                     alAbrirVarias={() => alAbrirVarias(ejercicio.id)}
                     alReemplazar={() => alReemplazar(ejercicio.id)}
                     alConfirmar={alConfirmar}
+                    alVerVideo={alVerVideo}
                   />
                 ))}
               </RecuadroBloque>
@@ -1632,6 +1640,7 @@ export function Editor({
   const [duplicando, setDuplicando] = useState<number | null>(null)
   const [aConfirmar, setAConfirmar] = useState<Confirmar | null>(null)
   const [confirmando, setConfirmando] = useState(false)
+  const [videoAbierto, setVideoAbierto] = useState<VideoAbierto | null>(null)
 
   // Los activos del catálogo (decisión 80): los que no están, se muestran desactivados.
   const activos = catalogo.isSuccess ? new Set(catalogo.data.map((ejercicio) => ejercicio.id ?? 0)) : null
@@ -1763,6 +1772,7 @@ export function Editor({
                 alReemplazar={setReemplazandoEn}
                 alCambiarNumero={() => setCambiandoDia(dia.id)}
                 alConfirmar={setAConfirmar}
+                alVerVideo={setVideoAbierto}
               />
             ))}
           </SimpleGrid>
@@ -1938,6 +1948,7 @@ export function Editor({
         <Text>{aConfirmar?.texto}</Text>
         {aConfirmar?.aviso != null && <Alert color="yellow">{aConfirmar.aviso}</Alert>}
       </Confirmacion>
+      <ModalVideo video={videoAbierto} alCerrar={() => setVideoAbierto(null)} />
     </Stack>
   )
 }
@@ -1960,6 +1971,7 @@ function aSemanas(plantilla: Plantilla): SemanaEditable[] {
           id: ejercicio.id ?? 0,
           ejercicioId: ejercicio.ejercicioId ?? 0,
           ejercicioNombre: ejercicio.ejercicioNombre ?? '',
+          ejercicioVideo: ejercicio.ejercicioVideo,
           observacion: ejercicio.observacion,
           combinadoConAnterior: ejercicio.combinadoConAnterior ?? false,
           series: [...(ejercicio.series ?? [])]

@@ -35,6 +35,7 @@ function aSemanas(plan: PlanAsignado): SemanaEditable[] {
           id: ejercicio.id ?? 0,
           ejercicioId: ejercicio.ejercicioId ?? 0,
           ejercicioNombre: ejercicio.ejercicioNombre ?? '',
+          ejercicioVideo: ejercicio.ejercicioVideo,
           observacion: ejercicio.observacion,
           combinadoConAnterior: ejercicio.combinadoConAnterior ?? false,
           series: [...(ejercicio.series ?? [])]

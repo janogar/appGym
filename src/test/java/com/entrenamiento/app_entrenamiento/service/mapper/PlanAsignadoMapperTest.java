@@ -151,6 +151,7 @@ class PlanAsignadoMapperTest {
 
         // Día pasado (8/12) y día futuro (16/12), con la misma serie: 75 % de
         // la prensa como base de la sentadilla.
+        sentadilla.setVideo("https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=10");
         for (LocalDate fecha : List.of(LocalDate.of(2026, 12, 8), LocalDate.of(2026, 12, 16))) {
             PlanAsignadoDia dia = plan.agregarSemana(1).agregarDia(2, "Fuerza", fecha);
             PlanAsignadoEjercicio ejercicio = dia.agregarEjercicio(sentadilla, 1, "Bajar lento");
@@ -175,6 +176,7 @@ class PlanAsignadoMapperTest {
         assertThat(pasado.fechaActual()).isEqualTo(LocalDate.of(2026, 12, 8));
         PlanAsignadoResponse.Ejercicio ejercicio = pasado.ejercicios().get(0);
         assertThat(ejercicio.ejercicioNombre()).isEqualTo("Sentadilla");
+        assertThat(ejercicio.ejercicioVideo()).isEqualTo("https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=10");
         assertThat(ejercicio.observacion()).isEqualTo("Bajar lento");
         assertThat(ejercicio.series()).extracting(PlanAsignadoResponse.Serie::kilos)
                 .containsExactly(75.0, null, 40.0, null);

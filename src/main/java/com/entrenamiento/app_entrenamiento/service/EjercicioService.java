@@ -1,10 +1,18 @@
 package com.entrenamiento.app_entrenamiento.service;
 
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -39,6 +47,16 @@ public class EjercicioService {
     static final int SIMILAR = 60;
     static final int DUPLICADO = 85;
     private static final int MAX_SIMILARES = 5;
+
+    private static final Set<String> HOSTS_YOUTUBE = Set.of("youtube.com", "www.youtube.com", "m.youtube.com");
+    private static final Set<String> HOSTS_YOUTU_BE = Set.of("youtu.be", "www.youtu.be");
+    private static final Set<String> HOSTS_NOCOOKIE = Set.of("youtube-nocookie.com", "www.youtube-nocookie.com");
+    private static final Pattern ID_YOUTUBE = Pattern.compile("^[A-Za-z0-9_-]{11}$");
+    private static final Pattern PATH_YOUTU_BE = Pattern.compile("^/([A-Za-z0-9_-]{11})$");
+    private static final Pattern PATH_SHORTS_O_EMBED = Pattern.compile("^/(?:shorts|embed)/([A-Za-z0-9_-]{11})$");
+    private static final Pattern PATH_EMBED = Pattern.compile("^/embed/([A-Za-z0-9_-]{11})$");
+    private static final Pattern DIGITOS = Pattern.compile("^\\d+$");
+    private static final Pattern TIEMPO_YOUTUBE = Pattern.compile("^(?:(\\d+)h)?(?:(\\d+)m)?(?:(\\d+)s)?$");
 
     private final EjercicioRepository ejercicioRepository;
     private final UsuarioRepository usuarioRepository;
@@ -151,14 +169,16 @@ public class EjercicioService {
         String nombre = limpiar(request.nombre());
         String tipo = limpiar(request.tipo());
         validar(nombre, tipo);
+        String video = validarVideo(request.video());
         verificarNombreLibre(nombre, null);
 
         Ejercicio ejercicio = new Ejercicio(nombre, tipo, usuarioRepository.getReferenceById(autenticado.id()));
+        ejercicio.setVideo(video);
         return EjercicioMapper.aResponse(ejercicioRepository.save(ejercicio));
     }
 
-    // Cambia nombre y tipo, también de un ejercicio usado o desactivado. El
-    // nombre sigue único, sin contar el propio.
+    // Cambia nombre, tipo y link de video, también de un ejercicio usado o
+    // desactivado. El nombre sigue único, sin contar el propio.
     @Transactional
     public EjercicioResponse editar(UsuarioAutenticado autenticado, int id, CrearEjercicioRequest request) {
         Ejercicio ejercicio = buscar(id);
@@ -167,10 +187,12 @@ public class EjercicioService {
         String nombre = limpiar(request.nombre());
         String tipo = limpiar(request.tipo());
         validar(nombre, tipo);
+        String video = validarVideo(request.video());
         verificarNombreLibre(nombre, ejercicio);
 
         ejercicio.setNombre(nombre);
         ejercicio.setTipo(tipo);
+        ejercicio.setVideo(video);
         return EjercicioMapper.aResponse(ejercicio);
     }
 
@@ -277,5 +299,145 @@ public class EjercicioService {
 
     private static String limpiar(String texto) {
         return texto == null ? "" : texto.trim();
+    }
+
+    // Valida y normaliza un link de YouTube opcional (decisión 129). Vacío o
+    // null devuelve null (borra el video); otro formato lanza 400.
+    static String validarVideo(String raw) {
+        String limpio = limpiar(raw);
+        if (limpio.isEmpty()) {
+            return null;
+        }
+        URI uri;
+        try {
+            uri = new URI(limpio);
+        } catch (URISyntaxException e) {
+            throw videoInvalido();
+        }
+        String esquema = uri.getScheme();
+        if (esquema == null
+                || (!esquema.equalsIgnoreCase("http") && !esquema.equalsIgnoreCase("https"))
+                || uri.getUserInfo() != null
+                || uri.getPort() != -1
+                || uri.getHost() == null) {
+            throw videoInvalido();
+        }
+        String host = uri.getHost().toLowerCase(Locale.ROOT);
+        String path = uri.getPath() == null ? "" : uri.getPath();
+        if (path.length() > 1 && path.endsWith("/")) {
+            path = path.substring(0, path.length() - 1);
+        }
+        Map<String, String> query = parsearQuery(uri.getRawQuery());
+
+        String id = extraerIdYoutube(host, path, query);
+        if (id == null) {
+            throw videoInvalido();
+        }
+
+        Integer startParam = query.containsKey("start") ? parsearSegundos(query.get("start"), false) : null;
+        Integer tParam = query.containsKey("t") ? parsearTiempoYoutube(query.get("t")) : null;
+        Integer start = startParam != null ? startParam : tParam;
+        Integer end = query.containsKey("end") ? parsearSegundos(query.get("end"), true) : null;
+
+        if (start != null && end != null && end <= start) {
+            throw new DatosInvalidosException("El fin del video tiene que ser mayor que el inicio.");
+        }
+
+        StringBuilder url = new StringBuilder("https://www.youtube.com/watch?v=").append(id);
+        if (start != null) {
+            url.append("&start=").append(start);
+        }
+        if (end != null) {
+            url.append("&end=").append(end);
+        }
+        return url.toString();
+    }
+
+    private static String extraerIdYoutube(String host, String path, Map<String, String> query) {
+        if (HOSTS_YOUTU_BE.contains(host)) {
+            Matcher m = PATH_YOUTU_BE.matcher(path);
+            return m.matches() ? m.group(1) : null;
+        }
+        if (HOSTS_NOCOOKIE.contains(host)) {
+            Matcher m = PATH_EMBED.matcher(path);
+            return m.matches() ? m.group(1) : null;
+        }
+        if (HOSTS_YOUTUBE.contains(host)) {
+            if ("/watch".equals(path)) {
+                String v = query.get("v");
+                return v != null && ID_YOUTUBE.matcher(v).matches() ? v : null;
+            }
+            Matcher m = PATH_SHORTS_O_EMBED.matcher(path);
+            return m.matches() ? m.group(1) : null;
+        }
+        return null;
+    }
+
+    private static Map<String, String> parsearQuery(String rawQuery) {
+        Map<String, String> params = new HashMap<>();
+        if (rawQuery == null || rawQuery.isEmpty()) {
+            return params;
+        }
+        for (String par : rawQuery.split("&")) {
+            if (par.isEmpty()) {
+                continue;
+            }
+            int eq = par.indexOf('=');
+            try {
+                String clave = URLDecoder.decode(eq < 0 ? par : par.substring(0, eq), StandardCharsets.UTF_8);
+                String valor = eq < 0 ? "" : URLDecoder.decode(par.substring(eq + 1), StandardCharsets.UTF_8);
+                params.put(clave, valor);
+            } catch (IllegalArgumentException e) {
+                throw videoInvalido();
+            }
+        }
+        return params;
+    }
+
+    private static int parsearSegundos(String texto, boolean estrictamentePositivo) {
+        if (texto == null || !DIGITOS.matcher(texto).matches()) {
+            throw new DatosInvalidosException("Los segundos de inicio y fin tienen que ser números enteros.");
+        }
+        int valor;
+        try {
+            valor = Integer.parseInt(texto);
+        } catch (NumberFormatException e) {
+            throw new DatosInvalidosException("Los segundos de inicio y fin tienen que ser números enteros.");
+        }
+        if (estrictamentePositivo && valor <= 0) {
+            throw new DatosInvalidosException("El fin del video tiene que ser mayor que 0.");
+        }
+        return valor;
+    }
+
+    private static int parsearTiempoYoutube(String texto) {
+        if (texto == null || texto.isEmpty()) {
+            throw new DatosInvalidosException("Los segundos de inicio y fin tienen que ser números enteros.");
+        }
+        if (DIGITOS.matcher(texto).matches()) {
+            return parsearSegundos(texto, false);
+        }
+        Matcher m = TIEMPO_YOUTUBE.matcher(texto);
+        if (!m.matches() || (m.group(1) == null && m.group(2) == null && m.group(3) == null)) {
+            throw new DatosInvalidosException("Los segundos de inicio y fin tienen que ser números enteros.");
+        }
+        try {
+            long horas = m.group(1) == null ? 0 : Long.parseLong(m.group(1));
+            long minutos = m.group(2) == null ? 0 : Long.parseLong(m.group(2));
+            long segundos = m.group(3) == null ? 0 : Long.parseLong(m.group(3));
+            long total = Math.addExact(
+                    Math.addExact(Math.multiplyExact(horas, 3600L), Math.multiplyExact(minutos, 60L)),
+                    segundos);
+            if (total > Integer.MAX_VALUE) {
+                throw new DatosInvalidosException("Los segundos de inicio y fin tienen que ser números enteros.");
+            }
+            return (int) total;
+        } catch (NumberFormatException | ArithmeticException e) {
+            throw new DatosInvalidosException("Los segundos de inicio y fin tienen que ser números enteros.");
+        }
+    }
+
+    private static DatosInvalidosException videoInvalido() {
+        return new DatosInvalidosException("El link del video tiene que ser una URL válida de YouTube.");
     }
 }

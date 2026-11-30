@@ -154,4 +154,15 @@ class OpenApiTest extends ApiTest {
                 .andExpect(jsonPath("$.components.schemas.ResultadoPlanResponse.properties.rpe").exists())
                 .andExpect(jsonPath("$.components.schemas.PlanAsignadoResponseResultado.properties.rpe").exists());
     }
+
+    // Videos del catálogo en YouTube (T87, decisión 129).
+    @Test
+    void videoDeEjerciciosEstaEnElEsquema() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.components.schemas.CrearEjercicioRequest.properties.video").exists())
+                .andExpect(jsonPath("$.components.schemas.EjercicioResponse.properties.video").exists())
+                .andExpect(jsonPath("$.components.schemas.PlantillaResponseEjercicio.properties.ejercicioVideo").exists())
+                .andExpect(jsonPath("$.components.schemas.PlanAsignadoResponseEjercicio.properties.ejercicioVideo")
+                        .exists());
+    }
 }

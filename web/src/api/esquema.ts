@@ -1713,6 +1713,7 @@ export interface components {
             /** Format: int32 */
             ejercicioId?: number;
             ejercicioNombre?: string;
+            ejercicioVideo?: string;
             observacion?: string;
             combinadoConAnterior?: boolean;
             series?: components["schemas"]["PlantillaResponseSerie"][];
@@ -1809,6 +1810,7 @@ export interface components {
             /** Format: int32 */
             ejercicioId?: number;
             ejercicioNombre?: string;
+            ejercicioVideo?: string;
             observacion?: string;
             combinadoConAnterior?: boolean;
             series?: components["schemas"]["PlanAsignadoResponseSerie"][];
@@ -1975,6 +1977,7 @@ export interface components {
         CrearEjercicioRequest: {
             nombre?: string;
             tipo?: string;
+            video?: string;
         };
         EjercicioResponse: {
             /** Format: int32 */
@@ -1984,6 +1987,7 @@ export interface components {
             activo?: boolean;
             /** Format: int32 */
             creadoPorId?: number;
+            video?: string;
         };
         CambiarPasswordRequest: {
             passwordActual?: string;

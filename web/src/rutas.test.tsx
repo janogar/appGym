@@ -849,6 +849,29 @@ describe('plan del jugador', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No podés ver este plan')
   })
+
+  it('muestra ▶ en ejercicios con video y recién carga el iframe al tocar el botón', async () => {
+    ahora('2026-11-30T15:00:00Z')
+    const conVideo = structuredClone(PLAN)
+    ;(conVideo.semanas[1].dias[1].ejercicios[0] as Record<string, unknown>).ejercicioVideo =
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=5&end=30'
+    servidor.use(
+      refreshCon(TOKEN_JUGADOR),
+      http.get('/api/jugadores/7/plan', () => HttpResponse.json(conVideo)),
+    )
+    renderizar('/plan')
+
+    await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+    expect(document.querySelector('iframe')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ver video de Sentadilla búlgara' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ver video de Sentadilla' }))
+    const modal = await screen.findByRole('dialog', { name: 'Sentadilla' })
+    expect(within(modal).getByTitle('Video de Sentadilla')).toHaveAttribute(
+      'src',
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=5&end=30',
+    )
+  })
   describe('resultado de una serie', () => {
     const RUTA_RESULTADO = '/api/jugadores/7/planes/1/series/:serieId/resultado'
 

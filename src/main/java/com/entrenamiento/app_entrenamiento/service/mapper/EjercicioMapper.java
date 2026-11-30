@@ -4,7 +4,7 @@ import com.entrenamiento.app_entrenamiento.dto.EjercicioResponse;
 import com.entrenamiento.app_entrenamiento.model.Ejercicio;
 
 // Mapeo manual Ejercicio -> DTO (decisión 39). Solo lo usan los services.
-// foto y video no se exponen (decisión 46).
+// foto no se expone (decisión 46); video sí (decisión 129).
 public final class EjercicioMapper {
 
     private EjercicioMapper() {
@@ -16,6 +16,7 @@ public final class EjercicioMapper {
                 ejercicio.getNombre(),
                 ejercicio.getTipo(),
                 ejercicio.isActivo(),
-                ejercicio.getCreadoPor() == null ? null : ejercicio.getCreadoPor().getId());
+                ejercicio.getCreadoPor() == null ? null : ejercicio.getCreadoPor().getId(),
+                ejercicio.getVideo());
     }
 }

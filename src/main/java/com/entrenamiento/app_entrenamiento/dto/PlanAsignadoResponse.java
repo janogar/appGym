@@ -55,6 +55,7 @@ public record PlanAsignadoResponse(
             int orden,
             int ejercicioId,
             String ejercicioNombre,
+            String ejercicioVideo,
             String observacion,
             boolean combinadoConAnterior,
             List<Serie> series) {

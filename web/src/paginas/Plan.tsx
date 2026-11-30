@@ -26,6 +26,7 @@ import { fechaEnLaApi, hoyEnLaApi } from '../fechas'
 import { useSesion } from '../sesion/contexto'
 import { ComentarioDia } from './ComentarioDia'
 import { EstadoDia } from './EstadoDia'
+import { BotonVideo, ModalVideo, type VideoAbierto } from './ModalVideo'
 import { CajonMoverDia, type DiaAMover } from './MoverDia'
 import { RecuadroBloque } from './RecuadroBloque'
 import { CajonResultado, type SerieElegida } from './ResultadoSerie'
@@ -213,10 +214,12 @@ function TarjetaEjercicio({
   ejercicio,
   soloLectura,
   alElegirSerie,
+  alVerVideo,
 }: {
   ejercicio: Ejercicio
   soloLectura: boolean
   alElegirSerie: (serie: Serie, numero: number) => void
+  alVerVideo: (video: VideoAbierto) => void
 }) {
   const lasSeries = [...(ejercicio.series ?? [])].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
   // Un aviso por ejercicio base sin RM (en % sin kilos), con el link al alta de su RM (decisión 99).
@@ -227,11 +230,15 @@ function TarjetaEjercicio({
         .map((serie) => [serie.ejercicioBaseId ?? ejercicio.ejercicioId, nombreDelBase(serie, ejercicio)] as const),
     ),
   ]
+  const nombre = ejercicio.ejercicioNombre ?? ''
   return (
     <Card withBorder padding="sm">
-      <Title order={3} size="h4">
-        {ejercicio.ejercicioNombre}
-      </Title>
+      <Group gap="xs" wrap="nowrap">
+        <Title order={3} size="h4">
+          {nombre}
+        </Title>
+        <BotonVideo nombre={nombre} video={ejercicio.ejercicioVideo} alAbrir={alVerVideo} />
+      </Group>
       {ejercicio.observacion && (
         <Text size="sm" c="dimmed">
           {ejercicio.observacion}
@@ -332,6 +339,7 @@ function ContenidoDelDia({
   soloLectura,
   alElegirSerie,
   alMover,
+  alVerVideo,
 }: {
   dia: Dia
   hoy: string
@@ -341,6 +349,7 @@ function ContenidoDelDia({
   soloLectura: boolean
   alElegirSerie: (ejercicio: Ejercicio, serie: Serie, numero: number) => void
   alMover: () => void
+  alVerVideo: (video: VideoAbierto) => void
 }) {
   const ejercicios = [...(dia.ejercicios ?? [])].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
   const bloques = agruparEnBloques(ejercicios)
@@ -394,6 +403,7 @@ function ContenidoDelDia({
                 ejercicio={ejercicio}
                 soloLectura={soloLectura}
                 alElegirSerie={(serie, numero) => alElegirSerie(ejercicio, serie, numero)}
+                alVerVideo={alVerVideo}
               />
             ))}
           </RecuadroBloque>
@@ -480,6 +490,7 @@ export function VistaPlan({
   const [semanaSinDias, setSemanaSinDias] = useState<number | null>(null)
   // El cajón de mover el día visible.
   const [moviendo, setMoviendo] = useState(false)
+  const [videoAbierto, setVideoAbierto] = useState<VideoAbierto | null>(null)
   const hoy = hoyEnLaApi()
   const semanas = semanasOrdenadas(plan)
   const dias = semanas.flatMap((semana) => semana.dias ?? [])
@@ -596,8 +607,10 @@ export function VistaPlan({
             setDelCajon({ ejercicioId: ejercicio.id ?? 0, serieId: serie.id ?? 0, numero })
           }
           alMover={() => setMoviendo(true)}
+          alVerVideo={setVideoAbierto}
         />
       )}
+      <ModalVideo video={videoAbierto} alCerrar={() => setVideoAbierto(null)} />
       {!soloLectura && (
         <>
           <CajonResultado

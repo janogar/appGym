@@ -35,6 +35,7 @@ import com.entrenamiento.app_entrenamiento.model.RegistroRM;
 import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.TipoCarga;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
+import com.entrenamiento.app_entrenamiento.repository.EjercicioRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
 import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
@@ -53,6 +54,9 @@ class PlanAsignadoControllerTest extends ApiTest {
 
     @Autowired
     PlanAsignadoRepository planes;
+
+    @Autowired
+    EjercicioRepository ejercicios;
 
     @Autowired
     RegistroRMRepository registrosRM;
@@ -92,6 +96,8 @@ class PlanAsignadoControllerTest extends ApiTest {
         jugadorAjeno = datos.jugadorDe(otroEntrenador);
         admin = usuarios.save(new Usuario("Admin", "admin-plan@test", "x", Rol.ADMIN, true));
         sentadilla = datos.ejercicio("P");
+        sentadilla.setVideo("https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=10&end=40");
+        ejercicios.save(sentadilla);
         prensa = datos.ejercicio("P");
 
         // El día 1 de la semana 1 es pasado, el de la semana 2 es hoy y el de
@@ -269,6 +275,9 @@ class PlanAsignadoControllerTest extends ApiTest {
                     .andExpect(jsonPath(dia + ".fechaActual").value(inicio.toString()))
                     .andExpect(jsonPath("$.semanas[0].dias[1].fechaActual").value(inicio.plusDays(2).toString()))
                     .andExpect(jsonPath("$.semanas[2].dias[0].fechaActual").value(hoy.plusDays(7).toString()))
+                    .andExpect(jsonPath(dia + ".ejercicios[0].ejercicioVideo")
+                            .value("https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=10&end=40"))
+                    .andExpect(jsonPath(dia + ".ejercicios[1].ejercicioVideo", nullValue()))
                     .andExpect(jsonPath(dia + ".ejercicios[0].observacion").value("Bajar lento"))
                     .andExpect(jsonPath(series + "[*].tipoCarga",
                             contains("PORCENTAJE_RM", "KILOS_FIJOS", "SIN_CARGA", "PORCENTAJE_RM")))

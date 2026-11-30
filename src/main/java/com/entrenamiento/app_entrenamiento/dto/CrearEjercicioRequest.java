@@ -1,6 +1,6 @@
 package com.entrenamiento.app_entrenamiento.dto;
 
 // Cuerpo de POST y PUT /api/ejercicios. La validación vive en EjercicioService.
-// Sin foto ni video (decisión 46).
-public record CrearEjercicioRequest(String nombre, String tipo) {
+// Sin foto (decisión 46); video acepta un link de YouTube opcional (decisión 129).
+public record CrearEjercicioRequest(String nombre, String tipo, String video) {
 }

@@ -513,4 +513,24 @@ describe('plan de un jugador para el entrenador', () => {
     await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
     expect(screen.queryByRole('region', { name: 'Cómo llegó' })).not.toBeInTheDocument()
   })
+
+  it('muestra ▶ en el plan de lectura del jugador y carga el iframe recién al abrir el modal', async () => {
+    const conVideo = structuredClone(PLAN_ACTIVO) as Record<string, unknown>
+    const dias = (conVideo.semanas as Array<{ dias: Array<{ ejercicios: Array<Record<string, unknown>> }> }>)[0].dias
+    dias[0].ejercicios[0].ejercicioVideo = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=15&end=45'
+    const { handlers } = conAna()
+    servidor.use(http.get('/api/jugadores/10/planes/5', () => HttpResponse.json(conVideo)), ...handlers)
+    renderizar('/jugadores/10/plan')
+
+    await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+    expect(document.querySelector('iframe')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ver video de Prensa' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ver video de Sentadilla' }))
+    const modal = await screen.findByRole('dialog', { name: 'Sentadilla' })
+    expect(within(modal).getByTitle('Video de Sentadilla')).toHaveAttribute(
+      'src',
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=15&end=45',
+    )
+  })
 })

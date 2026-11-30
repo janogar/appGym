@@ -81,10 +81,20 @@ class EjercicioControllerTest extends ApiTest {
                 """.formatted(nombre, tipo);
     }
 
+    private static String nuevoEjercicioConVideo(String nombre, String tipo, String video) {
+        return video == null
+                ? """
+                        {"nombre":"%s","tipo":"%s","video":null}
+                        """.formatted(nombre, tipo)
+                : """
+                        {"nombre":"%s","tipo":"%s","video":"%s"}
+                        """.formatted(nombre, tipo, video);
+    }
+
     private Ejercicio ejercicioConFotoYVideo() {
         Ejercicio ejercicio = datos.ejercicio("P");
         ejercicio.setFoto("foto.jpg");
-        ejercicio.setVideo("https://video.test");
+        ejercicio.setVideo("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
         return ejercicios.save(ejercicio);
     }
 
@@ -97,7 +107,7 @@ class EjercicioControllerTest extends ApiTest {
     }
 
     @Test
-    void listarComoJugadorDevuelveElCatalogoSinFotoNiVideo() throws Exception {
+    void listarComoJugadorDevuelveElCatalogoSinFotoYConVideo() throws Exception {
         Usuario jugador = datos.jugadorDe(datos.entrenador());
         Ejercicio ejercicio = ejercicioConFotoYVideo();
 
@@ -105,14 +115,14 @@ class EjercicioControllerTest extends ApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].id", hasItem(ejercicio.getId())))
                 .andExpect(jsonPath("$[*].nombre", hasItem(ejercicio.getNombre())))
-                .andExpect(jsonPath("$[*].foto").doesNotExist())
-                .andExpect(jsonPath("$[*].video").doesNotExist());
+                .andExpect(jsonPath("$[*].video", hasItem("https://www.youtube.com/watch?v=dQw4w9WgXcQ")))
+                .andExpect(jsonPath("$[*].foto").doesNotExist());
     }
 
     // ---------- GET /api/ejercicios/{id} ----------
 
     @Test
-    void obtenerDevuelveElEjercicioSinFotoNiVideo() throws Exception {
+    void obtenerDevuelveElEjercicioSinFotoYConVideo() throws Exception {
         Usuario jugador = datos.jugadorDe(datos.entrenador());
         Ejercicio ejercicio = ejercicioConFotoYVideo();
 
@@ -121,8 +131,8 @@ class EjercicioControllerTest extends ApiTest {
                 .andExpect(jsonPath("$.id").value(ejercicio.getId()))
                 .andExpect(jsonPath("$.nombre").value(ejercicio.getNombre()))
                 .andExpect(jsonPath("$.tipo").value("P"))
-                .andExpect(jsonPath("$.foto").doesNotExist())
-                .andExpect(jsonPath("$.video").doesNotExist());
+                .andExpect(jsonPath("$.video").value("https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
+                .andExpect(jsonPath("$.foto").doesNotExist());
     }
 
     @Test
@@ -312,6 +322,60 @@ class EjercicioControllerTest extends ApiTest {
 
         bajarALaBase();
         assertThat(ejercicios.findById(id).orElseThrow().getNombre()).isEqualTo("Remo T35");
+    }
+
+    // ---------- Videos de YouTube (T87, decisión 129) ----------
+
+    @Test
+    void crearEditarYBorrarVideoDeYoutubeYRechazarInvalidosOAjeno() throws Exception {
+        Usuario creador = datos.entrenador();
+        Usuario otro = datos.entrenador();
+        Usuario jugador = datos.jugadorDe(creador);
+
+        String creadoJson = mvc.perform(post("/api/ejercicios").with(conCredenciales(creador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(nuevoEjercicioConVideo("Arranque video T87", "P",
+                                "https://youtu.be/dQw4w9WgXcQ?t=15&end=45")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.video").value("https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=15&end=45"))
+                .andReturn().getResponse().getContentAsString();
+        int id = JsonPath.read(creadoJson, "$.id");
+
+        mvc.perform(put("/api/ejercicios/{id}", id).with(conCredenciales(creador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(nuevoEjercicioConVideo("Arranque video T87", "P",
+                                "https://www.youtube.com/shorts/AbCdEf_12-3?start=10")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.video").value("https://www.youtube.com/watch?v=AbCdEf_12-3&start=10"));
+
+        for (Usuario usuario : List.of(otro, jugador)) {
+            mvc.perform(put("/api/ejercicios/{id}", id).with(conCredenciales(usuario))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(nuevoEjercicioConVideo("Arranque video T87", "P",
+                                    "https://www.youtube.com/watch?v=dQw4w9WgXcQ")))
+                    .andExpect(status().isForbidden());
+        }
+
+        mvc.perform(put("/api/ejercicios/{id}", id).with(conCredenciales(creador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(nuevoEjercicioConVideo("Arranque video T87", "P", "https://vimeo.com/123")))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+        mvc.perform(post("/api/ejercicios").with(conCredenciales(creador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(nuevoEjercicioConVideo("Otro video T87", "P",
+                                "https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=30&end=20")))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(put("/api/ejercicios/{id}", id).with(conCredenciales(creador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(nuevoEjercicioConVideo("Arranque video T87", "P", "")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.video").value(nullValue()));
+
+        bajarALaBase();
+        assertThat(ejercicios.findById(id).orElseThrow().getVideo()).isNull();
     }
 
     // ---------- DELETE /api/ejercicios/{id} ----------

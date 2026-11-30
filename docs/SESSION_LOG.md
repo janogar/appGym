@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-11-30 — T87: Videos del catálogo en YouTube
+
+- **Objetivo:** exponer `ejercicio.video` para cargar un link de YouTube no listado con tramo opcional (`start`/`end`) por el creador o el ADMIN, y reproducirlo bajo demanda en un modal con botón ▶ desde catálogo, editores y planes (T87).
+- **Resultado:** `video` en `EjercicioResponse` y `CrearEjercicioRequest` (`POST`/`PUT /api/ejercicios` con validación y normalización en `EjercicioService`), `ejercicioVideo` en `PlantillaResponse.Ejercicio` y `PlanAsignadoResponse.Ejercicio`; `esquema.ts` regenerado; `youtube.ts` y `ModalVideo.tsx` (`BotonVideo` + `ModalVideo` con `<iframe>` de `youtube-nocookie.com` montado solo al abrir); campos de link + inicio/fin en `/ejercicios` y botón ▶ en `/ejercicios`, `/plantillas/:id`, `/jugadores/:id/planes/:planId/editar`, `/plan` y `/jugadores/:id/plan`. Decisión 129.
+- **Verificaciones:** 832/832 tests Java en verde (`./mvnw clean verify`, con `npm-build`), 317/317 tests Vitest en verde (`npm test`, 25 archivos) y `npm run lint` limpio (en dos corridas de `npm-test` dentro de Maven hubo timeouts intermitentes de 1 s en menús de Mantine de tests existentes bajo carga paralela, problema ya listado en `CURRENT_STATE.md`).
+- **Pendientes:** probar a mano en el navegador la carga/edición/borrado del link y la reproducción en el modal desde catálogo, editores y planes.
+
 ## 2026-11-30 — T86: RPE opcional y "cómo llega" antes del día
 
 - **Objetivo:** agregar el RPE opcional (1 a 10) en resultados de series y el estado previo del día (sueño, fatiga y dolor de 1 a 5) condicionados por la bandera `rpe` de T85, con su UI en `/plan` y `/jugadores/:id/plan` (T86).

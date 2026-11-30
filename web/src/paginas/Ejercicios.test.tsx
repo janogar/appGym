@@ -791,3 +791,102 @@ describe('buscador de /ejercicios', () => {
     expect(screen.queryByRole('listitem', { name: 'Salto al cajón' })).not.toBeInTheDocument()
   })
 })
+
+describe('videos del catálogo', () => {
+  it('permite cargar link con inicio y fin en el alta y valida link y fin mayor que inicio', async () => {
+    const lista = [SENTADILLA, PRESS]
+    let cuerpoAlta: unknown
+    servidor.use(
+      sesionDeEntrenador,
+      http.get('/api/ejercicios', () => HttpResponse.json(lista)),
+      http.post('/api/ejercicios', async ({ request }) => {
+        cuerpoAlta = await request.json()
+        const nuevo = { id: 6, nombre: 'Estocadas', tipo: 'P', activo: true, creadoPorId: 3, ...(cuerpoAlta as object) }
+        lista.push(nuevo)
+        return HttpResponse.json(nuevo, { status: 201 })
+      }),
+    )
+    renderizar('/ejercicios')
+    await nombresEnLaLista()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Nuevo ejercicio' }))
+    const alta = await screen.findByRole('dialog', { name: 'Nuevo ejercicio' })
+    await userEvent.type(within(alta).getByLabelText(/Nombre/), 'Estocadas')
+    await userEvent.click(within(alta).getByRole('radio', { name: 'P' }))
+    await userEvent.type(within(alta).getByLabelText('Link de YouTube (opcional)'), 'https://vimeo.com/123')
+    await userEvent.click(within(alta).getByRole('button', { name: 'Guardar' }))
+    expect(within(alta).getByText('Ingresá un link válido de YouTube')).toBeInTheDocument()
+
+    await userEvent.clear(within(alta).getByLabelText('Link de YouTube (opcional)'))
+    await userEvent.type(within(alta).getByLabelText('Link de YouTube (opcional)'), 'https://youtu.be/dQw4w9WgXcQ')
+    await userEvent.type(within(alta).getByLabelText('Inicio (seg)'), '30')
+    await userEvent.type(within(alta).getByLabelText('Fin (seg)'), '20')
+    await userEvent.click(within(alta).getByRole('button', { name: 'Guardar' }))
+    expect(within(alta).getByText('El fin tiene que ser mayor que el inicio')).toBeInTheDocument()
+
+    await userEvent.clear(within(alta).getByLabelText('Fin (seg)'))
+    await userEvent.type(within(alta).getByLabelText('Fin (seg)'), '60')
+    await userEvent.click(within(alta).getByRole('button', { name: 'Guardar' }))
+
+    expect(await screen.findByText('Creaste Estocadas')).toBeInTheDocument()
+    expect(cuerpoAlta).toEqual({
+      nombre: 'Estocadas',
+      tipo: 'P',
+      video: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=30&end=60',
+    })
+  })
+
+  it('en la edición precarga link, inicio y fin, y vaciar el link borra el video', async () => {
+    const conVideo = {
+      ...PRESS,
+      video: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=15&end=45',
+    }
+    let cuerpoEdicion: unknown
+    servidor.use(
+      sesionDeEntrenador,
+      catalogoContado([SENTADILLA, conVideo]).handler,
+      http.put('/api/ejercicios/2', async ({ request }) => {
+        cuerpoEdicion = await request.json()
+        return HttpResponse.json({ ...PRESS, video: null })
+      }),
+    )
+    renderizar('/ejercicios')
+    await nombresEnLaLista()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Acciones de Press de banca' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Editar' }))
+    const edicion = await screen.findByRole('dialog', { name: 'Editar ejercicio' })
+    expect(within(edicion).getByLabelText('Link de YouTube (opcional)')).toHaveValue(
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    )
+    expect(within(edicion).getByLabelText('Inicio (seg)')).toHaveValue('15')
+    expect(within(edicion).getByLabelText('Fin (seg)')).toHaveValue('45')
+
+    await userEvent.clear(within(edicion).getByLabelText('Link de YouTube (opcional)'))
+    await userEvent.click(within(edicion).getByRole('button', { name: 'Guardar' }))
+    expect(await screen.findByText('Guardaste Press de banca')).toBeInTheDocument()
+    expect(cuerpoEdicion).toEqual({ nombre: 'Press de banca', tipo: 'P' })
+  })
+
+  it('muestra ▶ solo en ejercicios con video y carga el iframe al abrir el modal', async () => {
+    servidor.use(
+      sesionDeEntrenador,
+      catalogoContado([
+        SENTADILLA,
+        { ...PRESS, video: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=10&end=35' },
+      ]).handler,
+    )
+    renderizar('/ejercicios')
+    await nombresEnLaLista()
+
+    expect(screen.queryByRole('button', { name: 'Ver video de SENTADILLA' })).not.toBeInTheDocument()
+    expect(document.querySelector('iframe')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ver video de Press de banca' }))
+    const modal = await screen.findByRole('dialog', { name: 'Press de banca' })
+    expect(within(modal).getByTitle('Video de Press de banca')).toHaveAttribute(
+      'src',
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=10&end=35',
+    )
+  })
+})

@@ -956,4 +956,21 @@ describe('reemplazar, crear un ejercicio y series por tiempo', () => {
     expect(recibido.cuerpo).toEqual({ ejercicioId: 2 })
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Reemplazar SENTADILLA' })).not.toBeInTheDocument())
   })
+
+  it('muestra ▶ en ejercicios con video y carga el modal bajo demanda', async () => {
+    const conVideo = plantilla()
+    semanas(conVideo)[0].dias![1].ejercicios![0].ejercicioVideo =
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=20&end=55'
+    await abrirCon(conVideo)
+
+    expect(document.querySelector('iframe')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ver video de Press de banca' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ver video de SENTADILLA' }))
+    const modal = await screen.findByRole('dialog', { name: 'SENTADILLA' })
+    expect(within(modal).getByTitle('Video de SENTADILLA')).toHaveAttribute(
+      'src',
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=20&end=55',
+    )
+  })
 })

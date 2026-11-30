@@ -672,4 +672,23 @@ describe('buscador de ejercicios', () => {
       await userEvent.keyboard('{Escape}')
     }
   })
+
+  it('muestra ▶ en ejercicios del plan con video y abre el modal al tocarlo', async () => {
+    const conVideo = plan()
+    conVideo.semanas![0].dias![0].ejercicios![0].ejercicioVideo =
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=8&end=24'
+    servidor.use(...conAna({ inicial: conVideo }).handlers)
+    renderizar('/jugadores/10/planes/5/editar')
+    await screen.findByRole('heading', { name: 'Fuerza 2' })
+
+    expect(document.querySelector('iframe')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ver video de Press banca' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ver video de Sentadilla' }))
+    const modal = await screen.findByRole('dialog', { name: 'Sentadilla' })
+    expect(within(modal).getByTitle('Video de Sentadilla')).toHaveAttribute(
+      'src',
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=8&end=24',
+    )
+  })
 })

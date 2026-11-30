@@ -88,7 +88,7 @@ class UnificacionEjercicioServiceTest {
         UnificacionEjercicioResponse respuesta = unificar(admin, 5, 7);
 
         assertThat(respuesta).isEqualTo(new UnificacionEjercicioResponse(
-                new EjercicioResponse(7, "Sentadilla trasera", "P", true, null), 1, 2, 3, 4, 5, 6));
+                new EjercicioResponse(7, "Sentadilla trasera", "P", true, null, null), 1, 2, 3, 4, 5, 6));
         assertThat(duplicado.isActivo()).isFalse();
         assertThat(duplicado.getNombre()).isEqualTo("Sentadilla");
         assertThat(queda.isActivo()).isTrue();

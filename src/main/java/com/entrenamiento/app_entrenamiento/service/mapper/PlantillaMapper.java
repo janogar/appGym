@@ -55,6 +55,7 @@ public final class PlantillaMapper {
                 delDia.getOrden(),
                 delDia.getEjercicio().getId(),
                 delDia.getEjercicio().getNombre(),
+                delDia.getEjercicio().getVideo(),
                 delDia.getObservacion(),
                 delDia.isCombinadoConAnterior(),
                 delDia.getSeries().stream().map(PlantillaMapper::serie).toList());
