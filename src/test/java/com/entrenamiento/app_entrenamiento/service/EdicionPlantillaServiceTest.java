@@ -335,29 +335,79 @@ class EdicionPlantillaServiceTest {
 
     @Test
     void quitarUnoDelBloqueDejaAlSiguienteUnidoAlAnteriorOSoloSiQuedaPrimero() {
-        service.unirEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(1));
         service.unirEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(2));
-
+        // [301], [302, 303] -> al quitar 302 (primero del 2.º bloque), 303 queda suelto.
         service.quitarEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(1));
         assertThat(ids(primerEjercicio().getDia().getEjercicios())).containsExactly(301, 303);
-        assertThat(combinados()).containsExactly(false, true);
-
-        service.quitarEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(0));
-        assertThat(ids(primerEjercicio().getDia().getEjercicios())).containsExactly(303);
-        assertThat(combinados()).containsExactly(false);
+        assertThat(combinados()).containsExactly(false, false);
     }
 
     @Test
-    void moverUnEjercicioLoSacaDeSuBloqueYElPrimeroQuedaSolo() {
+    void moverEjercicioDentroDelBloqueLoReordenaYSaleSiCaeAfuera() {
+        service.unirEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(1));
+        // [301, 302], [303] -> mover 301 a 2 (dentro del bloque) deja [302, 301], [303].
+        service.moverEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(0), 2);
+        assertThat(ids(primerEjercicio().getDia().getEjercicios())).containsExactly(302, 301, 303);
+        assertThat(combinados()).containsExactly(false, true, false);
+
+        // Mover 302 a 3 (afuera) deja [301], [303], [302].
+        service.moverEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(1), 3);
+        assertThat(ids(primerEjercicio().getDia().getEjercicios())).containsExactly(301, 303, 302);
+        assertThat(combinados()).containsExactly(false, false, false);
+
+        // [301, 303], [302] -> mover 302 a 2 (en medio del bloque [301, 303]) no lo fusiona con 303.
+        service.unirEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(2));
+        service.moverEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(1), 2);
+        assertThat(ids(primerEjercicio().getDia().getEjercicios())).containsExactly(301, 302, 303);
+        assertThat(combinados()).containsExactly(false, false, false);
+    }
+
+    @Test
+    void agregarAlBloqueInsertaAlFinalDelBloqueAunqueHayaEjerciciosDebajo() {
+        PlantillaResponse response = service.agregarEjercicioAlBloque(entrenador, PLANTILLA_ID, EJERCICIOS.get(0),
+                new CrearPlantillaRequest.Ejercicio(PRENSA_ID, " Al bloque ", List.of(SIN_CARGA), false));
+
+        List<PlantillaResponse.Ejercicio> delDia = response.semanas().get(0).dias().get(0).ejercicios();
+        assertThat(delDia).extracting(PlantillaResponse.Ejercicio::orden).containsExactly(1, 2, 3, 4);
+        assertThat(delDia.get(1).ejercicioId()).isEqualTo(PRENSA_ID);
+        assertThat(delDia.get(1).observacion()).isEqualTo("Al bloque");
+        assertThat(delDia.get(1).combinadoConAnterior()).isTrue();
+        assertThat(delDia.get(2).id()).isEqualTo(EJERCICIOS.get(1));
+        assertThat(delDia.get(2).combinadoConAnterior()).isFalse();
+        verify(plantillas).flush();
+    }
+
+    @Test
+    void moverDeshacerYSacarDeUnBloque() {
         service.unirEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(1));
         service.unirEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(2));
-
-        service.moverEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(1), 3);
+        // [301, 302, 303] -> sacar 302 (del medio) da [301, 303], [302].
+        service.sacarDelBloque(entrenador, PLANTILLA_ID, EJERCICIOS.get(1));
         assertThat(ids(primerEjercicio().getDia().getEjercicios())).containsExactly(301, 303, 302);
         assertThat(combinados()).containsExactly(false, true, false);
 
-        service.moverEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(0), 3);
-        assertThat(ids(primerEjercicio().getDia().getEjercicios())).containsExactly(303, 302, 301);
+        // Idempotente en uno suelto.
+        service.sacarDelBloque(entrenador, PLANTILLA_ID, EJERCICIOS.get(1));
+        assertThat(combinados()).containsExactly(false, true, false);
+
+        // Mover bloque [301, 303] a la posición 2 (entre bloques [301, 303] y [302]).
+        service.moverBloque(entrenador, PLANTILLA_ID, EJERCICIOS.get(2), 2);
+        assertThat(ids(primerEjercicio().getDia().getEjercicios())).containsExactly(302, 301, 303);
+        assertThat(combinados()).containsExactly(false, false, true);
+
+        // Posición fuera de rango (hay 2 bloques).
+        assertThatThrownBy(() -> service.moverBloque(entrenador, PLANTILLA_ID, EJERCICIOS.get(0), 3))
+                .isInstanceOf(DatosInvalidosException.class);
+
+        // Sacar el primero ([301, 303] -> [301], [303]) y luego unir y deshacer.
+        service.sacarDelBloque(entrenador, PLANTILLA_ID, EJERCICIOS.get(0));
+        assertThat(combinados()).containsExactly(false, false, false);
+
+        service.unirEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(2));
+        service.deshacerBloque(entrenador, PLANTILLA_ID, EJERCICIOS.get(0));
+        assertThat(combinados()).containsExactly(false, false, false);
+        // Idempotente en uno suelto.
+        service.deshacerBloque(entrenador, PLANTILLA_ID, EJERCICIOS.get(0));
         assertThat(combinados()).containsExactly(false, false, false);
     }
 
@@ -518,8 +568,13 @@ class EdicionPlantillaServiceTest {
                 u -> service.renombrarDia(u, id, dia, "X"),
                 u -> service.agregarEjercicio(u, id, dia,
                         new CrearPlantillaRequest.Ejercicio(SENTADILLA_ID, null, List.of())),
+                u -> service.agregarEjercicioAlBloque(u, id, ejercicio,
+                        new CrearPlantillaRequest.Ejercicio(SENTADILLA_ID, null, List.of())),
                 u -> service.quitarEjercicio(u, id, ejercicio),
                 u -> service.moverEjercicio(u, id, ejercicio, 1),
+                u -> service.moverBloque(u, id, ejercicio, 1),
+                u -> service.deshacerBloque(u, id, ejercicio),
+                u -> service.sacarDelBloque(u, id, ejercicio),
                 u -> service.unirEjercicio(u, id, ejercicio + 1),
                 u -> service.separarEjercicio(u, id, ejercicio + 1),
                 u -> service.cambiarObservacion(u, id, ejercicio, "X"),

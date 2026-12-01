@@ -244,6 +244,11 @@ class PlanAsignadoControllerTest extends ApiTest {
                 conCuerpo(post(base + "/ejercicios/" + partes.e2() + "/reemplazar"),
                         "{\"ejercicioId\": " + sentadilla.getId() + "}"),
                 delete(base + "/ejercicios/" + partes.e2()),
+                conCuerpo(post(base + "/ejercicios/" + partes.e1() + "/bloque"),
+                        "{\"ejercicioId\": " + prensa.getId() + ", \"series\": []}"),
+                conCuerpo(post(base + "/ejercicios/" + partes.e1() + "/bloque/mover"), "{\"posicion\": 2}"),
+                post(base + "/ejercicios/" + partes.e1() + "/bloque/sacar"),
+                post(base + "/ejercicios/" + partes.e1() + "/bloque/deshacer"),
                 conCuerpo(post(base + "/ejercicios/" + partes.e1() + "/mover"), "{\"posicion\": 2}"),
                 conCuerpo(patch(base + "/ejercicios/" + partes.e1()), "{\"observacion\": \"Otra\"}"),
                 conCuerpo(post(base + "/ejercicios/" + partes.e1() + "/series"), sinCarga),
@@ -491,16 +496,65 @@ class PlanAsignadoControllerTest extends ApiTest {
                 .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].combinadoConAnterior", contains(false, false)));
         assertThat(combinadosDelPrimerDia()).containsExactly(false, false);
 
-        // Mover lo saca de su bloque y el que queda primero va solo.
+        // Mover dentro del bloque lo reordena sin sacarlo.
         editar(entrenador, post(base + "/ejercicios/" + ids.e2() + "/unir")).andExpect(status().isOk());
         editar(entrenador, conCuerpo(post(base + "/ejercicios/" + ids.e2() + "/mover"), "{\"posicion\": 1}"))
                 .andExpect(status().isOk());
-        assertThat(combinadosDelPrimerDia()).containsExactly(false, false);
+        assertThat(desdeLaBase().getSemanas().get(0).getDias().get(0).getEjercicios())
+                .extracting(PlanAsignadoEjercicio::getId).containsExactly(ids.e2(), ids.e1());
+        assertThat(combinadosDelPrimerDia()).containsExactly(false, true);
 
         // Al quitar el primero, el siguiente queda primero y solo.
-        editar(entrenador, post(base + "/ejercicios/" + ids.e1() + "/unir")).andExpect(status().isOk());
         editar(entrenador, delete(base + "/ejercicios/" + ids.e2())).andExpect(status().isOk());
         assertThat(combinadosDelPrimerDia()).containsExactly(false);
+    }
+
+    @Test
+    void agregarAlBloqueEnMedioDelDiaMoverDeshacerSacarYMoverEnBordeDelBloque() throws Exception {
+        String base = rutaJugador(jugador) + "/planes/" + plan;
+        // [e1, e2] -> agregar al bloque desde e1 inserta después de e1, antes de e2, con combinadoConAnterior = true.
+        String resp = editar(entrenador, conCuerpo(post(base + "/ejercicios/" + ids.e1() + "/bloque"), """
+                {"ejercicioId": %d, "observacion": " Al bloque ", "combinadoConAnterior": false, "series": [
+                  {"tipoCarga": "PORCENTAJE_RM", "porcentaje": 60, "repeticiones": 5}
+                ]}
+                """.formatted(prensa.getId())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].orden", contains(1, 2, 3)))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].combinadoConAnterior",
+                        contains(false, true, false)))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[1].series[0].kilos").value(60.0))
+                .andReturn().getResponse().getContentAsString();
+        int enBloque = JsonPath.read(resp, "$.semanas[0].dias[0].ejercicios[1].id");
+
+        // Mover bloque [e1, enBloque] a posición 2 -> [e2], [e1, enBloque].
+        editar(entrenador, conCuerpo(post(base + "/ejercicios/" + ids.e1() + "/bloque/mover"), "{\"posicion\": 2}"))
+                .andExpect(status().isOk());
+        assertThat(desdeLaBase().getSemanas().get(0).getDias().get(0).getEjercicios())
+                .extracting(PlanAsignadoEjercicio::getId).containsExactly(ids.e2(), ids.e1(), enBloque);
+        assertThat(combinadosDelPrimerDia()).containsExactly(false, false, true);
+
+        // Mover enBloque al borde (posición 1, fuera del bloque) lo saca dejando e1 suelto.
+        editar(entrenador, conCuerpo(post(base + "/ejercicios/" + enBloque + "/mover"), "{\"posicion\": 1}"))
+                .andExpect(status().isOk());
+        assertThat(combinadosDelPrimerDia()).containsExactly(false, false, false);
+
+        // Unir los 3, sacar del medio (e2), sacar inicio y fin, y deshacer.
+        editar(entrenador, post(base + "/ejercicios/" + ids.e2() + "/unir")).andExpect(status().isOk());
+        editar(entrenador, post(base + "/ejercicios/" + ids.e1() + "/unir")).andExpect(status().isOk());
+        // [enBloque, e2, e1] -> sacar e2 (medio) -> [enBloque, e1], [e2].
+        editar(entrenador, post(base + "/ejercicios/" + ids.e2() + "/bloque/sacar")).andExpect(status().isOk());
+        assertThat(desdeLaBase().getSemanas().get(0).getDias().get(0).getEjercicios())
+                .extracting(PlanAsignadoEjercicio::getId).containsExactly(enBloque, ids.e1(), ids.e2());
+        assertThat(combinadosDelPrimerDia()).containsExactly(false, true, false);
+
+        // Sacar inicio (enBloque) -> [enBloque], [e1], [e2].
+        editar(entrenador, post(base + "/ejercicios/" + enBloque + "/bloque/sacar")).andExpect(status().isOk());
+        assertThat(combinadosDelPrimerDia()).containsExactly(false, false, false);
+
+        // Armar bloque y deshacerlo.
+        editar(entrenador, post(base + "/ejercicios/" + ids.e1() + "/unir")).andExpect(status().isOk());
+        editar(entrenador, post(base + "/ejercicios/" + enBloque + "/bloque/deshacer")).andExpect(status().isOk());
+        assertThat(combinadosDelPrimerDia()).containsExactly(false, false, false);
     }
 
     // Reemplazar un ejercicio
@@ -635,6 +689,8 @@ class PlanAsignadoControllerTest extends ApiTest {
                 conCuerpo(post(base + "/semanas/" + ids.s1() + "/dias"), "{\"numero\": 3, \"ejercicios\": []}"),
                 conCuerpo(post(base + "/semanas/" + ids.s1() + "/mover"), "{\"posicion\": 4}"),
                 conCuerpo(post(base + "/ejercicios/" + ids.e1() + "/mover"), "{\"posicion\": 0}"),
+                conCuerpo(post(base + "/ejercicios/" + ids.e1() + "/bloque/mover"), "{\"posicion\": 3}"),
+                conCuerpo(post(base + "/ejercicios/" + ids.e1() + "/bloque"), "{\"series\": []}"),
                 post(base + "/ejercicios/" + ids.e1() + "/unir"),
                 conCuerpo(post(base + "/ejercicios/" + ids.e1() + "/series"),
                         "{\"tipoCarga\": \"KILOS_FIJOS\", \"porcentaje\": 70, \"repeticiones\": 5}"),
@@ -668,6 +724,7 @@ class PlanAsignadoControllerTest extends ApiTest {
                 + "\"ejercicioBaseId\": " + prensa.getId() + "}";
         for (MockHttpServletRequestBuilder pedido : List.of(
                 conCuerpo(post(base + "/dias/" + ids.d11() + "/ejercicios"), conPrensa),
+                conCuerpo(post(base + "/ejercicios/" + ids.e1() + "/bloque"), conPrensa),
                 conCuerpo(post(base + "/semanas"),
                         "{\"dias\": [{\"numero\": 1, \"ejercicios\": [" + conPrensa + "]}]}"),
                 conCuerpo(post(base + "/semanas/" + ids.s1() + "/dias"),

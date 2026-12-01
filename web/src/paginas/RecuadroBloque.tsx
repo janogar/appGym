@@ -1,4 +1,4 @@
-import { Box, Stack, Text } from '@mantine/core'
+import { Box, Group, Stack, Text } from '@mantine/core'
 import type { ReactNode } from 'react'
 
 /**
@@ -7,11 +7,14 @@ import type { ReactNode } from 'react'
  */
 export function RecuadroBloque({
   cantidad,
+  acciones,
   pie,
   children,
 }: {
   cantidad: number
-  /** Algo debajo de los ejercicios del bloque (en el plan del jugador, "Bloque terminado"). */
+  /** Acciones en el encabezado del bloque (en el editor, menú ⋯ del bloque). */
+  acciones?: ReactNode
+  /** Algo debajo de los ejercicios del bloque (ej. "Bloque terminado" o "+ Ejercicio al bloque"). */
   pie?: ReactNode
   children: ReactNode
 }) {
@@ -29,9 +32,12 @@ export function RecuadroBloque({
         background: 'var(--mantine-color-blue-light)',
       }}
     >
-      <Text size="xs" fw={700} c="blue" tt="uppercase" mb={6}>
-        Combinados · {cantidad} ejercicios
-      </Text>
+      <Group justify="space-between" wrap="nowrap" gap="xs" mb={6}>
+        <Text size="xs" fw={700} c="blue" tt="uppercase">
+          Combinados · {cantidad} ejercicios
+        </Text>
+        {acciones}
+      </Group>
       <Stack gap="sm">
         {children}
         {pie}

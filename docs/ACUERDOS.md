@@ -2,32 +2,6 @@
 
 Lo acordado con el usuario para tareas que todavía no están en `NEXT_ACTION.md`. Al pasar una tarea a `NEXT_ACTION.md`, el cierre mueve su sección y la borra de acá.
 
-## T95. Series a repeticiones máximas ("calidad"), V29 — acordado el 2026-12-01
-
-Decisión 136 (ya aprobada en `DECISIONS.md`). Riesgo medio. Backend (con migración) y web.
-
-- **Supuesto sobre tarea previa (validar contra el código tras T94):** `EditorPlantilla.tsx` y `EditorPlanAsignado.tsx` ya tendrán el flujo de bloques de T94; T95 agrega el volumen `"Máximas"` en el formulario de series sin alterar la lógica de bloques.
-- **Migración `V29__series_al_maximo.sql`:**
-  - Agrega `al_maximo boolean NOT NULL DEFAULT false` a `plantilla_serie` y `plan_asignado_serie`.
-  - Reemplaza `ck_plantilla_serie_volumen` y `ck_plan_asignado_serie_volumen` por tres modos mutuamente excluyentes:
-    `(NOT al_maximo AND repeticiones IS NOT NULL AND segundos IS NULL) OR (NOT al_maximo AND repeticiones IS NULL AND segundos IS NOT NULL) OR (al_maximo AND repeticiones IS NULL AND segundos IS NULL)`.
-  - `ck_*_serie_parte2` ya exige `repeticiones_parte2 IS NULL OR repeticiones IS NOT NULL` (bloquea `parte2` con `al_maximo = true`). `ck_*_serie_carga` no cambia.
-- **Backend:**
-  - `PlantillaSerie` y `PlanAsignadoSerie`: campo `boolean alMaximo` (`al_maximo`), getter `isAlMaximo()`, constructor y `reemplazar(...)`. Actualizar `PlantillaEjercicio.agregarSerie`, `PlanAsignadoEjercicio.agregarSerie` y `PlanAsignado.desdePlantilla` (copia `alMaximo` al asignar).
-  - `CrearPlantillaRequest.Serie`: agrega `Boolean alMaximo` opcional (`null` = `false`; mantener constructor sobrecargado de 7 args para compatibilidad con tests).
-  - `PlantillaService.validar`: exige exactamente uno de `repeticiones`, `segundos` o `alMaximo = true` (si hay 0 o > 1, `400`); `repeticionesParte2` con `alMaximo = true` da `400`; carga igual que hoy.
-  - `PlantillaResponse.Serie` y `PlanAsignadoResponse.Serie` (y `PlantillaMapper` / `PlanAsignadoMapper`): agregan `boolean alMaximo`.
-  - `ResultadoPlanService`: sin cambios (el jugador registra peso y repeticiones hechas; el RM sigue subiendo solo con exactamente 1 repetición sin `repeticionesParte2`, decisiones 68 y 75).
-- **Web (`esquema.ts`, `EditorPlantilla.tsx`, `EditorPlanAsignado.tsx`, `formatoPlan.ts`, `HechoRapido.ts`, `Plan.tsx`, `pdfDia.ts`):**
-  - `esquema.ts`: suma `alMaximo?: boolean` a `CrearPlantillaRequestSerie`, `PlantillaResponseSerie` y `PlanAsignadoResponseSerie`.
-  - Editor: `ElegirVolumen` ofrece `"Por repeticiones"`, `"Por tiempo"` y `"Máximas"`. En `+ Ejercicio` y `+ Varias`, al elegir `"Máximas"` el campo de series pasa a un campo numérico `"Cantidad de series"` (1 a 20, descripción `"N serie(s) al máximo"`, precargado con `"1"` en `+ Varias` si la última serie era al máximo), respetando la cadena de Enter y `"Agregar y seguir"` (T93). Al editar una serie (`FormularioSerie`) con `"Máximas"`, solo se muestra la carga. En la tarjeta se lee `"máx. reps · <carga>"`. `+ Serie` (copiar última) y `"Duplicar"` semana preservan `alMaximo: true` aplicando la progresión de `%` o `kg` normalmente (126).
-  - Plan del jugador y PDF: `volumen(serie)` en `formatoPlan.ts` devuelve `"máx. reps"` cuando `alMaximo` es `true`; tanto `Planificado` en `Plan.tsx` como `pdfDia.ts` evitan concatenar `" rep"` cuando `alMaximo` es `true`.
-  - `"Hecho"` rápido y resultados: `cuerpoPlanificado(serie)` devuelve `null` si `alMaximo` es `true`. En `/plan`, la fila de una serie al máximo pendiente (en plan activo, día hoy o pasado) **muestra** el botón `"Hecho"`, pero al tocarlo abre el cajón del resultado sin guardar (literal a decisión 136). `"Ejercicio hecho"` y `"Bloque terminado"` saltean las series al máximo y lo avisan en el modal de confirmación separado del aviso de `% sin RM` (`"1 serie al máximo queda sin marcar: cargala desde la serie."` / `"N series al máximo quedan sin marcar: cargalas desde la serie."`). En `ResultadoSerie.tsx`, el cajón precarga el peso planificado y deja `"Repeticiones"` vacío.
-- **Archivos:** `V29__series_al_maximo.sql`, `PlantillaSerie.java`, `PlanAsignadoSerie.java`, `PlantillaEjercicio.java`, `PlanAsignadoEjercicio.java`, `PlanAsignado.java`, `CrearPlantillaRequest.java`, `PlantillaResponse.java`, `PlanAsignadoResponse.java`, `PlantillaService.java`, `EdicionPlantillaService.java`, `EdicionPlanAsignadoService.java`, `PlantillaMapper.java`, `PlanAsignadoMapper.java`, `esquema.ts`, `EditorPlantilla.tsx`, `EditorPlanAsignado.tsx`, `formatoPlan.ts`, `HechoRapido.ts`, `Plan.tsx`, `pdfDia.ts`, más sus tests.
-- **Verificación:** `MigracionTest` para V29, unitarios y de API (alta/edición en plantilla y plan, validaciones 400, asignación y resultado/RM), Vitest en editor, plan (`"máx. reps"`, `"Hecho"` abre cajón, confirmación de `"Ejercicio hecho"` / `"Bloque terminado"`) y `pdfDia.test.ts`; `./mvnw clean verify`.
-- **Fuera de alcance:** notación escrita `max 70%` / `3xmax` (T97), RM base/estimado (T96).
-- **Decisión nueva:** ninguna (implementa la decisión 136).
-
 ## T96. RM base y RM estimado en el catálogo, V30 — acordado el 2026-12-01
 
 Decisión 137 (ya aprobada en `DECISIONS.md`). Riesgo medio. Backend (con migración) y web.

@@ -2,6 +2,15 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-01 — T94: Bloques como recuadro (`+ Bloque`, `+ Ejercicio al bloque`, mover/deshacer bloque, `Sacar del bloque`)
+
+- **Objetivo:** armar bloques sin "Unir con el anterior" / "Separar" en el editor de plantillas y planes asignados: `+ Bloque`, `+ Ejercicio al bloque`, acciones del bloque (`Subir`, `Bajar`, `Deshacer bloque`), `Sacar del bloque`, mover un ejercicio suelto salteando bloques enteros y conservar unido el bloque al quitar o mover un ejercicio dentro de él (decisión 135).
+- **Resultado:**
+  - Backend: agregados `agregarEjercicioAlBloque`, `moverBloque`, `deshacerBloque` y `sacarDelBloque` en `EdicionPlantillaService` y `EdicionPlanAsignadoService` (compartiendo helpers genéricos), sus 4 endpoints por recurso en `PlantillaController` y `PlanAsignadoController` (conservando `unir`/`separar` por compatibilidad), `insertarEjercicio`/`reordenarEjercicios` en `PlantillaDia` y `PlanAsignadoDia`, y la conservación del bloque al quitar o mover ejercicios. Actualizado `OpenApiTest` de 111 a 119 operaciones (+8 endpoints).
+  - Web: actualizados `web/src/api/esquema.ts`, `web/src/bloques.ts` (`destinosAlMover`), `web/src/paginas/RecuadroBloque.tsx` (slot `acciones`), `web/src/paginas/EditorPlantilla.tsx` y `web/src/paginas/EditorPlanAsignado.tsx` con `+ Bloque` ("Nuevo bloque", `"Agregar y seguir"`, `"Terminar bloque"`), `+ Ejercicio al bloque`, menú `"Acciones del bloque"` y `"Sacar del bloque"`; tests nuevos en servicios, controllers, `EditorPlantilla.test.tsx` y `EditorPlanAsignado.test.tsx`.
+- **Verificaciones:** `npm run lint`, `npm run build` (`tsc -b && vite build`) y `./mvnw clean verify` en verde (845 tests de backend, 335 de Vitest en 27 archivos). No probado a mano en navegador.
+- **Pendientes:** ninguno (verificación manual en navegador anotada en `NEXT_ACTION.md`).
+
 ## 2026-12-01 — T93: Enter al campo siguiente y "Agregar y seguir" en los cajones del editor
 
 - **Objetivo:** permitir recorrer con `Enter` los campos principales de los cajones del editor (`+ Ejercicio`, `+ Varias` y editar serie), agregar `enterKeyHint` para el celular y sumar "Agregar y seguir" en `+ Ejercicio` (decisión 134).

@@ -334,6 +334,72 @@ public class PlantillaController {
         return edicion.moverEjercicio(principal.usuarioAutenticado(), id, ejercicioId, request.posicion());
     }
 
+    @PostMapping("/{id}/ejercicios/{ejercicioId}/bloque")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Agregar un ejercicio al final de un bloque",
+            description = "Inserta el ejercicio al final del bloque que contiene a ejercicioId, con "
+                    + "combinadoConAnterior en true (ignora el del body) y renumera 1..N.")
+    @ApiResponse(responseCode = "201", description = COMPLETA)
+    @ApiResponse(responseCode = "400", description = "Datos inválidos o campos que no corresponden al tipo de carga")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Plantilla, ejercicio del día, ejercicio o ejercicio base inexistente")
+    @ApiResponse(responseCode = "409", description = DESACTIVADO)
+    public PlantillaResponse agregarEjercicioAlBloque(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @PathVariable int ejercicioId,
+            @Valid @RequestBody CrearPlantillaRequest.Ejercicio request) {
+        return edicion.agregarEjercicioAlBloque(principal.usuarioAutenticado(), id, ejercicioId, request);
+    }
+
+    @PostMapping("/{id}/ejercicios/{ejercicioId}/bloque/mover")
+    @Operation(summary = "Mover un bloque entero a otra posición del día",
+            description = "posicion va de 1 a la cantidad de bloques del día (contando cada ejercicio suelto como "
+                    + "un bloque de 1); conserva el orden interno de todos los bloques y renumera 1..N.")
+    @ApiResponse(responseCode = "200", description = COMPLETA)
+    @ApiResponse(responseCode = "400", description = "Posición fuera de 1 a la cantidad de bloques del día")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Plantilla o ejercicio del día inexistente")
+    public PlantillaResponse moverBloque(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @PathVariable int ejercicioId,
+            @Valid @RequestBody MoverPosicionRequest request) {
+        return edicion.moverBloque(principal.usuarioAutenticado(), id, ejercicioId, request.posicion());
+    }
+
+    @PostMapping("/{id}/ejercicios/{ejercicioId}/bloque/deshacer")
+    @Operation(summary = "Deshacer un bloque dejando sus ejercicios sueltos",
+            description = "Pone combinadoConAnterior en false en todos los ejercicios del bloque sin cambiar el orden; "
+                    + "idempotente si ya está suelto.")
+    @ApiResponse(responseCode = "200", description = COMPLETA)
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Plantilla o ejercicio del día inexistente")
+    public PlantillaResponse deshacerBloque(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @PathVariable int ejercicioId) {
+        return edicion.deshacerBloque(principal.usuarioAutenticado(), id, ejercicioId);
+    }
+
+    @PostMapping("/{id}/ejercicios/{ejercicioId}/bloque/sacar")
+    @Operation(summary = "Sacar un ejercicio de su bloque dejando unido al resto",
+            description = "Si está en el medio del bloque, pasa suelto justo debajo del bloque; idempotente si ya "
+                    + "está suelto.")
+    @ApiResponse(responseCode = "200", description = COMPLETA)
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Plantilla o ejercicio del día inexistente")
+    public PlantillaResponse sacarDelBloque(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @PathVariable int ejercicioId) {
+        return edicion.sacarDelBloque(principal.usuarioAutenticado(), id, ejercicioId);
+    }
+
     @PostMapping("/{id}/ejercicios/{ejercicioId}/unir")
     @Operation(summary = "Unir un ejercicio al bloque del anterior",
             description = "Los ejercicios seguidos unidos forman un bloque que se hace combinado (A1, A2, …).")

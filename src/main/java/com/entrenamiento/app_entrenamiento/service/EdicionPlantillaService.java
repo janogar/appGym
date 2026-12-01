@@ -1,8 +1,12 @@
 package com.entrenamiento.app_entrenamiento.service;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -130,22 +134,77 @@ public class EdicionPlantillaService {
         return guardar(plantilla);
     }
 
+    // Inserta el ejercicio al final del bloque que contiene a ejercicioId con
+    // combinadoConAnterior = true (ignora el del body) y renumera 1..N (decisión 135).
+    public PlantillaResponse agregarEjercicioAlBloque(
+            UsuarioAutenticado autenticado, int id, int ejercicioId, CrearPlantillaRequest.Ejercicio request) {
+
+        Plantilla plantilla = propia(autenticado, id);
+        PlantillaEjercicio referencia = ejercicio(plantilla, ejercicioId);
+        PlantillaDia dia = referencia.getDia();
+        Map<Integer, Ejercicio> cargados = new HashMap<>();
+        Ejercicio ejercicio = plantillaService.ejercicio(request.ejercicioId(), cargados);
+        for (CrearPlantillaRequest.Serie serie : request.series()) {
+            PlantillaService.validar(serie);
+            if (serie.tipoCarga() == com.entrenamiento.app_entrenamiento.model.TipoCarga.PORCENTAJE_RM
+                    && serie.ejercicioBaseId() != null) {
+                plantillaService.ejercicio(serie.ejercicioBaseId(), cargados);
+            }
+        }
+        int fin = finDelBloque(dia.getEjercicios(), referencia, PlantillaEjercicio::isCombinadoConAnterior);
+        PlantillaEjercicio delDia = dia.insertarEjercicio(
+                ejercicio, fin + 2, PlantillaService.limpiar(request.observacion()));
+        delDia.combinarConAnterior(true);
+        for (CrearPlantillaRequest.Serie serie : request.series()) {
+            plantillaService.agregarSerie(delDia, serie, cargados);
+        }
+        return guardar(plantilla);
+    }
+
     public PlantillaResponse quitarEjercicio(UsuarioAutenticado autenticado, int id, int ejercicioId) {
         Plantilla plantilla = propia(autenticado, id);
         PlantillaEjercicio delDia = ejercicio(plantilla, ejercicioId);
         PlantillaDia dia = delDia.getDia();
-        dia.quitarEjercicio(delDia);
-        primeroSinCombinar(dia);
+        quitarEjercicio(dia.getEjercicios(), delDia, PlantillaEjercicio::isCombinadoConAnterior,
+                PlantillaEjercicio::combinarConAnterior, dia::quitarEjercicio);
         return PlantillaMapper.aResponse(plantilla);
     }
 
     public PlantillaResponse moverEjercicio(UsuarioAutenticado autenticado, int id, int ejercicioId, int posicion) {
         Plantilla plantilla = propia(autenticado, id);
         PlantillaEjercicio delDia = ejercicio(plantilla, ejercicioId);
-        validarPosicion(posicion, delDia.getDia().getEjercicios());
-        delDia.combinarConAnterior(false);
-        delDia.getDia().moverEjercicio(delDia, posicion);
-        primeroSinCombinar(delDia.getDia());
+        PlantillaDia dia = delDia.getDia();
+        moverEjercicio(dia.getEjercicios(), delDia, posicion, PlantillaEjercicio::isCombinadoConAnterior,
+                PlantillaEjercicio::combinarConAnterior, dia::moverEjercicio);
+        return PlantillaMapper.aResponse(plantilla);
+    }
+
+    // Mueve el bloque entero a otra posición entre los bloques del día (1..N bloques).
+    public PlantillaResponse moverBloque(UsuarioAutenticado autenticado, int id, int ejercicioId, int posicion) {
+        Plantilla plantilla = propia(autenticado, id);
+        PlantillaEjercicio delDia = ejercicio(plantilla, ejercicioId);
+        PlantillaDia dia = delDia.getDia();
+        moverBloque(dia.getEjercicios(), delDia, posicion, PlantillaEjercicio::isCombinadoConAnterior,
+                dia::reordenarEjercicios);
+        return PlantillaMapper.aResponse(plantilla);
+    }
+
+    // Deja sueltos todos los ejercicios del bloque sin cambiar su orden (idempotente).
+    public PlantillaResponse deshacerBloque(UsuarioAutenticado autenticado, int id, int ejercicioId) {
+        Plantilla plantilla = propia(autenticado, id);
+        PlantillaEjercicio delDia = ejercicio(plantilla, ejercicioId);
+        deshacerBloque(delDia.getDia().getEjercicios(), delDia, PlantillaEjercicio::isCombinadoConAnterior,
+                PlantillaEjercicio::combinarConAnterior);
+        return PlantillaMapper.aResponse(plantilla);
+    }
+
+    // Saca el ejercicio de su bloque dejando unido al resto (idempotente si está suelto).
+    public PlantillaResponse sacarDelBloque(UsuarioAutenticado autenticado, int id, int ejercicioId) {
+        Plantilla plantilla = propia(autenticado, id);
+        PlantillaEjercicio delDia = ejercicio(plantilla, ejercicioId);
+        PlantillaDia dia = delDia.getDia();
+        sacarDelBloque(dia.getEjercicios(), delDia, PlantillaEjercicio::isCombinadoConAnterior,
+                PlantillaEjercicio::combinarConAnterior, dia::moverEjercicio);
         return PlantillaMapper.aResponse(plantilla);
     }
 
@@ -168,11 +227,132 @@ public class EdicionPlantillaService {
         return PlantillaMapper.aResponse(plantilla);
     }
 
-    // Después de quitar o mover, el que queda primero en el día no va
-    // combinado (decisión 121).
-    private static void primeroSinCombinar(PlantillaDia dia) {
-        if (!dia.getEjercicios().isEmpty()) {
-            dia.getEjercicios().get(0).combinarConAnterior(false);
+    private record Rango(int inicio, int fin) {
+    }
+
+    private static <E> Rango rangoDelBloque(List<E> ejercicios, E delDia, Predicate<E> esCombinado) {
+        int idx = ejercicios.indexOf(delDia);
+        int inicio = idx;
+        while (inicio > 0 && esCombinado.test(ejercicios.get(inicio))) {
+            inicio--;
+        }
+        int fin = idx;
+        while (fin + 1 < ejercicios.size() && esCombinado.test(ejercicios.get(fin + 1))) {
+            fin++;
+        }
+        return new Rango(inicio, fin);
+    }
+
+    static <E> int finDelBloque(List<E> ejercicios, E delDia, Predicate<E> esCombinado) {
+        return rangoDelBloque(ejercicios, delDia, esCombinado).fin();
+    }
+
+    static <E> void moverBloque(
+            List<E> ejercicios,
+            E delDia,
+            int posicion,
+            Predicate<E> esCombinado,
+            Consumer<List<E>> reordenar) {
+
+        List<List<E>> bloques = new ArrayList<>();
+        for (int i = 0; i < ejercicios.size(); i++) {
+            E actual = ejercicios.get(i);
+            if (i == 0 || !esCombinado.test(actual)) {
+                bloques.add(new ArrayList<>(List.of(actual)));
+            } else {
+                bloques.get(bloques.size() - 1).add(actual);
+            }
+        }
+        validarPosicion(posicion, bloques);
+        List<E> elegido = bloques.stream()
+                .filter(bloque -> bloque.contains(delDia))
+                .findFirst()
+                .orElseThrow();
+        bloques.remove(elegido);
+        bloques.add(posicion - 1, elegido);
+        List<E> ordenados = new ArrayList<>(ejercicios.size());
+        bloques.forEach(ordenados::addAll);
+        reordenar.accept(ordenados);
+    }
+
+    static <E> void deshacerBloque(
+            List<E> ejercicios,
+            E delDia,
+            Predicate<E> esCombinado,
+            BiConsumer<E, Boolean> fijarCombinado) {
+
+        Rango rango = rangoDelBloque(ejercicios, delDia, esCombinado);
+        for (int i = rango.inicio(); i <= rango.fin(); i++) {
+            fijarCombinado.accept(ejercicios.get(i), false);
+        }
+    }
+
+    static <E> void sacarDelBloque(
+            List<E> ejercicios,
+            E delDia,
+            Predicate<E> esCombinado,
+            BiConsumer<E, Boolean> fijarCombinado,
+            BiConsumer<E, Integer> moverAPosicion) {
+
+        Rango rango = rangoDelBloque(ejercicios, delDia, esCombinado);
+        if (rango.inicio() == rango.fin()) {
+            return;
+        }
+        int idx = ejercicios.indexOf(delDia);
+        if (idx == rango.inicio()) {
+            fijarCombinado.accept(ejercicios.get(rango.inicio() + 1), false);
+        } else if (idx == rango.fin()) {
+            fijarCombinado.accept(delDia, false);
+        } else {
+            moverAPosicion.accept(delDia, rango.fin() + 1);
+            fijarCombinado.accept(delDia, false);
+        }
+    }
+
+    static <E> void moverEjercicio(
+            List<E> ejercicios,
+            E delDia,
+            int posicion,
+            Predicate<E> esCombinado,
+            BiConsumer<E, Boolean> fijarCombinado,
+            BiConsumer<E, Integer> moverAPosicion) {
+
+        validarPosicion(posicion, ejercicios);
+        Rango rango = rangoDelBloque(ejercicios, delDia, esCombinado);
+        int idx = ejercicios.indexOf(delDia);
+        int destino = posicion - 1;
+        if (destino >= rango.inicio() && destino <= rango.fin()) {
+            moverAPosicion.accept(delDia, posicion);
+            fijarCombinado.accept(ejercicios.get(rango.inicio()), false);
+            for (int i = rango.inicio() + 1; i <= rango.fin(); i++) {
+                fijarCombinado.accept(ejercicios.get(i), true);
+            }
+        } else {
+            if (idx == rango.inicio() && rango.inicio() < rango.fin()) {
+                fijarCombinado.accept(ejercicios.get(rango.inicio() + 1), false);
+            }
+            fijarCombinado.accept(delDia, false);
+            moverAPosicion.accept(delDia, posicion);
+            if (destino + 1 < ejercicios.size()) {
+                fijarCombinado.accept(ejercicios.get(destino + 1), false);
+            }
+        }
+    }
+
+    static <E> void quitarEjercicio(
+            List<E> ejercicios,
+            E delDia,
+            Predicate<E> esCombinado,
+            BiConsumer<E, Boolean> fijarCombinado,
+            Consumer<E> quitar) {
+
+        int idx = ejercicios.indexOf(delDia);
+        if (!esCombinado.test(delDia) && idx + 1 < ejercicios.size()) {
+            fijarCombinado.accept(ejercicios.get(idx + 1), false);
+        }
+        quitar.accept(delDia);
+        if (!ejercicios.isEmpty()) {
+            fijarCombinado.accept(ejercicios.get(0), false);
         }
     }
 
@@ -338,7 +518,7 @@ public class EdicionPlantillaService {
     }
 
     private static void validarPosicion(int posicion, List<?> partes) {
-        if (posicion > partes.size()) {
+        if (posicion < 1 || posicion > partes.size()) {
             throw new DatosInvalidosException("La posición va de 1 a " + partes.size() + ".");
         }
     }

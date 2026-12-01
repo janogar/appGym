@@ -376,15 +376,40 @@ class EdicionPlanAsignadoServiceTest {
         service.unirEjercicio(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(1));
         service.unirEjercicio(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(2));
 
-        // Mover lo saca del bloque; el siguiente sigue unido al que le queda antes.
+        // Mover dentro del bloque [301, 302, 303] lo reordena sin sacarlo.
         service.moverEjercicio(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(1), 3);
         assertThat(ids(primerDia().getEjercicios())).containsExactly(301, 303, 302);
-        assertThat(combinados()).containsExactly(false, true, false);
+        assertThat(combinados()).containsExactly(false, true, true);
 
-        // Al quitar el primero, el que queda primero va solo.
+        // Al quitar el primero, el siguiente queda primero y unido al tercero.
         service.quitarEjercicio(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(0));
         assertThat(ids(primerDia().getEjercicios())).containsExactly(303, 302);
-        assertThat(combinados()).containsExactly(false, false);
+        assertThat(combinados()).containsExactly(false, true);
+    }
+
+    @Test
+    void agregarMoverDeshacerYSacarDeUnBloqueEnElPlan() {
+        service.agregarEjercicioAlBloque(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(0),
+                new CrearPlantillaRequest.Ejercicio(PRENSA_ID, " Al bloque ", List.of(SIN_CARGA), false));
+        // Ahora: [301, nuevo], [302], [303].
+        assertThat(primerDia().getEjercicios()).hasSize(4);
+        assertThat(primerDia().getEjercicios().get(1).getEjercicio()).isSameAs(prensa);
+        assertThat(primerDia().getEjercicios().get(1).isCombinadoConAnterior()).isTrue();
+        assertThat(combinados()).containsExactly(false, true, false, false);
+
+        // Mover el primer bloque a la posición 2 -> [302], [301, nuevo], [303].
+        service.moverBloque(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(0), 2);
+        assertThat(primerDia().getEjercicios().get(0).getId()).isEqualTo(EJERCICIOS.get(1));
+        assertThat(combinados()).containsExactly(false, false, true, false);
+
+        // Deshacer deja todos sueltos.
+        service.deshacerBloque(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(0));
+        assertThat(combinados()).containsExactly(false, false, false, false);
+
+        // Armar bloque de 3 y sacar el del medio.
+        service.unirEjercicio(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(0));
+        service.sacarDelBloque(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(0));
+        assertThat(combinados()).containsExactly(false, false, false, false);
     }
 
     // Reemplazar un ejercicio
@@ -560,8 +585,13 @@ class EdicionPlanAsignadoServiceTest {
                 u -> service.renombrarDia(u, jugadorId, planId, DIAS.get(0) + base, "Otro"),
                 u -> service.agregarEjercicio(u, jugadorId, planId, DIAS.get(0) + base,
                         new CrearPlantillaRequest.Ejercicio(PRENSA_ID, null, List.of())),
+                u -> service.agregarEjercicioAlBloque(u, jugadorId, planId, EJERCICIOS.get(0) + base,
+                        new CrearPlantillaRequest.Ejercicio(PRENSA_ID, null, List.of())),
                 u -> service.quitarEjercicio(u, jugadorId, planId, EJERCICIOS.get(0) + base),
                 u -> service.moverEjercicio(u, jugadorId, planId, EJERCICIOS.get(0) + base, 2),
+                u -> service.moverBloque(u, jugadorId, planId, EJERCICIOS.get(0) + base, 2),
+                u -> service.deshacerBloque(u, jugadorId, planId, EJERCICIOS.get(0) + base),
+                u -> service.sacarDelBloque(u, jugadorId, planId, EJERCICIOS.get(0) + base),
                 u -> service.unirEjercicio(u, jugadorId, planId, EJERCICIOS.get(1) + base),
                 u -> service.separarEjercicio(u, jugadorId, planId, EJERCICIOS.get(1) + base),
                 u -> service.cambiarObservacion(u, jugadorId, planId, EJERCICIOS.get(0) + base, "Otra"),

@@ -136,14 +136,46 @@ public class EdicionPlanAsignadoService {
         return guardar(plan);
     }
 
+    // Inserta el ejercicio al final del bloque que contiene a ejercicioId con
+    // combinadoConAnterior = true (ignora el del body) y renumera 1..N (decisión 135).
+    public PlanAsignadoResponse agregarEjercicioAlBloque(
+            UsuarioAutenticado autenticado,
+            int jugadorId,
+            int planId,
+            int ejercicioId,
+            CrearPlantillaRequest.Ejercicio request) {
+
+        PlanAsignado plan = editable(autenticado, jugadorId, planId);
+        PlanAsignadoEjercicio referencia = ejercicio(plan, ejercicioId);
+        PlanAsignadoDia dia = referencia.getDia();
+        Map<Integer, Ejercicio> cargados = new HashMap<>();
+        Ejercicio ejercicio = ejercicio(request.ejercicioId(), cargados);
+        for (CrearPlantillaRequest.Serie serie : request.series()) {
+            PlantillaService.validar(serie);
+            if (serie.tipoCarga() == TipoCarga.PORCENTAJE_RM && serie.ejercicioBaseId() != null) {
+                ejercicio(serie.ejercicioBaseId(), cargados);
+            }
+        }
+        int fin = EdicionPlantillaService.finDelBloque(
+                dia.getEjercicios(), referencia, PlanAsignadoEjercicio::isCombinadoConAnterior);
+        PlanAsignadoEjercicio delDia = dia.insertarEjercicio(
+                ejercicio, fin + 2, PlantillaService.limpiar(request.observacion()));
+        delDia.combinarConAnterior(true);
+        for (CrearPlantillaRequest.Serie serie : request.series()) {
+            agregarSerie(delDia, serie, cargados);
+        }
+        return guardar(plan);
+    }
+
     public PlanAsignadoResponse quitarEjercicio(
             UsuarioAutenticado autenticado, int jugadorId, int planId, int ejercicioId) {
 
         PlanAsignado plan = editable(autenticado, jugadorId, planId);
         PlanAsignadoEjercicio delDia = ejercicio(plan, ejercicioId);
         PlanAsignadoDia dia = delDia.getDia();
-        dia.quitarEjercicio(delDia);
-        primeroSinCombinar(dia);
+        EdicionPlantillaService.quitarEjercicio(dia.getEjercicios(), delDia,
+                PlanAsignadoEjercicio::isCombinadoConAnterior, PlanAsignadoEjercicio::combinarConAnterior,
+                dia::quitarEjercicio);
         return planService.respuesta(plan);
     }
 
@@ -152,10 +184,46 @@ public class EdicionPlanAsignadoService {
 
         PlanAsignado plan = editable(autenticado, jugadorId, planId);
         PlanAsignadoEjercicio delDia = ejercicio(plan, ejercicioId);
-        validarPosicion(posicion, delDia.getDia().getEjercicios());
-        delDia.combinarConAnterior(false);
-        delDia.getDia().moverEjercicio(delDia, posicion);
-        primeroSinCombinar(delDia.getDia());
+        PlanAsignadoDia dia = delDia.getDia();
+        EdicionPlantillaService.moverEjercicio(dia.getEjercicios(), delDia, posicion,
+                PlanAsignadoEjercicio::isCombinadoConAnterior, PlanAsignadoEjercicio::combinarConAnterior,
+                dia::moverEjercicio);
+        return planService.respuesta(plan);
+    }
+
+    // Mueve el bloque entero a otra posición entre los bloques del día (1..N bloques).
+    public PlanAsignadoResponse moverBloque(
+            UsuarioAutenticado autenticado, int jugadorId, int planId, int ejercicioId, int posicion) {
+
+        PlanAsignado plan = editable(autenticado, jugadorId, planId);
+        PlanAsignadoEjercicio delDia = ejercicio(plan, ejercicioId);
+        PlanAsignadoDia dia = delDia.getDia();
+        EdicionPlantillaService.moverBloque(dia.getEjercicios(), delDia, posicion,
+                PlanAsignadoEjercicio::isCombinadoConAnterior, dia::reordenarEjercicios);
+        return planService.respuesta(plan);
+    }
+
+    // Deja sueltos todos los ejercicios del bloque sin cambiar su orden (idempotente).
+    public PlanAsignadoResponse deshacerBloque(
+            UsuarioAutenticado autenticado, int jugadorId, int planId, int ejercicioId) {
+
+        PlanAsignado plan = editable(autenticado, jugadorId, planId);
+        PlanAsignadoEjercicio delDia = ejercicio(plan, ejercicioId);
+        EdicionPlantillaService.deshacerBloque(delDia.getDia().getEjercicios(), delDia,
+                PlanAsignadoEjercicio::isCombinadoConAnterior, PlanAsignadoEjercicio::combinarConAnterior);
+        return planService.respuesta(plan);
+    }
+
+    // Saca el ejercicio de su bloque dejando unido al resto (idempotente si está suelto).
+    public PlanAsignadoResponse sacarDelBloque(
+            UsuarioAutenticado autenticado, int jugadorId, int planId, int ejercicioId) {
+
+        PlanAsignado plan = editable(autenticado, jugadorId, planId);
+        PlanAsignadoEjercicio delDia = ejercicio(plan, ejercicioId);
+        PlanAsignadoDia dia = delDia.getDia();
+        EdicionPlantillaService.sacarDelBloque(dia.getEjercicios(), delDia,
+                PlanAsignadoEjercicio::isCombinadoConAnterior, PlanAsignadoEjercicio::combinarConAnterior,
+                dia::moverEjercicio);
         return planService.respuesta(plan);
     }
 
@@ -180,14 +248,6 @@ public class EdicionPlanAsignadoService {
         PlanAsignado plan = editable(autenticado, jugadorId, planId);
         ejercicio(plan, ejercicioId).combinarConAnterior(false);
         return planService.respuesta(plan);
-    }
-
-    // Después de quitar o mover, el que queda primero en el día no va
-    // combinado (decisión 121).
-    private static void primeroSinCombinar(PlanAsignadoDia dia) {
-        if (!dia.getEjercicios().isEmpty()) {
-            dia.getEjercicios().get(0).combinarConAnterior(false);
-        }
     }
 
     // Pone otro ejercicio del catálogo (activo) en el lugar de uno del día,
@@ -404,7 +464,7 @@ public class EdicionPlanAsignadoService {
     }
 
     private static void validarPosicion(int posicion, List<?> partes) {
-        if (posicion > partes.size()) {
+        if (posicion < 1 || posicion > partes.size()) {
             throw new DatosInvalidosException("La posición va de 1 a " + partes.size() + ".");
         }
     }

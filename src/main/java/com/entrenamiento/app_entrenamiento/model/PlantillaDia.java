@@ -67,6 +67,22 @@ public class PlantillaDia {
         return delDia;
     }
 
+    // posicion va de 1 a ejercicios.size() + 1; los demás se renumeran.
+    public PlantillaEjercicio insertarEjercicio(Ejercicio ejercicio, int posicion, String observacion) {
+        PlantillaEjercicio delDia = new PlantillaEjercicio(this, ejercicio, posicion, observacion);
+        ejercicios.add(posicion - 1, delDia);
+        renumerarEjercicios();
+        return delDia;
+    }
+
+    // Reemplaza el orden sin vaciar la lista (conserva las entidades JPA).
+    public void reordenarEjercicios(List<PlantillaEjercicio> ordenados) {
+        for (int i = 0; i < ordenados.size(); i++) {
+            ejercicios.set(i, ordenados.get(i));
+        }
+        renumerarEjercicios();
+    }
+
     public void renombrar(String nombre) {
         this.nombre = nombre;
     }

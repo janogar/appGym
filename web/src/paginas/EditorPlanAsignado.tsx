@@ -194,6 +194,15 @@ export function EditorPlanAsignado() {
           }),
         ),
       ),
+    agregarEjercicioAlBloque: (ejercicioId, body) =>
+      guardar(() =>
+        pedir(
+          cliente.POST('/api/jugadores/{jugadorId}/planes/{planId}/ejercicios/{ejercicioId}/bloque', {
+            params: { path: { ...path, ejercicioId } },
+            body,
+          }),
+        ),
+      ),
     cambiarObservacion: (ejercicioId, observacion) =>
       guardar(() =>
         pedir(
@@ -229,18 +238,27 @@ export function EditorPlanAsignado() {
           }),
         ),
       ),
-    unirEjercicio: (ejercicioId) =>
+    moverBloque: (ejercicioId, posicion) =>
       guardar(() =>
         pedir(
-          cliente.POST('/api/jugadores/{jugadorId}/planes/{planId}/ejercicios/{ejercicioId}/unir', {
+          cliente.POST('/api/jugadores/{jugadorId}/planes/{planId}/ejercicios/{ejercicioId}/bloque/mover', {
+            params: { path: { ...path, ejercicioId } },
+            body: { posicion },
+          }),
+        ),
+      ),
+    deshacerBloque: (ejercicioId) =>
+      guardar(() =>
+        pedir(
+          cliente.POST('/api/jugadores/{jugadorId}/planes/{planId}/ejercicios/{ejercicioId}/bloque/deshacer', {
             params: { path: { ...path, ejercicioId } },
           }),
         ),
       ),
-    separarEjercicio: (ejercicioId) =>
+    sacarDelBloque: (ejercicioId) =>
       guardar(() =>
         pedir(
-          cliente.POST('/api/jugadores/{jugadorId}/planes/{planId}/ejercicios/{ejercicioId}/separar', {
+          cliente.POST('/api/jugadores/{jugadorId}/planes/{planId}/ejercicios/{ejercicioId}/bloque/sacar', {
             params: { path: { ...path, ejercicioId } },
           }),
         ),

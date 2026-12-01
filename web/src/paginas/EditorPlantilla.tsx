@@ -35,7 +35,7 @@ import {
   opcionEjercicio,
   porNombre,
 } from '../busqueda'
-import { agruparEnBloques } from '../bloques'
+import { agruparEnBloques, destinosAlMover } from '../bloques'
 import {
   describirSeriesVolumen,
   leerSeriesVolumen,
@@ -127,14 +127,16 @@ export interface Operaciones {
   moverDia: (diaId: number, destino: DestinoDia) => Promise<boolean>
   quitarDia: (diaId: number) => Promise<boolean>
   agregarEjercicio: (diaId: number, ejercicio: NuevoEjercicio) => Promise<boolean>
+  agregarEjercicioAlBloque: (ejercicioId: number, ejercicio: NuevoEjercicio) => Promise<boolean>
   cambiarObservacion: (ejercicioId: number, observacion: string) => Promise<boolean>
   moverEjercicio: (ejercicioId: number, posicion: number) => Promise<boolean>
   quitarEjercicio: (ejercicioId: number) => Promise<boolean>
   /** Otro ejercicio del catálogo en su lugar, con las mismas series. */
   reemplazarEjercicio: (ejercicioId: number, nuevoId: number) => Promise<boolean>
-  /** Lo une al bloque del ejercicio anterior del día, o lo separa (decisión 121). */
-  unirEjercicio: (ejercicioId: number) => Promise<boolean>
-  separarEjercicio: (ejercicioId: number) => Promise<boolean>
+  /** Mueve el bloque entero, lo deshace o saca un ejercicio del bloque (decisión 135). */
+  moverBloque: (ejercicioId: number, posicion: number) => Promise<boolean>
+  deshacerBloque: (ejercicioId: number) => Promise<boolean>
+  sacarDelBloque: (ejercicioId: number) => Promise<boolean>
   agregarSerie: (ejercicioId: number, serie: NuevaSerie) => Promise<boolean>
   /** Varias series al final del ejercicio, en un solo pedido (decisión 120). */
   agregarSeries: (ejercicioId: number, series: NuevaSerie[]) => Promise<boolean>
@@ -935,13 +937,17 @@ function Botones({ enviando, boton, alCerrar }: { enviando: boolean; boton: stri
   )
 }
 
-/** "+ Ejercicio": el ejercicio, la observación y "series × volumen" con su carga, en un solo POST. */
+type ModoAgregarEjercicio = 'ejercicio' | 'bloque' | 'alBloque'
+
+/** "+ Ejercicio", "+ Bloque" o "+ Ejercicio al bloque": ejercicio, observación y series en un POST. */
 function FormularioEjercicio({
   opciones,
+  modo,
   alEnviar,
   alCerrar,
 }: {
   opciones: Opcion[]
+  modo: ModoAgregarEjercicio
   alEnviar: (ejercicio: NuevoEjercicio) => Promise<boolean>
   alCerrar: () => void
 }) {
@@ -955,6 +961,7 @@ function FormularioEjercicio({
   const [errores, setErrores] = useState<ErroresVarias & { ejercicio?: string }>({})
   const [enviando, setEnviando] = useState<'cerrar' | 'seguir' | null>(null)
   const [ciclo, setCiclo] = useState(0)
+  const [agregadosEnBloque, setAgregadosEnBloque] = useState(0)
 
   useEffect(() => {
     if (ciclo > 0) {
@@ -962,8 +969,20 @@ function FormularioEjercicio({
     }
   }, [ciclo])
 
+  const formularioVacio =
+    ejercicioId === null &&
+    observacion.trim() === '' &&
+    seriesVolumen.trim() === '' &&
+    valores.porcentaje.trim() === '' &&
+    valores.kilos.trim() === '' &&
+    valores.baseId === null
+
   async function guardar(seguir: boolean) {
     if (enviando !== null) {
+      return
+    }
+    if (modo === 'bloque' && !seguir && agregadosEnBloque >= 1 && formularioVacio) {
+      alCerrar()
       return
     }
     const id = ejercicioId === null ? null : Number(ejercicioId)
@@ -976,11 +995,17 @@ function FormularioEjercicio({
     if (observacion.trim() !== '') {
       cuerpo.observacion = observacion.trim()
     }
+    if (modo === 'bloque') {
+      cuerpo.combinadoConAnterior = agregadosEnBloque > 0
+    }
     setEnviando(seguir ? 'seguir' : 'cerrar')
     const guardado = await alEnviar(cuerpo)
     setEnviando(null)
     if (guardado) {
       if (seguir) {
+        if (modo === 'bloque') {
+          setAgregadosEnBloque((n) => n + 1)
+        }
         setEjercicioId(null)
         setObservacion('')
         setSeriesVolumen('')
@@ -1002,6 +1027,11 @@ function FormularioEjercicio({
       noValidate
     >
       <Stack gap="sm">
+        {modo === 'bloque' && (
+          <Text size="sm" c="dimmed">
+            Ejercicios en el bloque: {agregadosEnBloque}
+          </Text>
+        )}
         <SelectorEjercicio
           key={ciclo}
           opciones={opciones}
@@ -1047,7 +1077,7 @@ function FormularioEjercicio({
             Cancelar
           </Button>
           <Button type="submit" loading={enviando === 'cerrar'} disabled={enviando === 'seguir'}>
-            Agregar
+            {modo === 'bloque' ? 'Terminar bloque' : 'Agregar'}
           </Button>
         </Group>
       </Stack>
@@ -1460,8 +1490,9 @@ interface Confirmar {
 
 function TarjetaEjercicio({
   ejercicio,
-  posicion,
-  total,
+  destinoSubir,
+  destinoBajar,
+  enBloque,
   desactivado,
   soloLectura,
   operaciones,
@@ -1472,8 +1503,9 @@ function TarjetaEjercicio({
   alVerVideo,
 }: {
   ejercicio: EjercicioEditable
-  posicion: number
-  total: number
+  destinoSubir: number | null
+  destinoBajar: number | null
+  enBloque: boolean
   desactivado: boolean
   soloLectura: boolean
   operaciones: Operaciones
@@ -1517,23 +1549,27 @@ function TarjetaEjercicio({
         </Group>
         {!soloLectura && (
           <MenuAcciones etiqueta={`Acciones de ${nombre}`}>
-            <SubirBajar
-              posicion={posicion}
-              total={total}
-              alMover={(a) => void operaciones.moverEjercicio(ejercicio.id, a)}
-            />
+            <Menu.Item
+              disabled={destinoSubir === null}
+              onClick={() => destinoSubir !== null && void operaciones.moverEjercicio(ejercicio.id, destinoSubir)}
+            >
+              Subir
+            </Menu.Item>
+            <Menu.Item
+              disabled={destinoBajar === null}
+              onClick={() => destinoBajar !== null && void operaciones.moverEjercicio(ejercicio.id, destinoBajar)}
+            >
+              Bajar
+            </Menu.Item>
             {/* Con series hechas, la API lo rechaza (el resultado es del ejercicio que hizo). */}
             {hechasDe([ejercicio]) > 0 ? (
               <Menu.Item disabled>Reemplazar… (tiene series hechas)</Menu.Item>
             ) : (
               <Menu.Item onClick={alReemplazar}>Reemplazar…</Menu.Item>
             )}
-            {posicion > 1 &&
-              (ejercicio.combinadoConAnterior ? (
-                <Menu.Item onClick={() => void operaciones.separarEjercicio(ejercicio.id)}>Separar</Menu.Item>
-              ) : (
-                <Menu.Item onClick={() => void operaciones.unirEjercicio(ejercicio.id)}>Unir con el anterior</Menu.Item>
-              ))}
+            {enBloque && (
+              <Menu.Item onClick={() => void operaciones.sacarDelBloque(ejercicio.id)}>Sacar del bloque</Menu.Item>
+            )}
             <Menu.Item color="red" onClick={quitar}>
               Quitar
             </Menu.Item>
@@ -1618,6 +1654,8 @@ function TarjetaDia({
   soloLectura,
   operaciones,
   alAgregarEjercicio,
+  alAgregarBloque,
+  alAgregarAlBloque,
   alAbrirSerie,
   alAbrirVarias,
   alReemplazar,
@@ -1630,6 +1668,8 @@ function TarjetaDia({
   soloLectura: boolean
   operaciones: Operaciones
   alAgregarEjercicio: () => void
+  alAgregarBloque: () => void
+  alAgregarAlBloque: (ejercicioId: number) => void
   alAbrirSerie: (ejercicioId: number, serieId: number | null) => void
   alAbrirVarias: (ejercicioId: number) => void
   alReemplazar: (ejercicioId: number) => void
@@ -1710,32 +1750,69 @@ function TarjetaDia({
         </Group>
         {ejercicios.length > 0 && (
           <Stack gap="md" role="list" aria-label={`Ejercicios del día ${dia.numero}`}>
-            {bloques.map((bloque) => (
-              <RecuadroBloque key={bloque[0].id} cantidad={bloque.length}>
-                {bloque.map((ejercicio) => (
-                  <TarjetaEjercicio
-                    key={ejercicio.id}
-                    ejercicio={ejercicio}
-                    posicion={ejercicios.indexOf(ejercicio) + 1}
-                    total={ejercicios.length}
-                    desactivado={activos !== null && !activos.has(ejercicio.ejercicioId)}
-                    soloLectura={soloLectura}
-                    operaciones={operaciones}
-                    alAbrirSerie={(serieId) => alAbrirSerie(ejercicio.id, serieId)}
-                    alAbrirVarias={() => alAbrirVarias(ejercicio.id)}
-                    alReemplazar={() => alReemplazar(ejercicio.id)}
-                    alConfirmar={alConfirmar}
-                    alVerVideo={alVerVideo}
-                  />
-                ))}
-              </RecuadroBloque>
-            ))}
+            {bloques.map((bloque, indiceBloque) => {
+              const enBloque = bloque.length >= 2
+              const primeroId = bloque[0].id
+              return (
+                <RecuadroBloque
+                  key={primeroId}
+                  cantidad={bloque.length}
+                  acciones={
+                    !soloLectura && enBloque ? (
+                      <MenuAcciones etiqueta="Acciones del bloque">
+                        <SubirBajar
+                          posicion={indiceBloque + 1}
+                          total={bloques.length}
+                          alMover={(a) => void operaciones.moverBloque(primeroId, a)}
+                        />
+                        <Menu.Item onClick={() => void operaciones.deshacerBloque(primeroId)}>
+                          Deshacer bloque
+                        </Menu.Item>
+                      </MenuAcciones>
+                    ) : undefined
+                  }
+                  pie={
+                    !soloLectura && enBloque ? (
+                      <Group>
+                        <Button variant="subtle" size="compact-sm" onClick={() => alAgregarAlBloque(primeroId)}>
+                          + Ejercicio al bloque
+                        </Button>
+                      </Group>
+                    ) : undefined
+                  }
+                >
+                  {bloque.map((ejercicio, indiceEnBloque) => {
+                    const { subir, bajar } = destinosAlMover(bloques, indiceBloque, indiceEnBloque)
+                    return (
+                      <TarjetaEjercicio
+                        key={ejercicio.id}
+                        ejercicio={ejercicio}
+                        destinoSubir={subir}
+                        destinoBajar={bajar}
+                        enBloque={enBloque}
+                        desactivado={activos !== null && !activos.has(ejercicio.ejercicioId)}
+                        soloLectura={soloLectura}
+                        operaciones={operaciones}
+                        alAbrirSerie={(serieId) => alAbrirSerie(ejercicio.id, serieId)}
+                        alAbrirVarias={() => alAbrirVarias(ejercicio.id)}
+                        alReemplazar={() => alReemplazar(ejercicio.id)}
+                        alConfirmar={alConfirmar}
+                        alVerVideo={alVerVideo}
+                      />
+                    )
+                  })}
+                </RecuadroBloque>
+              )
+            })}
           </Stack>
         )}
         {!soloLectura && (
-          <Group>
+          <Group gap="xs">
             <Button variant="light" size="compact-sm" aria-label={`Agregar un ejercicio al día ${dia.numero}`} onClick={alAgregarEjercicio}>
               + Ejercicio
+            </Button>
+            <Button variant="light" size="compact-sm" aria-label={`Agregar un bloque al día ${dia.numero}`} onClick={alAgregarBloque}>
+              + Bloque
             </Button>
           </Group>
         )}
@@ -1814,7 +1891,9 @@ export function Editor({
     queryKey: ['ejercicios'],
     queryFn: () => pedir(cliente.GET('/api/ejercicios')),
   })
-  const [agregandoEn, setAgregandoEn] = useState<number | null>(null)
+  const [agregando, setAgregando] = useState<
+    { tipo: 'ejercicio'; diaId: number } | { tipo: 'bloque'; diaId: number } | { tipo: 'alBloque'; ejercicioId: number } | null
+  >(null)
   const [serieAbierta, setSerieAbierta] = useState<{ ejercicioId: number; serieId: number | null } | null>(null)
   const [variasEn, setVariasEn] = useState<number | null>(null)
   const [reemplazandoEn, setReemplazandoEn] = useState<number | null>(null)
@@ -1948,7 +2027,9 @@ export function Editor({
                 activos={activos}
                 soloLectura={soloLectura}
                 operaciones={operaciones}
-                alAgregarEjercicio={() => setAgregandoEn(dia.id)}
+                alAgregarEjercicio={() => setAgregando({ tipo: 'ejercicio', diaId: dia.id })}
+                alAgregarBloque={() => setAgregando({ tipo: 'bloque', diaId: dia.id })}
+                alAgregarAlBloque={(ejercicioId) => setAgregando({ tipo: 'alBloque', ejercicioId })}
                 alAbrirSerie={(ejercicioId, serieId) => setSerieAbierta({ ejercicioId, serieId })}
                 alAbrirVarias={setVariasEn}
                 alReemplazar={setReemplazandoEn}
@@ -1980,17 +2061,29 @@ export function Editor({
       )}
 
       <Drawer
-        opened={agregandoEn !== null}
-        onClose={() => setAgregandoEn(null)}
+        opened={agregando !== null}
+        onClose={() => setAgregando(null)}
         position="bottom"
         styles={CAJON}
-        title="Agregar ejercicio"
+        title={
+          agregando?.tipo === 'bloque'
+            ? 'Nuevo bloque'
+            : agregando?.tipo === 'alBloque'
+              ? 'Agregar ejercicio al bloque'
+              : 'Agregar ejercicio'
+        }
       >
-        {agregandoEn !== null && (
+        {agregando !== null && (
           <FormularioEjercicio
+            key={`${agregando.tipo}-${'diaId' in agregando ? agregando.diaId : agregando.ejercicioId}`}
             opciones={opciones}
-            alEnviar={(ejercicio) => operaciones.agregarEjercicio(agregandoEn, ejercicio)}
-            alCerrar={() => setAgregandoEn(null)}
+            modo={agregando.tipo}
+            alEnviar={(ejercicio) =>
+              agregando.tipo === 'alBloque'
+                ? operaciones.agregarEjercicioAlBloque(agregando.ejercicioId, ejercicio)
+                : operaciones.agregarEjercicio(agregando.diaId, ejercicio)
+            }
+            alCerrar={() => setAgregando(null)}
           />
         )}
       </Drawer>
@@ -2411,6 +2504,15 @@ function EdicionPlantilla() {
       guardar(() =>
         pedir(cliente.POST('/api/plantillas/{id}/dias/{diaId}/ejercicios', { params: { path: { id, diaId } }, body })),
       ),
+    agregarEjercicioAlBloque: (ejercicioId, body) =>
+      guardar(() =>
+        pedir(
+          cliente.POST('/api/plantillas/{id}/ejercicios/{ejercicioId}/bloque', {
+            params: { path: { id, ejercicioId } },
+            body,
+          }),
+        ),
+      ),
     cambiarObservacion: (ejercicioId, observacion) =>
       guardar(() =>
         pedir(
@@ -2444,16 +2546,27 @@ function EdicionPlantilla() {
           }),
         ),
       ),
-    unirEjercicio: (ejercicioId) =>
+    moverBloque: (ejercicioId, posicion) =>
       guardar(() =>
         pedir(
-          cliente.POST('/api/plantillas/{id}/ejercicios/{ejercicioId}/unir', { params: { path: { id, ejercicioId } } }),
+          cliente.POST('/api/plantillas/{id}/ejercicios/{ejercicioId}/bloque/mover', {
+            params: { path: { id, ejercicioId } },
+            body: { posicion },
+          }),
         ),
       ),
-    separarEjercicio: (ejercicioId) =>
+    deshacerBloque: (ejercicioId) =>
       guardar(() =>
         pedir(
-          cliente.POST('/api/plantillas/{id}/ejercicios/{ejercicioId}/separar', {
+          cliente.POST('/api/plantillas/{id}/ejercicios/{ejercicioId}/bloque/deshacer', {
+            params: { path: { id, ejercicioId } },
+          }),
+        ),
+      ),
+    sacarDelBloque: (ejercicioId) =>
+      guardar(() =>
+        pedir(
+          cliente.POST('/api/plantillas/{id}/ejercicios/{ejercicioId}/bloque/sacar', {
             params: { path: { id, ejercicioId } },
           }),
         ),

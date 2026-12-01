@@ -165,8 +165,13 @@ class EdicionPlantillaControllerTest extends ApiTest {
                 new Operacion(patch(base + "/dias/" + dia), "{\"nombre\": \"Otro\"}"),
                 new Operacion(post(base + "/dias/" + dia + "/ejercicios"),
                         "{\"ejercicioId\": " + prensa.getId() + ", \"series\": []}"),
+                new Operacion(post(base + "/ejercicios/" + ejercicio + "/bloque"),
+                        "{\"ejercicioId\": " + prensa.getId() + ", \"series\": []}"),
                 new Operacion(delete(base + "/ejercicios/" + ejercicio), null),
                 new Operacion(post(base + "/ejercicios/" + ejercicio + "/mover"), "{\"posicion\": 2}"),
+                new Operacion(post(base + "/ejercicios/" + ejercicio + "/bloque/mover"), "{\"posicion\": 2}"),
+                new Operacion(post(base + "/ejercicios/" + ejercicio + "/bloque/deshacer"), null),
+                new Operacion(post(base + "/ejercicios/" + ejercicio + "/bloque/sacar"), null),
                 new Operacion(post(base + "/ejercicios/" + ejercicios.get(1) + "/unir"), null),
                 new Operacion(post(base + "/ejercicios/" + ejercicios.get(1) + "/separar"), null),
                 new Operacion(post(base + "/ejercicios/" + ejercicios.get(1) + "/reemplazar"),
@@ -425,10 +430,10 @@ class EdicionPlantillaControllerTest extends ApiTest {
 
     @Test
     void moverYQuitarDentroDeUnBloqueSiguenLasReglas() throws Exception {
+        // [e0, e1, e2] en un bloque -> mover e1 dentro del bloque [1..3] lo reordena sin sacarlo.
         unir(ejercicios.get(1)).andExpect(status().isOk());
         unir(ejercicios.get(2)).andExpect(status().isOk());
 
-        // Mover lo saca de su bloque; el siguiente sigue unido al anterior.
         enviar(post(RUTA + "/" + id + "/ejercicios/" + ejercicios.get(1) + "/mover"), entrenador,
                 "{\"posicion\": 3}")
                 .andExpect(status().isOk());
@@ -436,16 +441,100 @@ class EdicionPlantillaControllerTest extends ApiTest {
                 .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].id",
                         contains(ejercicios.get(0), ejercicios.get(2), ejercicios.get(1))))
                 .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].combinadoConAnterior",
-                        contains(false, true, false)));
+                        contains(false, true, true)));
 
-        // Al quitar el primero, el que queda primero va solo.
-        enviar(delete(RUTA + "/" + id + "/ejercicios/" + ejercicios.get(0)), entrenador, null)
+        // Mover e2 fuera del bloque (lo sacamos del bloque primero para tener [e0, e2], [e1], y mover e0 afuera).
+        enviar(post(RUTA + "/" + id + "/ejercicios/" + ejercicios.get(1) + "/bloque/sacar"), entrenador, null)
+                .andExpect(status().isOk());
+        // Ahora [e0, e2], [e1]. Mover e0 (borde superior) a 3 sale sin romper [e2].
+        enviar(post(RUTA + "/" + id + "/ejercicios/" + ejercicios.get(0) + "/mover"), entrenador,
+                "{\"posicion\": 3}")
                 .andExpect(status().isOk());
         leerDesdeLaBase()
                 .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].id",
-                        contains(ejercicios.get(2), ejercicios.get(1))))
+                        contains(ejercicios.get(2), ejercicios.get(1), ejercicios.get(0))))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].combinadoConAnterior",
+                        contains(false, false, false)));
+
+        // [e2], [e1, e0] -> al quitar el primero del 2.º bloque (e1), e0 queda suelto sin fusionarse con e2.
+        unir(ejercicios.get(0)).andExpect(status().isOk());
+        enviar(delete(RUTA + "/" + id + "/ejercicios/" + ejercicios.get(1)), entrenador, null)
+                .andExpect(status().isOk());
+        leerDesdeLaBase()
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].id",
+                        contains(ejercicios.get(2), ejercicios.get(0))))
                 .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].combinadoConAnterior",
                         contains(false, false)));
+    }
+
+    @Test
+    void agregarAlBloqueEnMedioDelDiaMoverBloqueDeshacerYSacar() throws Exception {
+        // [e0, e1], [e2] -> agregar al bloque desde e0 inserta después de e1, con e2 abajo suelto.
+        unir(ejercicios.get(1)).andExpect(status().isOk());
+        String resp = enviar(post(RUTA + "/" + id + "/ejercicios/" + ejercicios.get(0) + "/bloque"), entrenador,
+                "{\"ejercicioId\": " + prensa.getId() + ", \"observacion\": \" Al bloque \", "
+                        + "\"series\": [" + SIN_CARGA + "], \"combinadoConAnterior\": false}")
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        int nuevoId = JsonPath.read(resp, "$.semanas[0].dias[0].ejercicios[2].id");
+
+        leerDesdeLaBase()
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].id",
+                        contains(ejercicios.get(0), ejercicios.get(1), nuevoId, ejercicios.get(2))))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].orden", contains(1, 2, 3, 4)))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].combinadoConAnterior",
+                        contains(false, true, true, false)))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[2].observacion").value("Al bloque"));
+
+        // Mover bloque [e0, e1, nuevoId] a la posición 2 -> [e2], [e0, e1, nuevoId].
+        enviar(post(RUTA + "/" + id + "/ejercicios/" + ejercicios.get(1) + "/bloque/mover"), entrenador,
+                "{\"posicion\": 2}")
+                .andExpect(status().isOk());
+        leerDesdeLaBase()
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].id",
+                        contains(ejercicios.get(2), ejercicios.get(0), ejercicios.get(1), nuevoId)))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].combinadoConAnterior",
+                        contains(false, false, true, true)));
+
+        // Sacar del medio (e1) -> [e2], [e0, nuevoId], [e1].
+        enviar(post(RUTA + "/" + id + "/ejercicios/" + ejercicios.get(1) + "/bloque/sacar"), entrenador, null)
+                .andExpect(status().isOk());
+        leerDesdeLaBase()
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].id",
+                        contains(ejercicios.get(2), ejercicios.get(0), nuevoId, ejercicios.get(1))))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].combinadoConAnterior",
+                        contains(false, false, true, false)));
+
+        // Agregar a e2 (suelto) forma bloque de 2; sacar inicio y sacar fin.
+        String resp2 = enviar(post(RUTA + "/" + id + "/ejercicios/" + ejercicios.get(2) + "/bloque"), entrenador,
+                "{\"ejercicioId\": " + sentadilla.getId() + ", \"series\": []}")
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        int otroNuevo = JsonPath.read(resp2, "$.semanas[0].dias[0].ejercicios[1].id");
+        // [e2, otroNuevo], [e0, nuevoId], [e1] -> sacar inicio (e2) deja [e2], [otroNuevo].
+        enviar(post(RUTA + "/" + id + "/ejercicios/" + ejercicios.get(2) + "/bloque/sacar"), entrenador, null)
+                .andExpect(status().isOk());
+        leerDesdeLaBase()
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].combinadoConAnterior",
+                        contains(false, false, false, true, false)));
+
+        // Sacar fin (nuevoId) de [e0, nuevoId] y deshacer (idempotente).
+        enviar(post(RUTA + "/" + id + "/ejercicios/" + nuevoId + "/bloque/sacar"), entrenador, null)
+                .andExpect(status().isOk());
+        enviar(post(RUTA + "/" + id + "/ejercicios/" + otroNuevo + "/bloque/deshacer"), entrenador, null)
+                .andExpect(status().isOk());
+        leerDesdeLaBase()
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].combinadoConAnterior",
+                        contains(false, false, false, false, false)));
+
+        // Reemplazar con bloque de 3 y deshacerlo entero.
+        unir(ejercicios.get(0)).andExpect(status().isOk());
+        unir(nuevoId).andExpect(status().isOk());
+        enviar(post(RUTA + "/" + id + "/ejercicios/" + nuevoId + "/bloque/deshacer"), entrenador, null)
+                .andExpect(status().isOk());
+        leerDesdeLaBase()
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[*].combinadoConAnterior",
+                        contains(false, false, false, false, false)));
     }
 
     @Test
@@ -571,7 +660,10 @@ class EdicionPlantillaControllerTest extends ApiTest {
                 new Operacion(post(base + "/dias/" + dias.get(0) + "/mover"), "{\"numero\": 0}"),
                 new Operacion(post(base + "/dias/" + dias.get(0) + "/mover"), "{\"numero\": 8}"),
                 new Operacion(post(base + "/dias/" + dias.get(0) + "/ejercicios"), "{\"series\": []}"),
+                new Operacion(post(base + "/ejercicios/" + ejercicios.get(0) + "/bloque"), "{\"series\": []}"),
                 new Operacion(post(base + "/ejercicios/" + ejercicios.get(0) + "/mover"), "{\"posicion\": 4}"),
+                new Operacion(post(base + "/ejercicios/" + ejercicios.get(0) + "/bloque/mover"), "{\"posicion\": 0}"),
+                new Operacion(post(base + "/ejercicios/" + ejercicios.get(0) + "/bloque/mover"), "{\"posicion\": 4}"),
                 new Operacion(post(base + "/ejercicios/" + ejercicios.get(0) + "/unir"), null),
                 new Operacion(post(base + "/ejercicios/" + ejercicios.get(0) + "/reemplazar"), "{}"),
                 new Operacion(post(base + "/ejercicios/" + ejercicios.get(0) + "/series"),
@@ -675,6 +767,15 @@ class EdicionPlantillaControllerTest extends ApiTest {
                     .andExpect(status().isNotFound());
             enviar(post(base + "/ejercicios/" + ejercicio + "/separar"), entrenador, null)
                     .andExpect(status().isNotFound());
+            enviar(post(base + "/ejercicios/" + ejercicio + "/bloque"), entrenador,
+                    "{\"ejercicioId\": " + prensa.getId() + ", \"series\": []}")
+                    .andExpect(status().isNotFound());
+            enviar(post(base + "/ejercicios/" + ejercicio + "/bloque/mover"), entrenador, "{\"posicion\": 1}")
+                    .andExpect(status().isNotFound());
+            enviar(post(base + "/ejercicios/" + ejercicio + "/bloque/deshacer"), entrenador, null)
+                    .andExpect(status().isNotFound());
+            enviar(post(base + "/ejercicios/" + ejercicio + "/bloque/sacar"), entrenador, null)
+                    .andExpect(status().isNotFound());
         }
         for (int serie : List.of(serieAjena, 999999)) {
             enviar(delete(base + "/series/" + serie), entrenador, null).andExpect(status().isNotFound());
@@ -723,6 +824,9 @@ class EdicionPlantillaControllerTest extends ApiTest {
                 + "\"ejercicioBaseId\": " + prensa.getId() + "}";
 
         enviar(post(base + "/dias/" + dias.get(0) + "/ejercicios"), entrenador, conPrensa)
+                .andExpect(status().isConflict());
+        descartarRequestFallido();
+        enviar(post(base + "/ejercicios/" + ejercicios.get(0) + "/bloque"), entrenador, conPrensa)
                 .andExpect(status().isConflict());
         descartarRequestFallido();
         enviar(post(base + "/semanas"), entrenador,

@@ -292,30 +292,7 @@ describe('editar el plan asignado', () => {
 
     await waitFor(() => expect(recibido.veces).toBe(1))
     expect(recibido.cuerpo).toEqual({ ejercicioId: 1 })
-  })
-
-  it('une con el anterior y separa un ejercicio del día, que entra o sale del recuadro del bloque', async () => {
-    const conDos = plan()
-    diaDe(conDos, 1).ejercicios?.push({ id: 5011, orden: 2, ejercicioId: 3, ejercicioNombre: 'Prensa', series: [] })
-    const unido = structuredClone(conDos)
-    diaDe(unido, 1).ejercicios![1].combinadoConAnterior = true
-    const union = cambio('post', '/ejercicios/5011/unir', unido)
-    const separacion = cambio('post', '/ejercicios/5011/separar', conDos)
-    servidor.use(...conAna({ inicial: conDos }).handlers, union.handler, separacion.handler)
-    renderizar('/jugadores/10/planes/5/editar')
-    await screen.findByRole('heading', { name: 'Fuerza 2' })
-
-    const combinada = () =>
-      within(dia(1)).getByRole('listitem', { name: 'Prensa' }).closest('[aria-label="Ejercicios combinados"]')
-    expect(combinada()).toBeNull()
-
-    await elegirEnMenu('Acciones de Prensa', 'Unir con el anterior')
-    await waitFor(() => expect(combinada()).not.toBeNull())
-    expect(union.recibido.veces).toBe(1)
-
-    await elegirEnMenu('Acciones de Prensa', 'Separar')
-    await waitFor(() => expect(combinada()).toBeNull())
-    expect(separacion.recibido.veces).toBe(1)
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Reemplazar Press banca' })).not.toBeInTheDocument())
   })
 
   it('"+ Serie" agrega una copia de la última', async () => {
@@ -378,6 +355,170 @@ describe('editar el plan asignado', () => {
     await waitFor(() => expect(series('Press banca')).toHaveLength(4))
     const serie = { tipoCarga: 'KILOS_FIJOS', repeticiones: 6, kilos: 40 }
     expect(recibido.cuerpo).toEqual({ series: [serie, serie, serie] })
+  })
+
+  it('arma un día con dos bloques sin "Unir", agrega al bloque, mueve, saca y deshace en el plan asignado', async () => {
+    const estado = plan()
+    let proximoId = 7000
+    const ordenados = (lista: NonNullable<NonNullable<Plan['semanas']>[0]['dias']>[0]['ejercicios']) =>
+      (lista ?? []).map((e, i) => ({ ...e, orden: i + 1 }))
+    const elegir = async (cajon: HTMLElement, nombre: string) => {
+      const combo = within(cajon).getByRole('combobox', { name: 'Ejercicio' })
+      await userEvent.click(combo)
+      await userEvent.type(combo, `${nombre}{Enter}`)
+      await waitFor(() => expect(within(cajon).getByLabelText(/Series ×/)).toHaveFocus())
+    }
+    const elegirDeBoton = async (boton: HTMLElement, item: string) => {
+      await userEvent.click(boton)
+      const menu = await waitFor(() => {
+        const id = boton.getAttribute('aria-controls')
+        const el = id ? document.getElementById(id) : null
+        expect(el).not.toBeNull()
+        return el!
+      })
+      await userEvent.click(within(menu).getByRole('menuitem', { name: item, hidden: true }))
+    }
+
+    const recibidos: { ruta: string; cuerpo: unknown }[] = []
+    servidor.use(
+      ...conAna({ inicial: estado }).handlers,
+      http.post('/api/jugadores/10/planes/5/dias/502/ejercicios', async ({ request }) => {
+        const cuerpo = (await request.json()) as {
+          ejercicioId: number
+          combinadoConAnterior?: boolean
+          series: { tipoCarga: 'PORCENTAJE_RM' | 'KILOS_FIJOS' | 'SIN_CARGA'; repeticiones?: number }[]
+        }
+        recibidos.push({ ruta: 'agregarEjercicio', cuerpo })
+        const nombres: Record<number, string> = { 1: 'Sentadilla', 3: 'Press banca' }
+        const d3 = diaDe(estado, 3)
+        const nuevo = {
+          id: ++proximoId,
+          orden: (d3.ejercicios?.length ?? 0) + 1,
+          ejercicioId: cuerpo.ejercicioId,
+          ejercicioNombre: nombres[cuerpo.ejercicioId],
+          combinadoConAnterior: (d3.ejercicios?.length ?? 0) > 0 && Boolean(cuerpo.combinadoConAnterior),
+          series: cuerpo.series.map((s, i) => ({ id: proximoId * 10 + i, orden: i + 1, ...s, hecha: false })),
+        }
+        d3.ejercicios = ordenados([...(d3.ejercicios ?? []), nuevo])
+        return HttpResponse.json(estado, { status: 201 })
+      }),
+      http.post('/api/jugadores/10/planes/5/ejercicios/:ejId/bloque', async ({ params, request }) => {
+        const refId = Number(params.ejId)
+        const cuerpo = (await request.json()) as {
+          ejercicioId: number
+          series: { tipoCarga: 'PORCENTAJE_RM' | 'KILOS_FIJOS' | 'SIN_CARGA'; repeticiones?: number }[]
+        }
+        recibidos.push({ ruta: `alBloque:${refId}`, cuerpo })
+        const nombres: Record<number, string> = { 1: 'Sentadilla', 3: 'Press banca' }
+        const lista = [...(diaDe(estado, 3).ejercicios ?? [])]
+        const idx = lista.findIndex((e) => e.id === refId)
+        let fin = idx
+        while (fin + 1 < lista.length && lista[fin + 1].combinadoConAnterior) fin++
+        const nuevo = {
+          id: ++proximoId,
+          orden: fin + 2,
+          ejercicioId: cuerpo.ejercicioId,
+          ejercicioNombre: nombres[cuerpo.ejercicioId],
+          combinadoConAnterior: true,
+          series: cuerpo.series.map((s, i) => ({ id: proximoId * 10 + i, orden: i + 1, ...s, hecha: false })),
+        }
+        lista.splice(fin + 1, 0, nuevo)
+        diaDe(estado, 3).ejercicios = ordenados(lista)
+        return HttpResponse.json(estado, { status: 201 })
+      }),
+      http.post('/api/jugadores/10/planes/5/ejercicios/:ejId/bloque/mover', async ({ params, request }) => {
+        const refId = Number(params.ejId)
+        const cuerpo = (await request.json()) as { posicion: number }
+        recibidos.push({ ruta: `moverBloque:${refId}`, cuerpo })
+        const lista = [...(diaDe(estado, 3).ejercicios ?? [])]
+        const bloques: typeof lista[] = []
+        lista.forEach((e, i) => {
+          if (i === 0 || !e.combinadoConAnterior) bloques.push([e])
+          else bloques.at(-1)!.push(e)
+        })
+        const bIdx = bloques.findIndex((b) => b.some((e) => e.id === refId))
+        const [bloque] = bloques.splice(bIdx, 1)
+        bloques.splice(cuerpo.posicion - 1, 0, bloque)
+        diaDe(estado, 3).ejercicios = ordenados(bloques.flat())
+        return HttpResponse.json(estado)
+      }),
+      http.post('/api/jugadores/10/planes/5/ejercicios/:ejId/bloque/sacar', ({ params }) => {
+        const refId = Number(params.ejId)
+        recibidos.push({ ruta: `sacar:${refId}`, cuerpo: null })
+        const lista = [...(diaDe(estado, 3).ejercicios ?? [])]
+        const idx = lista.findIndex((e) => e.id === refId)
+        let inicio = idx
+        while (inicio > 0 && lista[inicio].combinadoConAnterior) inicio--
+        let fin = idx
+        while (fin + 1 < lista.length && lista[fin + 1].combinadoConAnterior) fin++
+        if (idx === inicio && inicio < fin) lista[inicio + 1].combinadoConAnterior = false
+        else if (idx === fin) lista[fin].combinadoConAnterior = false
+        diaDe(estado, 3).ejercicios = ordenados(lista)
+        return HttpResponse.json(estado)
+      }),
+      http.post('/api/jugadores/10/planes/5/ejercicios/:ejId/bloque/deshacer', ({ params }) => {
+        const refId = Number(params.ejId)
+        recibidos.push({ ruta: `deshacer:${refId}`, cuerpo: null })
+        const lista = [...(diaDe(estado, 3).ejercicios ?? [])]
+        const idx = lista.findIndex((e) => e.id === refId)
+        let inicio = idx
+        while (inicio > 0 && lista[inicio].combinadoConAnterior) inicio--
+        let fin = idx
+        while (fin + 1 < lista.length && lista[fin + 1].combinadoConAnterior) fin++
+        for (let i = inicio; i <= fin; i++) lista[i].combinadoConAnterior = false
+        diaDe(estado, 3).ejercicios = ordenados(lista)
+        return HttpResponse.json(estado)
+      }),
+    )
+
+    renderizar('/jugadores/10/planes/5/editar')
+    await screen.findByRole('heading', { name: 'Fuerza 2' })
+
+    // Armar 2 bloques en el día 3 con "+ Bloque".
+    for (let b = 0; b < 2; b++) {
+      await userEvent.click(within(dia(3)).getByRole('button', { name: 'Agregar un bloque al día 3' }))
+      const cajon = await screen.findByRole('dialog', { name: 'Nuevo bloque' })
+      await userEvent.click(within(cajon).getByRole('radio', { name: 'Sin carga' }))
+      await elegir(cajon, 'Sentadilla')
+      await userEvent.type(within(cajon).getByLabelText(/Series × repeticiones/), '2x5')
+      await userEvent.click(within(cajon).getByRole('button', { name: 'Agregar y seguir' }))
+      expect(await within(cajon).findByText('Ejercicios en el bloque: 1')).toBeInTheDocument()
+      await elegir(cajon, 'Press banca')
+      await userEvent.type(within(cajon).getByLabelText(/Series × repeticiones/), '2x8')
+      await userEvent.click(within(cajon).getByRole('button', { name: 'Terminar bloque' }))
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nuevo bloque' })).not.toBeInTheDocument())
+    }
+
+    const recuadros = () => within(dia(3)).getAllByRole('group', { name: 'Ejercicios combinados' })
+    expect(recuadros()).toHaveLength(2)
+
+    // "+ Ejercicio al bloque" en el primer bloque (pasa a 3 ejercicios).
+    await userEvent.click(within(recuadros()[0]).getByRole('button', { name: '+ Ejercicio al bloque' }))
+    const cajonAlBloque = await screen.findByRole('dialog', { name: 'Agregar ejercicio al bloque' })
+    await userEvent.click(within(cajonAlBloque).getByRole('radio', { name: 'Sin carga' }))
+    await elegir(cajonAlBloque, 'Sentadilla')
+    await userEvent.type(within(cajonAlBloque).getByLabelText(/Series × repeticiones/), '2x6')
+    await userEvent.click(within(cajonAlBloque).getByRole('button', { name: 'Agregar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Agregar ejercicio al bloque' })).not.toBeInTheDocument())
+    expect(within(recuadros()[0]).getByText('Combinados · 3 ejercicios')).toBeInTheDocument()
+
+    // Mover el 2.º bloque hacia arriba (posición 2, saltando el 1.º bloque).
+    await elegirDeBoton(within(recuadros()[1]).getByRole('button', { name: 'Acciones del bloque' }), 'Subir')
+    await waitFor(() => expect(recibidos.some((r) => r.ruta.startsWith('moverBloque:'))).toBe(true))
+
+    // Sacar el último del bloque de 2 (pasa a suelto y desaparece ese recuadro).
+    await elegirDeBoton(within(recuadros()[0]).getByRole('button', { name: 'Acciones de Press banca' }), 'Sacar del bloque')
+    await waitFor(() => expect(recuadros()).toHaveLength(1))
+
+    // Deshacer el bloque restante.
+    await elegirDeBoton(within(recuadros()[0]).getByRole('button', { name: 'Acciones del bloque' }), 'Deshacer bloque')
+    await waitFor(() => expect(within(dia(3)).queryByRole('group', { name: 'Ejercicios combinados' })).not.toBeInTheDocument())
+
+    // No existen Unir con el anterior / Separar.
+    await userEvent.click(within(dia(3)).getAllByRole('button', { name: 'Acciones de Press banca' })[0])
+    expect(screen.queryByRole('menuitem', { name: 'Unir con el anterior', hidden: true })).not.toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Separar', hidden: true })).not.toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
   })
 
   it('mueve un día a una fecha pasada', async () => {
