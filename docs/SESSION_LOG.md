@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-01 — Definición del paso 11: armado rápido de planes
+
+- **Objetivo:** pedido del usuario: que armar planes lleve menos toques (cargas distintas por serie, combinadas, series "en calidad", bloques), sin dejar la forma de cargar de siempre.
+- **Resultado:** acordadas con el usuario y escritas como aprobadas las decisiones 133–140 (paso 11; Enter y "Agregar y seguir"; bloques como recuadro; series a repeticiones máximas; RM base y RM estimado en el catálogo; notación escrita `4x50% 3x2 80% 3+1 50% max 70% 4x40kg "obs"`; "Importar escritura" de un día con revisión y "Así queda"; vocabulario aprendido por entrenador) y las tareas T92–T100 en `CURRENT_STATE.md` (`dc53547`). Sin código. `NEXT_ACTION.md` sigue en T90, con lo que falta del merge y un puntero a T92.
+- **Verificaciones:** sin cambios de código desde `9a1c108` (838 del backend y 330 de Vitest en verde con `./mvnw clean verify`); no se volvió a correr la suite.
+- **Pendientes:** confirmar con `git fetch` el estado del deploy en curso antes del merge de T90.
+
 ## 2026-12-01 — Tests intermitentes de Vitest (menús de Mantine)
 
 - **Objetivo:** pedido del usuario: arreglar los 2 tests de Vitest que fallan de vez en cuando, antes de T90.

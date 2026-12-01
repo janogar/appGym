@@ -25,6 +25,14 @@ Novena y última tarea del paso 10 (decisión 123; lista en `CURRENT_STATE.md`).
 
 - Fotos de seguimiento, nutrición, calculadora de discos y temporizador de descanso.
 
+### Avance
+
+- 2026-12-01: el usuario avisó que había un deploy en curso. Según las referencias locales (sin `git fetch`), `origin/main` está en `e0c907f` (T89) y `origin/desarrollo` en `9a1c108`. Quedan solo en `desarrollo` local, sin push, y salen con el merge: `0b2f341` (T91), `9a1c108` (tests intermitentes) y `dc53547` (docs del paso 11). Antes de mergear, confirmar con `git fetch` qué quedó desplegado.
+
+### Después de T90
+
+- Al cerrar T90, este archivo pasa a **T92** (paso 11, armado rápido de planes): el servidor responde más rápido a cada cambio del editor. Las reglas del paso 11 ya están aprobadas en `DECISIONS.md` (133–140) y la lista de tareas (T92–T100) está en `CURRENT_STATE.md`; no hace falta volver a acordarlas.
+
 ## Verificación pendiente
 
 - **Plan sin día abierto, "Hecho" rápido y PDF del día (T91).** No se vio a mano: entrar a `/plan` y a `/jugadores/:id/plan` sin día abierto, marcar una serie con "Hecho", un ejercicio y un bloque de combinados (con la confirmación y el aviso de RM), y bajar y abrir el PDF del día en iPhone y Android.
