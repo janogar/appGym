@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.entrenamiento.app_entrenamiento.dto.AgregarSeriesRequest;
+import com.entrenamiento.app_entrenamiento.dto.ReemplazarSeriesRequest;
 import com.entrenamiento.app_entrenamiento.dto.CrearPlantillaRequest;
 import com.entrenamiento.app_entrenamiento.dto.MoverDiaPlanRequest;
 import com.entrenamiento.app_entrenamiento.dto.MoverPosicionRequest;
@@ -501,6 +502,28 @@ public class PlanAsignadoController {
             @Valid @RequestBody AgregarSeriesRequest request) {
         return edicion.agregarSeries(
                 principal.usuarioAutenticado(), jugadorId, planId, ejercicioId, request.series());
+    }
+
+    @PutMapping("/planes/{planId}/ejercicios/{ejercicioId}/series")
+    @Operation(summary = "Reemplazar todas las series del ejercicio",
+            description = "De 1 a 20, cada una con las reglas de las plantillas para su tipo de carga. Reemplazan "
+                    + "a todas las que tiene, todo o nada. observacion null deja la que tiene; vacía la borra. Con "
+                    + "alguna serie hecha no se reemplazan: se edita serie por serie.")
+    @ApiResponse(responseCode = "200", description = COMPLETO)
+    @ApiResponse(responseCode = "400", description = "Ninguna serie o más de 20, datos inválidos o campos que no "
+            + "corresponden al tipo de carga")
+    @ApiResponse(responseCode = "401", description = SIN_CREDENCIALES)
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Jugador, plan, ejercicio del día o ejercicio base inexistente")
+    @ApiResponse(responseCode = "409", description = INACTIVO_O_EJERCICIO + " o el ejercicio tiene series hechas")
+    public PlanAsignadoResponse reemplazarSeries(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int jugadorId,
+            @PathVariable int planId,
+            @PathVariable int ejercicioId,
+            @Valid @RequestBody ReemplazarSeriesRequest request) {
+        return edicion.reemplazarSeries(principal.usuarioAutenticado(), jugadorId, planId, ejercicioId,
+                request.series(), request.observacion());
     }
 
     @DeleteMapping("/planes/{planId}/series/{serieId}")

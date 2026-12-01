@@ -601,6 +601,57 @@ class EdicionPlanAsignadoServiceTest {
     }
 
     @Test
+    void reemplazarSeriesPoneLasNuevasEnOrdenConBasePorDefectoYLaObservacion() {
+        CrearPlantillaRequest.Serie tresMasUno = new CrearPlantillaRequest.Serie(
+                TipoCarga.PORCENTAJE_RM, 3, 1, null, 50.0, null, null);
+        CrearPlantillaRequest.Serie dosMasDos = new CrearPlantillaRequest.Serie(
+                TipoCarga.PORCENTAJE_RM, 2, 2, null, 60.0, null, null);
+
+        service.reemplazarSeries(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(0),
+                List.of(tresMasUno, dosMasDos), "pausa");
+
+        verify(planes).flush();
+        List<PlanAsignadoSerie> series = primerEjercicio().getSeries();
+        assertThat(series).extracting(PlanAsignadoSerie::getOrden).containsExactly(1, 2);
+        assertThat(series).extracting(PlanAsignadoSerie::getRepeticiones).containsExactly(3, 2);
+        assertThat(series).extracting(PlanAsignadoSerie::getRepeticionesParte2).containsExactly(1, 2);
+        assertThat(series).allSatisfy(serie -> assertThat(serie.getEjercicioBase()).isSameAs(sentadilla));
+        assertThat(primerEjercicio().getObservacion()).isEqualTo("pausa");
+
+        service.reemplazarSeries(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(0), List.of(SIN_CARGA), null);
+        assertThat(primerEjercicio().getSeries()).hasSize(1);
+        assertThat(primerEjercicio().getObservacion()).isEqualTo("pausa");
+    }
+
+    @Test
+    void reemplazarSeriesConUnaHechaDa409SinTocarNada() {
+        when(resultados.existsByEjercicioDiaId(EJERCICIOS.get(0))).thenReturn(true);
+
+        assertThatThrownBy(() -> service.reemplazarSeries(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(0),
+                List.of(SIN_CARGA), "otra")).isInstanceOf(ConflictoException.class);
+        assertThat(ids(primerEjercicio().getSeries())).isEqualTo(SERIES);
+        assertThat(primerEjercicio().getObservacion()).isNotEqualTo("otra");
+    }
+
+    @Test
+    void reemplazarSeriesConCeroVeintiunaUnaInvalidaOBaseInexistenteNoTocaNada() {
+        CrearPlantillaRequest.Serie invalida = serie(TipoCarga.KILOS_FIJOS, 5, null, 80.0, 40.0, null);
+        List<List<CrearPlantillaRequest.Serie>> pedidos = List.of(
+                List.of(),
+                Collections.nCopies(21, SIN_CARGA),
+                List.of(SIN_CARGA, invalida),
+                List.of(SIN_CARGA, serie(TipoCarga.PORCENTAJE_RM, 5, null, 70.0, null, 999)));
+
+        for (List<CrearPlantillaRequest.Serie> pedido : pedidos) {
+            assertThatThrownBy(() -> service.reemplazarSeries(
+                    entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(0), pedido, "otra"))
+                    .isInstanceOfAny(DatosInvalidosException.class, RecursoNoEncontradoException.class);
+        }
+        assertThat(ids(primerEjercicio().getSeries())).isEqualTo(SERIES);
+        verify(planes, never()).flush();
+    }
+
+    @Test
     void quitarSerieRenumeraLasDemas() {
         service.quitarSerie(entrenador, JUGADOR_ID, PLAN_ID, SERIES.get(1));
 

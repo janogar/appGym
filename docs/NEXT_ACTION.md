@@ -2,21 +2,26 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T97 — Notación escrita de un ejercicio en "+ Ejercicio" y al editar sus series
+## Siguiente tarea: T98 — "Importar escritura" de un día
 
-- **Qué hacer:** implementar el paso "Notación escrita de un ejercicio" (decisión 138):
-  - **Proponer al usuario y acordar** antes de escribir código (endpoints de reemplazo de todas las series de un ejercicio en plantilla y plan asignado, parser de notación y errores, UX en `+ Ejercicio` y al tocar las series de un ejercicio para editar la línea).
-  - Parser en la web con soporte para `4x50%`, `3x2 80%`, `3+1 50%`, `2x2+1 70%`, `max 70%`, `3xmax 60%`, `4x40kg`, `3x5 60kg`, `3x30s`, `3x6` y observación entre comillas al final (`"pausa abajo 2s"`), mayúsculas, espacios de más y coma decimal, con mensajes de error específicos por lo que no entendió, tomando el RM base del catálogo (decisión 137).
-  - Endpoints nuevos para reemplazar todas las series de un ejercicio todo o nada (y actualizar su observación si viene) en plantilla y en plan asignado (409 en plan asignado si alguna serie está hecha).
-  - `EditorPlantilla.tsx` y `EditorPlanAsignado.tsx`: campo único de notación escrita con vista previa en `+ Ejercicio` (conservando los controles actuales como alternativa) y edición de las series del ejercicio abriendo la línea escrita.
-- **Archivos:** `EdicionPlantillaController.java`, `EdicionPlantillaService.java`, `PlanAsignadoController.java`, `EdicionPlanAsignadoService.java`, DTOs que correspondan, `web/src/api/esquema.ts`, parser nuevo en `web/src/`, `EditorPlantilla.tsx`, `EditorPlanAsignado.tsx`, más sus tests.
-- **Decisión nueva:** ninguna (implementa la decisión 138).
+- **Qué hacer:** implementar el paso "Importar escritura" de un día (decisión 139), con el cajón de tres pasos (Escribir, Revisar, Así queda) y la API que reemplaza el contenido de un día en un solo pedido.
+- **Archivos:** `PlantillaController.java`, `PlanAsignadoController.java`, `EdicionPlantillaService.java`, `EdicionPlanAsignadoService.java`, DTO nuevo si hace falta, `web/src/api/esquema.ts`, `web/src/notacionSeries.ts` (se reutiliza), módulos nuevos en `web/src/` para leer el texto del día y resolver nombres, `EditorPlantilla.tsx`, `EditorPlanAsignado.tsx`, más sus tests.
+- **Decisión nueva:** ninguna (implementa la decisión 139).
 - **Terminado cuando:**
-  - `4x50% 3x60% 2x70% 2x2 80%`, `3+1 50% 2+2 60%` y `4x40kg "pausa"` arman lo correcto al agregar y al editar.
-  - Tests unitarios, de API y de Vitest, y `./mvnw clean verify`, en verde.
-- **Fuera de alcance:** "Importar escritura" de un día (T98) y vocabulario aprendido (T99).
+  - El ejemplo de la decisión 139, pegado en un día vacío y en uno con ejercicios, queda igual que en "Así queda".
+  - Tests de API y de Vitest, y `./mvnw clean verify`, en verde.
+- **Fuera de alcance:** el vocabulario aprendido (T99): en la revisión no hay "aprendido" ni se guarda nada de lo elegido.
+
+### Acordado con el usuario (2026-12-01, en el cierre de T97)
+
+1. **Endpoint.** `PUT /api/plantillas/{id}/dias/{diaId}/ejercicios` y `PUT /api/jugadores/{jugadorId}/planes/{planId}/dias/{diaId}/ejercicios` reemplazan el contenido del día. El cuerpo reutiliza el de agregar un ejercicio (`ejercicioId`, `observacion`, `combinadoConAnterior`, `series`), con **mínimo 1 ejercicio** (para vaciar un día está "Quitar" de cada ejercicio). Todo o nada, con las reglas de la 70 y la 80 y los permisos de la 71 y la 73. En el plan asignado, un día con alguna serie hecha da 409 y la web no muestra el botón. Devuelve el recurso completo.
+2. **Revisión solo en la web.** La web interpreta el texto con el catálogo activo que ya carga, la búsqueda por palabras de la 116 y el parser de T97; la API solo recibe ejercicios ya resueltos. "?" es parecidos con tolerancia a 1 o 2 letras de error. Sin endpoint de interpretación.
+3. **Nombre y series de cada renglón.** Se separan desde la izquierda: el nombre es lo anterior al primer punto desde el cual el resto es una notación válida (así "Press 2 manos 3x5 60kg" funciona). Si ningún corte lee, el renglón es ⚠ y muestra el error del corte en el primer número o "max".
+4. **Día a texto** (si el día ya tiene ejercicios): cada línea lleva el nombre, las series (con `escribirNotacion`) y la observación entre comillas; los bloques salen como "Bloque" con una línea en blanco. Si una serie en % toma el RM de otro ejercicio, el cajón avisa que al guardar toma el del catálogo (como en T97).
 
 ## Verificación pendiente
+
+- **Notación escrita en el celular (T97).** Se probó a mano en la web de escritorio (plantilla y plan asignado: agregar con `+ Ejercicio`, errores, "Editar series" y el botón desactivado con series hechas). No se vio a mano: el celular (campo "Series" con `enterKeyHint` "Listo", cajón en pantalla angosta), "Usar los controles" / "Escribir las series" y el 409 desde la interfaz.
 
 - **RM base y RM estimado en la web (T96).** No se vio a mano: configurar `"Su % sale del RM de (opcional)"` y `"RM estimado (opcional)"` en `/ejercicios` (y conservar uno desactivado al editar), el prellenado de `"Ejercicio base"` y volver al propio ejercicio en `+ Ejercicio`, y ver `"estimado"` con el aviso `"Kilos estimados: cargá tu RM de …"` y el botón `"Hecho"` rápido en `/plan`, `/jugadores/:id/plan` y el PDF.
 

@@ -14,6 +14,7 @@ import {
   Select,
   SimpleGrid,
   Stack,
+  Anchor,
   Text,
   TextInput,
   Title,
@@ -36,6 +37,15 @@ import {
   porNombre,
 } from '../busqueda'
 import { agruparEnBloques, destinosAlMover } from '../bloques'
+import {
+  describirParte,
+  EJEMPLO_NOTACION,
+  escribirNotacion,
+  leerNotacion,
+  type Notacion,
+  type SerieNotada,
+  seriesDeNotacion,
+} from '../notacionSeries'
 import {
   describirSeriesVolumen,
   leerSeriesVolumen,
@@ -143,6 +153,11 @@ export interface Operaciones {
   /** Varias series al final del ejercicio, en un solo pedido (decisión 120). */
   agregarSeries: (ejercicioId: number, series: NuevaSerie[]) => Promise<boolean>
   reemplazarSerie: (serieId: number, serie: NuevaSerie) => Promise<boolean>
+  /**
+   * Todas las series del ejercicio por las nuevas, todo o nada (decisión 138). observacion
+   * undefined deja la que tiene; vacía la borra.
+   */
+  reemplazarSeries: (ejercicioId: number, series: NuevaSerie[], observacion?: string) => Promise<boolean>
   moverSerie: (serieId: number, posicion: number) => Promise<boolean>
   quitarSerie: (serieId: number) => Promise<boolean>
 }
@@ -559,6 +574,94 @@ function manejarEnter(evento: KeyboardEvent<HTMLElement>, accion?: () => void) {
     evento.preventDefault()
     accion()
   }
+}
+
+/**
+ * Una serie de la notación escrita como cuerpo de la API. Sin ejercicio base: las series en %
+ * toman el RM base del catálogo (decisión 137), que la API pone sola.
+ */
+function nuevaDeNotada(serie: SerieNotada): NuevaSerie {
+  const nueva: NuevaSerie = {
+    tipoCarga: serie.porcentaje !== undefined ? 'PORCENTAJE_RM' : serie.kilos !== undefined ? 'KILOS_FIJOS' : 'SIN_CARGA',
+  }
+  if (serie.alMaximo) {
+    nueva.alMaximo = true
+  }
+  if (serie.repeticiones !== undefined) {
+    nueva.repeticiones = serie.repeticiones
+  }
+  if (serie.repeticionesParte2 !== undefined) {
+    nueva.repeticionesParte2 = serie.repeticionesParte2
+  }
+  if (serie.segundos !== undefined) {
+    nueva.segundos = serie.segundos
+  }
+  if (serie.porcentaje !== undefined) {
+    nueva.porcentaje = serie.porcentaje
+  }
+  if (serie.kilos !== undefined) {
+    nueva.kilos = serie.kilos
+  }
+  return nueva
+}
+
+/** La línea leída con sus series como cuerpos de la API, o el error que dice qué no entendió. */
+function leerLinea(texto: string): { notacion: Notacion; series: NuevaSerie[] } | { error: string } {
+  const leido = leerNotacion(texto)
+  if ('error' in leido) {
+    return leido
+  }
+  return { notacion: leido.valor, series: seriesDeNotacion(leido.valor).map(nuevaDeNotada) }
+}
+
+/** El campo de la notación escrita (decisión 138), con lo que entendió debajo. */
+function CampoNotacion({
+  valor,
+  error,
+  inputRef,
+  autoFocus,
+  alCambiar,
+  alGuardar,
+}: {
+  valor: string
+  error?: string
+  inputRef?: RefObject<HTMLInputElement | null>
+  autoFocus?: boolean
+  alCambiar: (valor: string) => void
+  alGuardar: () => void
+}) {
+  const leido = leerNotacion(valor)
+  const entendido =
+    'valor' in leido ? (
+      <Stack gap={0} component="span">
+        {leido.valor.partes.map((parte, i) => (
+          <span key={i}>{describirParte(parte)}</span>
+        ))}
+        {leido.valor.observacion !== undefined && leido.valor.observacion !== '' && (
+          <span>Observación: {leido.valor.observacion}</span>
+        )}
+      </Stack>
+    ) : undefined
+  return (
+    <TextInput
+      ref={inputRef}
+      label="Series"
+      required
+      placeholder={EJEMPLO_NOTACION}
+      autoComplete="off"
+      autoCapitalize="off"
+      autoCorrect="off"
+      spellCheck={false}
+      data-autofocus={autoFocus || undefined}
+      enterKeyHint="done"
+      value={valor}
+      description={entendido}
+      error={error}
+      inputWrapperOrder={['label', 'input', 'description', 'error']}
+      onChange={(evento) => alCambiar(evento.currentTarget.value)}
+      onKeyDown={(evento) => manejarEnter(evento, alGuardar)}
+    />
+  )
 }
 
 /**
@@ -1053,6 +1156,8 @@ function FormularioEjercicio({
   const cargaRef = useRef<HTMLDivElement>(null)
   const [ejercicioId, setEjercicioId] = useState<string | null>(null)
   const [observacion, setObservacion] = useState('')
+  const [escrito, setEscrito] = useState(true)
+  const [linea, setLinea] = useState('')
   const [seriesVolumen, setSeriesVolumen] = useState('')
   const [cantidadSeries, setCantidadSeries] = useState('')
   const [valores, setValores] = useState(SERIE_NUEVA)
@@ -1078,6 +1183,7 @@ function FormularioEjercicio({
   const formularioVacio =
     ejercicioId === null &&
     observacion.trim() === '' &&
+    linea.trim() === '' &&
     seriesVolumen.trim() === '' &&
     cantidadSeries.trim() === '' &&
     valores.porcentaje.trim() === '' &&
@@ -1093,20 +1199,42 @@ function FormularioEjercicio({
       return
     }
     const id = ejercicioId === null ? null : Number(ejercicioId)
-    const { series, errores: encontrados } = seriesIguales(
-      seriesVolumen,
-      cantidadSeries,
-      valores,
-      id,
-      rmBaseElegido !== undefined,
-    )
+    let series: NuevaSerie[] | null
+    let encontrados: ErroresVarias
+    let observacionEscrita: string | undefined
+    if (escrito) {
+      const leida = leerLinea(linea)
+      if ('error' in leida) {
+        series = null
+        encontrados = { seriesVolumen: leida.error }
+      } else {
+        series = leida.series
+        encontrados = {}
+        observacionEscrita = leida.notacion.observacion
+        if (observacionEscrita !== undefined && observacionEscrita !== '' && observacion.trim() !== '') {
+          series = null
+          encontrados = {
+            seriesVolumen: 'Escribiste la observación dos veces: dejala en la línea o en el campo',
+          }
+        }
+      }
+    } else {
+      ;({ series, errores: encontrados } = seriesIguales(
+        seriesVolumen,
+        cantidadSeries,
+        valores,
+        id,
+        rmBaseElegido !== undefined,
+      ))
+    }
     setErrores(id === null ? { ...encontrados, ejercicio: 'Elegí un ejercicio' } : encontrados)
     if (id === null || series === null) {
       return
     }
     const cuerpo: NuevoEjercicio = { ejercicioId: id, series }
-    if (observacion.trim() !== '') {
-      cuerpo.observacion = observacion.trim()
+    const textoObservacion = observacionEscrita !== undefined && observacionEscrita !== '' ? observacionEscrita : observacion.trim()
+    if (textoObservacion !== '') {
+      cuerpo.observacion = textoObservacion
     }
     if (modo === 'bloque') {
       cuerpo.combinadoConAnterior = agregadosEnBloque > 0
@@ -1121,6 +1249,7 @@ function FormularioEjercicio({
         }
         setEjercicioId(null)
         setObservacion('')
+        setLinea('')
         setSeriesVolumen('')
         setCantidadSeries('')
         setValores((actual) => ({ ...SERIE_NUEVA, volumen: actual.volumen, carga: actual.carga }))
@@ -1159,27 +1288,53 @@ function FormularioEjercicio({
         <TextInput
           label="Observación (opcional)"
           value={observacion}
-          onChange={(evento) => setObservacion(evento.currentTarget.value)}
+          onChange={(evento) => {
+            setObservacion(evento.currentTarget.value)
+            setErrores((actual) => (escrito ? { ...actual, seriesVolumen: undefined } : actual))
+          }}
         />
-        <CamposSeriesVolumen
-          texto={seriesVolumen}
-          cantidad={cantidadSeries}
-          valores={valores}
-          error={errores.seriesVolumen}
-          inputRef={seriesRef}
-          alCambiarTexto={setSeriesVolumen}
-          alCambiarCantidad={setCantidadSeries}
-          alCambiarValores={setValores}
-          alSiguiente={() => enfocarRadio(cargaRef.current)}
-        />
-        <CamposCarga
-          valores={valores}
-          errores={errores}
-          opciones={conOpcionSiFalta(opciones, rmBaseElegido?.id, rmBaseElegido?.nombre)}
-          cargaRef={cargaRef}
-          alCambiar={setValores}
-          alGuardar={() => void guardar(false)}
-        />
+        {escrito ? (
+          <>
+            <CampoNotacion
+              valor={linea}
+              error={errores.seriesVolumen}
+              inputRef={seriesRef}
+              alCambiar={(texto) => {
+                setLinea(texto)
+                setErrores((actual) => ({ ...actual, seriesVolumen: undefined }))
+              }}
+              alGuardar={() => void guardar(false)}
+            />
+            <Anchor component="button" type="button" size="sm" ta="left" onClick={() => setEscrito(false)}>
+              Usar los controles
+            </Anchor>
+          </>
+        ) : (
+          <>
+            <CamposSeriesVolumen
+              texto={seriesVolumen}
+              cantidad={cantidadSeries}
+              valores={valores}
+              error={errores.seriesVolumen}
+              inputRef={seriesRef}
+              alCambiarTexto={setSeriesVolumen}
+              alCambiarCantidad={setCantidadSeries}
+              alCambiarValores={setValores}
+              alSiguiente={() => enfocarRadio(cargaRef.current)}
+            />
+            <CamposCarga
+              valores={valores}
+              errores={errores}
+              opciones={conOpcionSiFalta(opciones, rmBaseElegido?.id, rmBaseElegido?.nombre)}
+              cargaRef={cargaRef}
+              alCambiar={setValores}
+              alGuardar={() => void guardar(false)}
+            />
+            <Anchor component="button" type="button" size="sm" ta="left" onClick={() => setEscrito(true)}>
+              Escribir las series
+            </Anchor>
+          </>
+        )}
         <Button
           variant="light"
           loading={enviando === 'seguir'}
@@ -1281,6 +1436,78 @@ function FormularioVarias({
           alGuardar={() => void guardar()}
         />
         <Botones enviando={enviando} boton="Agregar" alCerrar={alCerrar} />
+      </Stack>
+    </form>
+  )
+}
+
+/**
+ * "Editar series": la línea ya escrita de las series del ejercicio para corregirla (decisión 138).
+ * Al guardar se reemplazan todas, todo o nada. La observación solo cambia si va entre comillas.
+ */
+function FormularioEditarSeries({
+  ejercicio,
+  rmBase,
+  operaciones,
+  alCerrar,
+}: {
+  ejercicio: EjercicioEditable
+  rmBase?: RmBaseDefault
+  operaciones: Operaciones
+  alCerrar: () => void
+}) {
+  const [linea, setLinea] = useState(() => escribirNotacion(ejercicio.series))
+  const [error, setError] = useState<string>()
+  const [enviando, setEnviando] = useState(false)
+  // La línea no escribe el ejercicio base: las series en % toman el del catálogo (decisión 137).
+  const baseDelCatalogo = rmBase?.id ?? ejercicio.ejercicioId
+  const conOtraBase = ejercicio.series.some(
+    (serie) => serie.tipoCarga === 'PORCENTAJE_RM' && serie.ejercicioBaseId != null && serie.ejercicioBaseId !== baseDelCatalogo,
+  )
+
+  async function guardar() {
+    if (enviando) {
+      return
+    }
+    const leida = leerLinea(linea)
+    if ('error' in leida) {
+      setError(leida.error)
+      return
+    }
+    setError(undefined)
+    setEnviando(true)
+    const guardado = await operaciones.reemplazarSeries(ejercicio.id, leida.series, leida.notacion.observacion)
+    setEnviando(false)
+    if (guardado) {
+      alCerrar()
+    }
+  }
+
+  return (
+    <form
+      onSubmit={(evento) => {
+        evento.preventDefault()
+        void guardar()
+      }}
+      noValidate
+    >
+      <Stack gap="sm">
+        <CampoNotacion
+          valor={linea}
+          error={error}
+          autoFocus
+          alCambiar={(texto) => {
+            setLinea(texto)
+            setError(undefined)
+          }}
+          alGuardar={() => void guardar()}
+        />
+        {conOtraBase && (
+          <Alert color="yellow" role="note">
+            Alguna serie en % toma el RM de otro ejercicio. Al guardar, todas toman el RM base del catálogo.
+          </Alert>
+        )}
+        <Botones enviando={enviando} boton="Guardar" alCerrar={alCerrar} />
       </Stack>
     </form>
   )
@@ -1641,6 +1868,7 @@ function TarjetaEjercicio({
   operaciones,
   alAbrirSerie,
   alAbrirVarias,
+  alEditarSeries,
   alReemplazar,
   alConfirmar,
   alVerVideo,
@@ -1654,6 +1882,7 @@ function TarjetaEjercicio({
   operaciones: Operaciones
   alAbrirSerie: (serieId: number | null) => void
   alAbrirVarias: () => void
+  alEditarSeries: () => void
   alReemplazar: () => void
   alConfirmar: (confirmar: Confirmar) => void
   alVerVideo: (video: VideoAbierto) => void
@@ -1785,6 +2014,16 @@ function TarjetaEjercicio({
         <Button variant="subtle" size="compact-sm" aria-label={`Agregar varias series a ${nombre}`} onClick={alAbrirVarias}>
           + Varias
         </Button>
+        {/* Con series hechas, la API lo rechaza: se edita serie por serie (decisión 138). */}
+        <Button
+          variant="subtle"
+          size="compact-sm"
+          aria-label={`Editar las series de ${nombre}`}
+          disabled={hechasDe([ejercicio]) > 0}
+          onClick={alEditarSeries}
+        >
+          {hechasDe([ejercicio]) > 0 ? 'Editar series (tiene series hechas)' : 'Editar series'}
+        </Button>
       </Group>
       )}
     </Stack>
@@ -1801,6 +2040,7 @@ function TarjetaDia({
   alAgregarAlBloque,
   alAbrirSerie,
   alAbrirVarias,
+  alEditarSeries,
   alReemplazar,
   alCambiarNumero,
   alConfirmar,
@@ -1815,6 +2055,7 @@ function TarjetaDia({
   alAgregarAlBloque: (ejercicioId: number) => void
   alAbrirSerie: (ejercicioId: number, serieId: number | null) => void
   alAbrirVarias: (ejercicioId: number) => void
+  alEditarSeries: (ejercicioId: number) => void
   alReemplazar: (ejercicioId: number) => void
   alCambiarNumero: () => void
   alConfirmar: (confirmar: Confirmar) => void
@@ -1938,6 +2179,7 @@ function TarjetaDia({
                         operaciones={operaciones}
                         alAbrirSerie={(serieId) => alAbrirSerie(ejercicio.id, serieId)}
                         alAbrirVarias={() => alAbrirVarias(ejercicio.id)}
+                        alEditarSeries={() => alEditarSeries(ejercicio.id)}
                         alReemplazar={() => alReemplazar(ejercicio.id)}
                         alConfirmar={alConfirmar}
                         alVerVideo={alVerVideo}
@@ -2039,6 +2281,7 @@ export function Editor({
   >(null)
   const [serieAbierta, setSerieAbierta] = useState<{ ejercicioId: number; serieId: number | null } | null>(null)
   const [variasEn, setVariasEn] = useState<number | null>(null)
+  const [editandoSeriesEn, setEditandoSeriesEn] = useState<number | null>(null)
   const [reemplazandoEn, setReemplazandoEn] = useState<number | null>(null)
   const [cambiandoDia, setCambiandoDia] = useState<number | null>(null)
   const [duplicando, setDuplicando] = useState<number | null>(null)
@@ -2121,6 +2364,7 @@ export function Editor({
     ejercicioDeLaSerie !== undefined && (serieAbierta?.serieId == null || serieElegida !== null)
   const numeroSerie = serieElegida === null ? 0 : (ejercicioDeLaSerie?.series.indexOf(serieElegida) ?? 0) + 1
   const ejercicioDeVarias = todosLosEjercicios.find((e) => e.id === variasEn)
+  const ejercicioConSeriesAEditar = todosLosEjercicios.find((e) => e.id === editandoSeriesEn)
   const ejercicioAReemplazar = todosLosEjercicios.find((e) => e.id === reemplazandoEn)
 
   const diaACambiar = semana?.dias.find((d) => d.id === cambiandoDia && d.fechaActual === undefined)
@@ -2181,6 +2425,7 @@ export function Editor({
                 alAgregarAlBloque={(ejercicioId) => setAgregando({ tipo: 'alBloque', ejercicioId })}
                 alAbrirSerie={(ejercicioId, serieId) => setSerieAbierta({ ejercicioId, serieId })}
                 alAbrirVarias={setVariasEn}
+                alEditarSeries={setEditandoSeriesEn}
                 alReemplazar={setReemplazandoEn}
                 alCambiarNumero={() => setCambiandoDia(dia.id)}
                 alConfirmar={setAConfirmar}
@@ -2278,6 +2523,24 @@ export function Editor({
             rmBase={rmBasePorEjercicio.get(ejercicioDeVarias.ejercicioId)}
             operaciones={operaciones}
             alCerrar={() => setVariasEn(null)}
+          />
+        )}
+      </Drawer>
+
+      <Drawer
+        opened={ejercicioConSeriesAEditar !== undefined}
+        onClose={() => setEditandoSeriesEn(null)}
+        position="bottom"
+        styles={CAJON}
+        title={`Series de ${ejercicioConSeriesAEditar?.ejercicioNombre ?? ''}`}
+      >
+        {ejercicioConSeriesAEditar !== undefined && (
+          <FormularioEditarSeries
+            key={ejercicioConSeriesAEditar.id}
+            ejercicio={ejercicioConSeriesAEditar}
+            rmBase={rmBasePorEjercicio.get(ejercicioConSeriesAEditar.ejercicioId)}
+            operaciones={operaciones}
+            alCerrar={() => setEditandoSeriesEn(null)}
           />
         )}
       </Drawer>
@@ -2738,6 +3001,15 @@ function EdicionPlantilla() {
           cliente.POST('/api/plantillas/{id}/ejercicios/{ejercicioId}/series/varias', {
             params: { path: { id, ejercicioId } },
             body: { series },
+          }),
+        ),
+      ),
+    reemplazarSeries: (ejercicioId, series, observacion) =>
+      guardar(() =>
+        pedir(
+          cliente.PUT('/api/plantillas/{id}/ejercicios/{ejercicioId}/series', {
+            params: { path: { id, ejercicioId } },
+            body: observacion === undefined ? { series } : { series, observacion },
           }),
         ),
       ),

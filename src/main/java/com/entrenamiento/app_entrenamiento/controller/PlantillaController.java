@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.entrenamiento.app_entrenamiento.dto.AgregarSeriesRequest;
+import com.entrenamiento.app_entrenamiento.dto.ReemplazarSeriesRequest;
 import com.entrenamiento.app_entrenamiento.dto.AsignarPlantillaRequest;
 import com.entrenamiento.app_entrenamiento.dto.CrearPlantillaRequest;
 import com.entrenamiento.app_entrenamiento.dto.EntrenadorDestinoRequest;
@@ -508,6 +509,33 @@ public class PlantillaController {
             @PathVariable int ejercicioId,
             @Valid @RequestBody AgregarSeriesRequest request) {
         return edicion.agregarSeries(principal.usuarioAutenticado(), id, ejercicioId, request.series());
+    }
+
+    @PutMapping("/{id}/ejercicios/{ejercicioId}/series")
+    @Operation(summary = "Reemplazar todas las series del ejercicio",
+            description = "De 1 a 20, cada una con las reglas por tipo de carga del alta. Reemplazan a todas las "
+                    + "que tiene, todo o nada. observacion null deja la que tiene; vacía la borra.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(
+                    mediaType = "application/json",
+                    schema = @Schema(implementation = ReemplazarSeriesRequest.class),
+                    examples = @ExampleObject(name = "4x40kg \"pausa\"", value = """
+                            {"series": [{"tipoCarga": "KILOS_FIJOS", "kilos": 40, "repeticiones": 4}],
+                             "observacion": "pausa"}
+                            """))))
+    @ApiResponse(responseCode = "200", description = COMPLETA)
+    @ApiResponse(responseCode = "400", description = "Ninguna serie o más de 20, datos inválidos o campos que no "
+            + "corresponden al tipo de carga")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Plantilla, ejercicio del día o ejercicio base inexistente")
+    @ApiResponse(responseCode = "409", description = DESACTIVADO)
+    public PlantillaResponse reemplazarSeries(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @PathVariable int ejercicioId,
+            @Valid @RequestBody ReemplazarSeriesRequest request) {
+        return edicion.reemplazarSeries(
+                principal.usuarioAutenticado(), id, ejercicioId, request.series(), request.observacion());
     }
 
     @DeleteMapping("/{id}/series/{serieId}")

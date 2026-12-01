@@ -513,6 +513,56 @@ class EdicionPlantillaServiceTest {
     }
 
     @Test
+    void reemplazarSeriesPoneLasNuevasEnOrdenConBasePorDefectoYLaObservacion() {
+        CrearPlantillaRequest.Serie cuatro = serie(TipoCarga.PORCENTAJE_RM, 4, null, 50.0, null, null);
+        CrearPlantillaRequest.Serie dos = serie(TipoCarga.PORCENTAJE_RM, 2, null, 80.0, null, null);
+
+        PlantillaResponse response = service.reemplazarSeries(entrenador, PLANTILLA_ID, EJERCICIOS.get(0),
+                List.of(cuatro, dos, dos), "pausa ");
+
+        verify(plantillas).flush();
+        List<PlantillaResponse.Serie> series = response.semanas().get(0).dias().get(0).ejercicios().get(0).series();
+        assertThat(series).extracting(PlantillaResponse.Serie::orden).containsExactly(1, 2, 3);
+        assertThat(series).extracting(PlantillaResponse.Serie::repeticiones).containsExactly(4, 2, 2);
+        assertThat(series).extracting(PlantillaResponse.Serie::porcentaje).containsExactly(50.0, 80.0, 80.0);
+        assertThat(series).extracting(PlantillaResponse.Serie::ejercicioBaseId).containsOnly(SENTADILLA_ID);
+        assertThat(ids(primerEjercicio().getSeries())).doesNotContainAnyElementsOf(SERIES);
+        assertThat(primerEjercicio().getObservacion()).isEqualTo("pausa");
+    }
+
+    @Test
+    void reemplazarSeriesSinObservacionLaDejaYVaciaLaBorra() {
+        primerEjercicio().cambiarObservacion("Lento");
+
+        service.reemplazarSeries(entrenador, PLANTILLA_ID, EJERCICIOS.get(0), List.of(SIN_CARGA), null);
+        assertThat(primerEjercicio().getObservacion()).isEqualTo("Lento");
+        assertThat(primerEjercicio().getSeries()).hasSize(1);
+
+        service.reemplazarSeries(entrenador, PLANTILLA_ID, EJERCICIOS.get(0), List.of(SIN_CARGA), " ");
+        assertThat(primerEjercicio().getObservacion()).isNull();
+    }
+
+    @Test
+    void reemplazarSeriesConCeroVeintiunaUnaInvalidaOBaseInexistenteNoTocaNada() {
+        when(ejercicios.findById(999)).thenReturn(Optional.empty());
+        CrearPlantillaRequest.Serie invalida = serie(TipoCarga.KILOS_FIJOS, 5, null, null, null, null);
+        List<List<CrearPlantillaRequest.Serie>> pedidos = List.of(
+                List.of(),
+                Collections.nCopies(21, SIN_CARGA),
+                List.of(SIN_CARGA, invalida),
+                List.of(SIN_CARGA, serie(TipoCarga.PORCENTAJE_RM, 5, null, 70.0, null, 999)));
+
+        for (List<CrearPlantillaRequest.Serie> pedido : pedidos) {
+            assertThatThrownBy(() -> service.reemplazarSeries(
+                    entrenador, PLANTILLA_ID, EJERCICIOS.get(0), pedido, "otra"))
+                    .isInstanceOfAny(DatosInvalidosException.class, RecursoNoEncontradoException.class);
+        }
+        assertThat(ids(primerEjercicio().getSeries())).isEqualTo(SERIES);
+        assertThat(primerEjercicio().getObservacion()).isNotEqualTo("otra");
+        verify(plantillas, never()).flush();
+    }
+
+    @Test
     void quitaYMueveSeriesRenumerando() {
         service.quitarSerie(entrenador, PLANTILLA_ID, SERIES.get(0));
         PlantillaResponse response = service.moverSerie(entrenador, PLANTILLA_ID, SERIES.get(2), 1);

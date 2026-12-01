@@ -322,6 +322,40 @@ public class EdicionPlanAsignadoService {
         return guardar(plan);
     }
 
+    // Todas las series del ejercicio por las nuevas (decisión 138), con la
+    // observación si llega. Con alguna serie hecha, 409: se edita serie por
+    // serie. Se validan antes de tocar nada: todo o nada.
+    public PlanAsignadoResponse reemplazarSeries(
+            UsuarioAutenticado autenticado,
+            int jugadorId,
+            int planId,
+            int ejercicioId,
+            List<CrearPlantillaRequest.Serie> series,
+            String observacion) {
+
+        PlanAsignado plan = editable(autenticado, jugadorId, planId);
+        PlanAsignadoEjercicio delDia = ejercicio(plan, ejercicioId);
+        if (resultados.existsByEjercicioDiaId(delDia.getId())) {
+            throw new ConflictoException("El ejercicio tiene series hechas: editalo serie por serie.");
+        }
+        EdicionPlantillaService.validarCantidad(series);
+        Map<Integer, Ejercicio> cargados = new HashMap<>();
+        for (CrearPlantillaRequest.Serie serie : series) {
+            PlantillaService.validar(serie);
+            base(delDia, serie, cargados);
+        }
+        for (PlanAsignadoSerie anterior : List.copyOf(delDia.getSeries())) {
+            delDia.quitarSerie(anterior);
+        }
+        for (CrearPlantillaRequest.Serie serie : series) {
+            agregarSerie(delDia, serie, cargados);
+        }
+        if (observacion != null) {
+            delDia.cambiarObservacion(PlantillaService.limpiar(observacion));
+        }
+        return guardar(plan);
+    }
+
     public PlanAsignadoResponse quitarSerie(UsuarioAutenticado autenticado, int jugadorId, int planId, int serieId) {
         PlanAsignado plan = editable(autenticado, jugadorId, planId);
         PlanAsignadoSerie serie = serie(plan, serieId);

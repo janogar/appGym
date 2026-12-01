@@ -596,6 +596,29 @@ class EdicionPlantillaControllerTest extends ApiTest {
     }
 
     @Test
+    void reemplazarLasSeriesPoneSoloLasNuevasConLaObservacion() throws Exception {
+        String cuatro = "{\"tipoCarga\": \"KILOS_FIJOS\", \"kilos\": 40, \"repeticiones\": 4}";
+
+        enviar(put(RUTA + "/" + id + "/ejercicios/" + ejercicios.get(0) + "/series"), entrenador,
+                "{\"series\": [" + cuatro + "], \"observacion\": \"pausa\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].series[0].id").isNumber());
+        String ejercicio = "$.semanas[0].dias[0].ejercicios[0]";
+        leerDesdeLaBase()
+                .andExpect(jsonPath(ejercicio + ".series[*].orden", contains(1)))
+                .andExpect(jsonPath(ejercicio + ".series[0].kilos").value(40.0))
+                .andExpect(jsonPath(ejercicio + ".series[0].repeticiones").value(4))
+                .andExpect(jsonPath(ejercicio + ".observacion").value("pausa"));
+
+        enviar(put(RUTA + "/" + id + "/ejercicios/" + ejercicios.get(0) + "/series"), entrenador,
+                varias(2, SIN_CARGA))
+                .andExpect(status().isOk());
+        leerDesdeLaBase()
+                .andExpect(jsonPath(ejercicio + ".series[*].orden", contains(1, 2)))
+                .andExpect(jsonPath(ejercicio + ".observacion").value("pausa"));
+    }
+
+    @Test
     void quitarUnaSerieRenumeraLasDemas() throws Exception {
         enviar(delete(RUTA + "/" + id + "/series/" + series.get(1)), entrenador, null)
                 .andExpect(status().isOk());
@@ -687,6 +710,9 @@ class EdicionPlantillaControllerTest extends ApiTest {
                 new Operacion(post(base + "/ejercicios/" + ejercicios.get(0) + "/series/varias"),
                         "{\"series\": [" + SIN_CARGA + ", {\"tipoCarga\": \"PORCENTAJE_RM\", \"porcentaje\": 120, "
                                 + "\"repeticiones\": 5}]}"),
+                new Operacion(put(base + "/ejercicios/" + ejercicios.get(0) + "/series"), "{}"),
+                new Operacion(put(base + "/ejercicios/" + ejercicios.get(0) + "/series"), varias(0, SIN_CARGA)),
+                new Operacion(put(base + "/ejercicios/" + ejercicios.get(0) + "/series"), varias(21, SIN_CARGA)),
                 new Operacion(post(base + "/series/" + series.get(0) + "/mover"), "{\"posicion\": 4}"),
                 new Operacion(put(base + "/series/" + series.get(0)),
                         "{\"tipoCarga\": \"PORCENTAJE_RM\", \"porcentaje\": 120, \"repeticiones\": 5}"),

@@ -2,6 +2,16 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-01 — T97: notación escrita de un ejercicio al agregar y al editar sus series
+
+- **Objetivo:** escribir las series de un ejercicio en una línea (`4x50% 3x60% 2x70% 2x2 80% "pausa"`), en `+ Ejercicio` y al editar sus series, en plantillas y planes asignados (decisión 138).
+- **Resultado:**
+  - API: `PUT …/ejercicios/{ejercicioId}/series` en plantilla y plan asignado, que reemplaza todas las series (de 1 a 20) todo o nada y la observación si viene; 409 en el plan con alguna serie hecha. DTO `ReemplazarSeriesRequest`.
+  - Web: `notacionSeries.ts` (leer, describir y escribir la línea, con errores específicos); campo escrito en `+ Ejercicio` con los controles a un clic; botón "Editar series" (desactivado con series hechas) y cajón con la línea ya escrita, con aviso si alguna serie tomaba otro RM base.
+  - Tests nuevos de servicio, API y Vitest; `OpenApiTest` pasó a 121 operaciones y 17 tests de `+ Ejercicio` ganaron el paso "Usar los controles".
+- **Verificaciones:** `./mvnw clean verify` en verde (873 del backend, 362 de Vitest en 28 archivos). Probado a mano con una base descartable: agregar y editar en plantilla y plan, error de `3x2 80` y el botón desactivado con series hechas; no en el celular.
+- **Pendientes:** la prueba en el celular, anotada en `NEXT_ACTION.md`.
+
 ## 2026-12-01 — T96: RM base y RM estimado en el catálogo, V30
 
 - **Objetivo:** permitir configurar en cada ejercicio del catálogo un RM base por defecto (`rm_base_id`) y un RM estimado desde otro ejercicio (`rm_estimado_de_id` + `rm_estimado_porcentaje`), usarlos al planificar y calcular kilos estimados en un salto mostrando `"estimado"` en el plan y en el PDF (decisión 137).

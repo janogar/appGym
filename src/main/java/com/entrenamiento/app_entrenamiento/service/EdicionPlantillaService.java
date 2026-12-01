@@ -423,6 +423,35 @@ public class EdicionPlantillaService {
         return guardar(plantilla);
     }
 
+    // Todas las series del ejercicio por las nuevas (decisión 138), con la
+    // observación si llega. Se validan antes de tocar nada: todo o nada.
+    public PlantillaResponse reemplazarSeries(
+            UsuarioAutenticado autenticado,
+            int id,
+            int ejercicioId,
+            List<CrearPlantillaRequest.Serie> series,
+            String observacion) {
+
+        Plantilla plantilla = propia(autenticado, id);
+        PlantillaEjercicio delDia = ejercicio(plantilla, ejercicioId);
+        validarCantidad(series);
+        Map<Integer, Ejercicio> cargados = new HashMap<>();
+        for (CrearPlantillaRequest.Serie serie : series) {
+            PlantillaService.validar(serie);
+            plantillaService.base(delDia, serie, cargados);
+        }
+        for (PlantillaSerie anterior : List.copyOf(delDia.getSeries())) {
+            delDia.quitarSerie(anterior);
+        }
+        for (CrearPlantillaRequest.Serie serie : series) {
+            plantillaService.agregarSerie(delDia, serie, cargados);
+        }
+        if (observacion != null) {
+            delDia.cambiarObservacion(PlantillaService.limpiar(observacion));
+        }
+        return guardar(plantilla);
+    }
+
     // De 1 a 20 series por pedido; también la usa la edición del plan asignado.
     static void validarCantidad(List<CrearPlantillaRequest.Serie> series) {
         if (series == null || series.isEmpty() || series.size() > AgregarSeriesRequest.MAXIMO) {

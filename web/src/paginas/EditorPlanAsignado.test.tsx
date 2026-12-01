@@ -322,6 +322,7 @@ describe('editar el plan asignado', () => {
 
     await userEvent.click(within(dia(3)).getByRole('button', { name: 'Agregar un ejercicio al día 3' }))
     const cajon = await screen.findByRole('dialog', { name: 'Agregar ejercicio' })
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Usar los controles' }))
     const ejercicio = within(cajon).getByRole('combobox', { name: 'Ejercicio' })
     await userEvent.click(ejercicio)
     const opciones = document.getElementById(ejercicio.getAttribute('aria-controls') ?? '') as HTMLElement
@@ -478,6 +479,7 @@ describe('editar el plan asignado', () => {
     for (let b = 0; b < 2; b++) {
       await userEvent.click(within(dia(3)).getByRole('button', { name: 'Agregar un bloque al día 3' }))
       const cajon = await screen.findByRole('dialog', { name: 'Nuevo bloque' })
+      await userEvent.click(within(cajon).getByRole('button', { name: 'Usar los controles' }))
       await userEvent.click(within(cajon).getByRole('radio', { name: 'Sin carga' }))
       await elegir(cajon, 'Sentadilla')
       await userEvent.type(within(cajon).getByLabelText(/Series × repeticiones/), '2x5')
@@ -495,6 +497,7 @@ describe('editar el plan asignado', () => {
     // "+ Ejercicio al bloque" en el primer bloque (pasa a 3 ejercicios).
     await userEvent.click(within(recuadros()[0]).getByRole('button', { name: '+ Ejercicio al bloque' }))
     const cajonAlBloque = await screen.findByRole('dialog', { name: 'Agregar ejercicio al bloque' })
+    await userEvent.click(within(cajonAlBloque).getByRole('button', { name: 'Usar los controles' }))
     await userEvent.click(within(cajonAlBloque).getByRole('radio', { name: 'Sin carga' }))
     await elegir(cajonAlBloque, 'Sentadilla')
     await userEvent.type(within(cajonAlBloque).getByLabelText(/Series × repeticiones/), '2x6')
@@ -803,6 +806,7 @@ describe('buscador de ejercicios', () => {
 
     await userEvent.click(within(dia(1)).getByRole('button', { name: 'Agregar un ejercicio al día 1' }))
     const cajon = await screen.findByRole('dialog', { name: 'Agregar ejercicio' })
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Usar los controles' }))
     for (const nombre of ['Ejercicio', 'Ejercicio base']) {
       const combobox = within(cajon).getByRole('combobox', { name: nombre })
       expect(await opcionesAlBuscar(combobox, 'cajon activacion')).toEqual([
@@ -844,6 +848,7 @@ describe('buscador de ejercicios', () => {
 
     await userEvent.click(within(dia(3)).getByRole('button', { name: 'Agregar un ejercicio al día 3' }))
     const cajon = await screen.findByRole('dialog', { name: 'Agregar ejercicio' })
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Usar los controles' }))
     const ejercicio = () => within(cajon).getByRole('combobox', { name: 'Ejercicio' })
     const seriesReps = () => within(cajon).getByLabelText(/Series × repeticiones/)
 
@@ -910,5 +915,61 @@ describe('buscador de ejercicios', () => {
     await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
 
     await waitFor(() => expect(enviado).toEqual({ tipoCarga: 'KILOS_FIJOS', alMaximo: true, kilos: 65 }))
+  })
+})
+
+describe('notación escrita en el plan asignado (decisión 138)', () => {
+  it('"+ Ejercicio" arma 4x40kg "pausa" con la observación de la línea', async () => {
+    const { recibido, handler } = cambio('post', '/dias/502/ejercicios', plan())
+    await abrirEditor(handler)
+
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Agregar un ejercicio al día 3' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Agregar ejercicio' })
+    const ejercicio = within(cajon).getByRole('combobox', { name: 'Ejercicio' })
+    await userEvent.click(ejercicio)
+    const opciones = document.getElementById(ejercicio.getAttribute('aria-controls') ?? '') as HTMLElement
+    await userEvent.click(await within(opciones).findByRole('option', { name: 'Sentadilla P', hidden: true }))
+    await userEvent.type(within(cajon).getByLabelText(/^Series/), '4x40kg "pausa"')
+    expect(within(cajon).getByText('1 serie de 4 repeticiones con 40 kg')).toBeInTheDocument()
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Agregar' }))
+
+    await waitFor(() => expect(recibido.veces).toBe(1))
+    expect(recibido.cuerpo).toEqual({
+      ejercicioId: 1,
+      observacion: 'pausa',
+      series: [{ tipoCarga: 'KILOS_FIJOS', repeticiones: 4, kilos: 40 }],
+    })
+  })
+
+  it('"Editar series" abre la línea ya escrita y reemplaza todas las series', async () => {
+    const { recibido, handler } = cambio('put', '/ejercicios/5020/series', plan())
+    await abrirEditor(handler)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Editar las series de Press banca' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Series de Press banca' })
+    const campo = within(cajon).getByLabelText(/^Series/)
+    expect(campo).toHaveValue('8x40kg')
+
+    await userEvent.clear(campo)
+    await userEvent.type(campo, '3+1 50% 2+2 60%')
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(recibido.veces).toBe(1))
+    expect(recibido.cuerpo).toEqual({
+      series: [
+        { tipoCarga: 'PORCENTAJE_RM', repeticiones: 3, repeticionesParte2: 1, porcentaje: 50 },
+        { tipoCarga: 'PORCENTAJE_RM', repeticiones: 2, repeticionesParte2: 2, porcentaje: 60 },
+      ],
+    })
+  })
+
+  it('un ejercicio con series hechas no se edita con la línea', async () => {
+    await abrirEditor()
+
+    expect(screen.getByRole('button', { name: 'Editar las series de Sentadilla' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Editar las series de Sentadilla' })).toHaveTextContent(
+      'tiene series hechas',
+    )
+    expect(screen.getByRole('button', { name: 'Editar las series de Press banca' })).toBeEnabled()
   })
 })

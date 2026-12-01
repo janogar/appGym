@@ -595,6 +595,28 @@ class PlanAsignadoControllerTest extends ApiTest {
     }
 
     @Test
+    void reemplazarLasSeriesPoneSoloLasNuevasYConUnaHechaDa409() throws Exception {
+        String base = rutaJugador(jugador) + "/planes/" + plan;
+        String cuatro = "{\"tipoCarga\": \"KILOS_FIJOS\", \"kilos\": 40, \"repeticiones\": 4}";
+        editar(entrenador, conCuerpo(put(base + "/ejercicios/" + ids.e2() + "/series"),
+                "{\"series\": [" + cuatro + ", " + cuatro + "], \"observacion\": \"pausa\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[1].series[*].kilos", contains(40.0, 40.0)))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[1].observacion").value("pausa"));
+        List<PlanAsignadoSerie> leidas = desdeLaBase().getSemanas().get(0).getDias().get(0)
+                .getEjercicios().get(1).getSeries();
+        assertThat(leidas).extracting(PlanAsignadoSerie::getOrden).containsExactly(1, 2);
+
+        editar(jugador, conCuerpo(post(base + "/series/" + ids.series().get(0) + "/resultado"),
+                "{\"peso\": 50, \"repeticiones\": 5}"))
+                .andExpect(status().isCreated());
+        editar(entrenador, conCuerpo(put(base + "/ejercicios/" + ids.e1() + "/series"), "{\"series\": [" + cuatro + "]}"))
+                .andExpect(status().isConflict());
+        assertThat(desdeLaBase().getSemanas().get(0).getDias().get(0).getEjercicios().get(0).getSeries())
+                .extracting(PlanAsignadoSerie::getId).isEqualTo(ids.series());
+    }
+
+    @Test
     void unaPlantillaConUnBloqueSeAsignaYElJugadorLoVe() throws Exception {
         String json = mvc.perform(get("/api/plantillas/" + plantilla).with(conCredenciales(entrenador)))
                 .andExpect(status().isOk())
@@ -703,6 +725,9 @@ class PlanAsignadoControllerTest extends ApiTest {
                         "{\"tipoCarga\": \"KILOS_FIJOS\", \"porcentaje\": 70, \"repeticiones\": 5}"),
                 conCuerpo(put(base + "/series/" + ids.series().get(0)),
                         "{\"tipoCarga\": \"SIN_CARGA\", \"repeticiones\": 5, \"segundos\": 30}"),
+                conCuerpo(put(base + "/ejercicios/" + ids.e1() + "/series"), "{}"),
+                conCuerpo(put(base + "/ejercicios/" + ids.e1() + "/series"), varias(0, sinCarga())),
+                conCuerpo(put(base + "/ejercicios/" + ids.e1() + "/series"), varias(21, sinCarga())),
                 conCuerpo(post(base + "/ejercicios/" + ids.e1() + "/series/varias"), "{}"),
                 conCuerpo(post(base + "/ejercicios/" + ids.e1() + "/series/varias"), varias(0, sinCarga())),
                 conCuerpo(post(base + "/ejercicios/" + ids.e1() + "/series/varias"), varias(21, sinCarga())),
