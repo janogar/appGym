@@ -214,6 +214,9 @@ class BorradoProgramadoIntegracionTest extends ApiTest {
         RefreshToken tokenDelEntrenador = token(entrenadorBorrado);
         Ejercicio propio = ejercicios.save(new Ejercicio("Propio " + SECUENCIA.incrementAndGet() + "-" + System.nanoTime(), "P",
                 entrenadorBorrado));
+        jdbc.update("INSERT INTO vocabulario_entrenador (entrenador_id, texto, ejercicio_id, confirmaciones, actualizado_en) "
+                + "VALUES (?, 'prop', ?, 2, now()), (?, 'sentadila', ?, 1, now())",
+                entrenadorBorrado.getId(), propio.getId(), entrenadorActivo.getId(), sentadilla.getId());
         jugadorReasignado.setEntrenador(entrenadorActivo);
         usuarios.save(jugadorReasignado);
 
@@ -264,6 +267,10 @@ class BorradoProgramadoIntegracionTest extends ApiTest {
                 planReasignadoId)).isNull();
         assertThat(jdbc.queryForObject("SELECT creado_por_id FROM ejercicio WHERE id = ?", Integer.class,
                 propio.getId())).isNull();
+        assertThat(contar("SELECT count(*) FROM vocabulario_entrenador WHERE entrenador_id = ?",
+                entrenadorBorrado.getId())).isZero();
+        assertThat(contar("SELECT count(*) FROM vocabulario_entrenador WHERE entrenador_id = ?",
+                entrenadorActivo.getId())).isEqualTo(1);
         assertThat(existe("usuario", jugadorReasignado.getId())).isTrue();
 
         // Auditoría anonimizada: sin actor ni afectado, con tipo, fecha y detalle.

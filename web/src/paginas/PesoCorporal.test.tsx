@@ -120,7 +120,7 @@ describe('peso corporal y fuerza relativa en /progreso', () => {
     expect(await screen.findByRole('heading', { name: 'Peso corporal' })).toBeInTheDocument()
     expect(screen.getByText('Función desactivada · solo lectura')).toBeInTheDocument()
     expect(screen.getByText('Peso actual: 80 kg')).toBeInTheDocument()
-    expect(screen.getByText('120 kg · 1,50 × PC')).toBeInTheDocument()
+    expect(await screen.findByText('120 kg · 1,50 × PC')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cargar peso' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Borrar' })).not.toBeInTheDocument()

@@ -2,6 +2,16 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-01 — T99: vocabulario aprendido por entrenador
+
+- **Objetivo:** implementar el vocabulario aprendido por entrenador (decisión 140) para recordar errores de tipeo y abreviaturas al importar escritura o buscar en `+ Ejercicio`.
+- **Resultado:**
+  - Base y API: migración `V31__vocabulario_entrenador.sql` (con `ON DELETE CASCADE` al borrar el ejercicio o la cuenta del entrenador), entidad/repositorio/servicio `VocabularioEntrenador*`, `GET` y `DELETE /api/entrenador/vocabulario` (solo `ENTRENADOR`), `textoConfirmado` en `CrearPlantillaRequest.Ejercicio` integrado en `EdicionPlantillaService` y `EdicionPlanAsignadoService`, y transferencia/suma en `UnificacionEjercicioService`. `OpenApiTest` pasó a 125 operaciones.
+  - Web: `resolverNombres.ts` (1 confirmación `?` con elegido arriba, 2+ claras `✓` con `aprendido`, correcciones o empates vuelven a preguntar, desactivados excluidos), integración en `EditorPlantilla.tsx` (revisión con `"Cambiar"` y buscador de `+ Ejercicio` / `+ Bloque`), y sección `"Mi vocabulario"` en `Ejercicios.tsx` con borrado.
+  - Arreglos tras la primera prueba manual: `transitionDuration={0}` en `"Mi vocabulario"`, `maxDropdownHeight={200}` y `comboboxProps` en `SelectorEjercicio` y `ResolverRenglon` para evitar superposiciones en cajones inferiores, más `findByText` en `PesoCorporal.test.tsx` y `env="test"` en `EditorPlantilla.test.tsx`.
+- **Verificaciones:** `./mvnw clean verify` en verde (892 tests del backend y 393 de Vitest en 30 archivos) y ESLint sin errores. Probado a mano dos veces sobre base descartable en plantilla y `/ejercicios` (ciclo de `Sentadila 3x5` de 0 a 2 confirmaciones, `Cambiar`, `+ Ejercicio` con `arr`, y `"Mi vocabulario"` con borrado y toast).
+- **Pendientes:** la prueba a mano restante (plan asignado, unificación/borrado de ejercicio con vocabulario y celular) en `NEXT_ACTION.md`, y el cierre del paso 11 (T100).
+
 ## 2026-12-01 — T98: "Importar escritura" de un día
 
 - **Objetivo:** reemplazar el contenido de un día pegando texto, con revisión de nombres y vista previa (decisión 139).

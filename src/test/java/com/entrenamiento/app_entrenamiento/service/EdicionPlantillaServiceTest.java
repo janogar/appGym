@@ -67,6 +67,9 @@ class EdicionPlantillaServiceTest {
     @Mock
     private UsuarioRepository usuarios;
 
+    @Mock
+    private VocabularioEntrenadorService vocabulario;
+
     private EdicionPlantillaService service;
 
     private final UsuarioAutenticado entrenador = new UsuarioAutenticado(ENTRENADOR_ID, Rol.ENTRENADOR);
@@ -81,7 +84,8 @@ class EdicionPlantillaServiceTest {
 
     @BeforeEach
     void preparar() {
-        service = new EdicionPlantillaService(plantillas, new PlantillaService(plantillas, ejercicios, usuarios));
+        service = new EdicionPlantillaService(
+                plantillas, new PlantillaService(plantillas, ejercicios, usuarios), vocabulario);
         Usuario dueno = new Usuario("Entrenador", "e@test", "hash", Rol.ENTRENADOR, true);
         ReflectionTestUtils.setField(dueno, "id", ENTRENADOR_ID);
         sentadilla = new Ejercicio(SENTADILLA_ID, "Sentadilla", "P");
@@ -262,6 +266,7 @@ class EdicionPlantillaServiceTest {
         assertThat(delDia.get(3).observacion()).isEqualTo("Pausa");
         assertThat(delDia.get(3).series()).extracting(PlantillaResponse.Serie::orden).containsExactly(1);
         verify(plantillas).flush();
+        verify(vocabulario).registrarConfirmacion(ENTRENADOR_ID, null, prensa);
     }
 
     // Importar escritura (decisión 139)
@@ -271,13 +276,15 @@ class EdicionPlantillaServiceTest {
         CrearPlantillaRequest.Serie cuatro = serie(TipoCarga.PORCENTAJE_RM, 4, null, 50.0, null, null);
         CrearPlantillaRequest.Serie conKilos = serie(TipoCarga.KILOS_FIJOS, 8, null, null, 40.0, null);
         List<CrearPlantillaRequest.Ejercicio> nuevos = List.of(
-                new CrearPlantillaRequest.Ejercicio(SENTADILLA_ID, " pausa ", List.of(cuatro, cuatro), true),
+                new CrearPlantillaRequest.Ejercicio(SENTADILLA_ID, " pausa ", List.of(cuatro, cuatro), true, "sentadila"),
                 new CrearPlantillaRequest.Ejercicio(PRENSA_ID, null, List.of(conKilos), true),
                 new CrearPlantillaRequest.Ejercicio(SENTADILLA_ID, null, List.of(SIN_CARGA), false));
 
         PlantillaResponse response = service.reemplazarDia(entrenador, PLANTILLA_ID, DIAS.get(0), nuevos);
 
         verify(plantillas).flush();
+        verify(vocabulario).registrarConfirmaciones(org.mockito.ArgumentMatchers.eq(ENTRENADOR_ID),
+                org.mockito.ArgumentMatchers.eq(nuevos), org.mockito.ArgumentMatchers.anyMap());
         List<PlantillaResponse.Ejercicio> delDia = response.semanas().get(0).dias().get(0).ejercicios();
         assertThat(delDia).extracting(PlantillaResponse.Ejercicio::orden).containsExactly(1, 2, 3);
         assertThat(delDia).extracting(PlantillaResponse.Ejercicio::ejercicioId)

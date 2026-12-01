@@ -46,6 +46,7 @@ type CrearEjercicio = components['schemas']['CrearEjercicioRequest']
 type Unificacion = components['schemas']['UnificacionEjercicioResponse']
 type Similar = components['schemas']['EjercicioSimilarResponse']
 type Grupo = components['schemas']['GrupoDuplicadosResponse']
+type EntradaVocabulario = components['schemas']['VocabularioEntrenadorResponse']
 
 const ERROR_INESPERADO = 'Ocurrió un error inesperado. Probá de nuevo en un rato.'
 const POR_VEZ = 50
@@ -489,6 +490,7 @@ function ConfirmarBorrado({
     onSuccess: () => {
       notifications.show({ color: 'green', message: `Borraste ${ejercicio?.nombre ?? ''}` })
       void queryClient.invalidateQueries({ queryKey: ['ejercicios'] })
+      void queryClient.invalidateQueries({ queryKey: ['vocabulario'] })
       cerrar()
     },
     onError: (e) => {
@@ -826,6 +828,82 @@ function PosiblesDuplicados({ alUnificar }: { alUnificar: (unificando: Unificand
 }
 
 /**
+ * "Mi vocabulario" del entrenador (decisión 140): parejas (texto normalizado, ejercicio)
+ * aprendidas al elegir ejercicios desde texto libre o el buscador, con borrado. Sin entradas,
+ * no se muestra.
+ */
+function MiVocabulario() {
+  const queryClient = useQueryClient()
+  const vocabulario = useQuery({
+    queryKey: ['vocabulario'],
+    queryFn: () => pedir(cliente.GET('/api/entrenador/vocabulario')),
+  })
+
+  const borrar = useMutation({
+    mutationFn: (entrada: EntradaVocabulario) =>
+      pedir(cliente.DELETE('/api/entrenador/vocabulario/{id}', { params: { path: { id: entrada.id } } })),
+    onSuccess: (_respuesta, entrada) =>
+      notifications.show({ color: 'green', message: `Borraste ${entrada.texto} → ${entrada.ejercicioNombre}` }),
+    onError: (e) => notifications.show({ color: 'red', message: mensajeDeError(e) }),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ['vocabulario'] }),
+  })
+
+  if (!vocabulario.isSuccess || vocabulario.data.length === 0) {
+    return null
+  }
+  const entradas = vocabulario.data
+  return (
+    <Accordion variant="contained" transitionDuration={0}>
+      <Accordion.Item value="vocabulario">
+        <Accordion.Control>Mi vocabulario ({entradas.length})</Accordion.Control>
+        <Accordion.Panel>
+          <Stack gap="xs">
+            <Text size="sm" c="dimmed">
+              Palabras que la app aprendió de tus confirmaciones al armar planes
+            </Text>
+            <Stack gap={6} role="list" aria-label="Mi vocabulario">
+              {entradas.map((entrada) => (
+                <Card
+                  key={entrada.id}
+                  withBorder
+                  padding="xs"
+                  role="listitem"
+                  aria-label={`${entrada.texto} → ${entrada.ejercicioNombre}`}
+                >
+                  <Group justify="space-between" wrap="nowrap" gap="xs">
+                    <Group gap="xs" wrap="wrap" style={{ minWidth: 0 }}>
+                      <Text size="sm" style={{ overflowWrap: 'anywhere' }}>
+                        {entrada.texto} → {entrada.ejercicioNombre} · {cantidad(entrada.confirmaciones, 'vez', 'veces')}
+                      </Text>
+                      {!entrada.ejercicioActivo && (
+                        <Badge color="gray" variant="light" style={{ flexShrink: 0 }}>
+                          Desactivado
+                        </Badge>
+                      )}
+                    </Group>
+                    <Button
+                      size="compact-sm"
+                      variant="subtle"
+                      color="red"
+                      style={{ flexShrink: 0 }}
+                      loading={borrar.isPending && borrar.variables?.id === entrada.id}
+                      aria-label={`Borrar ${entrada.texto} → ${entrada.ejercicioNombre}`}
+                      onClick={() => borrar.mutate(entrada)}
+                    >
+                      Borrar
+                    </Button>
+                  </Group>
+                </Card>
+              ))}
+            </Stack>
+          </Stack>
+        </Accordion.Panel>
+      </Accordion.Item>
+    </Accordion>
+  )
+}
+
+/**
  * El catálogo de ejercicios: el entrenador busca, crea y edita y borra los suyos (decisión
  * 104); el ADMIN ve también los desactivados y edita, desactiva, reactiva, unifica y borra
  * cualquiera (decisión 111).
@@ -960,7 +1038,7 @@ export function Ejercicios() {
       <Group>
         <Button onClick={() => setEdicion({ tipo: 'alta' })}>Nuevo ejercicio</Button>
       </Group>
-      {esAdmin && <PosiblesDuplicados alUnificar={setUnificando} />}
+      {esAdmin ? <PosiblesDuplicados alUnificar={setUnificando} /> : <MiVocabulario />}
       <TextInput
         label="Buscar"
         placeholder="Nombre del ejercicio"

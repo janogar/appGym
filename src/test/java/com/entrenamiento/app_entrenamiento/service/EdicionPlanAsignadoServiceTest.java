@@ -89,6 +89,9 @@ class EdicionPlanAsignadoServiceTest {
     @Mock
     private AccesoJugadorService acceso;
 
+    @Mock
+    private VocabularioEntrenadorService vocabulario;
+
     private EdicionPlanAsignadoService service;
 
     private final UsuarioAutenticado entrenador = new UsuarioAutenticado(ENTRENADOR_ID, Rol.ENTRENADOR);
@@ -106,7 +109,7 @@ class EdicionPlanAsignadoServiceTest {
         service = new EdicionPlanAsignadoService(planes, ejercicios,
                 new PlanAsignadoService(planes, registrosRM, resultados, mock(ComentarioDiaRepository.class),
                         mock(EstadoDiaRepository.class), acceso, RELOJ),
-                acceso, resultados);
+                acceso, resultados, vocabulario);
         sentadilla = new Ejercicio(SENTADILLA_ID, "Sentadilla", "P");
         prensa = new Ejercicio(PRENSA_ID, "Prensa", "P");
         plan = plan(PLAN_ID, JUGADOR_ID, true, 0);
@@ -635,6 +638,8 @@ class EdicionPlanAsignadoServiceTest {
         service.reemplazarDia(entrenador, JUGADOR_ID, PLAN_ID, DIAS.get(0), nuevos);
 
         verify(planes).flush();
+        verify(vocabulario).registrarConfirmaciones(org.mockito.ArgumentMatchers.eq(ENTRENADOR_ID),
+                org.mockito.ArgumentMatchers.eq(nuevos), org.mockito.ArgumentMatchers.anyMap());
         List<PlanAsignadoEjercicio> delDia = primerDia().getEjercicios();
         assertThat(delDia).extracting(PlanAsignadoEjercicio::getOrden).containsExactly(1, 2);
         assertThat(delDia).extracting(PlanAsignadoEjercicio::getEjercicio).containsExactly(prensa, sentadilla);

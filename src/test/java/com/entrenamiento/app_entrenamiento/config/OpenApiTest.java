@@ -108,7 +108,7 @@ class OpenApiTest extends ApiTest {
             }
         }
 
-        assertThat(operaciones).isEqualTo(123);
+        assertThat(operaciones).isEqualTo(125);
     }
 
     // Endpoints y schemas del panel del entrenador (T83, decisión 125).
@@ -164,6 +164,17 @@ class OpenApiTest extends ApiTest {
                 .andExpect(jsonPath("$.components.schemas.EjercicioResponse.properties.video").exists())
                 .andExpect(jsonPath("$.components.schemas.PlantillaResponseEjercicio.properties.ejercicioVideo").exists())
                 .andExpect(jsonPath("$.components.schemas.PlanAsignadoResponseEjercicio.properties.ejercicioVideo")
+                        .exists());
+    }
+
+    // Vocabulario aprendido por entrenador (T99, decisión 140).
+    @Test
+    void vocabularioDelEntrenadorEstaEnElEsquema() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.paths['/api/entrenador/vocabulario'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/entrenador/vocabulario/{id}'].delete").exists())
+                .andExpect(jsonPath("$.components.schemas.VocabularioEntrenadorResponse").exists())
+                .andExpect(jsonPath("$.components.schemas.CrearPlantillaRequestEjercicio.properties.textoConfirmado")
                         .exists());
     }
 }

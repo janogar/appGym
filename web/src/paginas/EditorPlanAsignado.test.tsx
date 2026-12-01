@@ -53,6 +53,7 @@ beforeEach(() => {
   // El lun 30/11 al mediodía de Buenos Aires, sin tocar los timers (MSW y Testing Library los usan).
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-11-30T15:00:00Z'))
+  servidor.use(http.get('/api/entrenador/vocabulario', () => HttpResponse.json([])))
 })
 
 afterEach(() => {
@@ -865,6 +866,7 @@ describe('buscador de ejercicios', () => {
     await waitFor(() => expect(enviados).toHaveLength(1))
     expect(enviados[0]).toEqual({
       ejercicioId: 1,
+      textoConfirmado: 'sent',
       series: [
         { tipoCarga: 'KILOS_FIJOS', repeticiones: 5, kilos: 60 },
         { tipoCarga: 'KILOS_FIJOS', repeticiones: 5, kilos: 60 },
@@ -1000,6 +1002,7 @@ describe('"Importar escritura" en el plan asignado (decisión 139)', () => {
         {
           ejercicioId: 1,
           combinadoConAnterior: false,
+          textoConfirmado: 'Sentadila',
           series: Array.from({ length: 5 }, () => ({ tipoCarga: 'PORCENTAJE_RM', repeticiones: 5, porcentaje: 75 })),
         },
         {

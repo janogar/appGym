@@ -33,6 +33,7 @@ import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlantillaRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
 import com.entrenamiento.app_entrenamiento.repository.ResultadoSeriePlanRepository;
+import com.entrenamiento.app_entrenamiento.repository.VocabularioEntrenadorRepository;
 import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
 import com.entrenamiento.app_entrenamiento.service.excepcion.AccesoDenegadoException;
 import com.entrenamiento.app_entrenamiento.service.excepcion.ConflictoException;
@@ -49,6 +50,7 @@ class UnificacionEjercicioServiceTest {
     @Mock private PlanAsignadoRepository planAsignadoRepository;
     @Mock private ResultadoSeriePlanRepository resultadoRepository;
     @Mock private RegistroRMRepository registroRMRepository;
+    @Mock private VocabularioEntrenadorRepository vocabularioRepository;
     @Mock private AuditoriaService auditoriaService;
 
     @InjectMocks
@@ -80,7 +82,7 @@ class UnificacionEjercicioServiceTest {
     private void sinCambios() {
         assertThat(duplicado.isActivo()).isTrue();
         verifyNoInteractions(plantillaRepository, planAsignadoRepository, resultadoRepository,
-                registroRMRepository, auditoriaService);
+                registroRMRepository, vocabularioRepository, auditoriaService);
     }
 
     @Test
@@ -104,6 +106,10 @@ class UnificacionEjercicioServiceTest {
         verify(ejercicioRepository).unificarRmBase(5, 7);
         verify(ejercicioRepository).limpiarRmEstimadoAlUnificar(5, 7);
         verify(ejercicioRepository).unificarRmEstimadoDe(5, 7);
+        verify(vocabularioRepository).sumarAlUnificar(5, 7);
+        verify(vocabularioRepository).borrarDuplicadosAlUnificar(5, 7);
+        verify(vocabularioRepository).unificarEjercicio(5, 7);
+        verify(vocabularioRepository).borrarExactosAlUnificar(7, "sentadilla trasera");
         verify(auditoriaService).registrar(TipoEventoAuditoria.UNIFICACION_EJERCICIO, 99, 99,
                 "Ejercicio 5 (Sentadilla) unificado en 7 (Sentadilla trasera)");
     }

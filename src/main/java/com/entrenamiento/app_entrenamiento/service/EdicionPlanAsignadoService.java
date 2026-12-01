@@ -42,19 +42,22 @@ public class EdicionPlanAsignadoService {
     private final PlanAsignadoService planService;
     private final AccesoJugadorService acceso;
     private final ResultadoSeriePlanRepository resultados;
+    private final VocabularioEntrenadorService vocabulario;
 
     public EdicionPlanAsignadoService(
             PlanAsignadoRepository planes,
             EjercicioRepository ejercicios,
             PlanAsignadoService planService,
             AccesoJugadorService acceso,
-            ResultadoSeriePlanRepository resultados) {
+            ResultadoSeriePlanRepository resultados,
+            VocabularioEntrenadorService vocabulario) {
 
         this.planes = planes;
         this.ejercicios = ejercicios;
         this.planService = planService;
         this.acceso = acceso;
         this.resultados = resultados;
+        this.vocabulario = vocabulario;
     }
 
     public PlanAsignadoResponse renombrar(UsuarioAutenticado autenticado, int jugadorId, int planId, String nombre) {
@@ -143,6 +146,7 @@ public class EdicionPlanAsignadoService {
             dia.quitarEjercicio(anterior);
         }
         agregarEjercicios(dia, request, cargados);
+        vocabulario.registrarConfirmaciones(autenticado.id(), request, cargados);
         return guardar(plan);
     }
 
@@ -156,7 +160,9 @@ public class EdicionPlanAsignadoService {
             CrearPlantillaRequest.Ejercicio request) {
 
         PlanAsignado plan = editable(autenticado, jugadorId, planId);
-        agregarEjercicios(dia(plan, diaId), List.of(request), new HashMap<>());
+        Map<Integer, Ejercicio> cargados = new HashMap<>();
+        agregarEjercicios(dia(plan, diaId), List.of(request), cargados);
+        vocabulario.registrarConfirmacion(autenticado.id(), request.textoConfirmado(), cargados.get(request.ejercicioId()));
         return guardar(plan);
     }
 
@@ -192,6 +198,7 @@ public class EdicionPlanAsignadoService {
         for (CrearPlantillaRequest.Serie serie : request.series()) {
             agregarSerie(delDia, serie, cargados);
         }
+        vocabulario.registrarConfirmacion(autenticado.id(), request.textoConfirmado(), ejercicio);
         return guardar(plan);
     }
 

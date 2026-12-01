@@ -1742,6 +1742,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/entrenador/vocabulario": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar el vocabulario aprendido del entrenador
+         * @description Devuelve las parejas texto-ejercicio aprendidas por el entrenador autenticado.
+         */
+        get: operations["listarVocabulario"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/entrenador/vocabulario/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Borrar una entrada del vocabulario aprendido
+         * @description Elimina una pareja texto-ejercicio aprendida por el entrenador autenticado.
+         */
+        delete: operations["borrarVocabulario"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ejercicios/similares": {
         parameters: {
             query?: never;
@@ -2434,6 +2474,7 @@ export interface components {
             observacion?: string;
             series: components["schemas"]["CrearPlantillaRequestSerie"][];
             combinadoConAnterior?: boolean;
+            textoConfirmado?: string;
         };
         CrearPlantillaRequestSemana: {
             dias: components["schemas"]["CrearPlantillaRequestDia"][];
@@ -2739,6 +2780,19 @@ export interface components {
             peso?: number;
             /** Format: date */
             fecha?: string;
+        };
+        VocabularioEntrenadorResponse: {
+            /** Format: int32 */
+            id: number;
+            texto: string;
+            /** Format: int32 */
+            ejercicioId: number;
+            ejercicioNombre: string;
+            ejercicioActivo: boolean;
+            /** Format: int32 */
+            confirmaciones: number;
+            /** Format: date-time */
+            actualizadoEn: string;
         };
         EjercicioSimilarResponse: {
             /** Format: int32 */
@@ -9453,6 +9507,91 @@ export interface operations {
             };
             /** @description El usuario no es entrenador */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    listarVocabulario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description El vocabulario aprendido del entrenador */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VocabularioEntrenadorResponse"][];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El usuario no es entrenador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    borrarVocabulario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entrada borrada */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El usuario no es entrenador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Entrada de vocabulario no encontrada */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

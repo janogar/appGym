@@ -44,10 +44,15 @@ public class EdicionPlantillaService {
 
     private final PlantillaRepository plantillas;
     private final PlantillaService plantillaService;
+    private final VocabularioEntrenadorService vocabulario;
 
-    public EdicionPlantillaService(PlantillaRepository plantillas, PlantillaService plantillaService) {
+    public EdicionPlantillaService(
+            PlantillaRepository plantillas,
+            PlantillaService plantillaService,
+            VocabularioEntrenadorService vocabulario) {
         this.plantillas = plantillas;
         this.plantillaService = plantillaService;
+        this.vocabulario = vocabulario;
     }
 
     // Borra la plantilla con todas sus partes (cascada). No afecta planes
@@ -139,6 +144,7 @@ public class EdicionPlantillaService {
             dia.quitarEjercicio(anterior);
         }
         plantillaService.agregarEjercicios(dia, request, cargados);
+        vocabulario.registrarConfirmaciones(autenticado.id(), request, cargados);
         return guardar(plantilla);
     }
 
@@ -170,7 +176,9 @@ public class EdicionPlantillaService {
             UsuarioAutenticado autenticado, int id, int diaId, CrearPlantillaRequest.Ejercicio request) {
 
         Plantilla plantilla = propia(autenticado, id);
-        plantillaService.agregarEjercicios(dia(plantilla, diaId), List.of(request), new HashMap<>());
+        Map<Integer, Ejercicio> cargados = new HashMap<>();
+        plantillaService.agregarEjercicios(dia(plantilla, diaId), List.of(request), cargados);
+        vocabulario.registrarConfirmacion(autenticado.id(), request.textoConfirmado(), cargados.get(request.ejercicioId()));
         return guardar(plantilla);
     }
 
@@ -201,6 +209,7 @@ public class EdicionPlantillaService {
         for (CrearPlantillaRequest.Serie serie : request.series()) {
             plantillaService.agregarSerie(delDia, serie, cargados);
         }
+        vocabulario.registrarConfirmacion(autenticado.id(), request.textoConfirmado(), ejercicio);
         return guardar(plantilla);
     }
 

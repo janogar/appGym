@@ -5,11 +5,13 @@ import {
   Button,
   Card,
   Code,
+  type ComboboxParsedItem,
   Drawer,
   Group,
   Loader,
   Menu,
   Modal,
+  type OptionsFilter,
   ScrollArea,
   SegmentedControl,
   Select,
@@ -56,7 +58,12 @@ import {
   type SeriesVolumen,
   textoSeriesVolumen,
 } from '../seriesVolumen'
-import { type Resolucion, resolverNombre } from '../resolverNombres'
+import {
+  type EntradaVocabulario,
+  normalizarVocabulario,
+  type Resolucion,
+  resolverNombre,
+} from '../resolverNombres'
 import { useSesion } from '../sesion/contexto'
 import { AsignarPlantilla } from './AsignarPlantilla'
 import { Confirmacion } from './Jugadores'
@@ -807,24 +814,60 @@ function CamposSeriesVolumen({
  * El buscador de ejercicios del catálogo, con el alta rápida de uno nuevo (nombre y tipo) sin
  * salir del editor: el nuevo queda elegido.
  */
+function filtroConVocabulario(vocabulario: EntradaVocabulario[]): OptionsFilter {
+  if (vocabulario.length === 0) {
+    return filtroEjercicios
+  }
+  return ({ options, search, limit }) => {
+    const base = filtroEjercicios({ options, search, limit })
+    const buscado = normalizarVocabulario(search)
+    if (buscado === '' || base.length >= limit) {
+      return base
+    }
+    const yaEstan = new Set(base.map((o) => ('value' in o ? o.value : '')))
+    const idsVocab = new Set(
+      vocabulario
+        .filter((v) => normalizarVocabulario(v.texto).includes(buscado))
+        .map((v) => String(v.ejercicioId)),
+    )
+    if (idsVocab.size === 0) {
+      return base
+    }
+    const extras: ComboboxParsedItem[] = []
+    for (const opcion of options) {
+      if (base.length + extras.length >= limit) {
+        break
+      }
+      if ('value' in opcion && !yaEstan.has(opcion.value) && idsVocab.has(opcion.value)) {
+        extras.push(opcion)
+      }
+    }
+    return [...base, ...extras]
+  }
+}
+
 function SelectorEjercicio({
   opciones,
+  vocabulario = [],
   valor,
   error,
   label = 'Ejercicio',
+  posicionLista = 'abajo',
   inputRef,
   siguienteRef,
   autoFocus,
   alCambiar,
 }: {
   opciones: Opcion[]
+  vocabulario?: EntradaVocabulario[]
   valor: string | null
   error?: string
   label?: string
+  posicionLista?: 'abajo' | 'arriba'
   inputRef?: RefObject<HTMLInputElement | null>
   siguienteRef?: RefObject<HTMLInputElement | null>
   autoFocus?: boolean
-  alCambiar: (valor: string | null) => void
+  alCambiar: (valor: string | null, textoBuscado?: string) => void
 }) {
   // Lo que tipeó la persona: el evento input no llega cuando el Select borra la búsqueda al
   // perder el foco (por ejemplo, al tocar "+ Crear"), así que el nombre no se pierde.
@@ -852,15 +895,25 @@ function SelectorEjercicio({
         selectFirstOptionOnChange
         data-autofocus={autoFocus || undefined}
         enterKeyHint={siguienteRef !== undefined ? 'next' : undefined}
-        filter={filtroEjercicios}
+        filter={filtroConVocabulario(vocabulario)}
         limit={LIMITE_EJERCICIOS}
+        maxDropdownHeight={200}
+        comboboxProps={
+          posicionLista === 'arriba'
+            ? { position: 'top-start', offset: 28, middlewares: { flip: false, shift: true } }
+            : { position: 'bottom-start', middlewares: { flip: false, shift: true } }
+        }
         renderOption={opcionConTipo}
         nothingFoundMessage="No hay ejercicios con ese nombre"
         data={opciones}
         value={valor}
         error={error}
         onInput={(evento) => setEscrito(evento.currentTarget.value)}
-        onChange={alCambiar}
+        onChange={(nuevoValor) => {
+          const buscado = escrito.trim()
+          setEscrito('')
+          alCambiar(nuevoValor, buscado)
+        }}
         onOptionSubmit={siguienteRef === undefined ? undefined : () => setSaltar((n) => n + 1)}
         onKeyDown={
           siguienteRef === undefined
@@ -1149,21 +1202,25 @@ type RmBaseDefault = { id: number; nombre: string }
 /** "+ Ejercicio", "+ Bloque" o "+ Ejercicio al bloque": ejercicio, observación y series en un POST. */
 function FormularioEjercicio({
   opciones,
+  vocabulario,
   rmBasePorEjercicio,
   modo,
   alEnviar,
   alCerrar,
 }: {
   opciones: Opcion[]
+  vocabulario: EntradaVocabulario[]
   rmBasePorEjercicio: Map<number, RmBaseDefault>
   modo: ModoAgregarEjercicio
   alEnviar: (ejercicio: NuevoEjercicio) => Promise<boolean>
   alCerrar: () => void
 }) {
+  const queryClient = useQueryClient()
   const ejercicioRef = useRef<HTMLInputElement>(null)
   const seriesRef = useRef<HTMLInputElement>(null)
   const cargaRef = useRef<HTMLDivElement>(null)
   const [ejercicioId, setEjercicioId] = useState<string | null>(null)
+  const [textoBuscado, setTextoBuscado] = useState('')
   const [observacion, setObservacion] = useState('')
   const [escrito, setEscrito] = useState(true)
   const [linea, setLinea] = useState('')
@@ -1177,8 +1234,20 @@ function FormularioEjercicio({
 
   const rmBaseElegido = ejercicioId !== null ? rmBasePorEjercicio.get(Number(ejercicioId)) : undefined
 
-  function elegirEjercicio(nuevoId: string | null) {
+  function elegirEjercicio(nuevoId: string | null, buscado = '') {
     setEjercicioId(nuevoId)
+    const elegido = nuevoId === null ? undefined : opciones.find((o) => o.value === nuevoId)
+    const limpio = buscado.trim()
+    if (
+      nuevoId !== null &&
+      elegido !== undefined &&
+      normalizarVocabulario(limpio) !== '' &&
+      normalizarVocabulario(limpio) !== normalizarVocabulario(elegido.label)
+    ) {
+      setTextoBuscado(limpio)
+    } else {
+      setTextoBuscado('')
+    }
     const rmBase = nuevoId !== null ? rmBasePorEjercicio.get(Number(nuevoId)) : undefined
     setValores((actual) => ({ ...actual, baseId: rmBase !== undefined ? String(rmBase.id) : null }))
   }
@@ -1248,15 +1317,22 @@ function FormularioEjercicio({
     if (modo === 'bloque') {
       cuerpo.combinadoConAnterior = agregadosEnBloque > 0
     }
+    if (textoBuscado !== '') {
+      cuerpo.textoConfirmado = textoBuscado
+    }
     setEnviando(seguir ? 'seguir' : 'cerrar')
     const guardado = await alEnviar(cuerpo)
     setEnviando(null)
     if (guardado) {
+      if (textoBuscado !== '') {
+        void queryClient.invalidateQueries({ queryKey: ['vocabulario'] })
+      }
       if (seguir) {
         if (modo === 'bloque') {
           setAgregadosEnBloque((n) => n + 1)
         }
         setEjercicioId(null)
+        setTextoBuscado('')
         setObservacion('')
         setLinea('')
         setSeriesVolumen('')
@@ -1287,6 +1363,7 @@ function FormularioEjercicio({
         <SelectorEjercicio
           key={ciclo}
           opciones={opciones}
+          vocabulario={vocabulario}
           valor={ejercicioId}
           error={errores.ejercicio}
           inputRef={ejercicioRef}
@@ -1544,10 +1621,14 @@ interface RenglonRevisado {
   resolucion: Resolucion<EjercicioDelCatalogo> | null
 }
 
-function revisar(texto: string, catalogo: EjercicioDelCatalogo[]): RenglonRevisado[] {
+function revisar(
+  texto: string,
+  catalogo: EjercicioDelCatalogo[],
+  vocabulario: EntradaVocabulario[] = [],
+): RenglonRevisado[] {
   return leerEscritura(texto).map((renglon) => ({
     renglon,
-    resolucion: 'error' in renglon.lectura ? null : resolverNombre(renglon.nombre, catalogo),
+    resolucion: 'error' in renglon.lectura ? null : resolverNombre(renglon.nombre, catalogo, vocabulario),
   }))
 }
 
@@ -1557,10 +1638,13 @@ function resuelto({ resolucion }: RenglonRevisado): EjercicioDelCatalogo | null 
 }
 
 /** El día armado con lo escrito, como cuerpos de la API. Solo con todos los renglones resueltos. */
-function ejerciciosDeEscritura(revisados: RenglonRevisado[]): NuevoEjercicio[] {
+function ejerciciosDeEscritura(
+  revisados: RenglonRevisado[],
+  confirmados: Map<number, { texto: string; ejercicioId: number }>,
+): NuevoEjercicio[] {
   return revisados.flatMap((revisado) => {
     const ejercicio = resuelto(revisado)
-    const { lectura, combinadoConAnterior } = revisado.renglon
+    const { linea, nombre, lectura, combinadoConAnterior } = revisado.renglon
     if (ejercicio === null || 'error' in lectura) {
       return []
     }
@@ -1571,6 +1655,12 @@ function ejerciciosDeEscritura(revisados: RenglonRevisado[]): NuevoEjercicio[] {
     }
     if (lectura.notacion.observacion !== undefined && lectura.notacion.observacion !== '') {
       nuevo.observacion = lectura.notacion.observacion
+    }
+    const confirmado = confirmados.get(linea)
+    if (confirmado !== undefined && confirmado.ejercicioId === ejercicio.id) {
+      nuevo.textoConfirmado = confirmado.texto
+    } else if (revisado.resolucion?.estado === 'encontrado' && revisado.resolucion.aprendido) {
+      nuevo.textoConfirmado = nombre
     }
     return [nuevo]
   })
@@ -1622,7 +1712,41 @@ function ResolverRenglon({
     )
   }
   if (resolucion.estado === 'encontrado') {
-    return null
+    if (!resolucion.aprendido) {
+      return null
+    }
+    return (
+      <Stack gap={6}>
+        {!buscando && (
+          <Group>
+            <Button size="compact-sm" variant="subtle" onClick={() => setBuscando(true)}>
+              Cambiar
+            </Button>
+          </Group>
+        )}
+        {buscando && (
+          <Select
+            label={`Ejercicio para "${renglon.nombre}"`}
+            placeholder="Buscá un ejercicio"
+            searchable
+            autoFocus
+            filter={filtroEjercicios}
+            limit={LIMITE_EJERCICIOS}
+            maxDropdownHeight={200}
+            comboboxProps={{ position: 'top-start', offset: 28, middlewares: { flip: false, shift: true } }}
+            renderOption={opcionConTipo}
+            nothingFoundMessage="No hay ejercicios con ese nombre"
+            data={opciones}
+            value={null}
+            onChange={(valor) => {
+              if (valor !== null) {
+                alElegir(Number(valor))
+              }
+            }}
+          />
+        )}
+      </Stack>
+    )
   }
   return (
     <Stack gap={6}>
@@ -1660,6 +1784,8 @@ function ResolverRenglon({
           autoFocus
           filter={filtroEjercicios}
           limit={LIMITE_EJERCICIOS}
+          maxDropdownHeight={200}
+          comboboxProps={{ position: 'top-start', offset: 28, middlewares: { flip: false, shift: true } }}
           renderOption={opcionConTipo}
           nothingFoundMessage="No hay ejercicios con ese nombre"
           data={opciones}
@@ -1688,9 +1814,16 @@ function MarcaRenglon({ revisado }: { revisado: RenglonRevisado }) {
   switch (resolucion.estado) {
     case 'encontrado':
       return (
-        <Text size="sm" c="green">
-          ✓ {resolucion.ejercicio.nombre}
-        </Text>
+        <Group gap={6}>
+          <Text size="sm" c="green">
+            ✓ {resolucion.ejercicio.nombre}
+          </Text>
+          {resolucion.aprendido && (
+            <Badge size="xs" variant="light">
+              aprendido
+            </Badge>
+          )}
+        </Group>
       )
     case 'parecidos':
       return (
@@ -1754,6 +1887,7 @@ function DiaAsiQueda({ revisados }: { revisados: RenglonRevisado[] }) {
 function FormularioImportarEscritura({
   dia,
   catalogo,
+  vocabulario,
   opciones,
   rmBasePorEjercicio,
   operaciones,
@@ -1761,6 +1895,7 @@ function FormularioImportarEscritura({
 }: {
   dia: DiaEditable
   catalogo: Ejercicio[]
+  vocabulario: EntradaVocabulario[]
   opciones: Opcion[]
   rmBasePorEjercicio: Map<number, RmBaseDefault>
   operaciones: Operaciones
@@ -1770,11 +1905,12 @@ function FormularioImportarEscritura({
   const [texto, setTexto] = useState(() => escribirDia(dia.ejercicios))
   const [paso, setPaso] = useState<PasoEscritura>('escribir')
   const [conReglas, setConReglas] = useState(false)
+  const [confirmados, setConfirmados] = useState(() => new Map<number, { texto: string; ejercicioId: number }>())
   const [error, setError] = useState<string>()
   const [enviando, setEnviando] = useState(false)
 
   const delCatalogo: EjercicioDelCatalogo[] = catalogo.map((e) => ({ id: e.id ?? 0, nombre: e.nombre ?? '' }))
-  const revisados = revisar(texto, delCatalogo)
+  const revisados = revisar(texto, delCatalogo, vocabulario)
   const faltan = revisados.filter((revisado) => resuelto(revisado) === null).length
   const tenia = dia.ejercicios.length
   // La escritura no lleva el ejercicio base: las series en % toman el del catálogo (decisión 137).
@@ -1787,13 +1923,26 @@ function FormularioImportarEscritura({
     ),
   )
 
-  /** Lo elegido para un renglón pasa al texto con el nombre del catálogo. */
-  function elegir(linea: number, ejercicioId: number) {
+  /** Lo elegido para un renglón pasa al texto con el nombre del catálogo y registra el texto confirmado si no coincidía exacto. */
+  function elegir(linea: number, textoOriginal: string, ejercicioId: number) {
     const elegido =
       catalogo.find((e) => e.id === ejercicioId) ??
       queryClient.getQueryData<Ejercicio[]>(['ejercicios'])?.find((e) => e.id === ejercicioId)
     if (elegido?.nombre !== undefined) {
-      setTexto((actual) => conNombre(actual, linea, elegido.nombre ?? ''))
+      const nombreCatalogo = elegido.nombre ?? ''
+      setConfirmados((actual) => {
+        const siguiente = new Map(actual)
+        if (
+          normalizarVocabulario(textoOriginal) !== '' &&
+          normalizarVocabulario(textoOriginal) !== normalizarVocabulario(nombreCatalogo)
+        ) {
+          siguiente.set(linea, { texto: textoOriginal, ejercicioId })
+        } else {
+          siguiente.delete(linea)
+        }
+        return siguiente
+      })
+      setTexto((actual) => conNombre(actual, linea, nombreCatalogo))
     }
   }
 
@@ -1810,10 +1959,14 @@ function FormularioImportarEscritura({
     if (enviando || faltan > 0) {
       return
     }
+    const ejercicios = ejerciciosDeEscritura(revisados, confirmados)
     setEnviando(true)
-    const guardado = await operaciones.reemplazarDia(dia.id, ejerciciosDeEscritura(revisados))
+    const guardado = await operaciones.reemplazarDia(dia.id, ejercicios)
     setEnviando(false)
     if (guardado) {
+      if (ejercicios.some((e) => e.textoConfirmado !== undefined)) {
+        void queryClient.invalidateQueries({ queryKey: ['vocabulario'] })
+      }
       alCerrar()
     }
   }
@@ -1838,6 +1991,7 @@ function FormularioImportarEscritura({
             error={error}
             onChange={(evento) => {
               setTexto(evento.currentTarget.value)
+              setConfirmados(new Map())
               setError(undefined)
             }}
           />
@@ -1881,7 +2035,7 @@ function FormularioImportarEscritura({
                     key={texto}
                     revisado={revisado}
                     opciones={opciones}
-                    alElegir={(ejercicioId) => elegir(revisado.renglon.linea, ejercicioId)}
+                    alElegir={(ejercicioId) => elegir(revisado.renglon.linea, revisado.renglon.nombre, ejercicioId)}
                     alCorregir={() => setPaso('escribir')}
                   />
                 </Stack>
@@ -1962,6 +2116,7 @@ function FormularioReemplazo({
       <Stack gap="sm">
         <SelectorEjercicio
           label="Nuevo ejercicio"
+          posicionLista="arriba"
           opciones={opciones.filter((opcion) => Number(opcion.value) !== ejercicio.ejercicioId)}
           valor={nuevoId}
           error={error}
@@ -2705,6 +2860,11 @@ export function Editor({
     queryKey: ['ejercicios'],
     queryFn: () => pedir(cliente.GET('/api/ejercicios')),
   })
+  const vocabulario = useQuery({
+    queryKey: ['vocabulario'],
+    queryFn: () => pedir(cliente.GET('/api/entrenador/vocabulario')),
+    enabled: !soloLectura,
+  })
   const [agregando, setAgregando] = useState<
     { tipo: 'ejercicio'; diaId: number } | { tipo: 'bloque'; diaId: number } | { tipo: 'alBloque'; ejercicioId: number } | null
   >(null)
@@ -2903,6 +3063,7 @@ export function Editor({
           <FormularioEjercicio
             key={`${agregando.tipo}-${'diaId' in agregando ? agregando.diaId : agregando.ejercicioId}`}
             opciones={opciones}
+            vocabulario={vocabulario.data ?? []}
             rmBasePorEjercicio={rmBasePorEjercicio}
             modo={agregando.tipo}
             alEnviar={(ejercicio) =>
@@ -3007,6 +3168,7 @@ export function Editor({
             key={diaAImportar.id}
             dia={diaAImportar}
             catalogo={catalogo.data ?? []}
+            vocabulario={vocabulario.data ?? []}
             opciones={opciones}
             rmBasePorEjercicio={rmBasePorEjercicio}
             operaciones={operaciones}

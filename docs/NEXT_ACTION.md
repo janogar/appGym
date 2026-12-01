@@ -2,15 +2,17 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T99 — Vocabulario aprendido por entrenador
+## Siguiente tarea: T100 — Cierre del paso 11
 
-- **Qué hacer:** implementar el vocabulario aprendido de la decisión 140: la migración V31, guardar la pareja (texto normalizado, ejercicio) con su cantidad de confirmaciones cuando el entrenador elige un ejercicio para un texto que no coincidía exacto (en la revisión de "Importar escritura" y en el buscador de "+ Ejercicio"), usarla en la revisión (1 confirmación: `?` con ese ejercicio elegido; 2 o más: ✓ con la marca "aprendido"), "Mi vocabulario" en `/ejercicios` con borrado, y los cambios en unificar, borrar un ejercicio, desactivados y el borrado programado de la cuenta del entrenador.
-- **Archivos:** `V31__…sql`, entidad y repositorio nuevos, `EjercicioService.java` / `UnificacionEjercicioService.java` y el borrado programado del entrenador (según donde corresponda), los endpoints que lean y borren el vocabulario y las confirmaciones que viajan con `PUT …/dias/{diaId}/ejercicios` (y el buscador de "+ Ejercicio"), `web/src/api/esquema.ts`, `resolverNombres.ts`, `EditorPlantilla.tsx`, `Ejercicios.tsx`, más sus tests.
-- **Decisión nueva:** ninguna (implementa la decisión 140).
-- **Terminado cuando:** "sentadila" confirmado dos veces sale solo la tercera; tests de migración, API y Vitest, y `./mvnw clean verify`, en verde.
-- **Fuera de alcance:** el cierre del paso (T100): merge, deploy y la prueba en el celular.
+- **Qué hacer:** cerrar el paso 11: pedir permiso para mergear `desarrollo` a `main` (decisión 42), desplegar en el servidor con las migraciones V29–V31 y probar a mano el paso 11 en el celular; luego mover la lista de tareas del paso 11 a `docs/HISTORIAL.md` y actualizar el estado del paso.
+- **Archivos:** `docs/CURRENT_STATE.md`, `docs/HISTORIAL.md`, `docs/SESSION_LOG.md` y `docs/NEXT_ACTION.md` (más `main` al mergear y el servidor al desplegar).
+- **Decisión nueva:** ninguna.
+- **Terminado cuando:** `main` desplegado con el paso 11 (V29–V31) y probado a mano en el celular; lista del paso 11 movida a `HISTORIAL.md`.
+- **Fuera de alcance:** tareas nuevas fuera del paso 11.
 
 ## Verificación pendiente
+
+- **Vocabulario aprendido (T99).** Se probó a mano sobre una base descartable en la plantilla (`Sentadila 3x5` 3 veces: `?` → `?` destacado → `✓` con `aprendido` y `Cambiar`, `+ Ejercicio` con `arr`, y `"Mi vocabulario"` en `/ejercicios` oculto vacío, con 2 entradas sin recorte y borrado con toast y persistencia tras recargar). No se vio a mano: el plan asignado, la unificación de ejercicios con vocabulario, el borrado de un ejercicio con vocabulario y el celular.
 
 - **"Importar escritura" (T98).** Se probó a mano en la plantilla (ejemplo, parecidos, "Buscar otro", "Así queda", guardado, reapertura con el día pasado a texto y aviso de reemplazo). No se vio a mano: el plan asignado (botón oculto con series hechas, 409 desde la interfaz), "Crear" de un renglón ✗ con el alta rápida, el celular (cajón en pantalla angosta, botón debajo del título) y el aviso de que una serie en % toma el RM del catálogo.
 

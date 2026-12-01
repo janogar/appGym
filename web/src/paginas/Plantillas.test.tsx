@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { borrarToken } from '../api/sesion'
 import { rutas } from '../rutas'
@@ -40,6 +40,10 @@ function renderizar(ruta: string) {
   )
   return router
 }
+
+beforeEach(() => {
+  servidor.use(http.get('/api/entrenador/vocabulario', () => HttpResponse.json([])))
+})
 
 afterEach(() => {
   borrarToken()

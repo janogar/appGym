@@ -48,6 +48,7 @@ beforeEach(() => {
   servidor.use(
     http.get('/api/ejercicios/similares', () => HttpResponse.json([])),
     http.get('/api/ejercicios/duplicados', () => HttpResponse.json([])),
+    http.get('/api/entrenador/vocabulario', () => HttpResponse.json([])),
   )
 })
 
@@ -994,5 +995,73 @@ describe('videos del catálogo', () => {
 
     expect(await screen.findByText('Guardaste Press de banca')).toBeInTheDocument()
     expect(cuerpoEdicion).toEqual({ nombre: 'Press de banca', tipo: 'P' })
+  })
+})
+
+describe('Mi vocabulario (decisión 140)', () => {
+  it('muestra lo aprendido y permite borrar una entrada', async () => {
+    let entradas = [
+      {
+        id: 10,
+        texto: 'sentadila',
+        ejercicioId: 1,
+        ejercicioNombre: 'SENTADILLA',
+        ejercicioActivo: true,
+        confirmaciones: 5,
+        actualizadoEn: '2026-12-01T12:00:00Z',
+      },
+      {
+        id: 11,
+        texto: 'arr',
+        ejercicioId: 2,
+        ejercicioNombre: 'Press de banca',
+        ejercicioActivo: false,
+        confirmaciones: 1,
+        actualizadoEn: '2026-12-01T11:00:00Z',
+      },
+    ]
+    servidor.use(
+      sesionDeEntrenador,
+      catalogoContado().handler,
+      http.get('/api/entrenador/vocabulario', () => HttpResponse.json(entradas)),
+      http.delete('/api/entrenador/vocabulario/10', () => {
+        entradas = entradas.filter((e) => e.id !== 10)
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    renderizar('/ejercicios')
+    await nombresEnLaLista()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Mi vocabulario (2)' }))
+    const lista = await screen.findByRole('list', { name: 'Mi vocabulario' })
+    expect(within(lista).getByText('sentadila → SENTADILLA · 5 veces')).toBeInTheDocument()
+    const segunda = within(lista).getByRole('listitem', { name: 'arr → Press de banca' })
+    expect(within(segunda).getByText('arr → Press de banca · 1 vez')).toBeInTheDocument()
+    expect(within(segunda).getByText('Desactivado')).toBeInTheDocument()
+
+    await userEvent.click(within(lista).getByRole('button', { name: 'Borrar sentadila → SENTADILLA' }))
+    expect(await screen.findByText('Borraste sentadila → SENTADILLA')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Mi vocabulario (1)' })).toBeInTheDocument())
+    expect(within(lista).queryByText('sentadila → SENTADILLA · 5 veces')).not.toBeInTheDocument()
+  })
+
+  it('no muestra "Mi vocabulario" si está vacío, y el ADMIN no pide el endpoint', async () => {
+    let pedidos = 0
+    const sesionAdmin = http.post('/api/auth/refresh', () =>
+      HttpResponse.json({ accessToken: token({ sub: '1', rol: 'ADMIN' }), tipo: 'Bearer', expiraEn: 900 }),
+    )
+    servidor.use(
+      sesionAdmin,
+      catalogoContado().handler,
+      http.get('/api/entrenador/vocabulario', () => {
+        pedidos++
+        return HttpResponse.json([])
+      }),
+    )
+    renderizar('/ejercicios')
+    await nombresEnLaLista()
+
+    expect(screen.queryByRole('button', { name: /Mi vocabulario/ })).not.toBeInTheDocument()
+    expect(pedidos).toBe(0)
   })
 })

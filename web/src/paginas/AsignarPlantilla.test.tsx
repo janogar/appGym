@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { borrarToken } from '../api/sesion'
 import { rutas } from '../rutas'
@@ -69,6 +69,10 @@ function ahora(instante: string) {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(instante))
 }
+
+beforeEach(() => {
+  servidor.use(http.get('/api/entrenador/vocabulario', () => HttpResponse.json([])))
+})
 
 afterEach(() => {
   vi.useRealTimers()

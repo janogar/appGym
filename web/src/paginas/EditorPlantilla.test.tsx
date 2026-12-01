@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import type { components } from '../api/esquema'
 import { borrarToken } from '../api/sesion'
@@ -37,7 +37,7 @@ function renderizar(ruta: string) {
   const router = createMemoryRouter(rutas, { initialEntries: [ruta] })
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
-    <MantineProvider>
+    <MantineProvider env="test">
       <Notifications />
       <QueryClientProvider client={queryClient}>
         <RouterProvider router={router} />
@@ -46,6 +46,10 @@ function renderizar(ruta: string) {
   )
   return router
 }
+
+beforeEach(() => {
+  servidor.use(http.get('/api/entrenador/vocabulario', () => HttpResponse.json([])))
+})
 
 afterEach(() => {
   borrarToken()
@@ -310,7 +314,12 @@ describe('agregar', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Agregar ejercicio' })).not.toBeInTheDocument())
     const serie = { tipoCarga: 'KILOS_FIJOS', repeticiones: 6, kilos: 42.5 }
-    expect(recibido.cuerpo).toEqual({ ejercicioId: 3, observacion: 'Explosivo', series: [serie, serie, serie] })
+    expect(recibido.cuerpo).toEqual({
+      ejercicioId: 3,
+      observacion: 'Explosivo',
+      textoConfirmado: 'salto',
+      series: [serie, serie, serie],
+    })
     expect(series('Salto al cajón')).toEqual(['1. 6 reps · 42,5 kg', '2. 6 reps · 42,5 kg', '3. 6 reps · 42,5 kg'])
   })
 
@@ -1120,7 +1129,7 @@ describe('reemplazar, crear un ejercicio y series por tiempo', () => {
 
     await waitFor(() => expect(recibido.veces).toBe(1))
     const serie = { tipoCarga: 'SIN_CARGA', segundos: 30 }
-    expect(recibido.cuerpo).toEqual({ ejercicioId: 3, series: [serie, serie, serie] })
+    expect(recibido.cuerpo).toEqual({ ejercicioId: 3, textoConfirmado: 'salto', series: [serie, serie, serie] })
   })
 
   it('crea un ejercicio nuevo desde el buscador y lo deja elegido para agregarlo', async () => {
@@ -1240,6 +1249,7 @@ describe('teclado y "Agregar y seguir"', () => {
     await waitFor(() => expect(enviados).toHaveLength(1))
     expect(enviados[0]).toEqual({
       ejercicioId: 1,
+      textoConfirmado: 'sent',
       series: Array.from({ length: 3 }, () => ({ tipoCarga: 'PORCENTAJE_RM', repeticiones: 5, porcentaje: 75 })),
     })
     // Sigue abierto y vacío, con el foco en Ejercicio y % del RM / Por repeticiones conservados.
@@ -1271,6 +1281,7 @@ describe('teclado y "Agregar y seguir"', () => {
     await waitFor(() => expect(enviados).toHaveLength(2))
     expect(enviados[1]).toEqual({
       ejercicioId: 2,
+      textoConfirmado: 'press',
       series: Array.from({ length: 3 }, () => ({ tipoCarga: 'KILOS_FIJOS', segundos: 30, kilos: 40 })),
     })
     await waitFor(() => expect(ejercicio()).toHaveFocus())
@@ -1290,6 +1301,7 @@ describe('teclado y "Agregar y seguir"', () => {
     await waitFor(() => expect(enviados).toHaveLength(3))
     expect(enviados[2]).toEqual({
       ejercicioId: 3,
+      textoConfirmado: 'salto',
       series: Array.from({ length: 2 }, () => ({ tipoCarga: 'SIN_CARGA', repeticiones: 8 })),
     })
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Agregar ejercicio' })).not.toBeInTheDocument())
@@ -1390,6 +1402,7 @@ describe('series al máximo ("Máximas")', () => {
     await waitFor(() => expect(enviados).toHaveLength(1))
     expect(enviados[0]).toEqual({
       ejercicioId: 1,
+      textoConfirmado: 'sent',
       series: Array.from({ length: 3 }, () => ({ tipoCarga: 'PORCENTAJE_RM', alMaximo: true, porcentaje: 70 })),
     })
     await waitFor(() => expect(ejercicio()).toHaveFocus())
@@ -1565,6 +1578,7 @@ describe('notación escrita (decisión 138)', () => {
     const pct = (repeticiones: number, porcentaje: number) => ({ tipoCarga: 'PORCENTAJE_RM', repeticiones, porcentaje })
     expect(recibido.cuerpo).toEqual({
       ejercicioId: 1,
+      textoConfirmado: 'sent',
       series: [pct(4, 50), pct(3, 60), pct(2, 70), pct(2, 80), pct(2, 80)],
     })
   })
@@ -1578,6 +1592,7 @@ describe('notación escrita (decisión 138)', () => {
     await waitFor(() => expect(recibido.veces).toBe(1))
     expect(recibido.cuerpo).toEqual({
       ejercicioId: 1,
+      textoConfirmado: 'sent',
       series: [
         { tipoCarga: 'PORCENTAJE_RM', repeticiones: 3, repeticionesParte2: 1, porcentaje: 50 },
         { tipoCarga: 'PORCENTAJE_RM', repeticiones: 2, repeticionesParte2: 2, porcentaje: 60 },
@@ -1594,6 +1609,7 @@ describe('notación escrita (decisión 138)', () => {
     expect(recibido.cuerpo).toEqual({
       ejercicioId: 1,
       observacion: 'pausa',
+      textoConfirmado: 'sent',
       series: [{ tipoCarga: 'KILOS_FIJOS', repeticiones: 4, kilos: 40 }],
     })
   })
@@ -1765,7 +1781,12 @@ Abdominales 4x15`
       { ejercicioId: 1, combinadoConAnterior: false, series: veces(5, pct(5, 75)) },
       { ejercicioId: 14, combinadoConAnterior: true, series: veces(3, { tipoCarga: 'KILOS_FIJOS', repeticiones: 8, kilos: 40 }) },
       { ejercicioId: 15, combinadoConAnterior: true, series: veces(3, { tipoCarga: 'SIN_CARGA', segundos: 30 }) },
-      { ejercicioId: 3, combinadoConAnterior: false, series: veces(4, { tipoCarga: 'SIN_CARGA', repeticiones: 5 }) },
+      {
+        ejercicioId: 3,
+        combinadoConAnterior: false,
+        textoConfirmado: 'Saltos al cajón',
+        series: veces(4, { tipoCarga: 'SIN_CARGA', repeticiones: 5 }),
+      },
       { ejercicioId: 16, combinadoConAnterior: true, series: veces(4, { tipoCarga: 'SIN_CARGA', repeticiones: 15 }) },
     ],
   }
@@ -1858,5 +1879,194 @@ Abdominales 4x15`
 
     await userEvent.click(within(cajon).getByRole('button', { name: 'Corregir el texto' }))
     expect(within(cajon).getByRole('textbox', { name: 'Un ejercicio por renglón' })).toHaveValue('Sentadilla 3x2 80')
+  })
+})
+
+describe('vocabulario aprendido en el editor (decisión 140)', () => {
+  it('sentadila: 0 -> ? , 1 -> ? elegido y 2 -> ✓ aprendido que sale solo', async () => {
+    const vocabulario: {
+      id: number
+      texto: string
+      ejercicioId: number
+      ejercicioNombre: string
+      ejercicioActivo: boolean
+      confirmaciones: number
+      actualizadoEn: string
+    }[] = []
+    const recibidos: unknown[] = []
+    await abrirEditor(
+      '/plantillas/10',
+      http.get('/api/entrenador/vocabulario', () => HttpResponse.json(vocabulario)),
+      http.put('/api/plantillas/10/dias/1001/ejercicios', async ({ request }) => {
+        const cuerpo = (await request.json()) as {
+          ejercicios: { ejercicioId: number; textoConfirmado?: string }[]
+        }
+        recibidos.push(cuerpo)
+        for (const item of cuerpo.ejercicios) {
+          if (item.textoConfirmado) {
+            const texto = item.textoConfirmado.trim().toLowerCase()
+            const existente = vocabulario.find((v) => v.texto === texto && v.ejercicioId === item.ejercicioId)
+            if (existente) {
+              existente.confirmaciones += 1
+              existente.actualizadoEn = `2026-12-01T10:0${existente.confirmaciones}:00Z`
+            } else {
+              vocabulario.push({
+                id: vocabulario.length + 1,
+                texto,
+                ejercicioId: item.ejercicioId,
+                ejercicioNombre: 'SENTADILLA',
+                ejercicioActivo: true,
+                confirmaciones: 1,
+                actualizadoEn: '2026-12-01T10:00:00Z',
+              })
+            }
+          }
+        }
+        return HttpResponse.json(plantilla())
+      }),
+    )
+
+    // 1. Primera vez (0 confirmaciones): ofrece parecido y manda textoConfirmado al guardar.
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Importar escritura al día 3' }))
+    let cajon = await screen.findByRole('dialog', { name: 'Importar escritura · Día 3' })
+    await userEvent.type(within(cajon).getByRole('textbox', { name: 'Un ejercicio por renglón' }), 'Sentadila 3x5')
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Revisar' }))
+    expect(within(cajon).getByText('? ¿Es SENTADILLA?')).toBeInTheDocument()
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Confirmar SENTADILLA' }))
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Confirmar y guardar' }))
+    await waitFor(() => expect(recibidos).toHaveLength(1))
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Importar escritura · Día 3' })).not.toBeInTheDocument(),
+    )
+    expect(recibidos[0]).toEqual({
+      ejercicios: [
+        {
+          ejercicioId: 1,
+          combinadoConAnterior: false,
+          textoConfirmado: 'Sentadila',
+          series: Array.from({ length: 3 }, () => ({ tipoCarga: 'SIN_CARGA', repeticiones: 5 })),
+        },
+      ],
+    })
+
+    // 2. Segunda vez (1 confirmación): sigue ? con el ejercicio elegido arriba.
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Importar escritura al día 3' }))
+    cajon = await screen.findByRole('dialog', { name: 'Importar escritura · Día 3' })
+    await userEvent.type(within(cajon).getByRole('textbox', { name: 'Un ejercicio por renglón' }), 'Sentadila 3x5')
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Revisar' }))
+    expect(within(cajon).getByText('? ¿Es SENTADILLA?')).toBeInTheDocument()
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Confirmar SENTADILLA' }))
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Confirmar y guardar' }))
+    await waitFor(() => expect(recibidos).toHaveLength(2))
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Importar escritura · Día 3' })).not.toBeInTheDocument(),
+    )
+
+    // 3. Tercera vez (2 confirmaciones): sale solo con ✓ y la marca "aprendido", sin confirmar.
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Importar escritura al día 3' }))
+    cajon = await screen.findByRole('dialog', { name: 'Importar escritura · Día 3' })
+    await userEvent.type(within(cajon).getByRole('textbox', { name: 'Un ejercicio por renglón' }), 'Sentadila 3x5')
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Revisar' }))
+    expect(await within(cajon).findByText('✓ SENTADILLA')).toBeInTheDocument()
+    expect(within(cajon).getByText('aprendido')).toBeInTheDocument()
+    expect(within(cajon).getByRole('button', { name: 'Guardar' })).toBeEnabled()
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Confirmar y guardar' }))
+    await waitFor(() => expect(recibidos).toHaveLength(3))
+    expect(recibidos[2]).toEqual({
+      ejercicios: [
+        {
+          ejercicioId: 1,
+          combinadoConAnterior: false,
+          textoConfirmado: 'Sentadila',
+          series: Array.from({ length: 3 }, () => ({ tipoCarga: 'SIN_CARGA', repeticiones: 5 })),
+        },
+      ],
+    })
+  })
+
+  it('"Cambiar" en un renglón aprendido permite elegir otro ejercicio y manda la corrección', async () => {
+    const { recibido, handler } = cambio('put', '/dias/1001/ejercicios')
+    await abrirEditor(
+      '/plantillas/10',
+      http.get('/api/entrenador/vocabulario', () =>
+        HttpResponse.json([
+          {
+            id: 1,
+            texto: 'sq',
+            ejercicioId: 1,
+            ejercicioNombre: 'SENTADILLA',
+            ejercicioActivo: true,
+            confirmaciones: 3,
+            actualizadoEn: '2026-12-01T10:00:00Z',
+          },
+        ]),
+      ),
+      handler,
+    )
+
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Importar escritura al día 3' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Importar escritura · Día 3' })
+    await userEvent.type(within(cajon).getByRole('textbox', { name: 'Un ejercicio por renglón' }), 'sq 3x5')
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Revisar' }))
+    expect(within(cajon).getByText('✓ SENTADILLA')).toBeInTheDocument()
+
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Cambiar' }))
+    const combo = within(cajon).getByRole('combobox', { name: 'Ejercicio para "sq"' })
+    await userEvent.type(combo, 'Press')
+    await userEvent.click(await screen.findByRole('option', { name: 'Press de banca P', hidden: true }))
+
+    expect(within(cajon).getByText('✓ Press de banca')).toBeInTheDocument()
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Confirmar y guardar' }))
+
+    await waitFor(() => expect(recibido.veces).toBe(1))
+    expect(recibido.cuerpo).toEqual({
+      ejercicios: [
+        {
+          ejercicioId: 2,
+          combinadoConAnterior: false,
+          textoConfirmado: 'sq',
+          series: Array.from({ length: 3 }, () => ({ tipoCarga: 'SIN_CARGA', repeticiones: 5 })),
+        },
+      ],
+    })
+  })
+
+  it('"+ Ejercicio" envía textoConfirmado al buscar por un texto no exacto, y no si coincide exacto', async () => {
+    const { recibido, handler } = cambio('post', '/dias/1001/ejercicios', plantilla(), 201)
+    await abrirEditor('/plantillas/10', handler)
+
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Agregar un ejercicio al día 3' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Agregar ejercicio' })
+    const combo = within(cajon).getByRole('combobox', { name: 'Ejercicio' })
+    await userEvent.type(combo, 'press')
+    const lista = document.getElementById(combo.getAttribute('aria-controls') ?? '') as HTMLElement
+    await userEvent.click(await within(lista).findByRole('option', { name: 'Press de banca P', hidden: true }))
+    await userEvent.type(within(cajon).getByLabelText(/^Series/), '3x8{Enter}')
+
+    await waitFor(() => expect(recibido.veces).toBe(1))
+    expect(recibido.cuerpo).toEqual({
+      ejercicioId: 2,
+      textoConfirmado: 'press',
+      series: Array.from({ length: 3 }, () => ({ tipoCarga: 'SIN_CARGA', repeticiones: 8 })),
+    })
+
+    // Con texto exacto (sin tildes ni mayúsculas) no manda textoConfirmado.
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Agregar un ejercicio al día 3' }))
+    const segundo = await screen.findByRole('dialog', { name: 'Agregar ejercicio' })
+    const combo2 = within(segundo).getByRole('combobox', { name: 'Ejercicio' })
+    await userEvent.type(combo2, 'sentadilla')
+    const lista2 = document.getElementById(combo2.getAttribute('aria-controls') ?? '') as HTMLElement
+    await userEvent.click(await within(lista2).findByRole('option', { name: 'SENTADILLA P', hidden: true }))
+    await userEvent.type(within(segundo).getByLabelText(/^Series/), '3x5{Enter}')
+
+    await waitFor(() => expect(recibido.veces).toBe(2))
+    expect(recibido.cuerpo).toEqual({
+      ejercicioId: 1,
+      series: Array.from({ length: 3 }, () => ({ tipoCarga: 'SIN_CARGA', repeticiones: 5 })),
+    })
   })
 })

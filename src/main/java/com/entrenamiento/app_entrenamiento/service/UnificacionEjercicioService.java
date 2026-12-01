@@ -14,6 +14,7 @@ import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlantillaRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
 import com.entrenamiento.app_entrenamiento.repository.ResultadoSeriePlanRepository;
+import com.entrenamiento.app_entrenamiento.repository.VocabularioEntrenadorRepository;
 import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
 import com.entrenamiento.app_entrenamiento.service.excepcion.AccesoDenegadoException;
 import com.entrenamiento.app_entrenamiento.service.excepcion.ConflictoException;
@@ -32,6 +33,7 @@ public class UnificacionEjercicioService {
     private final PlanAsignadoRepository planAsignadoRepository;
     private final ResultadoSeriePlanRepository resultadoRepository;
     private final RegistroRMRepository registroRMRepository;
+    private final VocabularioEntrenadorRepository vocabularioRepository;
     private final AuditoriaService auditoriaService;
 
     public UnificacionEjercicioService(
@@ -40,6 +42,7 @@ public class UnificacionEjercicioService {
             PlanAsignadoRepository planAsignadoRepository,
             ResultadoSeriePlanRepository resultadoRepository,
             RegistroRMRepository registroRMRepository,
+            VocabularioEntrenadorRepository vocabularioRepository,
             AuditoriaService auditoriaService) {
 
         this.ejercicioRepository = ejercicioRepository;
@@ -47,6 +50,7 @@ public class UnificacionEjercicioService {
         this.planAsignadoRepository = planAsignadoRepository;
         this.resultadoRepository = resultadoRepository;
         this.registroRMRepository = registroRMRepository;
+        this.vocabularioRepository = vocabularioRepository;
         this.auditoriaService = auditoriaService;
     }
 
@@ -83,6 +87,7 @@ public class UnificacionEjercicioService {
         }
         EjercicioResponse respuesta = EjercicioMapper.aResponse(queda);
         String detalle = detalle(duplicado, queda);
+        String textoQueda = VocabularioEntrenadorService.normalizar(queda.getNombre());
         duplicado.setActivo(false);
 
         int ejerciciosPlantilla = plantillaRepository.unificarEjercicio(duplicadoId, quedaId);
@@ -95,6 +100,10 @@ public class UnificacionEjercicioService {
         ejercicioRepository.unificarRmBase(duplicadoId, quedaId);
         ejercicioRepository.limpiarRmEstimadoAlUnificar(duplicadoId, quedaId);
         ejercicioRepository.unificarRmEstimadoDe(duplicadoId, quedaId);
+        vocabularioRepository.sumarAlUnificar(duplicadoId, quedaId);
+        vocabularioRepository.borrarDuplicadosAlUnificar(duplicadoId, quedaId);
+        vocabularioRepository.unificarEjercicio(duplicadoId, quedaId);
+        vocabularioRepository.borrarExactosAlUnificar(quedaId, textoQueda);
 
         auditoriaService.registrar(TipoEventoAuditoria.UNIFICACION_EJERCICIO, autenticado.id(), autenticado.id(),
                 detalle);

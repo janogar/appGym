@@ -37,15 +37,21 @@ public record CrearPlantillaRequest(
 
     // combinadoConAnterior es opcional (null = false): true lo une al bloque
     // del ejercicio anterior del día (decisión 121). En el primero del día se
-    // ignora.
+    // ignora. textoConfirmado es opcional (decisión 140): si el entrenador
+    // eligió el ejercicio para un texto distinto, se guarda en su vocabulario.
     public record Ejercicio(
             @NotNull Integer ejercicioId,
             String observacion,
             @NotNull @Valid List<Serie> series,
-            Boolean combinadoConAnterior) {
+            Boolean combinadoConAnterior,
+            String textoConfirmado) {
 
         public Ejercicio(Integer ejercicioId, String observacion, List<Serie> series) {
-            this(ejercicioId, observacion, series, null);
+            this(ejercicioId, observacion, series, null, null);
+        }
+
+        public Ejercicio(Integer ejercicioId, String observacion, List<Serie> series, Boolean combinadoConAnterior) {
+            this(ejercicioId, observacion, series, combinadoConAnterior, null);
         }
     }
 
