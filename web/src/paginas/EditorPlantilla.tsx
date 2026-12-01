@@ -21,7 +21,7 @@ import {
 } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { type FormEvent, type ReactNode, useRef, useState } from 'react'
+import { type FormEvent, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { cliente, pedir } from '../api/cliente'
@@ -508,6 +508,18 @@ function ElegirVolumen({ valor, alCambiar }: { valor: Volumen; alCambiar: (volum
   )
 }
 
+/** Foco en el radio elegido de un SegmentedControl. */
+function enfocarRadio(grupo: HTMLDivElement | null) {
+  grupo?.querySelector<HTMLInputElement>('input[type="radio"]:checked')?.focus()
+}
+
+function manejarEnter(evento: KeyboardEvent<HTMLElement>, accion?: () => void) {
+  if (accion !== undefined && evento.key === 'Enter' && !evento.nativeEvent.isComposing) {
+    evento.preventDefault()
+    accion()
+  }
+}
+
 /**
  * "Series × repeticiones" o "Series × segundos" (por tiempo), con lo que entendió debajo
  * (decisión 120).
@@ -516,25 +528,35 @@ function CampoSeriesVolumen({
   valor,
   porTiempo,
   error,
+  inputRef,
+  autoFocus,
   alCambiar,
+  alSiguiente,
 }: {
   valor: string
   porTiempo: boolean
   error?: string
+  inputRef?: RefObject<HTMLInputElement | null>
+  autoFocus?: boolean
   alCambiar: (valor: string) => void
+  alSiguiente?: () => void
 }) {
   const leido = leerSeriesVolumen(valor, porTiempo)
   return (
     <TextInput
+      ref={inputRef}
       label={porTiempo ? 'Series × segundos' : 'Series × repeticiones'}
       required
       placeholder={porTiempo ? '3x30' : '3x6'}
       autoComplete="off"
+      data-autofocus={autoFocus || undefined}
+      enterKeyHint={alSiguiente !== undefined ? 'next' : undefined}
       value={valor}
       description={'valor' in leido ? describirSeriesVolumen(leido.valor) : undefined}
       error={'valor' in leido ? undefined : error}
       inputWrapperOrder={['label', 'input', 'description', 'error']}
       onChange={(evento) => alCambiar(evento.currentTarget.value)}
+      onKeyDown={alSiguiente === undefined ? undefined : (evento) => manejarEnter(evento, alSiguiente)}
     />
   )
 }
@@ -544,14 +566,20 @@ function CamposSeriesVolumen({
   texto,
   valores,
   error,
+  inputRef,
+  autoFocus,
   alCambiarTexto,
   alCambiarValores,
+  alSiguiente,
 }: {
   texto: string
   valores: ValoresSerie
   error?: string
+  inputRef?: RefObject<HTMLInputElement | null>
+  autoFocus?: boolean
   alCambiarTexto: (texto: string) => void
   alCambiarValores: (valores: ValoresSerie) => void
+  alSiguiente?: () => void
 }) {
   return (
     <>
@@ -560,7 +588,10 @@ function CamposSeriesVolumen({
         valor={texto}
         porTiempo={valores.volumen === 'tiempo'}
         error={error}
+        inputRef={inputRef}
+        autoFocus={autoFocus}
         alCambiar={alCambiarTexto}
+        alSiguiente={alSiguiente}
       />
     </>
   )
@@ -575,28 +606,46 @@ function SelectorEjercicio({
   valor,
   error,
   label = 'Ejercicio',
+  inputRef,
+  siguienteRef,
+  autoFocus,
   alCambiar,
 }: {
   opciones: Opcion[]
   valor: string | null
   error?: string
   label?: string
+  inputRef?: RefObject<HTMLInputElement | null>
+  siguienteRef?: RefObject<HTMLInputElement | null>
+  autoFocus?: boolean
   alCambiar: (valor: string | null) => void
 }) {
   // Lo que tipeó la persona: el evento input no llega cuando el Select borra la búsqueda al
   // perder el foco (por ejemplo, al tocar "+ Crear"), así que el nombre no se pierde.
   const [escrito, setEscrito] = useState('')
   const [creando, setCreando] = useState<string | null>(null)
+  const [saltar, setSaltar] = useState(0)
   // Sin un ejercicio elegido, lo escrito es el nombre del nuevo.
   const nombreBuscado = valor === null ? escrito.trim() : ''
+
+  useEffect(() => {
+    if (saltar > 0) {
+      siguienteRef?.current?.focus()
+    }
+  }, [saltar, siguienteRef])
 
   return (
     <Stack gap={4}>
       <Select
+        ref={inputRef}
         label={label}
         placeholder="Buscá un ejercicio"
         searchable
         required
+        allowDeselect={false}
+        selectFirstOptionOnChange
+        data-autofocus={autoFocus || undefined}
+        enterKeyHint={siguienteRef !== undefined ? 'next' : undefined}
         filter={filtroEjercicios}
         limit={LIMITE_EJERCICIOS}
         renderOption={opcionConTipo}
@@ -606,6 +655,23 @@ function SelectorEjercicio({
         error={error}
         onInput={(evento) => setEscrito(evento.currentTarget.value)}
         onChange={alCambiar}
+        onOptionSubmit={siguienteRef === undefined ? undefined : () => setSaltar((n) => n + 1)}
+        onKeyDown={
+          siguienteRef === undefined
+            ? undefined
+            : (evento) => {
+                if (evento.key === 'Enter' && !evento.nativeEvent.isComposing) {
+                  evento.preventDefault()
+                  const listaId = evento.currentTarget.getAttribute('aria-controls')
+                  const resaltada = listaId
+                    ? document.getElementById(listaId)?.querySelector('[data-combobox-selected]')
+                    : null
+                  if (resaltada === null && valor !== null) {
+                    siguienteRef.current?.focus()
+                  }
+                }
+              }
+        }
       />
       {creando === null ? (
         <Group>
@@ -619,6 +685,9 @@ function SelectorEjercicio({
           alCrear={(id) => {
             setCreando(null)
             alCambiar(String(id))
+            if (siguienteRef !== undefined) {
+              setSaltar((n) => n + 1)
+            }
           }}
           alCancelar={() => setCreando(null)}
         />
@@ -703,12 +772,15 @@ function CamposSerie({
   errores,
   opciones,
   alCambiar,
+  alGuardar,
 }: {
   valores: ValoresSerie
   errores: ErroresSerie
   opciones: Opcion[]
   alCambiar: (valores: ValoresSerie) => void
+  alGuardar: () => void
 }) {
+  const cargaRef = useRef<HTMLDivElement>(null)
   const cambiar = (parcial: Partial<ValoresSerie>) => alCambiar({ ...valores, ...parcial })
   return (
     <>
@@ -718,10 +790,13 @@ function CamposSerie({
           <TextInput
             label="Repeticiones"
             required
+            data-autofocus
             inputMode="numeric"
+            enterKeyHint="next"
             value={valores.repeticiones}
             error={errores.repeticiones}
             onChange={(evento) => cambiar({ repeticiones: evento.currentTarget.value })}
+            onKeyDown={(evento) => manejarEnter(evento, () => enfocarRadio(cargaRef.current))}
           />
           <TextInput
             label="Parte 2 (opcional)"
@@ -735,13 +810,23 @@ function CamposSerie({
         <TextInput
           label="Segundos"
           required
+          data-autofocus
           inputMode="numeric"
+          enterKeyHint="next"
           value={valores.segundos}
           error={errores.segundos}
           onChange={(evento) => cambiar({ segundos: evento.currentTarget.value })}
+          onKeyDown={(evento) => manejarEnter(evento, () => enfocarRadio(cargaRef.current))}
         />
       )}
-      <CamposCarga valores={valores} errores={errores} opciones={opciones} alCambiar={alCambiar} />
+      <CamposCarga
+        valores={valores}
+        errores={errores}
+        opciones={opciones}
+        cargaRef={cargaRef}
+        alCambiar={alCambiar}
+        alGuardar={alGuardar}
+      />
     </>
   )
 }
@@ -751,21 +836,39 @@ function CamposCarga({
   valores,
   errores,
   opciones,
+  cargaRef,
   alCambiar,
+  alGuardar,
 }: {
   valores: ValoresSerie
   errores: ErroresSerie
   opciones: Opcion[]
+  cargaRef: RefObject<HTMLDivElement | null>
   alCambiar: (valores: ValoresSerie) => void
+  alGuardar: () => void
 }) {
+  const porcentajeRef = useRef<HTMLInputElement>(null)
+  const kilosRef = useRef<HTMLInputElement>(null)
   const cambiar = (parcial: Partial<ValoresSerie>) => alCambiar({ ...valores, ...parcial })
   return (
     <>
       <SegmentedControl
+        ref={cargaRef}
         aria-label="Carga"
         fullWidth
         value={valores.carga}
         onChange={(valor) => cambiar({ carga: valor as TipoCarga })}
+        onKeyDown={(evento) =>
+          manejarEnter(evento, () => {
+            if (valores.carga === 'PORCENTAJE_RM') {
+              porcentajeRef.current?.focus()
+            } else if (valores.carga === 'KILOS_FIJOS') {
+              kilosRef.current?.focus()
+            } else {
+              alGuardar()
+            }
+          })
+        }
         data={[
           { value: 'PORCENTAJE_RM', label: '% del RM' },
           { value: 'KILOS_FIJOS', label: 'Kilos fijos' },
@@ -775,13 +878,16 @@ function CamposCarga({
       {valores.carga === 'PORCENTAJE_RM' && (
         <Group grow align="flex-start">
           <TextInput
+            ref={porcentajeRef}
             label="Porcentaje"
             required
             inputMode="decimal"
+            enterKeyHint="done"
             rightSection={<Text size="sm">%</Text>}
             value={valores.porcentaje}
             error={errores.porcentaje}
             onChange={(evento) => cambiar({ porcentaje: evento.currentTarget.value })}
+            onKeyDown={(evento) => manejarEnter(evento, alGuardar)}
           />
           <Select
             label="Ejercicio base"
@@ -800,12 +906,15 @@ function CamposCarga({
       )}
       {valores.carga === 'KILOS_FIJOS' && (
         <TextInput
+          ref={kilosRef}
           label="Kilos"
           required
           inputMode="decimal"
+          enterKeyHint="done"
           value={valores.kilos}
           error={errores.kilos}
           onChange={(evento) => cambiar({ kilos: evento.currentTarget.value })}
+          onKeyDown={(evento) => manejarEnter(evento, alGuardar)}
         />
       )}
     </>
@@ -836,15 +945,27 @@ function FormularioEjercicio({
   alEnviar: (ejercicio: NuevoEjercicio) => Promise<boolean>
   alCerrar: () => void
 }) {
+  const ejercicioRef = useRef<HTMLInputElement>(null)
+  const seriesRef = useRef<HTMLInputElement>(null)
+  const cargaRef = useRef<HTMLDivElement>(null)
   const [ejercicioId, setEjercicioId] = useState<string | null>(null)
   const [observacion, setObservacion] = useState('')
   const [seriesVolumen, setSeriesVolumen] = useState('')
   const [valores, setValores] = useState(SERIE_NUEVA)
   const [errores, setErrores] = useState<ErroresVarias & { ejercicio?: string }>({})
-  const [enviando, setEnviando] = useState(false)
+  const [enviando, setEnviando] = useState<'cerrar' | 'seguir' | null>(null)
+  const [ciclo, setCiclo] = useState(0)
 
-  async function enviar(evento: FormEvent<HTMLFormElement>) {
-    evento.preventDefault()
+  useEffect(() => {
+    if (ciclo > 0) {
+      ejercicioRef.current?.focus()
+    }
+  }, [ciclo])
+
+  async function guardar(seguir: boolean) {
+    if (enviando !== null) {
+      return
+    }
     const id = ejercicioId === null ? null : Number(ejercicioId)
     const { series, errores: encontrados } = seriesIguales(seriesVolumen, valores, id)
     setErrores(id === null ? { ...encontrados, ejercicio: 'Elegí un ejercicio' } : encontrados)
@@ -855,18 +976,42 @@ function FormularioEjercicio({
     if (observacion.trim() !== '') {
       cuerpo.observacion = observacion.trim()
     }
-    setEnviando(true)
+    setEnviando(seguir ? 'seguir' : 'cerrar')
     const guardado = await alEnviar(cuerpo)
-    setEnviando(false)
+    setEnviando(null)
     if (guardado) {
-      alCerrar()
+      if (seguir) {
+        setEjercicioId(null)
+        setObservacion('')
+        setSeriesVolumen('')
+        setValores((actual) => ({ ...SERIE_NUEVA, volumen: actual.volumen, carga: actual.carga }))
+        setErrores({})
+        setCiclo((n) => n + 1)
+      } else {
+        alCerrar()
+      }
     }
   }
 
   return (
-    <form onSubmit={(evento) => void enviar(evento)} noValidate>
+    <form
+      onSubmit={(evento) => {
+        evento.preventDefault()
+        void guardar(false)
+      }}
+      noValidate
+    >
       <Stack gap="sm">
-        <SelectorEjercicio opciones={opciones} valor={ejercicioId} error={errores.ejercicio} alCambiar={setEjercicioId} />
+        <SelectorEjercicio
+          key={ciclo}
+          opciones={opciones}
+          valor={ejercicioId}
+          error={errores.ejercicio}
+          inputRef={ejercicioRef}
+          siguienteRef={seriesRef}
+          autoFocus
+          alCambiar={setEjercicioId}
+        />
         <TextInput
           label="Observación (opcional)"
           value={observacion}
@@ -876,11 +1021,35 @@ function FormularioEjercicio({
           texto={seriesVolumen}
           valores={valores}
           error={errores.seriesVolumen}
+          inputRef={seriesRef}
           alCambiarTexto={setSeriesVolumen}
           alCambiarValores={setValores}
+          alSiguiente={() => enfocarRadio(cargaRef.current)}
         />
-        <CamposCarga valores={valores} errores={errores} opciones={opciones} alCambiar={setValores} />
-        <Botones enviando={enviando} boton="Agregar" alCerrar={alCerrar} />
+        <CamposCarga
+          valores={valores}
+          errores={errores}
+          opciones={opciones}
+          cargaRef={cargaRef}
+          alCambiar={setValores}
+          alGuardar={() => void guardar(false)}
+        />
+        <Button
+          variant="light"
+          loading={enviando === 'seguir'}
+          disabled={enviando === 'cerrar'}
+          onClick={() => void guardar(true)}
+        >
+          Agregar y seguir
+        </Button>
+        <Group grow>
+          <Button variant="default" disabled={enviando !== null} onClick={alCerrar}>
+            Cancelar
+          </Button>
+          <Button type="submit" loading={enviando === 'cerrar'} disabled={enviando === 'seguir'}>
+            Agregar
+          </Button>
+        </Group>
       </Stack>
     </form>
   )
@@ -898,14 +1067,17 @@ function FormularioVarias({
   operaciones: Operaciones
   alCerrar: () => void
 }) {
+  const cargaRef = useRef<HTMLDivElement>(null)
   const ultima = ejercicio.series.at(-1) ?? null
   const [seriesVolumen, setSeriesVolumen] = useState(ultima === null ? '' : textoSeriesVolumen(1, ultima, true))
   const [valores, setValores] = useState(ultima === null ? SERIE_NUEVA : desdeSerie(ultima, ejercicio.ejercicioId))
   const [errores, setErrores] = useState<ErroresVarias>({})
   const [enviando, setEnviando] = useState(false)
 
-  async function enviar(evento: FormEvent<HTMLFormElement>) {
-    evento.preventDefault()
+  async function guardar() {
+    if (enviando) {
+      return
+    }
     const { series, errores: encontrados } = seriesIguales(seriesVolumen, valores, ejercicio.ejercicioId)
     setErrores(encontrados)
     if (series === null) {
@@ -920,20 +1092,30 @@ function FormularioVarias({
   }
 
   return (
-    <form onSubmit={(evento) => void enviar(evento)} noValidate>
+    <form
+      onSubmit={(evento) => {
+        evento.preventDefault()
+        void guardar()
+      }}
+      noValidate
+    >
       <Stack gap="sm">
         <CamposSeriesVolumen
           texto={seriesVolumen}
           valores={valores}
           error={errores.seriesVolumen}
+          autoFocus
           alCambiarTexto={setSeriesVolumen}
           alCambiarValores={setValores}
+          alSiguiente={() => enfocarRadio(cargaRef.current)}
         />
         <CamposCarga
           valores={valores}
           errores={errores}
           opciones={conBaseDesactivado(opciones, ultima, ejercicio.ejercicioId, valores.baseId)}
+          cargaRef={cargaRef}
           alCambiar={setValores}
+          alGuardar={() => void guardar()}
         />
         <Botones enviando={enviando} boton="Agregar" alCerrar={alCerrar} />
       </Stack>
@@ -1116,8 +1298,10 @@ function FormularioSerie({
     }
   }
 
-  function enviar(evento: FormEvent<HTMLFormElement>) {
-    evento.preventDefault()
+  function guardar() {
+    if (enviando) {
+      return
+    }
     const encontrados = validarSerie(valores)
     setErrores(encontrados)
     if (Object.keys(encontrados).length > 0) {
@@ -1146,9 +1330,15 @@ function FormularioSerie({
   }
 
   return (
-    <form onSubmit={enviar} noValidate>
+    <form
+      onSubmit={(evento) => {
+        evento.preventDefault()
+        guardar()
+      }}
+      noValidate
+    >
       <Stack gap="sm">
-        <CamposSerie valores={valores} errores={errores} opciones={conBase} alCambiar={setValores} />
+        <CamposSerie valores={valores} errores={errores} opciones={conBase} alCambiar={setValores} alGuardar={guardar} />
         <Botones enviando={enviando} boton={serie === null ? 'Agregar' : 'Guardar'} alCerrar={alCerrar} />
         {serie !== null && (
           <Button variant="subtle" color="red" disabled={enviando} onClick={() => quitar(serie)}>

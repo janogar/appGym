@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-01 — T93: Enter al campo siguiente y "Agregar y seguir" en los cajones del editor
+
+- **Objetivo:** permitir recorrer con `Enter` los campos principales de los cajones del editor (`+ Ejercicio`, `+ Varias` y editar serie), agregar `enterKeyHint` para el celular y sumar "Agregar y seguir" en `+ Ejercicio` (decisión 134).
+- **Resultado:** implementado en `web/src/paginas/EditorPlantilla.tsx` (compartido con `EditorPlanAsignado`) con foco automático, cadena `Ejercicio → Series × volumen → Carga → % o kilos → guardar` salteando los opcionales (`Observación`, `Parte 2`, `Ejercicio base`), `enterKeyHint="next"` / `"done"` y botón `"Agregar y seguir"` que limpia el cajón dejando el foco en `Ejercicio` y conservando volumen y carga; 4 tests nuevos en `EditorPlantilla.test.tsx` y `EditorPlanAsignado.test.tsx`. Commit `feat(web): T93 Enter al campo siguiente y "Agregar y seguir" en los cajones del editor`.
+- **Verificaciones:** `npm run lint` limpio y `./mvnw clean verify` en verde (840 tests de backend, 334 de Vitest en 27 archivos). No probado a mano en navegador ni celular.
+- **Pendientes:** ninguno (verificación manual de teclado móvil anotada en `NEXT_ACTION.md`).
+
 ## 2026-12-01 — T92: El servidor responde más rápido a cada cambio del editor
 
 - **Objetivo:** bajar la cantidad de consultas a la base al leer una plantilla y un plan asignado grandes (4 semanas × 4 días × 6 ejercicios × 4 series), sin cambiar la API.

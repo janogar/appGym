@@ -2,34 +2,54 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T93: Enter al campo siguiente y "Agregar y seguir" en los cajones del editor
+## T94: Bloques como recuadro ("+ Bloque", "+ Ejercicio al bloque", mover y deshacer un bloque, "Sacar del bloque")
 
-Segunda tarea del paso 11 (decisiones 133 y 134; lista en `CURRENT_STATE.md`). Riesgo bajo. Solo la web.
+Tercera tarea del paso 11 (decisiones 133 y 135; lista en `CURRENT_STATE.md`). Riesgo medio. Backend y web.
 
 ### Qué hacer
 
-1. En los cajones del editor de plantillas y del plan asignado (`+ Ejercicio`, `+ Varias` y editar serie), hacer que `Enter` pase al campo siguiente según la decisión 134: Ejercicio → Series × volumen → Carga → % o kilos → botón. En el buscador de ejercicio, `Enter` elige el resaltado y salta a las series; en el último campo, `Enter` guarda. Los campos opcionales (observación, ejercicio base, parte 2) quedan fuera de la cadena y se llega a ellos tocándolos.
-2. Poner `enterKeyHint` en esos campos para el teclado del celular: `"next"` en los intermedios y `"done"` en el último.
-3. Sumar "Agregar y seguir" en `+ Ejercicio`: guarda y deja el cajón abierto y vacío, con el foco en Ejercicio y la carga anterior elegida (% del RM, kilos o sin carga; por repeticiones o por tiempo). "Agregar" sigue cerrando el cajón.
-4. Tests de Vitest que comprueben la carga de un día de varios ejercicios solo con el teclado, `enterKeyHint` y "Agregar y seguir" (y que "Agregar" sigue cerrando).
+1. Backend (plantillas y planes asignados, sin migración: sigue usando `combinadoConAnterior`, decisión 121):
+   - Agregar un ejercicio al final de un bloque existente (aunque haya ejercicios debajo), mover un bloque entero y deshacer un bloque (dejando sus ejercicios sueltos), respetando permisos y errores de la edición (decisiones 71 y 73) y devolviendo el recurso completo.
+   - Al mover un ejercicio (Subir / Bajar): dentro del bloque lo mueve sin sacarlo; en el borde del bloque lo saca del bloque (reemplaza la regla anterior de la decisión 121).
+   - Conservar las rutas `unir` y `separar` existentes aunque la web deje de usarlas.
+   - Actualizar `web/src/api/esquema.ts` con los endpoints nuevos.
+2. Web (`EditorPlantilla`, `EditorPlanAsignado`, `RecuadroBloque` y `bloques.ts`):
+   - En cada día, mostrar abajo `+ Ejercicio` y `+ Bloque`. `+ Bloque` abre el cajón de agregar en modo bloque: con "Agregar y seguir" (134) los ejercicios van uno tras otro al mismo bloque, y "Terminar bloque" lo cierra.
+   - Cada bloque de 2+ ejercicios se ve como un recuadro con `+ Ejercicio al bloque` y un menú `⋯` con Subir, Bajar y "Deshacer bloque". Un bloque de un solo ejercicio se ve como ejercicio suelto.
+   - El menú de un ejercicio dentro de un bloque ofrece "Sacar del bloque" en lugar de "Unir con el anterior" y "Separar".
+3. Tests unitarios y de API (plantillas y planes asignados) y tests de Vitest que armen un día con dos bloques sin usar "Unir", muevan/deshagan bloques y saquen ejercicios del bloque.
 
 ### Archivos
 
+- `src/main/java/com/entrenamiento/app_entrenamiento/service/EdicionPlantillaService.java`
+- `src/main/java/com/entrenamiento/app_entrenamiento/service/EdicionPlanAsignadoService.java`
+- `src/main/java/com/entrenamiento/app_entrenamiento/controller/PlantillaController.java`
+- `src/main/java/com/entrenamiento/app_entrenamiento/controller/PlanAsignadoController.java`
+- `src/test/java/com/entrenamiento/app_entrenamiento/service/EdicionPlantillaServiceTest.java`
+- `src/test/java/com/entrenamiento/app_entrenamiento/service/EdicionPlanAsignadoServiceTest.java`
+- `src/test/java/com/entrenamiento/app_entrenamiento/controller/EdicionPlantillaControllerTest.java`
+- `src/test/java/com/entrenamiento/app_entrenamiento/controller/PlanAsignadoControllerTest.java`
+- `web/src/api/esquema.ts`
+- `web/src/bloques.ts`
+- `web/src/paginas/RecuadroBloque.tsx`
 - `web/src/paginas/EditorPlantilla.tsx`
-- `web/src/paginas/EditorPlantilla.test.tsx` (y `web/src/paginas/EditorPlanAsignado.test.tsx` si corresponde)
+- `web/src/paginas/EditorPlanAsignado.tsx`
+- `web/src/paginas/EditorPlantilla.test.tsx`
+- `web/src/paginas/EditorPlanAsignado.test.tsx`
 
 ### Terminado cuando
 
-- Un día de varios ejercicios se carga solo con el teclado (`Enter` recorriendo la cadena y guardando en el último campo, y "Agregar y seguir" dejando el cajón listo en Ejercicio con la carga elegida).
-- Los campos intermedios llevan `enterKeyHint="next"` y el último `enterKeyHint="done"`.
-- Tests de Vitest y `./mvnw clean verify` en verde.
+- Un día con dos bloques se arma sin "Unir", usando `+ Bloque`, `+ Ejercicio al bloque`, mover/deshacer bloque y "Sacar del bloque" (en plantillas y en planes asignados).
+- Tests de API, servicios y Vitest, y `./mvnw clean verify`, en verde.
 
 ### Fuera de alcance
 
-- Cambios en el backend o en la API.
-- Bloques como recuadro (T94), series a repeticiones máximas (T95), notación escrita ni "Importar escritura" (T97–T98).
+- Migraciones de base de datos.
+- Series a repeticiones máximas (T95), RM base/estimado (T96) ni notación escrita (T97–T98).
 
 ## Verificación pendiente
+
+- **Enter y "Agregar y seguir" en el editor (T93).** No se vio a mano: recorrer los cajones (`+ Ejercicio`, `+ Varias`, editar serie) solo con el teclado, `enterKeyHint` (`Siguiente` / `Listo`) en el celular y "Agregar y seguir" conservando el volumen y la carga elegidos.
 
 - **Videos del catálogo en la web (T87).** No se vio a mano: carga, edición y borrado de "Link de YouTube (opcional)" con "Inicio (seg)" y "Fin (seg)" en `/ejercicios`, botón `▶` junto a los ejercicios con video en `/ejercicios`, `/plantillas/:id`, `/jugadores/:id/planes/:planId/editar`, `/plan` y `/jugadores/:id/plan`, y apertura del modal con el reproductor `youtube-nocookie.com` respetando el tramo `start`/`end`.
 - **RPE opcional y "cómo llega" en la web (T86).** No se vio a mano: tarjeta "¿Cómo llegás hoy?" (sueño, fatiga y dolor 1–5) arriba de los ejercicios en `/plan` y en lectura ("Cómo llegó") en `/jugadores/:id/plan`, campo opcional de RPE (1–10) en el cajón del resultado y `· RPE N` junto a lo hecho de cada serie, tanto con la función `rpe` activa como apagada conservando lo previo.

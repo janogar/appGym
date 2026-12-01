@@ -691,4 +691,49 @@ describe('buscador de ejercicios', () => {
       'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=8&end=24',
     )
   })
+
+  it('"+ Ejercicio" en el plan asignado navega con Enter y soporta "Agregar y seguir"', async () => {
+    const enviados: unknown[] = []
+    await abrirEditor(
+      http.post('/api/jugadores/10/planes/5/dias/502/ejercicios', async ({ request }) => {
+        enviados.push(await request.json())
+        return HttpResponse.json(plan())
+      }),
+    )
+
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Agregar un ejercicio al día 3' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Agregar ejercicio' })
+    const ejercicio = () => within(cajon).getByRole('combobox', { name: 'Ejercicio' })
+    const seriesReps = () => within(cajon).getByLabelText(/Series × repeticiones/)
+
+    await userEvent.click(within(cajon).getByRole('radio', { name: 'Kilos fijos' }))
+    await userEvent.click(ejercicio())
+    await userEvent.type(ejercicio(), 'sent{Enter}')
+    await waitFor(() => expect(seriesReps()).toHaveFocus())
+    await userEvent.type(seriesReps(), '2x5{Enter}')
+    expect(within(cajon).getByRole('radio', { name: 'Kilos fijos' })).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    await userEvent.type(within(cajon).getByRole('textbox', { name: /^Kilos/ }), '60')
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Agregar y seguir' }))
+
+    await waitFor(() => expect(enviados).toHaveLength(1))
+    expect(enviados[0]).toEqual({
+      ejercicioId: 1,
+      series: [
+        { tipoCarga: 'KILOS_FIJOS', repeticiones: 5, kilos: 60 },
+        { tipoCarga: 'KILOS_FIJOS', repeticiones: 5, kilos: 60 },
+      ],
+    })
+    await waitFor(() => expect(ejercicio()).toHaveFocus())
+    expect(within(cajon).getByRole('radio', { name: 'Kilos fijos' })).toBeChecked()
+
+    await userEvent.type(ejercicio(), 'press{Enter}')
+    await waitFor(() => expect(seriesReps()).toHaveFocus())
+    await userEvent.type(seriesReps(), '3x8{Enter}')
+    await userEvent.keyboard('{Enter}')
+    await userEvent.type(within(cajon).getByRole('textbox', { name: /^Kilos/ }), '45{Enter}')
+
+    await waitFor(() => expect(enviados).toHaveLength(2))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Agregar ejercicio' })).not.toBeInTheDocument())
+  })
 })
