@@ -73,6 +73,7 @@ public record PlanAsignadoResponse(
             Integer ejercicioBaseId,
             String ejercicioBaseNombre,
             Double kilos,
+            boolean kilosEstimados,
             boolean hecha,
             Resultado resultado) {
     }

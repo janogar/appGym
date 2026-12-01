@@ -815,6 +815,51 @@ describe('plan del jugador', () => {
     await waitFor(() => expect(within(cajon).getByRole('combobox', { name: /Ejercicio/ })).toHaveValue('Hip thrust'))
   })
 
+  it('con kilosEstimados muestra "estimado", el aviso con link a /rm y habilita "Hecho" rápido', async () => {
+    ahora('2026-11-30T15:00:00Z')
+    const conEstimado = structuredClone(PLAN)
+    ;(conEstimado.semanas[1].dias[1].ejercicios as unknown[]).push({
+      id: 115,
+      orden: 5,
+      ejercicioId: 8,
+      ejercicioNombre: 'Sentadilla frontal',
+      series: [
+        {
+          id: 1151,
+          orden: 1,
+          tipoCarga: 'PORCENTAJE_RM',
+          repeticiones: 5,
+          porcentaje: 75,
+          ejercicioBaseId: 8,
+          ejercicioBaseNombre: 'Sentadilla frontal',
+          kilos: 60,
+          kilosEstimados: true,
+          hecha: false,
+          resultado: null,
+        },
+      ],
+    })
+    const enviados: unknown[] = []
+    servidor.use(
+      refreshCon(TOKEN_JUGADOR),
+      http.get('/api/jugadores/7/plan', () => HttpResponse.json(conEstimado)),
+      http.post('/api/jugadores/7/planes/1/series/:serieId/resultado', async ({ request, params }) => {
+        const cuerpo = (await request.json()) as Record<string, unknown>
+        enviados.push({ serieId: params.serieId, ...cuerpo })
+        return HttpResponse.json({ id: 91, serieId: Number(params.serieId), ...cuerpo, rmActualizado: false }, { status: 201 })
+      }),
+    )
+    renderizar('/plan?dia=11')
+    await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+
+    expect(fila('Sentadilla frontal', 1)).toHaveTextContent(/60 kg \(75 %, estimado\)/)
+    const link = screen.getByRole('link', { name: 'Kilos estimados: cargá tu RM de Sentadilla frontal' })
+    expect(link).toHaveAttribute('href', '/rm?cargar=8')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Marcar hecha la serie 1 de Sentadilla frontal' }))
+    await waitFor(() => expect(enviados).toEqual([{ serieId: '1151', peso: 60, repeticiones: 5 }]))
+  })
+
   it('el día elegido queda en ?dia= y cambiar de semana no abre ningún día', async () => {
     ahora('2026-11-30T15:00:00Z')
     servidor.use(refreshCon(TOKEN_JUGADOR), conPlan)

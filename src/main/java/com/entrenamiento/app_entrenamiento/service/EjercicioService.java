@@ -170,15 +170,24 @@ public class EjercicioService {
         String tipo = limpiar(request.tipo());
         validar(nombre, tipo);
         String video = validarVideo(request.video());
+        validarEstimado(request.rmEstimadoDeId(), request.rmEstimadoPorcentaje());
         verificarNombreLibre(nombre, null);
+
+        Ejercicio rmBase = resolverReferencia(request.rmBaseId(), null, null,
+                "Un ejercicio no puede tomarse a sí mismo como RM base.");
+        Ejercicio rmEstimadoDe = resolverReferencia(request.rmEstimadoDeId(), null, null,
+                "Un ejercicio no puede estimarse a sí mismo.");
 
         Ejercicio ejercicio = new Ejercicio(nombre, tipo, usuarioRepository.getReferenceById(autenticado.id()));
         ejercicio.setVideo(video);
+        ejercicio.setRmBase(rmBase);
+        ejercicio.setRmEstimadoDe(rmEstimadoDe);
+        ejercicio.setRmEstimadoPorcentaje(rmEstimadoDe == null ? null : request.rmEstimadoPorcentaje());
         return EjercicioMapper.aResponse(ejercicioRepository.save(ejercicio));
     }
 
-    // Cambia nombre, tipo y link de video, también de un ejercicio usado o
-    // desactivado. El nombre sigue único, sin contar el propio.
+    // Cambia nombre, tipo, link de video y configuración de RM, también de un
+    // ejercicio usado o desactivado. El nombre sigue único, sin contar el propio.
     @Transactional
     public EjercicioResponse editar(UsuarioAutenticado autenticado, int id, CrearEjercicioRequest request) {
         Ejercicio ejercicio = buscar(id);
@@ -188,11 +197,21 @@ public class EjercicioService {
         String tipo = limpiar(request.tipo());
         validar(nombre, tipo);
         String video = validarVideo(request.video());
+        validarAutoReferencia(id, request.rmBaseId(), request.rmEstimadoDeId());
+        validarEstimado(request.rmEstimadoDeId(), request.rmEstimadoPorcentaje());
         verificarNombreLibre(nombre, ejercicio);
+
+        Ejercicio rmBase = resolverReferencia(request.rmBaseId(), id, ejercicio.getRmBase(),
+                "Un ejercicio no puede tomarse a sí mismo como RM base.");
+        Ejercicio rmEstimadoDe = resolverReferencia(request.rmEstimadoDeId(), id, ejercicio.getRmEstimadoDe(),
+                "Un ejercicio no puede estimarse a sí mismo.");
 
         ejercicio.setNombre(nombre);
         ejercicio.setTipo(tipo);
         ejercicio.setVideo(video);
+        ejercicio.setRmBase(rmBase);
+        ejercicio.setRmEstimadoDe(rmEstimadoDe);
+        ejercicio.setRmEstimadoPorcentaje(rmEstimadoDe == null ? null : request.rmEstimadoPorcentaje());
         return EjercicioMapper.aResponse(ejercicio);
     }
 
@@ -265,6 +284,42 @@ public class EjercicioService {
         if (nombre.isBlank() || tipo.isBlank()) {
             throw new DatosInvalidosException("Completa el nombre y el tipo del ejercicio.");
         }
+    }
+
+    private static void validarAutoReferencia(int id, Integer rmBaseId, Integer rmEstimadoDeId) {
+        if (rmBaseId != null && rmBaseId == id) {
+            throw new DatosInvalidosException("Un ejercicio no puede tomarse a sí mismo como RM base.");
+        }
+        if (rmEstimadoDeId != null && rmEstimadoDeId == id) {
+            throw new DatosInvalidosException("Un ejercicio no puede estimarse a sí mismo.");
+        }
+    }
+
+    private static void validarEstimado(Integer rmEstimadoDeId, Double rmEstimadoPorcentaje) {
+        if ((rmEstimadoDeId == null) != (rmEstimadoPorcentaje == null)) {
+            throw new DatosInvalidosException("Para estimar el RM completá el ejercicio y el porcentaje.");
+        }
+        if (rmEstimadoPorcentaje != null && (Double.isNaN(rmEstimadoPorcentaje)
+                || Double.isInfinite(rmEstimadoPorcentaje)
+                || rmEstimadoPorcentaje <= 0
+                || rmEstimadoPorcentaje > 200)) {
+            throw new DatosInvalidosException("El porcentaje de RM estimado va de mayor que 0 hasta 200.");
+        }
+    }
+
+    private Ejercicio resolverReferencia(Integer id, Integer propioId, Ejercicio previo, String mensajePropio) {
+        if (id == null) {
+            return null;
+        }
+        if (propioId != null && id.equals(propioId)) {
+            throw new DatosInvalidosException(mensajePropio);
+        }
+        Ejercicio encontrado = buscar(id);
+        boolean conservado = previo != null && previo.getId() == encontrado.getId();
+        if (!encontrado.isActivo() && !conservado) {
+            throw new ConflictoException("El ejercicio " + encontrado.getNombre() + " está desactivado.");
+        }
+        return encontrado;
     }
 
     // Sin emails ni nombres de personas (decisión 66): el id y el nombre del

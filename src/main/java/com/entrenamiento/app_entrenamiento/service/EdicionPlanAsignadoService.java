@@ -152,8 +152,12 @@ public class EdicionPlanAsignadoService {
         Ejercicio ejercicio = ejercicio(request.ejercicioId(), cargados);
         for (CrearPlantillaRequest.Serie serie : request.series()) {
             PlantillaService.validar(serie);
-            if (serie.tipoCarga() == TipoCarga.PORCENTAJE_RM && serie.ejercicioBaseId() != null) {
-                ejercicio(serie.ejercicioBaseId(), cargados);
+            if (serie.tipoCarga() == TipoCarga.PORCENTAJE_RM) {
+                if (serie.ejercicioBaseId() != null) {
+                    ejercicio(serie.ejercicioBaseId(), cargados);
+                } else {
+                    PlantillaService.basePorDefecto(ejercicio);
+                }
             }
         }
         int fin = EdicionPlantillaService.finDelBloque(
@@ -263,9 +267,10 @@ public class EdicionPlanAsignadoService {
         }
         Ejercicio anterior = delDia.getEjercicio();
         Ejercicio nuevo = ejercicio(nuevoId, new HashMap<>());
+        Ejercicio baseNuevo = PlantillaService.baseAlReemplazar(nuevo);
         for (PlanAsignadoSerie serie : delDia.getSeries()) {
             if (EdicionPlantillaService.mismoEjercicio(serie.getEjercicioBase(), anterior)) {
-                serie.cambiarBase(nuevo);
+                serie.cambiarBase(baseNuevo);
             }
         }
         delDia.cambiarEjercicio(nuevo);
@@ -441,15 +446,18 @@ public class EdicionPlanAsignadoService {
                 serie.porcentaje(), serie.kilos(), base(delDia, serie, cargados));
     }
 
-    // Ejercicio del que toma el RM una serie en %: por defecto, el mismo
-    // ejercicio (decisión 27). En los otros tipos de carga, null.
+    // Ejercicio del que toma el RM una serie en %: si no llega en el cuerpo, usa
+    // el rmBase del ejercicio del día (validando que esté activo) o el mismo
+    // ejercicio (decisiones 27 y 137). En los otros tipos de carga, null.
     private Ejercicio base(
             PlanAsignadoEjercicio delDia, CrearPlantillaRequest.Serie serie, Map<Integer, Ejercicio> cargados) {
 
         if (serie.tipoCarga() != TipoCarga.PORCENTAJE_RM) {
             return null;
         }
-        return serie.ejercicioBaseId() == null ? delDia.getEjercicio() : ejercicio(serie.ejercicioBaseId(), cargados);
+        return serie.ejercicioBaseId() == null
+                ? PlantillaService.basePorDefecto(delDia.getEjercicio())
+                : ejercicio(serie.ejercicioBaseId(), cargados);
     }
 
     // Inexistente, 404; desactivado, 409 (decisiones 21 y 80).

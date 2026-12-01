@@ -409,4 +409,37 @@ class PlantillaServiceTest {
         }
         assertThat(plantilla.getEntrenador()).isSameAs(entrenadorEntidad);
     }
+
+    @Test
+    void serieEnPorcentajeSinBaseUsaRmBaseDelCatalogoYRespetaOverrideAlPropio() {
+        Ejercicio arranque = sentadilla;
+        Ejercicio tiron = new Ejercicio(15, "Tirón de arranque", "P");
+        tiron.setRmBase(arranque);
+        when(ejercicios.findById(15)).thenReturn(Optional.of(tiron));
+
+        CrearPlantillaRequest request = new CrearPlantillaRequest("Olimpico", List.of(new CrearPlantillaRequest.Semana(
+                List.of(new CrearPlantillaRequest.Dia(1, null, List.of(new CrearPlantillaRequest.Ejercicio(
+                        15, null, List.of(
+                                serie(TipoCarga.PORCENTAJE_RM, 3, null, null, 90.0, null, null),
+                                serie(TipoCarga.PORCENTAJE_RM, 3, null, null, 80.0, null, 15)))))))));
+
+        PlantillaResponse response = service.crear(entrenador, request);
+        List<PlantillaResponse.Serie> series = response.semanas().get(0).dias().get(0).ejercicios().get(0).series();
+        assertThat(series).extracting(PlantillaResponse.Serie::ejercicioBaseId).containsExactly(SENTADILLA_ID, 15);
+    }
+
+    @Test
+    void serieEnPorcentajeSinBaseConRmBaseDesactivadoDa409() {
+        prensa.setActivo(false);
+        Ejercicio tiron = new Ejercicio(15, "Tirón", "P");
+        tiron.setRmBase(prensa);
+        when(ejercicios.findById(15)).thenReturn(Optional.of(tiron));
+
+        CrearPlantillaRequest request = new CrearPlantillaRequest("P", List.of(new CrearPlantillaRequest.Semana(
+                List.of(new CrearPlantillaRequest.Dia(1, null, List.of(new CrearPlantillaRequest.Ejercicio(
+                        15, null, List.of(serie(TipoCarga.PORCENTAJE_RM, 3, null, null, 90.0, null, null)))))))));
+
+        assertThatThrownBy(() -> service.crear(entrenador, request)).isInstanceOf(ConflictoException.class);
+        verify(plantillas, never()).save(any());
+    }
 }

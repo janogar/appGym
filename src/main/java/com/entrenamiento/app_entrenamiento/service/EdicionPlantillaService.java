@@ -146,9 +146,12 @@ public class EdicionPlantillaService {
         Ejercicio ejercicio = plantillaService.ejercicio(request.ejercicioId(), cargados);
         for (CrearPlantillaRequest.Serie serie : request.series()) {
             PlantillaService.validar(serie);
-            if (serie.tipoCarga() == com.entrenamiento.app_entrenamiento.model.TipoCarga.PORCENTAJE_RM
-                    && serie.ejercicioBaseId() != null) {
-                plantillaService.ejercicio(serie.ejercicioBaseId(), cargados);
+            if (serie.tipoCarga() == com.entrenamiento.app_entrenamiento.model.TipoCarga.PORCENTAJE_RM) {
+                if (serie.ejercicioBaseId() != null) {
+                    plantillaService.ejercicio(serie.ejercicioBaseId(), cargados);
+                } else {
+                    PlantillaService.basePorDefecto(ejercicio);
+                }
             }
         }
         int fin = finDelBloque(dia.getEjercicios(), referencia, PlantillaEjercicio::isCombinadoConAnterior);
@@ -358,8 +361,8 @@ public class EdicionPlantillaService {
 
     // Pone otro ejercicio del catálogo (activo) en el lugar de uno del día;
     // conserva la observación, el bloque y las series. Las series en % que
-    // tomaban el RM del ejercicio reemplazado pasan a tomar el del nuevo; las
-    // de otro ejercicio base no cambian.
+    // tomaban el RM del ejercicio reemplazado pasan al nuevo (o a su rmBase si
+    // tiene uno activo); las de otro ejercicio base no cambian.
     public PlantillaResponse reemplazarEjercicio(
             UsuarioAutenticado autenticado, int id, int ejercicioId, int nuevoId) {
 
@@ -367,9 +370,10 @@ public class EdicionPlantillaService {
         PlantillaEjercicio delDia = ejercicio(plantilla, ejercicioId);
         Ejercicio anterior = delDia.getEjercicio();
         Ejercicio nuevo = plantillaService.ejercicio(nuevoId, new HashMap<>());
+        Ejercicio baseNuevo = PlantillaService.baseAlReemplazar(nuevo);
         for (PlantillaSerie serie : delDia.getSeries()) {
             if (mismoEjercicio(serie.getEjercicioBase(), anterior)) {
-                serie.cambiarBase(nuevo);
+                serie.cambiarBase(baseNuevo);
             }
         }
         delDia.cambiarEjercicio(nuevo);

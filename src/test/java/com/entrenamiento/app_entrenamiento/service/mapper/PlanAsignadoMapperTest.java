@@ -244,4 +244,49 @@ class PlanAsignadoMapperTest {
                 new PlanAsignadoResponse.Resultado(7, HOY, cargado, 80, 5, null, null, 42.5, 8));
         assertThat(series.get(1).resultado()).isNull();
     }
+
+    // RM estimado en un salto (decisión 137)
+
+    @Test
+    void calculaKilosEstimadosEnUnSaltoYLoReemplazaAlCargarRmPropio() {
+        Usuario jugador = new Usuario("J", "j@test", "hash", Rol.JUGADOR, true);
+        PlanAsignado plan = delDia.getDia().getSemana().getPlan();
+        ReflectionTestUtils.setField(plan, "jugador", jugador);
+
+        Ejercicio frontal = new Ejercicio(12, "Sentadilla frontal", "P");
+        frontal.setRmEstimadoDe(sentadilla);
+        frontal.setRmEstimadoPorcentaje(80.0);
+
+        // Cadena de 2 saltos: bulgara -> frontal -> sentadilla (no debe recursar).
+        Ejercicio bulgara = new Ejercicio(13, "Búlgara", "P");
+        bulgara.setRmEstimadoDe(frontal);
+        bulgara.setRmEstimadoPorcentaje(50.0);
+
+        PlanAsignadoEjercicio ejFrontal = delDia.getDia().agregarEjercicio(frontal, 2, null);
+        ejFrontal.agregarSerie(1, TipoCarga.PORCENTAJE_RM, 5, null, null, 75.0, null, frontal);
+        PlanAsignadoEjercicio ejBulgara = delDia.getDia().agregarEjercicio(bulgara, 3, null);
+        ejBulgara.agregarSerie(1, TipoCarga.PORCENTAJE_RM, 8, null, null, 70.0, null, bulgara);
+
+        // Sentadilla RM = 100 -> frontal estimado = 80 -> 75 % = 60.0 kg (estimado).
+        // Búlgara apunta a frontal (sin RM propio) -> no recursa -> null, kilosEstimados = false.
+        PlanAsignadoResponse sinPropio = PlanAsignadoMapper.aResponse(
+                plan, List.of(rm(1, sentadilla, 100, HOY)), List.of(), List.of(), List.of(), HOY);
+        List<PlanAsignadoResponse.Ejercicio> ejercicios = sinPropio.semanas().get(0).dias().get(0).ejercicios();
+        PlanAsignadoResponse.Serie serieFrontal = ejercicios.get(1).series().get(0);
+        assertThat(serieFrontal.kilos()).isEqualTo(60.0);
+        assertThat(serieFrontal.kilosEstimados()).isTrue();
+        PlanAsignadoResponse.Serie serieBulgara = ejercicios.get(2).series().get(0);
+        assertThat(serieBulgara.kilos()).isNull();
+        assertThat(serieBulgara.kilosEstimados()).isFalse();
+
+        // Al cargar RM propio en Sentadilla frontal (90 kg), usa el propio (90 * 75 % = 67.5 kg) con kilosEstimados = false.
+        PlanAsignadoResponse conPropio = PlanAsignadoMapper.aResponse(
+                plan,
+                List.of(rm(1, sentadilla, 100, HOY), rm(2, frontal, 90, HOY)),
+                List.of(), List.of(), List.of(), HOY);
+        PlanAsignadoResponse.Serie serieFrontalConPropio = conPropio.semanas().get(0).dias().get(0).ejercicios()
+                .get(1).series().get(0);
+        assertThat(serieFrontalConPropio.kilos()).isEqualTo(67.5);
+        assertThat(serieFrontalConPropio.kilosEstimados()).isFalse();
+    }
 }

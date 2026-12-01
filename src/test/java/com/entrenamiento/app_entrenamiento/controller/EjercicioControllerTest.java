@@ -828,4 +828,129 @@ class EjercicioControllerTest extends ApiTest {
         mvc.perform(post("/api/ejercicios/1/reactivar")).andExpect(status().isUnauthorized());
         mvc.perform(unificar(1, 2)).andExpect(status().isUnauthorized());
     }
+
+    // ---------- RM base y RM estimado (T96, decisión 137) ----------
+
+    @Test
+    void rmBaseYEstimadoSeCreanEditanValidanYBloqueanBorrado() throws Exception {
+        Usuario admin = admin();
+        Usuario entrenador = datos.entrenador();
+        int arranque = crearComo(entrenador, "Arranque T96");
+        int sentadilla = crearComo(entrenador, "Sentadilla T96");
+
+        String creado = mvc.perform(post("/api/ejercicios").with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nombre": "Tirón T96", "tipo": "P", "rmBaseId": %d,
+                                 "rmEstimadoDeId": %d, "rmEstimadoPorcentaje": 80}
+                                """.formatted(arranque, sentadilla)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.rmBaseId").value(arranque))
+                .andExpect(jsonPath("$.rmBaseNombre").value("Arranque T96"))
+                .andExpect(jsonPath("$.rmEstimadoDeId").value(sentadilla))
+                .andExpect(jsonPath("$.rmEstimadoDeNombre").value("Sentadilla T96"))
+                .andExpect(jsonPath("$.rmEstimadoPorcentaje").value(80.0))
+                .andReturn().getResponse().getContentAsString();
+        int tiron = JsonPath.read(creado, "$.id");
+        bajarALaBase();
+
+        // Auto-referencia, par incompleto y porcentaje fuera de (0, 200] -> 400
+        mvc.perform(put("/api/ejercicios/{id}", tiron).with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\": \"Tirón T96\", \"tipo\": \"P\", \"rmBaseId\": " + tiron + "}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/ejercicios").with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\": \"Malo 1\", \"tipo\": \"P\", \"rmEstimadoDeId\": " + sentadilla + "}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/ejercicios").with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\": \"Malo 2\", \"tipo\": \"P\", \"rmEstimadoDeId\": "
+                                + sentadilla + ", \"rmEstimadoPorcentaje\": 201}"))
+                .andExpect(status().isBadRequest());
+
+        // Referenciado inexistente -> 404
+        mvc.perform(post("/api/ejercicios").with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\": \"Malo 3\", \"tipo\": \"P\", \"rmBaseId\": 999999}"))
+                .andExpect(status().isNotFound());
+
+        // Referenciado usado en rm_base_id o rm_estimado_de_id no se puede borrar -> 409
+        mvc.perform(delete("/api/ejercicios/{id}", arranque).with(conCredenciales(entrenador)))
+                .andExpect(status().isConflict());
+        mvc.perform(delete("/api/ejercicios/{id}", sentadilla).with(conCredenciales(entrenador)))
+                .andExpect(status().isConflict());
+
+        // Desactivar arranque -> 409 al crear otro apuntando a él, pero PUT de tiron conservando el mismo pasa.
+        mvc.perform(post("/api/ejercicios/{id}/desactivar", arranque).with(conCredenciales(admin)))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/ejercicios").with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\": \"Otro T96\", \"tipo\": \"P\", \"rmBaseId\": " + arranque + "}"))
+                .andExpect(status().isConflict());
+        mvc.perform(put("/api/ejercicios/{id}", tiron).with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nombre": "Tirón T96", "tipo": "P", "rmBaseId": %d,
+                                 "rmEstimadoDeId": %d, "rmEstimadoPorcentaje": 85}
+                                """.formatted(arranque, sentadilla)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rmBaseId").value(arranque))
+                .andExpect(jsonPath("$.rmEstimadoPorcentaje").value(85.0));
+
+        // Editar sin los campos los borra.
+        mvc.perform(put("/api/ejercicios/{id}", tiron).with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\": \"Tirón T96\", \"tipo\": \"P\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rmBaseId").value(nullValue()))
+                .andExpect(jsonPath("$.rmEstimadoDeId").value(nullValue()))
+                .andExpect(jsonPath("$.rmEstimadoPorcentaje").value(nullValue()));
+    }
+
+    @Test
+    void unificarPasaRmBaseYEstimadoDeYEvitaAutoReferenciaSiQuedaApuntabaAlDuplicado() throws Exception {
+        Usuario admin = admin();
+        Usuario entrenador = datos.entrenador();
+        int duplicado = crearComo(entrenador, "Arranque dup T96");
+        int queda = crearComo(entrenador, "Arranque queda T96");
+        int conBase = crearComo(entrenador, "Tirón T96 unif");
+        int conEstimado = crearComo(entrenador, "Colgado T96 unif");
+
+        mvc.perform(put("/api/ejercicios/{id}", queda).with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nombre": "Arranque queda T96", "tipo": "P", "rmBaseId": %d,
+                                 "rmEstimadoDeId": %d, "rmEstimadoPorcentaje": 75}
+                                """.formatted(duplicado, duplicado)))
+                .andExpect(status().isOk());
+        mvc.perform(put("/api/ejercicios/{id}", conBase).with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\": \"Tirón T96 unif\", \"tipo\": \"P\", \"rmBaseId\": " + duplicado + "}"))
+                .andExpect(status().isOk());
+        mvc.perform(put("/api/ejercicios/{id}", conEstimado).with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nombre": "Colgado T96 unif", "tipo": "P",
+                                 "rmEstimadoDeId": %d, "rmEstimadoPorcentaje": 80}
+                                """.formatted(duplicado)))
+                .andExpect(status().isOk());
+        bajarALaBase();
+
+        mvc.perform(unificar(duplicado, queda).with(conCredenciales(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ejercicio.rmBaseId").value(nullValue()))
+                .andExpect(jsonPath("$.ejercicio.rmEstimadoDeId").value(nullValue()))
+                .andExpect(jsonPath("$.ejercicio.rmEstimadoPorcentaje").value(nullValue()));
+
+        bajarALaBase();
+        Ejercicio quedaActual = ejercicios.findById(queda).orElseThrow();
+        assertThat(quedaActual.getRmBase()).isNull();
+        assertThat(quedaActual.getRmEstimadoDe()).isNull();
+        assertThat(quedaActual.getRmEstimadoPorcentaje()).isNull();
+        assertThat(ejercicios.findById(conBase).orElseThrow().getRmBase().getId()).isEqualTo(queda);
+        Ejercicio colgadoActual = ejercicios.findById(conEstimado).orElseThrow();
+        assertThat(colgadoActual.getRmEstimadoDe().getId()).isEqualTo(queda);
+        assertThat(colgadoActual.getRmEstimadoPorcentaje()).isEqualTo(80.0);
+    }
 }

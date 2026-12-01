@@ -2,6 +2,17 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-01 — T96: RM base y RM estimado en el catálogo, V30
+
+- **Objetivo:** permitir configurar en cada ejercicio del catálogo un RM base por defecto (`rm_base_id`) y un RM estimado desde otro ejercicio (`rm_estimado_de_id` + `rm_estimado_porcentaje`), usarlos al planificar y calcular kilos estimados en un salto mostrando `"estimado"` en el plan y en el PDF (decisión 137).
+- **Resultado:**
+  - Migración `V30__rm_base_y_estimado.sql`: agrega `rm_base_id`, `rm_estimado_de_id` y `rm_estimado_porcentaje` a `ejercicio` con sus restricciones `CHECK` e índices.
+  - Backend: `Ejercicio`, `CrearEjercicioRequest`, `EjercicioResponse`, `EjercicioMapper`, `EjercicioRepository` (`estaUsado` y unificación de referencias), `EjercicioService` (validaciones 400/404/409, conservación de desactivado al editar), `UnificacionEjercicioService` (traspaso sin auto-referencia), default de `rmBase` y `reemplazarEjercicio` en `PlantillaService`, `EdicionPlantillaService` y `EdicionPlanAsignadoService`, y cálculo en 1 salto con `kilosEstimados` en `PlanAsignadoResponse.Serie` y `PlanAsignadoMapper`.
+  - Web: `esquema.ts`, campos de RM base y RM estimado en `Ejercicios.tsx` con vista compacta en la lista, prellenado y override al propio en `EditorPlantilla.tsx`, y visualización de `"estimado"`, aviso para cargar RM propio y `"Hecho"` rápido habilitado en `formatoPlan.ts`, `Plan.tsx` y `pdfDia.ts`.
+  - Tests: `MigracionRmBaseYEstimadoTest` (V30), unitarios, de API, `Ejercicios.test.tsx`, `EditorPlantilla.test.tsx`, `pdfDia.test.ts`, `JugadorEntrenador.test.tsx` y `rutas.test.tsx`.
+- **Verificaciones:** `npm run lint`, `npx tsc -b` y `./mvnw clean verify` en verde (865 tests de backend, 346 de Vitest en 27 archivos). No probado a mano en navegador.
+- **Pendientes:** ninguno (verificación manual en navegador anotada en `NEXT_ACTION.md`).
+
 ## 2026-12-01 — T95: Series a repeticiones máximas ("calidad"), V29
 
 - **Objetivo:** permitir planificar series al máximo de repeticiones ("Máximas") en plantillas y planes asignados, mostrarlas como `"máx. reps"` en el plan del jugador y el PDF, y abrir el cajón del resultado al tocar `"Hecho"` en lugar de guardar directo (decisión 136).

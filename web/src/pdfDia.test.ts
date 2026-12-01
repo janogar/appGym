@@ -133,4 +133,37 @@ describe('PDF del día', () => {
     expect(guardado.nombres).toEqual(['erreme-2026-11-30-piernas-y-core.pdf'])
     expect(guardado.tablas).toHaveLength(4)
   })
+
+  it('marca kilos estimados y avisa para cargar el RM propio', () => {
+    const conEstimado = {
+      id: 12,
+      numero: 2,
+      nombre: 'Piernas',
+      fechaActual: '2026-12-01',
+      ejercicios: [
+        {
+          id: 201,
+          orden: 1,
+          ejercicioId: 8,
+          ejercicioNombre: 'Sentadilla frontal',
+          series: [
+            serie(1, {
+              tipoCarga: 'PORCENTAJE_RM',
+              repeticiones: 5,
+              porcentaje: 75,
+              ejercicioBaseId: 8,
+              ejercicioBaseNombre: 'Sentadilla frontal',
+              kilos: 60,
+              kilosEstimados: true,
+            }),
+          ],
+        },
+      ],
+    } as unknown as components['schemas']['PlanAsignadoResponseDia']
+
+    const contenido = contenidoPdfDia('Fuerza', conEstimado)
+    const [frontal] = contenido.bloques[0].ejercicios
+    expect(frontal.avisos).toEqual(['Kilos estimados: falta el RM de Sentadilla frontal'])
+    expect(frontal.filas).toEqual([['1', '5 rep', '60 kg (75 %, estimado)', '']])
+  })
 })

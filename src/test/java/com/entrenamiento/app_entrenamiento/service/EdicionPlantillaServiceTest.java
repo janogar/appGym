@@ -334,6 +334,28 @@ class EdicionPlantillaServiceTest {
     }
 
     @Test
+    void reemplazarPorEjercicioConRmBaseActivoPasaSeriesDelMismoAlRmBaseYSinoAlNuevo() {
+        Ejercicio arranque = new Ejercicio(12, "Arranque", "P");
+        Ejercicio tiron = new Ejercicio(13, "Tirón", "P");
+        tiron.setRmBase(arranque);
+        when(ejercicios.findById(13)).thenReturn(Optional.of(tiron));
+
+        PlantillaResponse response = service.reemplazarEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(0), 13);
+        assertThat(response.semanas().get(0).dias().get(0).ejercicios().get(0).series())
+                .extracting(PlantillaResponse.Serie::ejercicioBaseId)
+                .containsOnly(12);
+
+        // Si el rmBase está desactivado, pasa al nuevo ejercicio (13).
+        arranque.setActivo(false);
+        primerEjercicio().cambiarEjercicio(sentadilla);
+        primerEjercicio().getSeries().forEach(s -> s.cambiarBase(sentadilla));
+        PlantillaResponse conBaseInactiva = service.reemplazarEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(0), 13);
+        assertThat(conBaseInactiva.semanas().get(0).dias().get(0).ejercicios().get(0).series())
+                .extracting(PlantillaResponse.Serie::ejercicioBaseId)
+                .containsOnly(13);
+    }
+
+    @Test
     void quitarUnoDelBloqueDejaAlSiguienteUnidoAlAnteriorOSoloSiQuedaPrimero() {
         service.unirEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(2));
         // [301], [302, 303] -> al quitar 302 (primero del 2.º bloque), 303 queda suelto.

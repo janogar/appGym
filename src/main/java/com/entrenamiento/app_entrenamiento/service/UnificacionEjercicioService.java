@@ -72,7 +72,15 @@ public class UnificacionEjercicioService {
         }
 
         // Antes de los UPDATE: vacían el contexto de persistencia y las
-        // entidades quedan desconectadas. El primero baja la desactivación.
+        // entidades quedan desconectadas. El primero baja la desactivación y las
+        // referencias limpiadas de queda.
+        if (queda.getRmBase() != null && queda.getRmBase().getId() == duplicadoId) {
+            queda.setRmBase(null);
+        }
+        if (queda.getRmEstimadoDe() != null && queda.getRmEstimadoDe().getId() == duplicadoId) {
+            queda.setRmEstimadoDe(null);
+            queda.setRmEstimadoPorcentaje(null);
+        }
         EjercicioResponse respuesta = EjercicioMapper.aResponse(queda);
         String detalle = detalle(duplicado, queda);
         duplicado.setActivo(false);
@@ -83,6 +91,10 @@ public class UnificacionEjercicioService {
         int seriesPlan = planAsignadoRepository.unificarEjercicioBase(duplicadoId, quedaId);
         int resultados = resultadoRepository.unificarEjercicio(duplicadoId, quedaId);
         int rm = registroRMRepository.unificarEjercicio(duplicadoId, quedaId);
+        ejercicioRepository.limpiarRmBaseAlUnificar(duplicadoId, quedaId);
+        ejercicioRepository.unificarRmBase(duplicadoId, quedaId);
+        ejercicioRepository.limpiarRmEstimadoAlUnificar(duplicadoId, quedaId);
+        ejercicioRepository.unificarRmEstimadoDe(duplicadoId, quedaId);
 
         auditoriaService.registrar(TipoEventoAuditoria.UNIFICACION_EJERCICIO, autenticado.id(), autenticado.id(),
                 detalle);

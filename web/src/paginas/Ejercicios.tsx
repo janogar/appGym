@@ -26,13 +26,23 @@ import { type FormEvent, useState } from 'react'
 import { cliente, pedir } from '../api/cliente'
 import { ErrorApi } from '../api/errores'
 import type { components } from '../api/esquema'
-import { coincide, filtroEjercicios, LIMITE_EJERCICIOS, opcionConTipo, opcionEjercicio, porNombre } from '../busqueda'
+import {
+  coincide,
+  filtroEjercicios,
+  LIMITE_EJERCICIOS,
+  type OpcionEjercicio,
+  opcionConTipo,
+  opcionEjercicio,
+  porNombre,
+} from '../busqueda'
 import { useSesion } from '../sesion/contexto'
+import { numero } from './formatoPlan'
 import { BotonVideo, ModalVideo, type VideoAbierto } from './ModalVideo'
 import { AYUDA_TIPOS, TIPOS } from './tiposEjercicio'
 import { construirUrlYoutube, extraerYoutube, parsearYoutube, urlBaseYoutube } from './youtube'
 
 type Ejercicio = components['schemas']['EjercicioResponse']
+type CrearEjercicio = components['schemas']['CrearEjercicioRequest']
 type Unificacion = components['schemas']['UnificacionEjercicioResponse']
 type Similar = components['schemas']['EjercicioSimilarResponse']
 type Grupo = components['schemas']['GrupoDuplicadosResponse']
@@ -108,9 +118,12 @@ interface Errores {
   video?: string
   inicio?: string
   fin?: string
+  rmEstimadoDe?: string
+  rmEstimadoPorcentaje?: string
 }
 
 const ENTERO_CERO_O_MAS = /^\d+$/
+const DECIMAL = /^\d+([.,]\d+)?$/
 
 /** Desde cuántas letras se buscan los parecidos mientras se escribe. */
 const MINIMO_SIMILARES = 3
@@ -188,14 +201,16 @@ function estadoInicialVideo(url: string | null | undefined) {
   }
 }
 
-/** El formulario del cajón, con nombre, tipo y link de YouTube opcional (decisiones 80 y 129). */
+/** El formulario del cajón, con nombre, tipo, video, RM base y RM estimado opcionales (decisiones 80, 129 y 137). */
 function Formulario({
   edicion,
+  catalogo,
   alGuardar,
   alUsar,
   alCerrar,
 }: {
   edicion: Edicion
+  catalogo: Ejercicio[]
   alGuardar: (ejercicio: Ejercicio) => void
   alUsar: (similar: Similar) => void
   alCerrar: () => void
@@ -208,14 +223,36 @@ function Formulario({
   const [video, setVideo] = useState(videoInicial.video)
   const [inicio, setInicio] = useState(videoInicial.inicio)
   const [fin, setFin] = useState(videoInicial.fin)
+  const [rmBaseId, setRmBaseId] = useState<string | null>(original?.rmBaseId != null ? String(original.rmBaseId) : null)
+  const [rmEstimadoDeId, setRmEstimadoDeId] = useState<string | null>(
+    original?.rmEstimadoDeId != null ? String(original.rmEstimadoDeId) : null,
+  )
+  const [rmEstimadoPorcentaje, setRmEstimadoPorcentaje] = useState(
+    original?.rmEstimadoPorcentaje != null ? String(original.rmEstimadoPorcentaje).replace('.', ',') : '',
+  )
   const [errores, setErrores] = useState<Errores>({})
   const [error, setError] = useState<string | null>(null)
 
   // Un tipo que no es P, WU ni PLIO se ofrece como cuarta opción para no perderlo.
   const opciones = original?.tipo && !TIPOS.includes(original.tipo) ? [...TIPOS, original.tipo] : TIPOS
 
+  const activasSinPropio = catalogo
+    .filter((ejercicio) => ejercicio.activo !== false && ejercicio.id !== original?.id)
+    .map(opcionEjercicio)
+    .sort(porNombre)
+
+  function opcionesConGuardado(guardadoId?: number, guardadoNombre?: string): OpcionEjercicio[] {
+    if (guardadoId != null && !activasSinPropio.some((opcion) => opcion.value === String(guardadoId))) {
+      return [...activasSinPropio, { value: String(guardadoId), label: guardadoNombre ?? '' }]
+    }
+    return activasSinPropio
+  }
+
+  const opcionesRmBase = opcionesConGuardado(original?.rmBaseId, original?.rmBaseNombre)
+  const opcionesRmEstimado = opcionesConGuardado(original?.rmEstimadoDeId, original?.rmEstimadoDeNombre)
+
   const guardar = useMutation({
-    mutationFn: (body: { nombre: string; tipo: string; video?: string }) =>
+    mutationFn: (body: CrearEjercicio) =>
       pedir(
         original === null
           ? cliente.POST('/api/ejercicios', { body })
@@ -285,12 +322,35 @@ function Formulario({
       }
     }
 
+    let porcentajeEstimadoFinal: number | undefined
+    const porcentajeLimpio = rmEstimadoPorcentaje.trim()
+    if (rmEstimadoDeId !== null && porcentajeLimpio === '') {
+      encontrados.rmEstimadoPorcentaje = 'Ingresá un porcentaje mayor que 0 y hasta 200'
+    } else if (porcentajeLimpio !== '') {
+      if (rmEstimadoDeId === null) {
+        encontrados.rmEstimadoDe = 'Elegí un ejercicio'
+      }
+      const valor = Number(porcentajeLimpio.replace(',', '.'))
+      if (!DECIMAL.test(porcentajeLimpio) || valor <= 0 || valor > 200) {
+        encontrados.rmEstimadoPorcentaje = 'Ingresá un porcentaje mayor que 0 y hasta 200'
+      } else {
+        porcentajeEstimadoFinal = valor
+      }
+    }
+
     setErrores(encontrados)
     if (Object.keys(encontrados).length === 0) {
       // El nombre va tal cual lo escribió, sin pasarlo a mayúsculas.
-      const cuerpo: { nombre: string; tipo: string; video?: string } = { nombre: nombre.trim(), tipo }
+      const cuerpo: CrearEjercicio = { nombre: nombre.trim(), tipo }
       if (videoFinal !== undefined) {
         cuerpo.video = videoFinal
+      }
+      if (rmBaseId !== null) {
+        cuerpo.rmBaseId = Number(rmBaseId)
+      }
+      if (rmEstimadoDeId !== null && porcentajeEstimadoFinal !== undefined) {
+        cuerpo.rmEstimadoDeId = Number(rmEstimadoDeId)
+        cuerpo.rmEstimadoPorcentaje = porcentajeEstimadoFinal
       }
       guardar.mutate(cuerpo)
     }
@@ -330,6 +390,50 @@ function Formulario({
               {ayuda}
             </Text>
           ))}
+        </Stack>
+        <Select
+          label="Su % sale del RM de (opcional)"
+          placeholder="El mismo ejercicio"
+          searchable
+          clearable
+          clearButtonProps={{ 'aria-label': 'Limpiar RM base' }}
+          filter={filtroEjercicios}
+          limit={LIMITE_EJERCICIOS}
+          renderOption={opcionConTipo}
+          nothingFoundMessage="No hay ejercicios con ese nombre"
+          data={opcionesRmBase}
+          value={rmBaseId}
+          onChange={setRmBaseId}
+        />
+        <Stack gap={4} role="group" aria-label="RM estimado (opcional)">
+          <Text size="sm" fw={500}>
+            RM estimado (opcional)
+          </Text>
+          <Group grow align="flex-start">
+            <Select
+              label="Estimar desde el RM de"
+              placeholder="Ninguno"
+              searchable
+              clearable
+              clearButtonProps={{ 'aria-label': 'Limpiar ejercicio estimado' }}
+              filter={filtroEjercicios}
+              limit={LIMITE_EJERCICIOS}
+              renderOption={opcionConTipo}
+              nothingFoundMessage="No hay ejercicios con ese nombre"
+              data={opcionesRmEstimado}
+              value={rmEstimadoDeId}
+              error={errores.rmEstimadoDe}
+              onChange={setRmEstimadoDeId}
+            />
+            <TextInput
+              label="Porcentaje (%)"
+              placeholder="Ej: 80"
+              inputMode="decimal"
+              value={rmEstimadoPorcentaje}
+              error={errores.rmEstimadoPorcentaje}
+              onChange={(evento) => setRmEstimadoPorcentaje(evento.currentTarget.value)}
+            />
+          </Group>
         </Stack>
         <TextInput
           label="Link de YouTube (opcional)"
@@ -453,6 +557,12 @@ function Fila({
 }) {
   const nombre = ejercicio.nombre ?? ''
   const desactivado = ejercicio.activo === false
+  const detallesRm = [
+    ejercicio.rmBaseId != null ? `% del RM de ${ejercicio.rmBaseNombre ?? ''}` : null,
+    ejercicio.rmEstimadoDeId != null && ejercicio.rmEstimadoPorcentaje != null
+      ? `RM ≈ ${numero(ejercicio.rmEstimadoPorcentaje)} % de ${ejercicio.rmEstimadoDeNombre ?? ''}`
+      : null,
+  ].filter((parte) => parte !== null)
   return (
     <Card withBorder padding="xs" role="listitem" aria-label={nombre} style={desactivado ? { opacity: 0.6 } : undefined}>
       <Group justify="space-between" wrap="nowrap" gap="xs">
@@ -494,6 +604,11 @@ function Fila({
           </Menu>
         )}
       </Group>
+      {detallesRm.length > 0 && (
+        <Text size="xs" c="dimmed" mt={4}>
+          {detallesRm.join(' · ')}
+        </Text>
+      )}
     </Card>
   )
 }
@@ -894,6 +1009,7 @@ export function Ejercicios() {
           <Formulario
             key={edicion.tipo === 'editar' ? edicion.ejercicio.id : 'alta'}
             edicion={edicion}
+            catalogo={ejercicios.data ?? []}
             alGuardar={alGuardar}
             alUsar={alUsar}
             alCerrar={() => setEdicion(null)}

@@ -11,12 +11,19 @@ public final class EjercicioMapper {
     }
 
     public static EjercicioResponse aResponse(Ejercicio ejercicio) {
+        Ejercicio rmBase = ejercicio.getRmBase();
+        Ejercicio rmEstimadoDe = ejercicio.getRmEstimadoDe();
         return new EjercicioResponse(
                 ejercicio.getId(),
                 ejercicio.getNombre(),
                 ejercicio.getTipo(),
                 ejercicio.isActivo(),
                 ejercicio.getCreadoPor() == null ? null : ejercicio.getCreadoPor().getId(),
-                ejercicio.getVideo());
+                ejercicio.getVideo(),
+                rmBase == null ? null : rmBase.getId(),
+                rmBase == null ? null : rmBase.getNombre(),
+                rmEstimadoDe == null ? null : rmEstimadoDe.getId(),
+                rmEstimadoDe == null ? null : rmEstimadoDe.getNombre(),
+                ejercicio.getRmEstimadoPorcentaje());
     }
 }

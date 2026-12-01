@@ -1459,4 +1459,70 @@ describe('series al máximo ("Máximas")', () => {
       porcentaje: 80,
     })
   })
+
+  it('en + Ejercicio precarga rmBaseId del catálogo y permite volver al propio ejercicio', async () => {
+    const catalogoConBase = http.get('/api/ejercicios', () =>
+      HttpResponse.json([
+        { id: 1, nombre: 'Arranque', tipo: 'P', activo: true },
+        { id: 4, nombre: 'Tirón de arranque', tipo: 'P', activo: true, rmBaseId: 1, rmBaseNombre: 'Arranque' },
+      ]),
+    )
+    const { recibido: primerPost, handler: postEjercicio } = cambio('post', '/dias/1001/ejercicios', plantilla(), 201)
+    servidor.use(sesionDeEntrenador, catalogoConBase, lectura().handler, postEjercicio)
+    renderizar('/plantillas/10')
+    await screen.findByRole('heading', { name: 'Fuerza A' })
+
+    // 1. Al elegir Tirón de arranque, precarga "Arranque" en Ejercicio base y lo manda.
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Agregar un ejercicio al día 3' }))
+    let cajon = await screen.findByRole('dialog', { name: 'Agregar ejercicio' })
+    let comboEjercicio = within(cajon).getByRole('combobox', { name: 'Ejercicio' })
+    await userEvent.click(comboEjercicio)
+    let opciones = document.getElementById(comboEjercicio.getAttribute('aria-controls') ?? '') as HTMLElement
+    await userEvent.click(await within(opciones).findByRole('option', { name: 'Tirón de arranque P', hidden: true }))
+
+    expect(within(cajon).getByRole('combobox', { name: 'Ejercicio base' })).toHaveValue('Arranque')
+    await userEvent.type(within(cajon).getByLabelText(/Series × repeticiones/), '3x3')
+    await userEvent.type(within(cajon).getByRole('textbox', { name: /^Porcentaje/ }), '90')
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Agregar' }))
+
+    await waitFor(() => expect(primerPost.veces).toBe(1))
+    expect(primerPost.cuerpo).toEqual({
+      ejercicioId: 4,
+      series: Array.from({ length: 3 }, () => ({
+        tipoCarga: 'PORCENTAJE_RM',
+        repeticiones: 3,
+        porcentaje: 90,
+        ejercicioBaseId: 1,
+      })),
+    })
+
+    // 2. Si elige el propio ejercicio en Ejercicio base, manda ejercicioBaseId: 4 explícito.
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Agregar un ejercicio al día 3' }))
+    cajon = await screen.findByRole('dialog', { name: 'Agregar ejercicio' })
+    comboEjercicio = within(cajon).getByRole('combobox', { name: 'Ejercicio' })
+    await userEvent.click(comboEjercicio)
+    opciones = document.getElementById(comboEjercicio.getAttribute('aria-controls') ?? '') as HTMLElement
+    await userEvent.click(await within(opciones).findByRole('option', { name: 'Tirón de arranque P', hidden: true }))
+
+    const comboBase = within(cajon).getByRole('combobox', { name: 'Ejercicio base' })
+    await userEvent.click(comboBase)
+    const opcionesBase = document.getElementById(comboBase.getAttribute('aria-controls') ?? '') as HTMLElement
+    await userEvent.click(
+      await within(opcionesBase).findByRole('option', { name: 'Tirón de arranque P', hidden: true }),
+    )
+    await userEvent.type(within(cajon).getByLabelText(/Series × repeticiones/), '2x4')
+    await userEvent.type(within(cajon).getByRole('textbox', { name: /^Porcentaje/ }), '80')
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Agregar' }))
+
+    await waitFor(() => expect(primerPost.veces).toBe(2))
+    expect(primerPost.cuerpo).toEqual({
+      ejercicioId: 4,
+      series: Array.from({ length: 2 }, () => ({
+        tipoCarga: 'PORCENTAJE_RM',
+        repeticiones: 4,
+        porcentaje: 80,
+        ejercicioBaseId: 4,
+      })),
+    })
+  })
 })

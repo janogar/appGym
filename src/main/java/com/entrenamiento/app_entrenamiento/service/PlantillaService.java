@@ -163,13 +163,24 @@ public class PlantillaService {
                 serie.porcentaje(), serie.kilos(), base(delDia, serie, cargados));
     }
 
-    // Ejercicio del que toma el RM una serie en %: por defecto, el mismo
-    // ejercicio (decisión 27). En los otros tipos de carga, null.
+    // Ejercicio del que toma el RM una serie en %: si no llega en el cuerpo, usa
+    // el rmBase del ejercicio del día (validando que esté activo) o el mismo
+    // ejercicio (decisiones 27 y 137). En los otros tipos de carga, null.
     Ejercicio base(PlantillaEjercicio delDia, CrearPlantillaRequest.Serie serie, Map<Integer, Ejercicio> cargados) {
         if (serie.tipoCarga() != TipoCarga.PORCENTAJE_RM) {
             return null;
         }
-        return serie.ejercicioBaseId() == null ? delDia.getEjercicio() : ejercicio(serie.ejercicioBaseId(), cargados);
+        return serie.ejercicioBaseId() == null
+                ? basePorDefecto(delDia.getEjercicio())
+                : ejercicio(serie.ejercicioBaseId(), cargados);
+    }
+
+    static Ejercicio basePorDefecto(Ejercicio delDia) {
+        return delDia.getRmBase() == null ? delDia : activo(delDia.getRmBase());
+    }
+
+    static Ejercicio baseAlReemplazar(Ejercicio nuevo) {
+        return nuevo.getRmBase() != null && nuevo.getRmBase().isActivo() ? nuevo.getRmBase() : nuevo;
     }
 
     // Reglas entre campos de una serie; los rangos los valida Bean Validation.

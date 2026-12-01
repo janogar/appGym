@@ -57,7 +57,14 @@ export function cargaEnTexto(serie: Serie, ejercicio: Ejercicio): string {
     return porcentaje
   }
   const deOtro = serie.ejercicioBaseId != null && serie.ejercicioBaseId !== ejercicio.ejercicioId
-  return `${numero(serie.kilos)} kg (${porcentaje}${deOtro ? ` de ${nombreDelBase(serie, ejercicio)}` : ''})`
+  const partes = [porcentaje]
+  if (deOtro) {
+    partes[0] = `${porcentaje} de ${nombreDelBase(serie, ejercicio)}`
+  }
+  if (serie.kilosEstimados) {
+    partes.push('estimado')
+  }
+  return `${numero(serie.kilos)} kg (${partes.join(', ')})`
 }
 
 /** "Hecho: 80 kg × 5", "Hecho: 80 kg × 5 · RPE 8", "Hecho: 30 s" o "Hecho: 5 rep". */

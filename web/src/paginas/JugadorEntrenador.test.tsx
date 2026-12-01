@@ -553,4 +553,35 @@ describe('plan de un jugador para el entrenador', () => {
       'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=15&end=45',
     )
   })
+
+  it('en lectura muestra "estimado" y "Kilos estimados: falta su RM de …" sin link', async () => {
+    const conEstimado = structuredClone(PLAN_ACTIVO) as Record<string, unknown>
+    const dias = (conEstimado.semanas as Array<{ dias: Array<{ ejercicios: unknown[] }> }>)[0].dias
+    dias[0].ejercicios.push({
+      id: 5012,
+      orden: 3,
+      ejercicioId: 8,
+      ejercicioNombre: 'Sentadilla frontal',
+      series: [
+        serie(50121, {
+          tipoCarga: 'PORCENTAJE_RM',
+          repeticiones: 5,
+          porcentaje: 75,
+          ejercicioBaseId: 8,
+          ejercicioBaseNombre: 'Sentadilla frontal',
+          kilos: 60,
+          kilosEstimados: true,
+        }),
+      ],
+    })
+    const { handlers } = conAna()
+    servidor.use(http.get('/api/jugadores/10/planes/5', () => HttpResponse.json(conEstimado)), ...handlers)
+    renderizar('/jugadores/10/plan?dia=501')
+
+    await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+    const frontal = tarjeta('Sentadilla frontal')
+    expect(frontal).toHaveTextContent(/60 kg \(75 %, estimado\)/)
+    expect(within(frontal).getByText('Kilos estimados: falta su RM de Sentadilla frontal')).toBeInTheDocument()
+    expect(within(frontal).queryByRole('link')).not.toBeInTheDocument()
+  })
 })

@@ -21,7 +21,7 @@ Dónde está cada cosa y cómo se conecta. Describe el código; las reglas que l
 | `src/main/java/com/entrenamiento/app_entrenamiento/` | Código de la aplicación (paquetes abajo) |
 | `src/main/resources/application.properties` | Conexión a la base por variables `DB_URL`, `DB_USER`, `DB_PASSWORD`; primer ADMIN por `ADMIN_EMAIL`, `ADMIN_PASSWORD` (`app.admin.*`); secreto JWT por `JWT_SECRET` (`app.jwt.secret`, obligatorio); zona de las fechas de "hoy" por `ZONA_HORARIA` (`app.zona-horaria`, por defecto `America/Argentina/Buenos_Aires`); cron del borrado programado por `BORRADO_CRON` (`app.borrado.cron`, por defecto `0 0 4 * * *`, en la zona de `app.zona-horaria`; `-` lo apaga, T39); tipo `application/manifest+json` de los `.webmanifest` con `server.mime-mappings.webmanifest`, que ni Spring ni Tomcat conocían (T63, decisión 113); clips de técnica con `CLIPS_CARPETA` (`app.clips.carpeta`), multipart de 100 MB y `connection-timeout=10m` (T89) |
 | `src/test/resources/config/application.properties` | Secreto JWT de los tests (`app.jwt.secret`), el borrado programado apagado (`app.borrado.cron=-`, T39) y carpeta temporal de clips (`app.clips.carpeta`, T89); se carga además del principal |
-| `src/main/resources/db/migration/` | Migraciones Flyway (`V1__esquema_inicial.sql`, …, `V27__rpe_y_estado_dia.sql`, `V28__clips_tecnica.sql`, `V29__series_al_maximo.sql`) |
+| `src/main/resources/db/migration/` | Migraciones Flyway (`V1__esquema_inicial.sql`, …, `V28__clips_tecnica.sql`, `V29__series_al_maximo.sql`, `V30__rm_base_y_estimado.sql`) |
 | `src/main/resources/ejercicios.csv` | Catálogo de ejercicios que carga `DatosIniciales` (`entrenamientos.csv` se borró en T33) |
 | `src/test/java/.../` | Tests (ver abajo) |
 | `src/test/resources/static/` | `index.html` y `archivo-de-prueba.txt` de prueba para `SpaFallbackTest` (T42), `manifest.webmanifest` de prueba para `ManifestPwaTest` (T63) y `assets/app-prueba.js` (más de 2 KB, para que se comprima) para `CargaWebTest` (T75) |
@@ -105,6 +105,7 @@ El resto del modelo objetivo de la v1 (retención y anonimización de la auditor
 | `V27` | Columna `resultado_serie_plan.rpe` (`integer`, nullable, 1..10) y tabla `estado_dia` (`dia_id` FK `ON DELETE CASCADE` y `UNIQUE`, `sueno`, `fatiga`, `dolor` 1..5, `creado_en`, `editado_en`; T86, decisión 128) | Hecha (T86) |
 | `V28` | Tabla `clip_tecnica` (`serie_id` FK `ON DELETE CASCADE` y `UNIQUE`, `jugador_id` FK `ON DELETE CASCADE`, `archivo` `UNIQUE`, `duracion_segundos`, `tamano_bytes`, `creado_en`, `comentario`, `comentado_en`; T89, decisión 131) | Hecha (T89) |
 | `V29` | Agrega `al_maximo` (`boolean NOT NULL DEFAULT false`) a `plantilla_serie` y `plan_asignado_serie` y reemplaza `ck_plantilla_serie_volumen` y `ck_plan_asignado_serie_volumen` por tres modos mutuamente excluyentes (T95, decisión 136) | Hecha (T95) |
+| `V30` | Agrega `rm_base_id`, `rm_estimado_de_id` y `rm_estimado_porcentaje` a `ejercicio` con restricciones `CHECK` de auto-referencia, par completo y `(0, 200]` e índices (T96, decisión 137) | Hecha (T96) |
 
 ## Endpoints de la API (paso 3)
 
@@ -342,6 +343,7 @@ Tests de API de cada endpoint (revisado en T40; el detalle de cada clase, en "Te
 | `MigracionRpeYEstadoDiaTest` | Flyway en un esquema aparte: V27 suma `resultado_serie_plan.rpe` (nullable, 1..10) y crea `estado_dia` (`UNIQUE (dia_id)`, 1..5 y cascada al borrar el día; T86) |
 | `MigracionClipsTecnicaTest` | Flyway en un esquema aparte: V28 crea `clip_tecnica` (`UNIQUE (serie_id)`, `UNIQUE (archivo)`, comentario y fecha emparejados y cascada al borrar la serie; T89) |
 | `MigracionSeriesAlMaximoTest` | Flyway en un esquema aparte: V29 suma `al_maximo` a `plantilla_serie` y `plan_asignado_serie` y valida los tres modos mutuamente excluyentes de `ck_*_serie_volumen` (T95) |
+| `MigracionRmBaseYEstimadoTest` | Flyway en un esquema aparte: V30 suma `rm_base_id`, `rm_estimado_de_id` y `rm_estimado_porcentaje` a `ejercicio` y valida `CHECK`, FKs e índices (T96) |
 | `controller/ClipTecnicaControllerTest` | Clips de técnica (T89, `ConversorVideo` simulado): subida, reglas de negocio y permisos (400/403/409), listado, enlaces firmados de 5 min con `Range` (`200`/`206`/`416`) y firma vencida/inválida (`403`), comentario del entrenador, borrado y retención de 90 días / huérfanos |
 | `service/ConversorFfmpegTest` | Unitarios del parseo de duración y validación de pista de video de la salida de `ffmpeg` (T89) |
 | `init/LectorCsvTest` | Unitarios del lector del CSV: comas dentro de comillas, `""`, campos vacíos, BOM, líneas vacías y comilla sin cerrar |

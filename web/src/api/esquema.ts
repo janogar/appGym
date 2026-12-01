@@ -2236,6 +2236,7 @@ export interface components {
             ejercicioBaseNombre?: string;
             /** Format: double */
             kilos?: number;
+            kilosEstimados?: boolean;
             hecha?: boolean;
             resultado?: components["schemas"]["PlanAsignadoResponseResultado"];
         };
@@ -2338,6 +2339,12 @@ export interface components {
             nombre?: string;
             tipo?: string;
             video?: string;
+            /** Format: int32 */
+            rmBaseId?: number;
+            /** Format: int32 */
+            rmEstimadoDeId?: number;
+            /** Format: double */
+            rmEstimadoPorcentaje?: number;
         };
         EjercicioResponse: {
             /** Format: int32 */
@@ -2348,6 +2355,14 @@ export interface components {
             /** Format: int32 */
             creadoPorId?: number;
             video?: string;
+            /** Format: int32 */
+            rmBaseId?: number;
+            rmBaseNombre?: string;
+            /** Format: int32 */
+            rmEstimadoDeId?: number;
+            rmEstimadoDeNombre?: string;
+            /** Format: double */
+            rmEstimadoPorcentaje?: number;
         };
         CambiarPasswordRequest: {
             passwordActual?: string;

@@ -36,6 +36,16 @@ public class Ejercicio {
     // Desactivado: no se agrega a plantillas ni planes (decisión 21).
     private boolean activo = true;
 
+    // Ejercicio del que toma el % por defecto al planificar (decisión 137).
+    @ManyToOne(fetch = FetchType.LAZY)
+    private Ejercicio rmBase;
+
+    // Ejercicio y porcentaje desde los que se estima el RM si no tiene propio (decisión 137).
+    @ManyToOne(fetch = FetchType.LAZY)
+    private Ejercicio rmEstimadoDe;
+
+    private Double rmEstimadoPorcentaje;
+
 
     public Ejercicio() {
     }
@@ -129,5 +139,35 @@ public class Ejercicio {
 
     public void setVideo(String video) {
         this.video = video;
+    }
+
+
+    public Ejercicio getRmBase() {
+        return rmBase;
+    }
+
+
+    public void setRmBase(Ejercicio rmBase) {
+        this.rmBase = rmBase;
+    }
+
+
+    public Ejercicio getRmEstimadoDe() {
+        return rmEstimadoDe;
+    }
+
+
+    public void setRmEstimadoDe(Ejercicio rmEstimadoDe) {
+        this.rmEstimadoDe = rmEstimadoDe;
+    }
+
+
+    public Double getRmEstimadoPorcentaje() {
+        return rmEstimadoPorcentaje;
+    }
+
+
+    public void setRmEstimadoPorcentaje(Double rmEstimadoPorcentaje) {
+        this.rmEstimadoPorcentaje = rmEstimadoPorcentaje;
     }
 }

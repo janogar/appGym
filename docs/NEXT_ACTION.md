@@ -2,54 +2,28 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T96 — RM base y RM estimado en el catálogo, V30
+## Siguiente tarea: T97 — Notación escrita de un ejercicio en "+ Ejercicio" y al editar sus series
 
-- **Objetivo:** permitir configurar en cada ejercicio del catálogo un RM base por defecto (`rm_base_id`) y una estimación desde otro ejercicio (`rm_estimado_de_id` + `rm_estimado_porcentaje`), usarlos al planificar y calcular kilos estimados en un solo salto mostrando `"estimado"` en el plan y en el PDF (decisión 137).
-- **Alcance:** migración `V30__rm_base_y_estimado.sql`, `Ejercicio`, catálogo (`CrearEjercicioRequest`, `EjercicioResponse`, `EjercicioMapper`, `EjercicioRepository`, `EjercicioService`, `UnificacionEjercicioService`), default/cálculo (`PlantillaService`, `EdicionPlanAsignadoService`, `PlanAsignadoResponse`, `PlanAsignadoMapper`), web (`esquema.ts`, `Ejercicios.tsx`, `EditorPlantilla.tsx`, `formatoPlan.ts`, `Plan.tsx`, `pdfDia.ts`) y tests.
-- **Decisión nueva:** ninguna (implementa la decisión 137).
+- **Qué hacer:** implementar el paso "Notación escrita de un ejercicio" (decisión 138):
+  - **Proponer al usuario y acordar** antes de escribir código (endpoints de reemplazo de todas las series de un ejercicio en plantilla y plan asignado, parser de notación y errores, UX en `+ Ejercicio` y al tocar las series de un ejercicio para editar la línea).
+  - Parser en la web con soporte para `4x50%`, `3x2 80%`, `3+1 50%`, `2x2+1 70%`, `max 70%`, `3xmax 60%`, `4x40kg`, `3x5 60kg`, `3x30s`, `3x6` y observación entre comillas al final (`"pausa abajo 2s"`), mayúsculas, espacios de más y coma decimal, con mensajes de error específicos por lo que no entendió, tomando el RM base del catálogo (decisión 137).
+  - Endpoints nuevos para reemplazar todas las series de un ejercicio todo o nada (y actualizar su observación si viene) en plantilla y en plan asignado (409 en plan asignado si alguna serie está hecha).
+  - `EditorPlantilla.tsx` y `EditorPlanAsignado.tsx`: campo único de notación escrita con vista previa en `+ Ejercicio` (conservando los controles actuales como alternativa) y edición de las series del ejercicio abriendo la línea escrita.
+- **Archivos:** `EdicionPlantillaController.java`, `EdicionPlantillaService.java`, `PlanAsignadoController.java`, `EdicionPlanAsignadoService.java`, DTOs que correspondan, `web/src/api/esquema.ts`, parser nuevo en `web/src/`, `EditorPlantilla.tsx`, `EditorPlanAsignado.tsx`, más sus tests.
+- **Decisión nueva:** ninguna (implementa la decisión 138).
 - **Terminado cuando:**
-  - Un tirón de arranque toma el RM del arranque solo; una sentadilla frontal sin RM muestra kilos `"estimado"` con el 80 % de la sentadilla.
-  - Tests de migración (`V30`), API y Vitest, y `./mvnw clean verify`, en verde.
-
-## Acordado con el usuario (2026-12-01, con /acordar)
-
-Decisión 137 (ya aprobada en `DECISIONS.md`). Riesgo medio. Backend (con migración) y web.
-
-- **Supuesto sobre tareas previas (validar contra el código tras T94–T95):** V30 corre después de V29; `PlanAsignadoResponse.Serie` ya incluye `alMaximo` de T95 y suma `kilosEstimados`; `EditorPlantilla.tsx` ya tiene bloques de T94 y `"Máximas"` de T95.
-- **Migración `V30__rm_base_y_estimado.sql`:**
-  - Agrega a `ejercicio`: `rm_base_id integer` (FK a `ejercicio(id)`), `rm_estimado_de_id integer` (FK a `ejercicio(id)`), `rm_estimado_porcentaje double precision`.
-  - Restricciones `CHECK`:
-    - `rm_base_id IS NULL OR rm_base_id <> id`
-    - `rm_estimado_de_id IS NULL OR rm_estimado_de_id <> id`
-    - `(rm_estimado_de_id IS NULL) = (rm_estimado_porcentaje IS NULL)`
-    - `rm_estimado_porcentaje IS NULL OR (rm_estimado_porcentaje > 0 AND rm_estimado_porcentaje <= 200)`
-  - Índices en `rm_base_id` y `rm_estimado_de_id`.
-- **Backend — Catálogo (`Ejercicio`, `CrearEjercicioRequest`, `EjercicioResponse`, `EjercicioMapper`, `EjercicioRepository`, `EjercicioService`, `UnificacionEjercicioService`):**
-  - `CrearEjercicioRequest` agrega opcionales `rmBaseId`, `rmEstimadoDeId`, `rmEstimadoPorcentaje` (`null` = sin configurar / borra al editar; conservar constructor de 3 args para tests).
-  - `EjercicioResponse` agrega `rmBaseId`, `rmBaseNombre`, `rmEstimadoDeId`, `rmEstimadoDeNombre`, `rmEstimadoPorcentaje`.
-  - Permisos iguales a la decisión 80 (crean ENTRENADOR y ADMIN; editan creador o ADMIN).
-  - Validaciones: auto-referencia (`rmBaseId == id` o `rmEstimadoDeId == id`), par incompleto o porcentaje fuera de `(0, 200]` → `400`; referenciado inexistente → `404`; referenciado desactivado → `409` (en `PUT`, se permite conservar el mismo id desactivado que ya tenía guardado).
-  - `EjercicioRepository.estaUsado(id)`: incluir `EXISTS (SELECT 1 FROM ejercicio WHERE rm_base_id = :id OR rm_estimado_de_id = :id)` (impide borrar un ejercicio referenciado: `409`).
-  - `UnificacionEjercicioService`: en la misma transacción pasa `rm_base_id` y `rm_estimado_de_id` que apuntaban al duplicado hacia el ejercicio que queda (`WHERE id <> :quedaId`); si el que queda apuntaba al duplicado, limpia su referencia (`NULL`, y `rm_estimado_porcentaje = NULL` si correspondía) para no violar el `CHECK` de auto-referencia.
-- **Backend — Default de RM base y cálculo de RM estimado:**
-  - `PlantillaService` y `EdicionPlanAsignadoService`: en series `PORCENTAJE_RM` con `ejercicioBaseId == null`, si el ejercicio del día tiene `rmBase` configurado usa ese `rmBase` (validando que esté activo → `409` si está desactivado); si se manda explícitamente `ejercicioBaseId = delDia.ejercicio.id`, respeta el propio ejercicio. En `reemplazarEjercicio`, las series en `%` que tomaban el RM del ejercicio reemplazado pasan al nuevo (o a su `rmBase` si tiene uno activo).
-  - `PlanAsignadoMapper` y `PlanAsignadoResponse.Serie`: suma `boolean kilosEstimados`. Para `PORCENTAJE_RM` con `base = serie.ejercicioBase`: (1) busca RM propio de `base` vigente según fecha del día y `hoy` (decisión 29); si hay, calcula `kilos` normal y `kilosEstimados = false`. (2) Si no hay y `base.rmEstimadoDe != null`, busca RM propio de `base.rmEstimadoDe` vigente en la misma fecha (**un solo salto**, sin recursión); si hay, `kilos = redondear05((rmOrigen * rmEstimadoPorcentaje / 100.0) * porcentaje / 100.0)` (decisión 30) y `kilosEstimados = true`. (3) Si no hay ninguno, `kilos = null`, `kilosEstimados = false`.
-  - No guarda `RegistroRM` ni modifica `RMService`, `ProgresoPlanService` ni `ResumenEntrenadorService`.
-- **Web (`esquema.ts`, `Ejercicios.tsx`, `EditorPlantilla.tsx`, `formatoPlan.ts`, `Plan.tsx`, `pdfDia.ts`):**
-  - `esquema.ts`: actualiza `CrearEjercicioRequest`, `EjercicioResponse` y `PlanAsignadoResponseSerie` (`kilosEstimados?: boolean`).
-  - `Ejercicios.tsx`: el formulario de alta/edición suma `"Su % sale del RM de (opcional)"` (`Select` buscable excluyendo el propio, `clearable`, placeholder `"El mismo ejercicio"`) y `"RM estimado (opcional)"` (`Select` `"Estimar desde el RM de"` + `"Porcentaje (%)"` en `(0, 200]`), conservando un referenciado desactivado en las opciones si ya estaba guardado. La lista muestra de forma compacta si están configurados. El alta rápida inline en `EditorPlantilla.tsx` sigue pidiendo solo nombre y tipo (122).
-  - `EditorPlantilla.tsx`: al elegir un ejercicio en `+ Ejercicio` con `rmBaseId`, precarga `"RM de"` con ese `rmBaseId`; si el entrenador elige el propio ejercicio cuando el catálogo tiene `rmBaseId`, envía explícitamente `ejercicioBaseId: ejercicioId` para que el backend no aplique el default.
-  - `Plan.tsx`, `formatoPlan.ts`, `pdfDia.ts`: cuando `serie.kilos != null && serie.kilosEstimados`, muestran los kilos con `"estimado"` (`60 kg (75 %, estimado)`). En `TarjetaEjercicio` y en el PDF se muestra el aviso para cargar RM propio (`"Kilos estimados: cargá tu RM de <base>"` con link a `/rm?cargar=<baseId>`, o `"Kilos estimados: falta su RM de <base>"` en `soloLectura` / `"Kilos estimados: falta el RM de <base>"` en PDF). `"Hecho"` rápido **sí** se habilita en series con kilos estimados (usa los kilos estimados que ve el jugador).
-- **Archivos:** `V30__rm_base_y_estimado.sql`, `Ejercicio.java`, `CrearEjercicioRequest.java`, `EjercicioResponse.java`, `EjercicioMapper.java`, `EjercicioRepository.java`, `EjercicioService.java`, `UnificacionEjercicioService.java`, `PlantillaService.java`, `EdicionPlantillaService.java`, `EdicionPlanAsignadoService.java`, `PlanAsignadoResponse.java`, `PlanAsignadoMapper.java`, `esquema.ts`, `Ejercicios.tsx`, `EditorPlantilla.tsx`, `formatoPlan.ts`, `Plan.tsx`, `pdfDia.ts`, más sus tests.
-- **Verificación:** `MigracionTest` para V30, unitarios y API (catálogo, 400/404/409, `estaUsado`, unificar con y sin auto-referencia, default de `rmBase` y override al propio, cálculo de `kilosEstimados` en 1 salto y reemplazo al cargar RM propio), Vitest en `Ejercicios.test.tsx`, `EditorPlantilla.test.tsx`, `Plan`/`rutas.test.tsx` y `pdfDia.test.ts`; `./mvnw clean verify`.
-- **Fuera de alcance:** cadenas recursivas de RM estimado, notación escrita (T97), importar día (T98), vocabulario aprendido (T99).
-- **Decisión nueva:** ninguna (implementa la decisión 137).
+  - `4x50% 3x60% 2x70% 2x2 80%`, `3+1 50% 2+2 60%` y `4x40kg "pausa"` arman lo correcto al agregar y al editar.
+  - Tests unitarios, de API y de Vitest, y `./mvnw clean verify`, en verde.
+- **Fuera de alcance:** "Importar escritura" de un día (T98) y vocabulario aprendido (T99).
 
 ## Verificación pendiente
+
+- **RM base y RM estimado en la web (T96).** No se vio a mano: configurar `"Su % sale del RM de (opcional)"` y `"RM estimado (opcional)"` en `/ejercicios` (y conservar uno desactivado al editar), el prellenado de `"Ejercicio base"` y volver al propio ejercicio en `+ Ejercicio`, y ver `"estimado"` con el aviso `"Kilos estimados: cargá tu RM de …"` y el botón `"Hecho"` rápido en `/plan`, `/jugadores/:id/plan` y el PDF.
 
 - **Series al máximo ("Máximas") en la web (T95).** No se vio a mano: elegir "Máximas" en `+ Ejercicio`, `+ Varias` y al editar una serie (solo carga), ver `"máx. reps"` en el editor, en `/plan` y en el PDF, que `"Hecho"` abra el cajón con el peso precargado y repeticiones vacías, y que `"Ejercicio hecho"` / `"Bloque terminado"` las salteen con el aviso separado.
 
 - **Bloques como recuadro en el editor (T94).** No se vio a mano: armar dos bloques con `+ Bloque`, usar `+ Ejercicio al bloque`, subir y bajar bloques y ejercicios sueltos salteando bloques, `Sacar del bloque` y `Deshacer bloque` tanto en plantillas como en planes asignados.
+
 - **Enter y "Agregar y seguir" en el editor (T93).** No se vio a mano: recorrer los cajones (`+ Ejercicio`, `+ Varias`, editar serie) solo con el teclado, `enterKeyHint` (`Siguiente` / `Listo`) en el celular y "Agregar y seguir" conservando el volumen y la carga elegidos.
 
 - **Videos del catálogo en la web (T87).** No se vio a mano: carga, edición y borrado de "Link de YouTube (opcional)" con "Inicio (seg)" y "Fin (seg)" en `/ejercicios`, botón `▶` junto a los ejercicios con video en `/ejercicios`, `/plantillas/:id`, `/jugadores/:id/planes/:planId/editar`, `/plan` y `/jugadores/:id/plan`, y apertura del modal con el reproductor `youtube-nocookie.com` respetando el tramo `start`/`end`.

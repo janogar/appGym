@@ -34,10 +34,18 @@ function ejercicioPdf(ejercicio: Ejercicio): EjercicioPdf {
       .filter((serie) => serie.tipoCarga === 'PORCENTAJE_RM' && serie.kilos == null)
       .map((serie) => nombreDelBase(serie, ejercicio)),
   )
+  const estimados = new Set(
+    series
+      .filter((serie) => serie.tipoCarga === 'PORCENTAJE_RM' && serie.kilos != null && serie.kilosEstimados)
+      .map((serie) => nombreDelBase(serie, ejercicio)),
+  )
   return {
     nombre: ejercicio.ejercicioNombre ?? '',
     observacion: ejercicio.observacion || null,
-    avisos: [...sinRm].map((base) => `Falta el RM de ${base} para los kilos`),
+    avisos: [
+      ...[...sinRm].map((base) => `Falta el RM de ${base} para los kilos`),
+      ...[...estimados].map((base) => `Kilos estimados: falta el RM de ${base}`),
+    ],
     filas: series.map((serie, indice) => [
       String(indice + 1),
       !serie.alMaximo && serie.segundos == null ? `${volumen(serie)} rep` : volumen(serie),

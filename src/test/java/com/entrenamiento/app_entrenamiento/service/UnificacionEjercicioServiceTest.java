@@ -88,7 +88,8 @@ class UnificacionEjercicioServiceTest {
         UnificacionEjercicioResponse respuesta = unificar(admin, 5, 7);
 
         assertThat(respuesta).isEqualTo(new UnificacionEjercicioResponse(
-                new EjercicioResponse(7, "Sentadilla trasera", "P", true, null, null), 1, 2, 3, 4, 5, 6));
+                new EjercicioResponse(7, "Sentadilla trasera", "P", true, null, null, null, null, null, null, null),
+                1, 2, 3, 4, 5, 6));
         assertThat(duplicado.isActivo()).isFalse();
         assertThat(duplicado.getNombre()).isEqualTo("Sentadilla");
         assertThat(queda.isActivo()).isTrue();
@@ -99,8 +100,29 @@ class UnificacionEjercicioServiceTest {
         verify(planAsignadoRepository).unificarEjercicioBase(5, 7);
         verify(resultadoRepository).unificarEjercicio(5, 7);
         verify(registroRMRepository).unificarEjercicio(5, 7);
+        verify(ejercicioRepository).limpiarRmBaseAlUnificar(5, 7);
+        verify(ejercicioRepository).unificarRmBase(5, 7);
+        verify(ejercicioRepository).limpiarRmEstimadoAlUnificar(5, 7);
+        verify(ejercicioRepository).unificarRmEstimadoDe(5, 7);
         verify(auditoriaService).registrar(TipoEventoAuditoria.UNIFICACION_EJERCICIO, 99, 99,
                 "Ejercicio 5 (Sentadilla) unificado en 7 (Sentadilla trasera)");
+    }
+
+    @Test
+    void siElQueQuedaApuntabaAlDuplicadoLimpiaSuReferencia() {
+        queda.setRmBase(duplicado);
+        queda.setRmEstimadoDe(duplicado);
+        queda.setRmEstimadoPorcentaje(80.0);
+
+        UnificacionEjercicioResponse respuesta = unificar(admin, 5, 7);
+
+        assertThat(respuesta.ejercicio().rmBaseId()).isNull();
+        assertThat(respuesta.ejercicio().rmEstimadoDeId()).isNull();
+        assertThat(respuesta.ejercicio().rmEstimadoPorcentaje()).isNull();
+        verify(ejercicioRepository).limpiarRmBaseAlUnificar(5, 7);
+        verify(ejercicioRepository).unificarRmBase(5, 7);
+        verify(ejercicioRepository).limpiarRmEstimadoAlUnificar(5, 7);
+        verify(ejercicioRepository).unificarRmEstimadoDe(5, 7);
     }
 
     // La desactivación va antes de los UPDATE: el primero la baja a la base

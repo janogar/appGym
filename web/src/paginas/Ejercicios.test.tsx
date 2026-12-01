@@ -889,4 +889,110 @@ describe('videos del catálogo', () => {
       'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=10&end=35',
     )
   })
+
+  it('permite configurar RM base y RM estimado con validación y los muestra en la lista', async () => {
+    const lista = [SENTADILLA, PRESS]
+    let cuerpoAlta: unknown
+    servidor.use(
+      sesionDeEntrenador,
+      http.get('/api/ejercicios', () => HttpResponse.json(lista)),
+      http.post('/api/ejercicios', async ({ request }) => {
+        cuerpoAlta = await request.json()
+        const nuevo = {
+          id: 8,
+          nombre: 'Sentadilla frontal',
+          tipo: 'P',
+          activo: true,
+          creadoPorId: 3,
+          rmBaseId: 2,
+          rmBaseNombre: 'Press de banca',
+          rmEstimadoDeId: 1,
+          rmEstimadoDeNombre: 'SENTADILLA',
+          rmEstimadoPorcentaje: 80,
+        }
+        lista.push(nuevo)
+        return HttpResponse.json(nuevo, { status: 201 })
+      }),
+    )
+    renderizar('/ejercicios')
+    await nombresEnLaLista()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Nuevo ejercicio' }))
+    const alta = await screen.findByRole('dialog', { name: 'Nuevo ejercicio' })
+    await userEvent.type(within(alta).getByLabelText(/Nombre/), 'Sentadilla frontal')
+    await userEvent.click(within(alta).getByRole('radio', { name: 'P' }))
+
+    // Elegir ejercicio estimado sin porcentaje da error.
+    const estimadoSelect = within(alta).getByRole('combobox', { name: 'Estimar desde el RM de' })
+    await userEvent.click(estimadoSelect)
+    const opcionesEst = document.getElementById(estimadoSelect.getAttribute('aria-controls') ?? '') as HTMLElement
+    await userEvent.click(await within(opcionesEst).findByRole('option', { name: 'SENTADILLA P', hidden: true }))
+    await userEvent.click(within(alta).getByRole('button', { name: 'Guardar' }))
+    expect(within(alta).getByText('Ingresá un porcentaje mayor que 0 y hasta 200')).toBeInTheDocument()
+
+    // Porcentaje > 200 da error.
+    const pctInput = within(alta).getByLabelText('Porcentaje (%)')
+    await userEvent.type(pctInput, '201')
+    await userEvent.click(within(alta).getByRole('button', { name: 'Guardar' }))
+    expect(within(alta).getByText('Ingresá un porcentaje mayor que 0 y hasta 200')).toBeInTheDocument()
+
+    await userEvent.clear(pctInput)
+    await userEvent.type(pctInput, '80')
+
+    const baseSelect = within(alta).getByRole('combobox', { name: 'Su % sale del RM de (opcional)' })
+    await userEvent.click(baseSelect)
+    const opcionesBase = document.getElementById(baseSelect.getAttribute('aria-controls') ?? '') as HTMLElement
+    await userEvent.click(await within(opcionesBase).findByRole('option', { name: 'Press de banca P', hidden: true }))
+
+    await userEvent.click(within(alta).getByRole('button', { name: 'Guardar' }))
+    expect(await screen.findByText('Creaste Sentadilla frontal')).toBeInTheDocument()
+    expect(cuerpoAlta).toEqual({
+      nombre: 'Sentadilla frontal',
+      tipo: 'P',
+      rmBaseId: 2,
+      rmEstimadoDeId: 1,
+      rmEstimadoPorcentaje: 80,
+    })
+    expect(screen.getByText('% del RM de Press de banca · RM ≈ 80 % de SENTADILLA')).toBeInTheDocument()
+  })
+
+  it('al editar conserva en las opciones un RM base desactivado y permite borrarlo', async () => {
+    const tiron = {
+      ...PRESS,
+      rmBaseId: 99,
+      rmBaseNombre: 'Arranque viejo',
+      rmEstimadoDeId: 1,
+      rmEstimadoDeNombre: 'SENTADILLA',
+      rmEstimadoPorcentaje: 85,
+    }
+    let cuerpoEdicion: unknown
+    servidor.use(
+      sesionDeEntrenador,
+      catalogoContado([SENTADILLA, tiron]).handler,
+      http.put('/api/ejercicios/2', async ({ request }) => {
+        cuerpoEdicion = await request.json()
+        return HttpResponse.json(PRESS)
+      }),
+    )
+    renderizar('/ejercicios')
+    await nombresEnLaLista()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Acciones de Press de banca' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Editar' }))
+    const edicion = await screen.findByRole('dialog', { name: 'Editar ejercicio' })
+    expect(within(edicion).getByRole('combobox', { name: 'Su % sale del RM de (opcional)' })).toHaveValue(
+      'Arranque viejo',
+    )
+    expect(within(edicion).getByRole('combobox', { name: 'Estimar desde el RM de' })).toHaveValue('SENTADILLA')
+    expect(within(edicion).getByLabelText('Porcentaje (%)')).toHaveValue('85')
+
+    // Limpiar el RM base y el estimado borra la configuración en el PUT.
+    await userEvent.click(edicion.querySelector('button[aria-label="Limpiar RM base"]') as HTMLElement)
+    await userEvent.click(edicion.querySelector('button[aria-label="Limpiar ejercicio estimado"]') as HTMLElement)
+    await userEvent.clear(within(edicion).getByLabelText('Porcentaje (%)'))
+    await userEvent.click(within(edicion).getByRole('button', { name: 'Guardar' }))
+
+    expect(await screen.findByText('Guardaste Press de banca')).toBeInTheDocument()
+    expect(cuerpoEdicion).toEqual({ nombre: 'Press de banca', tipo: 'P' })
+  })
 })

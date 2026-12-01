@@ -450,6 +450,58 @@ class EdicionPlanAsignadoServiceTest {
     }
 
     @Test
+    void reemplazarPorEjercicioConRmBaseActivoPasaSeriesDelMismoAlRmBase() {
+        Ejercicio arranque = new Ejercicio(12, "Arranque", "P");
+        Ejercicio tiron = new Ejercicio(13, "Tirón", "P");
+        tiron.setRmBase(arranque);
+        when(ejercicios.findById(13)).thenReturn(Optional.of(tiron));
+
+        PlanAsignadoResponse response = service.reemplazarEjercicio(
+                entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(0), 13);
+
+        assertThat(response.semanas().get(0).dias().get(0).ejercicios().get(0).series())
+                .extracting(PlanAsignadoResponse.Serie::ejercicioBaseId)
+                .containsOnly(12);
+    }
+
+    @Test
+    void serieEnPorcentajeSinBaseUsaRmBaseDelCatalogoYRespetaOverrideAlPropio() {
+        Ejercicio tiron = new Ejercicio(15, "Tirón", "P");
+        tiron.setRmBase(sentadilla);
+        when(ejercicios.findById(15)).thenReturn(Optional.of(tiron));
+
+        PlanAsignadoResponse response = service.agregarEjercicio(
+                entrenador,
+                JUGADOR_ID,
+                PLAN_ID,
+                DIAS.get(0),
+                new CrearPlantillaRequest.Ejercicio(15, null, List.of(
+                        new CrearPlantillaRequest.Serie(TipoCarga.PORCENTAJE_RM, 3, null, null, 90.0, null, null),
+                        new CrearPlantillaRequest.Serie(TipoCarga.PORCENTAJE_RM, 3, null, null, 80.0, null, 15))));
+
+        PlanAsignadoResponse.Ejercicio agregado = response.semanas().get(0).dias().get(0).ejercicios().get(3);
+        assertThat(agregado.series()).extracting(PlanAsignadoResponse.Serie::ejercicioBaseId)
+                .containsExactly(SENTADILLA_ID, 15);
+    }
+
+    @Test
+    void serieEnPorcentajeSinBaseConRmBaseDesactivadoDa409() {
+        prensa.setActivo(false);
+        Ejercicio tiron = new Ejercicio(15, "Tirón", "P");
+        tiron.setRmBase(prensa);
+        when(ejercicios.findById(15)).thenReturn(Optional.of(tiron));
+
+        assertThatThrownBy(() -> service.agregarEjercicio(
+                entrenador,
+                JUGADOR_ID,
+                PLAN_ID,
+                DIAS.get(0),
+                new CrearPlantillaRequest.Ejercicio(15, null, List.of(
+                        new CrearPlantillaRequest.Serie(TipoCarga.PORCENTAJE_RM, 3, null, null, 90.0, null, null)))))
+                .isInstanceOf(ConflictoException.class);
+    }
+
+    @Test
     void agregarUnEjercicioCombinadoLoUneAlAnterior() {
         service.agregarEjercicio(entrenador, JUGADOR_ID, PLAN_ID, DIAS.get(0),
                 new CrearPlantillaRequest.Ejercicio(PRENSA_ID, null, List.of(), true));

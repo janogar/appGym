@@ -94,8 +94,9 @@ class EjercicioServiceTest {
         when(ejercicioRepository.findByActivoTrue()).thenReturn(List.of(sentadilla, new Ejercicio(2, "Saltos", "PLIO")));
 
         assertThat(service.listar(false)).containsExactly(
-                new EjercicioResponse(1, "Sentadilla", "P", true, null, "https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
-                new EjercicioResponse(2, "Saltos", "PLIO", true, null, null));
+                new EjercicioResponse(1, "Sentadilla", "P", true, null, "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                        null, null, null, null, null),
+                new EjercicioResponse(2, "Saltos", "PLIO", true, null, null, null, null, null, null, null));
         verify(ejercicioRepository, never()).findAll();
     }
 
@@ -106,15 +107,16 @@ class EjercicioServiceTest {
         when(ejercicioRepository.findAll()).thenReturn(List.of(new Ejercicio(1, "Sentadilla", "P"), desactivado));
 
         assertThat(service.listar(true)).containsExactly(
-                new EjercicioResponse(1, "Sentadilla", "P", true, null, null),
-                new EjercicioResponse(2, "Saltos", "PLIO", false, null, null));
+                new EjercicioResponse(1, "Sentadilla", "P", true, null, null, null, null, null, null, null),
+                new EjercicioResponse(2, "Saltos", "PLIO", false, null, null, null, null, null, null, null));
     }
 
     @Test
     void obtenerDevuelveElEjercicio() {
         when(ejercicioRepository.findById(5)).thenReturn(Optional.of(new Ejercicio(5, "Peso muerto", "P")));
 
-        assertThat(service.obtener(5)).isEqualTo(new EjercicioResponse(5, "Peso muerto", "P", true, null, null));
+        assertThat(service.obtener(5))
+                .isEqualTo(new EjercicioResponse(5, "Peso muerto", "P", true, null, null, null, null, null, null, null));
     }
 
     @Test
@@ -485,5 +487,83 @@ class EjercicioServiceTest {
         Ejercicio largo = new Ejercicio(7, "x".repeat(300), "P");
 
         assertThat(EjercicioService.detalle(largo)).hasSize(255).startsWith("Ejercicio 7 (xxx");
+    }
+
+    // ---------- RM base y RM estimado (decisión 137) ----------
+
+    @Test
+    void crearYEditarConfiguraYLimpiaRmBaseYEstimado() {
+        Ejercicio arranque = new Ejercicio(1, "Arranque", "P");
+        Ejercicio sentadilla = new Ejercicio(2, "Sentadilla", "P");
+        when(ejercicioRepository.findById(1)).thenReturn(Optional.of(arranque));
+        when(ejercicioRepository.findById(2)).thenReturn(Optional.of(sentadilla));
+
+        EjercicioResponse creado = service.crear(entrenador, new CrearEjercicioRequest(
+                "Tirón", "P", null, 1, 2, 80.0));
+        assertThat(creado.rmBaseId()).isEqualTo(1);
+        assertThat(creado.rmBaseNombre()).isEqualTo("Arranque");
+        assertThat(creado.rmEstimadoDeId()).isEqualTo(2);
+        assertThat(creado.rmEstimadoDeNombre()).isEqualTo("Sentadilla");
+        assertThat(creado.rmEstimadoPorcentaje()).isEqualTo(80.0);
+
+        Ejercicio propio = guardado(1);
+        propio.setRmBase(arranque);
+        propio.setRmEstimadoDe(sentadilla);
+        propio.setRmEstimadoPorcentaje(80.0);
+
+        EjercicioResponse limpiado = service.editar(entrenador, 5, new CrearEjercicioRequest("Remo", "P", null));
+        assertThat(limpiado.rmBaseId()).isNull();
+        assertThat(limpiado.rmBaseNombre()).isNull();
+        assertThat(limpiado.rmEstimadoDeId()).isNull();
+        assertThat(limpiado.rmEstimadoDeNombre()).isNull();
+        assertThat(limpiado.rmEstimadoPorcentaje()).isNull();
+    }
+
+    @Test
+    void rmBaseOEstimadoValidaAutoReferenciaParIncompletoPorcentajeInexistenteYDesactivado() {
+        guardado(1);
+        Ejercicio inactivo = new Ejercicio(8, "Viejo", "P");
+        inactivo.setActivo(false);
+        when(ejercicioRepository.findById(8)).thenReturn(Optional.of(inactivo));
+        when(ejercicioRepository.findById(999)).thenReturn(Optional.empty());
+
+        // Auto-referencia (400)
+        assertThatThrownBy(() -> service.editar(entrenador, 5, new CrearEjercicioRequest("Remo", "P", null, 5, null, null)))
+                .isInstanceOf(DatosInvalidosException.class);
+        assertThatThrownBy(() -> service.editar(entrenador, 5, new CrearEjercicioRequest("Remo", "P", null, null, 5, 80.0)))
+                .isInstanceOf(DatosInvalidosException.class);
+
+        // Par incompleto y porcentaje fuera de (0, 200] (400)
+        assertThatThrownBy(() -> service.crear(entrenador, new CrearEjercicioRequest("X", "P", null, null, 1, null)))
+                .isInstanceOf(DatosInvalidosException.class);
+        assertThatThrownBy(() -> service.crear(entrenador, new CrearEjercicioRequest("X", "P", null, null, null, 80.0)))
+                .isInstanceOf(DatosInvalidosException.class);
+        for (double invalido : new double[] { 0.0, -5.0, 200.5, Double.NaN, Double.POSITIVE_INFINITY }) {
+            assertThatThrownBy(() -> service.crear(entrenador,
+                    new CrearEjercicioRequest("X", "P", null, null, 1, invalido)))
+                    .isInstanceOf(DatosInvalidosException.class);
+        }
+
+        // Inexistente (404)
+        assertThatThrownBy(() -> service.crear(entrenador, new CrearEjercicioRequest("X", "P", null, 999, null, null)))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+        assertThatThrownBy(() -> service.crear(entrenador, new CrearEjercicioRequest("X", "P", null, null, 999, 80.0)))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+
+        // Desactivado (409)
+        assertThatThrownBy(() -> service.crear(entrenador, new CrearEjercicioRequest("X", "P", null, 8, null, null)))
+                .isInstanceOf(ConflictoException.class);
+        assertThatThrownBy(() -> service.crear(entrenador, new CrearEjercicioRequest("X", "P", null, null, 8, 80.0)))
+                .isInstanceOf(ConflictoException.class);
+
+        // En PUT, conservar el mismo id desactivado que ya tenía guardado está permitido.
+        Ejercicio conDesactivados = guardado(1);
+        conDesactivados.setRmBase(inactivo);
+        conDesactivados.setRmEstimadoDe(inactivo);
+        conDesactivados.setRmEstimadoPorcentaje(75.0);
+        EjercicioResponse conservado = service.editar(entrenador, 5,
+                new CrearEjercicioRequest("Remo", "P", null, 8, 8, 75.0));
+        assertThat(conservado.rmBaseId()).isEqualTo(8);
+        assertThat(conservado.rmEstimadoDeId()).isEqualTo(8);
     }
 }

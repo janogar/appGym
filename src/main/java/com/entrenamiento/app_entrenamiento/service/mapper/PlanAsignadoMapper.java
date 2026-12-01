@@ -14,6 +14,7 @@ import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoResponse;
 import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoResumenResponse;
 import com.entrenamiento.app_entrenamiento.dto.ResultadoPlanResponse;
 import com.entrenamiento.app_entrenamiento.model.ComentarioDia;
+import com.entrenamiento.app_entrenamiento.model.Ejercicio;
 import com.entrenamiento.app_entrenamiento.model.EstadoDia;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignado;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoDia;
@@ -22,6 +23,7 @@ import com.entrenamiento.app_entrenamiento.model.PlanAsignadoSemana;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoSerie;
 import com.entrenamiento.app_entrenamiento.model.RegistroRM;
 import com.entrenamiento.app_entrenamiento.model.ResultadoSeriePlan;
+import com.entrenamiento.app_entrenamiento.model.TipoCarga;
 import com.entrenamiento.app_entrenamiento.util.CalculadoraEntrenamiento;
 
 // Mapeo manual PlanAsignado -> DTO (decisión 39). Solo lo usan los services.
@@ -255,9 +257,27 @@ public final class PlanAsignadoMapper {
             ResultadoSeriePlan resultado,
             LocalDate hoy) {
 
-        Double rmBase = serie.getEjercicioBase() == null
-                ? null
-                : rmSegunFecha(rmPorEjercicio.get(serie.getEjercicioBase().getId()), fechaDia, hoy);
+        Double kilos;
+        boolean kilosEstimados = false;
+        if (serie.getTipoCarga() == TipoCarga.PORCENTAJE_RM && serie.getEjercicioBase() != null) {
+            Ejercicio base = serie.getEjercicioBase();
+            Double rmPropio = rmSegunFecha(rmPorEjercicio.get(base.getId()), fechaDia, hoy);
+            if (rmPropio != null) {
+                kilos = kilos(serie, rmPropio);
+            } else if (base.getRmEstimadoDe() != null && base.getRmEstimadoPorcentaje() != null) {
+                Double rmOrigen = rmSegunFecha(rmPorEjercicio.get(base.getRmEstimadoDe().getId()), fechaDia, hoy);
+                if (rmOrigen != null) {
+                    kilos = kilos(serie, rmOrigen * base.getRmEstimadoPorcentaje() / 100.0);
+                    kilosEstimados = true;
+                } else {
+                    kilos = null;
+                }
+            } else {
+                kilos = null;
+            }
+        } else {
+            kilos = kilos(serie, null);
+        }
         return new PlanAsignadoResponse.Serie(
                 serie.getId(),
                 serie.getOrden(),
@@ -269,7 +289,8 @@ public final class PlanAsignadoMapper {
                 serie.getPorcentajeRm(),
                 serie.getEjercicioBase() == null ? null : serie.getEjercicioBase().getId(),
                 serie.getEjercicioBase() == null ? null : serie.getEjercicioBase().getNombre(),
-                kilos(serie, rmBase),
+                kilos,
+                kilosEstimados,
                 resultado != null,
                 resultado == null ? null : resultado(resultado));
     }

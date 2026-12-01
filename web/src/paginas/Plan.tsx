@@ -142,7 +142,8 @@ function Carga({ serie, ejercicio }: { serie: Serie; ejercicio: Ejercicio }) {
       </Text>{' '}
       <Text span c="dimmed" size="sm">
         ({porcentaje}
-        {deOtro ? ` de ${nombreDelBase(serie, ejercicio)}` : ''})
+        {deOtro ? ` de ${nombreDelBase(serie, ejercicio)}` : ''}
+        {serie.kilosEstimados ? ', estimado' : ''})
       </Text>
     </>
   )
@@ -238,6 +239,14 @@ function TarjetaEjercicio({
         .map((serie) => [serie.ejercicioBaseId ?? ejercicio.ejercicioId, nombreDelBase(serie, ejercicio)] as const),
     ),
   ]
+  // Un aviso por ejercicio base cuyos kilos salieron de un RM estimado (decisión 137).
+  const estimados = [
+    ...new Map(
+      lasSeries
+        .filter((serie) => serie.tipoCarga === 'PORCENTAJE_RM' && serie.kilos != null && serie.kilosEstimados)
+        .map((serie) => [serie.ejercicioBaseId ?? ejercicio.ejercicioId, nombreDelBase(serie, ejercicio)] as const),
+    ),
+  ]
   const nombre = ejercicio.ejercicioNombre ?? ''
   return (
     <Card withBorder padding="sm">
@@ -259,6 +268,17 @@ function TarjetaEjercicio({
           ) : (
             <Anchor component={Link} to={`/rm?cargar=${baseId}`} size="sm">
               Cargá tu RM de {base} para ver los kilos
+            </Anchor>
+          )}
+        </Alert>
+      ))}
+      {estimados.map(([baseId, base]) => (
+        <Alert key={`est-${baseId}`} color="blue" mt="xs" p="xs">
+          {soloLectura ? (
+            <Text size="sm">Kilos estimados: falta su RM de {base}</Text>
+          ) : (
+            <Anchor component={Link} to={`/rm?cargar=${baseId}`} size="sm">
+              Kilos estimados: cargá tu RM de {base}
             </Anchor>
           )}
         </Alert>

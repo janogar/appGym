@@ -1020,4 +1020,64 @@ class PlanAsignadoControllerTest extends ApiTest {
             editar(entrenador, operacion).andExpect(status().is2xxSuccessful());
         }
     }
+
+    @Test
+    void rmBasePorDefectoYRmEstimadoEnUnSaltoEnElPlan() throws Exception {
+        Ejercicio arranque = datos.ejercicio("P");
+        Ejercicio tiron = new Ejercicio("Tirón de arranque T96", "P");
+        tiron.setRmBase(arranque);
+        ejercicios.save(tiron);
+
+        Ejercicio frontal = new Ejercicio("Sentadilla frontal T96", "P");
+        frontal.setRmEstimadoDe(sentadilla);
+        frontal.setRmEstimadoPorcentaje(80.0);
+        ejercicios.save(frontal);
+
+        rm(arranque, 100, hoy);
+        rm(sentadilla, 100, hoy);
+        bajarALaBase();
+
+        String baseDia = rutaJugador(jugador) + "/planes/" + plan + "/dias/" + ids.d21() + "/ejercicios";
+        editar(entrenador, conCuerpo(post(baseDia), """
+                {"ejercicioId": %d, "series": [
+                  {"tipoCarga": "PORCENTAJE_RM", "repeticiones": 3, "porcentaje": 80},
+                  {"tipoCarga": "PORCENTAJE_RM", "repeticiones": 3, "porcentaje": 50, "ejercicioBaseId": %d}
+                ]}
+                """.formatted(tiron.getId(), tiron.getId())))
+                .andExpect(status().isCreated());
+        editar(entrenador, conCuerpo(post(baseDia), """
+                {"ejercicioId": %d, "series": [
+                  {"tipoCarga": "PORCENTAJE_RM", "repeticiones": 5, "porcentaje": 75}
+                ]}
+                """.formatted(frontal.getId())))
+                .andExpect(status().isCreated());
+
+        // Tirón toma RM del arranque (100 * 80 % = 80 kg); su segunda serie respeta override al propio (null);
+        // Sentadilla frontal estima 80 % de Sentadilla (100 * 0.8 = 80 -> 75 % = 60 kg, estimado).
+        leer(jugador, "/plan")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[1].dias[0].ejercicios[1].series[0].ejercicioBaseId")
+                        .value(arranque.getId()))
+                .andExpect(jsonPath("$.semanas[1].dias[0].ejercicios[1].series[0].kilos").value(80.0))
+                .andExpect(jsonPath("$.semanas[1].dias[0].ejercicios[1].series[0].kilosEstimados").value(false))
+                .andExpect(jsonPath("$.semanas[1].dias[0].ejercicios[1].series[1].ejercicioBaseId")
+                        .value(tiron.getId()))
+                .andExpect(jsonPath("$.semanas[1].dias[0].ejercicios[1].series[1].kilos").doesNotExist())
+                .andExpect(jsonPath("$.semanas[1].dias[0].ejercicios[2].series[0].ejercicioBaseId")
+                        .value(frontal.getId()))
+                .andExpect(jsonPath("$.semanas[1].dias[0].ejercicios[2].series[0].kilos").value(60.0))
+                .andExpect(jsonPath("$.semanas[1].dias[0].ejercicios[2].series[0].kilosEstimados").value(true));
+
+        // Cuando el jugador carga su propio RM en Sentadilla frontal (90 kg), deja de estimar.
+        mvc.perform(post(rutaJugador(jugador) + "/rm").with(conCredenciales(jugador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ejercicioId\": " + frontal.getId() + ", \"peso\": 90, \"fecha\": \""
+                                + hoy + "\"}"))
+                .andExpect(status().isCreated());
+
+        leer(jugador, "/plan")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[1].dias[0].ejercicios[2].series[0].kilos").value(67.5))
+                .andExpect(jsonPath("$.semanas[1].dias[0].ejercicios[2].series[0].kilosEstimados").value(false));
+    }
 }
