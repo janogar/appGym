@@ -2,41 +2,35 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T90: Cierre del paso 10 (merge a `main`, deploy y prueba a mano)
+## T92: El servidor responde más rápido a cada cambio del editor
 
-Novena y última tarea del paso 10 (decisión 123; lista en `CURRENT_STATE.md`). Riesgo medio.
+Primera tarea del paso 11 (decisión 133; lista en `CURRENT_STATE.md`). Riesgo bajo. Sin decisión propia.
 
 ### Qué hacer
 
-1. Pedir aprobación explícita al usuario para mergear `desarrollo` a `main` (decisión 130) y desplegar en el servidor.
-2. En el servidor, configurar el volumen para los clips (`/DATA/AppData/app-entrenamiento-videos`) y `CLIPS_CARPETA` en `docker-compose.servidor.yml` / `.env` / `actualizar.sh` (fuera del repo).
-3. Mergear `desarrollo` a `main` por fast-forward, hacer push a `main` y verificar que `deploy.yml` / `actualizar.sh` aplique `V28__clips_tecnica.sql` con backup previo y arranque bien.
-4. Probar a mano las funciones nuevas del paso 10 (en particular subir un clip de hasta 30 MB por Funnel desde iPhone y Android, comprobar la barra de progreso, reproducción con `Range`, comentario del entrenador, borrado y las demás verificaciones pendientes).
+1. Medir con las estadísticas de Hibernate cuántas consultas hace la lectura de una plantilla y de un plan asignado grandes (4 semanas × 4 días × 6 ejercicios × 4 series), que es lo que devuelve cada cambio del editor.
+2. Bajarlas con `spring.jpa.properties.hibernate.default_batch_fetch_size` (y `JOIN FETCH` en los repositorios si hace falta), sin cambiar la API ni las respuestas.
+3. Un test que arme esa plantilla y ese plan y compruebe con las estadísticas de Hibernate que la cantidad de consultas bajó (con un tope).
 
 ### Archivos
 
-- Solo operación git (`desarrollo` → `main`), servidor (volumen/env) y documentación al cerrar el paso 10 (mover la lista de tareas del paso 10 a `docs/HISTORIAL.md`).
+- `src/main/resources/application.properties`
+- `service/PlantillaService.java`, `service/PlanAsignadoService.java`, `service/EdicionPlantillaService.java`, `service/EdicionPlanAsignadoService.java` (solo si hace falta para la lectura)
+- Los repositorios de plantillas y planes asignados en `repository/` (solo si hace falta `JOIN FETCH`)
+- Un test nuevo de servicio en `src/test/java/com/entrenamiento/app_entrenamiento/service/`
 
 ### Terminado cuando
 
-- `main` desplegado con el paso 10 (V28 aplicada), volumen de videos montado en el servidor y clip subido y reproducido en iPhone y Android.
+- Un test con las estadísticas de Hibernate muestra la baja de consultas en una plantilla de 4 semanas × 4 días × 6 ejercicios × 4 series (y en el plan asignado), y las cifras de antes y después quedan anotadas en el cierre.
+- La API no cambia: los tests de API existentes pasan sin tocarlos y `esquema.ts` no se regenera.
 
 ### Fuera de alcance
 
-- Fotos de seguimiento, nutrición, calculadora de discos y temporizador de descanso.
-
-### Avance
-
-- 2026-12-01: el usuario avisó que había un deploy en curso. Según las referencias locales (sin `git fetch`), `origin/main` está en `e0c907f` (T89) y `origin/desarrollo` en `9a1c108`. Quedan solo en `desarrollo` local, sin push, y salen con el merge: `0b2f341` (T91), `9a1c108` (tests intermitentes) y `dc53547` (docs del paso 11). Antes de mergear, confirmar con `git fetch` qué quedó desplegado.
-
-### Después de T90
-
-- Al cerrar T90, este archivo pasa a **T92** (paso 11, armado rápido de planes): el servidor responde más rápido a cada cambio del editor. Las reglas del paso 11 ya están aprobadas en `DECISIONS.md` (133–140) y la lista de tareas (T92–T100) está en `CURRENT_STATE.md`; no hace falta volver a acordarlas.
+- Cambios en la web, en la forma del editor o en los endpoints (T93–T99).
+- Caché de segundo nivel o cambios en el modelo y las migraciones.
 
 ## Verificación pendiente
 
-- **Plan sin día abierto, "Hecho" rápido y PDF del día (T91).** No se vio a mano: entrar a `/plan` y a `/jugadores/:id/plan` sin día abierto, marcar una serie con "Hecho", un ejercicio y un bloque de combinados (con la confirmación y el aviso de RM), y bajar y abrir el PDF del día en iPhone y Android.
-- **Clips de técnica en iPhone y Android + subida de 30 MB por Funnel (T88, T89).** No se probó a mano en el servidor: montar `/DATA/AppData/app-entrenamiento-videos` (`CLIPS_CARPETA`) en el contenedor, subir un clip real (y confirmar el tiempo con ~30 MB por Funnel), reproducirlo en Safari de iPhone (`Range` / `playsInline`) y en Android, probar el comentario del entrenador y el borrado.
 - **Videos del catálogo en la web (T87).** No se vio a mano: carga, edición y borrado de "Link de YouTube (opcional)" con "Inicio (seg)" y "Fin (seg)" en `/ejercicios`, botón `▶` junto a los ejercicios con video en `/ejercicios`, `/plantillas/:id`, `/jugadores/:id/planes/:planId/editar`, `/plan` y `/jugadores/:id/plan`, y apertura del modal con el reproductor `youtube-nocookie.com` respetando el tramo `start`/`end`.
 - **RPE opcional y "cómo llega" en la web (T86).** No se vio a mano: tarjeta "¿Cómo llegás hoy?" (sueño, fatiga y dolor 1–5) arriba de los ejercicios en `/plan` y en lectura ("Cómo llegó") en `/jugadores/:id/plan`, campo opcional de RPE (1–10) en el cajón del resultado y `· RPE N` junto a lo hecho de cada serie, tanto con la función `rpe` activa como apagada conservando lo previo.
 - **Funciones por jugador y peso corporal en la web (T85).** No se vio a mano: modal "Funciones" con los 3 switches en `/jugadores` y en el encabezado de `/jugadores/:id`, sección "Peso corporal" en `/progreso` y `/jugadores/:id/progreso` (visible cuando está activa o con historial, incluso sin plan asignado), carga/edición/borrado, gráfico y fuerza relativa (`× PC`).

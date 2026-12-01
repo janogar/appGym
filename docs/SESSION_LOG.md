@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-01 — T90: Cierre del paso 10
+
+- **Objetivo:** mergear el paso 10 a `main`, desplegar y probarlo a mano.
+- **Resultado:** el volumen de clips, `CLIPS_CARPETA` y `ffmpeg` ya estaban en el servidor (T88), y V28 se había aplicado con el deploy de T89. Con permiso del usuario, `main` pasó a `9a1c108` (fast-forward, push hecho por el usuario porque los permisos de Claude bloquean `git push`). Lista del paso 10 movida a `HISTORIAL.md`; `NEXT_ACTION.md` pasa a T92 (paso 11).
+- **Verificaciones:** deploy `Deploy appGym` en verde (21m52s, la mayor parte reinstalando los paquetes de `ffmpeg`): backup `antes-deploy-20261130-201519`, 28 migraciones validadas, app arriba (`/api/yo` 401, `/` 200), `ffmpeg` 8.0.1 en el contenedor. El usuario probó en iPhone y Android los clips (subida, progreso, reproducción, comentario y borrado) y T91.
+- **Pendientes:** ninguno.
+
 ## 2026-12-01 — Definición del paso 11: armado rápido de planes
 
 - **Objetivo:** pedido del usuario: que armar planes lleve menos toques (cargas distintas por serie, combinadas, series "en calidad", bloques), sin dejar la forma de cargar de siempre.
