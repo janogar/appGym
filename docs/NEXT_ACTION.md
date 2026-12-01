@@ -2,32 +2,32 @@
 
 Una sola tarea: la siguiente a hacer. Al cerrarla, se marca en `CURRENT_STATE.md` y este archivo se reescribe con la tarea siguiente, en el mismo commit.
 
-## T92: El servidor responde más rápido a cada cambio del editor
+## T93: Enter al campo siguiente y "Agregar y seguir" en los cajones del editor
 
-Primera tarea del paso 11 (decisión 133; lista en `CURRENT_STATE.md`). Riesgo bajo. Sin decisión propia.
+Segunda tarea del paso 11 (decisiones 133 y 134; lista en `CURRENT_STATE.md`). Riesgo bajo. Solo la web.
 
 ### Qué hacer
 
-1. Medir con las estadísticas de Hibernate cuántas consultas hace la lectura de una plantilla y de un plan asignado grandes (4 semanas × 4 días × 6 ejercicios × 4 series), que es lo que devuelve cada cambio del editor.
-2. Bajarlas con `spring.jpa.properties.hibernate.default_batch_fetch_size` (y `JOIN FETCH` en los repositorios si hace falta), sin cambiar la API ni las respuestas.
-3. Un test que arme esa plantilla y ese plan y compruebe con las estadísticas de Hibernate que la cantidad de consultas bajó (con un tope).
+1. En los cajones del editor de plantillas y del plan asignado (`+ Ejercicio`, `+ Varias` y editar serie), hacer que `Enter` pase al campo siguiente según la decisión 134: Ejercicio → Series × volumen → Carga → % o kilos → botón. En el buscador de ejercicio, `Enter` elige el resaltado y salta a las series; en el último campo, `Enter` guarda. Los campos opcionales (observación, ejercicio base, parte 2) quedan fuera de la cadena y se llega a ellos tocándolos.
+2. Poner `enterKeyHint` en esos campos para el teclado del celular: `"next"` en los intermedios y `"done"` en el último.
+3. Sumar "Agregar y seguir" en `+ Ejercicio`: guarda y deja el cajón abierto y vacío, con el foco en Ejercicio y la carga anterior elegida (% del RM, kilos o sin carga; por repeticiones o por tiempo). "Agregar" sigue cerrando el cajón.
+4. Tests de Vitest que comprueben la carga de un día de varios ejercicios solo con el teclado, `enterKeyHint` y "Agregar y seguir" (y que "Agregar" sigue cerrando).
 
 ### Archivos
 
-- `src/main/resources/application.properties`
-- `service/PlantillaService.java`, `service/PlanAsignadoService.java`, `service/EdicionPlantillaService.java`, `service/EdicionPlanAsignadoService.java` (solo si hace falta para la lectura)
-- Los repositorios de plantillas y planes asignados en `repository/` (solo si hace falta `JOIN FETCH`)
-- Un test nuevo de servicio en `src/test/java/com/entrenamiento/app_entrenamiento/service/`
+- `web/src/paginas/EditorPlantilla.tsx`
+- `web/src/paginas/EditorPlantilla.test.tsx` (y `web/src/paginas/EditorPlanAsignado.test.tsx` si corresponde)
 
 ### Terminado cuando
 
-- Un test con las estadísticas de Hibernate muestra la baja de consultas en una plantilla de 4 semanas × 4 días × 6 ejercicios × 4 series (y en el plan asignado), y las cifras de antes y después quedan anotadas en el cierre.
-- La API no cambia: los tests de API existentes pasan sin tocarlos y `esquema.ts` no se regenera.
+- Un día de varios ejercicios se carga solo con el teclado (`Enter` recorriendo la cadena y guardando en el último campo, y "Agregar y seguir" dejando el cajón listo en Ejercicio con la carga elegida).
+- Los campos intermedios llevan `enterKeyHint="next"` y el último `enterKeyHint="done"`.
+- Tests de Vitest y `./mvnw clean verify` en verde.
 
 ### Fuera de alcance
 
-- Cambios en la web, en la forma del editor o en los endpoints (T93–T99).
-- Caché de segundo nivel o cambios en el modelo y las migraciones.
+- Cambios en el backend o en la API.
+- Bloques como recuadro (T94), series a repeticiones máximas (T95), notación escrita ni "Importar escritura" (T97–T98).
 
 ## Verificación pendiente
 

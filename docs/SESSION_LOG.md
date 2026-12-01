@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-01 — T92: El servidor responde más rápido a cada cambio del editor
+
+- **Objetivo:** bajar la cantidad de consultas a la base al leer una plantilla y un plan asignado grandes (4 semanas × 4 días × 6 ejercicios × 4 series), sin cambiar la API.
+- **Resultado:** agregado `spring.jpa.properties.hibernate.default_batch_fetch_size=100` en `application.properties` y `LecturaPlanConsultasTest` (con estadísticas de Hibernate). Consultas medidas en 4 × 4 × 6 × 4: plantilla **118 → 5**, plan asignado **123 → 10**. Commit `perf: carga en lote de plantillas y planes (T92)`.
+- **Verificaciones:** `./mvnw clean test` en verde (840 tests, 0 fallos, 0 errores, 0 saltados); `esquema.ts` sin cambios.
+- **Pendientes:** ninguno.
+
 ## 2026-12-01 — T90: Cierre del paso 10
 
 - **Objetivo:** mergear el paso 10 a `main`, desplegar y probarlo a mano.
