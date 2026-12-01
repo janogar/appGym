@@ -2,24 +2,17 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T98 — "Importar escritura" de un día
+## Siguiente tarea: T99 — Vocabulario aprendido por entrenador
 
-- **Qué hacer:** implementar el paso "Importar escritura" de un día (decisión 139), con el cajón de tres pasos (Escribir, Revisar, Así queda) y la API que reemplaza el contenido de un día en un solo pedido.
-- **Archivos:** `PlantillaController.java`, `PlanAsignadoController.java`, `EdicionPlantillaService.java`, `EdicionPlanAsignadoService.java`, DTO nuevo si hace falta, `web/src/api/esquema.ts`, `web/src/notacionSeries.ts` (se reutiliza), módulos nuevos en `web/src/` para leer el texto del día y resolver nombres, `EditorPlantilla.tsx`, `EditorPlanAsignado.tsx`, más sus tests.
-- **Decisión nueva:** ninguna (implementa la decisión 139).
-- **Terminado cuando:**
-  - El ejemplo de la decisión 139, pegado en un día vacío y en uno con ejercicios, queda igual que en "Así queda".
-  - Tests de API y de Vitest, y `./mvnw clean verify`, en verde.
-- **Fuera de alcance:** el vocabulario aprendido (T99): en la revisión no hay "aprendido" ni se guarda nada de lo elegido.
-
-### Acordado con el usuario (2026-12-01, en el cierre de T97)
-
-1. **Endpoint.** `PUT /api/plantillas/{id}/dias/{diaId}/ejercicios` y `PUT /api/jugadores/{jugadorId}/planes/{planId}/dias/{diaId}/ejercicios` reemplazan el contenido del día. El cuerpo reutiliza el de agregar un ejercicio (`ejercicioId`, `observacion`, `combinadoConAnterior`, `series`), con **mínimo 1 ejercicio** (para vaciar un día está "Quitar" de cada ejercicio). Todo o nada, con las reglas de la 70 y la 80 y los permisos de la 71 y la 73. En el plan asignado, un día con alguna serie hecha da 409 y la web no muestra el botón. Devuelve el recurso completo.
-2. **Revisión solo en la web.** La web interpreta el texto con el catálogo activo que ya carga, la búsqueda por palabras de la 116 y el parser de T97; la API solo recibe ejercicios ya resueltos. "?" es parecidos con tolerancia a 1 o 2 letras de error. Sin endpoint de interpretación.
-3. **Nombre y series de cada renglón.** Se separan desde la izquierda: el nombre es lo anterior al primer punto desde el cual el resto es una notación válida (así "Press 2 manos 3x5 60kg" funciona). Si ningún corte lee, el renglón es ⚠ y muestra el error del corte en el primer número o "max".
-4. **Día a texto** (si el día ya tiene ejercicios): cada línea lleva el nombre, las series (con `escribirNotacion`) y la observación entre comillas; los bloques salen como "Bloque" con una línea en blanco. Si una serie en % toma el RM de otro ejercicio, el cajón avisa que al guardar toma el del catálogo (como en T97).
+- **Qué hacer:** implementar el vocabulario aprendido de la decisión 140: la migración V31, guardar la pareja (texto normalizado, ejercicio) con su cantidad de confirmaciones cuando el entrenador elige un ejercicio para un texto que no coincidía exacto (en la revisión de "Importar escritura" y en el buscador de "+ Ejercicio"), usarla en la revisión (1 confirmación: `?` con ese ejercicio elegido; 2 o más: ✓ con la marca "aprendido"), "Mi vocabulario" en `/ejercicios` con borrado, y los cambios en unificar, borrar un ejercicio, desactivados y el borrado programado de la cuenta del entrenador.
+- **Archivos:** `V31__…sql`, entidad y repositorio nuevos, `EjercicioService.java` / `UnificacionEjercicioService.java` y el borrado programado del entrenador (según donde corresponda), los endpoints que lean y borren el vocabulario y las confirmaciones que viajan con `PUT …/dias/{diaId}/ejercicios` (y el buscador de "+ Ejercicio"), `web/src/api/esquema.ts`, `resolverNombres.ts`, `EditorPlantilla.tsx`, `Ejercicios.tsx`, más sus tests.
+- **Decisión nueva:** ninguna (implementa la decisión 140).
+- **Terminado cuando:** "sentadila" confirmado dos veces sale solo la tercera; tests de migración, API y Vitest, y `./mvnw clean verify`, en verde.
+- **Fuera de alcance:** el cierre del paso (T100): merge, deploy y la prueba en el celular.
 
 ## Verificación pendiente
+
+- **"Importar escritura" (T98).** Se probó a mano en la plantilla (ejemplo, parecidos, "Buscar otro", "Así queda", guardado, reapertura con el día pasado a texto y aviso de reemplazo). No se vio a mano: el plan asignado (botón oculto con series hechas, 409 desde la interfaz), "Crear" de un renglón ✗ con el alta rápida, el celular (cajón en pantalla angosta, botón debajo del título) y el aviso de que una serie en % toma el RM del catálogo.
 
 - **Notación escrita en el celular (T97).** Se probó a mano en la web de escritorio (plantilla y plan asignado: agregar con `+ Ejercicio`, errores, "Editar series" y el botón desactivado con series hechas). No se vio a mano: el celular (campo "Series" con `enterKeyHint` "Listo", cajón en pantalla angosta), "Usar los controles" / "Escribir las series" y el 409 desde la interfaz.
 

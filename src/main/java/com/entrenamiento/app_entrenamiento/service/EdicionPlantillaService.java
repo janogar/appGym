@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.IntFunction;
 import java.util.function.Predicate;
 
 import org.springframework.stereotype.Service;
@@ -122,6 +123,45 @@ public class EdicionPlantillaService {
         Plantilla plantilla = propia(autenticado, id);
         dia(plantilla, diaId).renombrar(PlantillaService.limpiar(nombre));
         return PlantillaMapper.aResponse(plantilla);
+    }
+
+    // Todo el contenido del día por los ejercicios nuevos, con sus
+    // observaciones, bloques y series ("Importar escritura", decisión 139).
+    // Se validan antes de tocar nada: todo o nada.
+    public PlantillaResponse reemplazarDia(
+            UsuarioAutenticado autenticado, int id, int diaId, List<CrearPlantillaRequest.Ejercicio> request) {
+
+        Plantilla plantilla = propia(autenticado, id);
+        PlantillaDia dia = dia(plantilla, diaId);
+        Map<Integer, Ejercicio> cargados = new HashMap<>();
+        validarDia(request, ejercicioId -> plantillaService.ejercicio(ejercicioId, cargados));
+        for (PlantillaEjercicio anterior : List.copyOf(dia.getEjercicios())) {
+            dia.quitarEjercicio(anterior);
+        }
+        plantillaService.agregarEjercicios(dia, request, cargados);
+        return guardar(plantilla);
+    }
+
+    // Al menos un ejercicio; cada uno, sus series y sus bases con las reglas
+    // del alta (decisiones 70 y 80). cargar da 404 o 409 como en el alta.
+    // También la usa la edición del plan asignado.
+    static void validarDia(List<CrearPlantillaRequest.Ejercicio> request, IntFunction<Ejercicio> cargar) {
+        if (request == null || request.isEmpty()) {
+            throw new DatosInvalidosException("El día necesita al menos un ejercicio.");
+        }
+        for (CrearPlantillaRequest.Ejercicio delDia : request) {
+            Ejercicio ejercicio = cargar.apply(delDia.ejercicioId());
+            for (CrearPlantillaRequest.Serie serie : delDia.series()) {
+                PlantillaService.validar(serie);
+                if (serie.tipoCarga() == com.entrenamiento.app_entrenamiento.model.TipoCarga.PORCENTAJE_RM) {
+                    if (serie.ejercicioBaseId() != null) {
+                        cargar.apply(serie.ejercicioBaseId());
+                    } else {
+                        PlantillaService.basePorDefecto(ejercicio);
+                    }
+                }
+            }
+        }
     }
 
     // Ejercicios del día

@@ -255,7 +255,9 @@ class PlanAsignadoControllerTest extends ApiTest {
                 conCuerpo(post(base + "/ejercicios/" + partes.e1() + "/series/varias"), varias(2, sinCarga)),
                 conCuerpo(post(base + "/series/" + partes.series().get(0) + "/mover"), "{\"posicion\": 2}"),
                 conCuerpo(put(base + "/series/" + partes.series().get(0)), sinCarga),
-                delete(base + "/series/" + partes.series().get(0)));
+                delete(base + "/series/" + partes.series().get(0)),
+                conCuerpo(put(base + "/dias/" + partes.d11() + "/ejercicios"),
+                        "{\"ejercicios\": [{\"ejercicioId\": " + prensa.getId() + ", \"series\": []}]}"));
     }
 
     // Lectura
@@ -617,6 +619,33 @@ class PlanAsignadoControllerTest extends ApiTest {
     }
 
     @Test
+    void reemplazarElDiaPoneSoloLosNuevosYConUnaSerieHechaDa409() throws Exception {
+        String base = rutaJugador(jugador) + "/planes/" + plan;
+        String cuerpo = "{\"ejercicios\": [{\"ejercicioId\": " + prensa.getId() + ", \"observacion\": \"pausa\", "
+                + "\"series\": [{\"tipoCarga\": \"PORCENTAJE_RM\", \"porcentaje\": 50, \"repeticiones\": 4}]}, "
+                + "{\"ejercicioId\": " + sentadilla.getId() + ", \"combinadoConAnterior\": true, \"series\": ["
+                + sinCarga() + ", " + sinCarga() + "]}]}";
+        editar(entrenador, conCuerpo(put(base + "/dias/" + ids.d11() + "/ejercicios"), cuerpo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].series[0].kilos").value(50.0))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].observacion").value("pausa"));
+        List<PlanAsignadoEjercicio> delDia = desdeLaBase().getSemanas().get(0).getDias().get(0).getEjercicios();
+        assertThat(delDia).extracting(PlanAsignadoEjercicio::getOrden).containsExactly(1, 2);
+        assertThat(delDia).extracting(ejercicio -> ejercicio.getEjercicio().getId())
+                .containsExactly(prensa.getId(), sentadilla.getId());
+        assertThat(delDia).extracting(PlanAsignadoEjercicio::isCombinadoConAnterior).containsExactly(false, true);
+        assertThat(delDia.get(1).getSeries()).extracting(PlanAsignadoSerie::getOrden).containsExactly(1, 2);
+
+        int hecha = delDia.get(0).getSeries().get(0).getId();
+        editar(jugador, conCuerpo(post(base + "/series/" + hecha + "/resultado"), "{\"peso\": 50, \"repeticiones\": 4}"))
+                .andExpect(status().isCreated());
+        editar(entrenador, conCuerpo(put(base + "/dias/" + ids.d11() + "/ejercicios"), cuerpo))
+                .andExpect(status().isConflict());
+        assertThat(desdeLaBase().getSemanas().get(0).getDias().get(0).getEjercicios())
+                .extracting(PlanAsignadoEjercicio::getId).isEqualTo(delDia.stream().map(PlanAsignadoEjercicio::getId).toList());
+    }
+
+    @Test
     void unaPlantillaConUnBloqueSeAsignaYElJugadorLoVe() throws Exception {
         String json = mvc.perform(get("/api/plantillas/" + plantilla).with(conCredenciales(entrenador)))
                 .andExpect(status().isOk())
@@ -725,6 +754,8 @@ class PlanAsignadoControllerTest extends ApiTest {
                         "{\"tipoCarga\": \"KILOS_FIJOS\", \"porcentaje\": 70, \"repeticiones\": 5}"),
                 conCuerpo(put(base + "/series/" + ids.series().get(0)),
                         "{\"tipoCarga\": \"SIN_CARGA\", \"repeticiones\": 5, \"segundos\": 30}"),
+                conCuerpo(put(base + "/dias/" + ids.d11() + "/ejercicios"), "{}"),
+                conCuerpo(put(base + "/dias/" + ids.d11() + "/ejercicios"), "{\"ejercicios\": []}"),
                 conCuerpo(put(base + "/ejercicios/" + ids.e1() + "/series"), "{}"),
                 conCuerpo(put(base + "/ejercicios/" + ids.e1() + "/series"), varias(0, sinCarga())),
                 conCuerpo(put(base + "/ejercicios/" + ids.e1() + "/series"), varias(21, sinCarga())),
@@ -756,6 +787,7 @@ class PlanAsignadoControllerTest extends ApiTest {
                 + "\"ejercicioBaseId\": " + prensa.getId() + "}";
         for (MockHttpServletRequestBuilder pedido : List.of(
                 conCuerpo(post(base + "/dias/" + ids.d11() + "/ejercicios"), conPrensa),
+                conCuerpo(put(base + "/dias/" + ids.d11() + "/ejercicios"), "{\"ejercicios\": [" + conPrensa + "]}"),
                 conCuerpo(post(base + "/ejercicios/" + ids.e1() + "/bloque"), conPrensa),
                 conCuerpo(post(base + "/semanas"),
                         "{\"dias\": [{\"numero\": 1, \"ejercicios\": [" + conPrensa + "]}]}"),

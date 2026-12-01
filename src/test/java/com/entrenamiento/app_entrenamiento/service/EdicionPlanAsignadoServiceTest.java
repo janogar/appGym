@@ -623,6 +623,51 @@ class EdicionPlanAsignadoServiceTest {
         assertThat(primerEjercicio().getObservacion()).isEqualTo("pausa");
     }
 
+    // Importar escritura (decisión 139)
+
+    @Test
+    void reemplazarDiaPoneSoloLosNuevosConSusBloquesYBasePorDefecto() {
+        CrearPlantillaRequest.Serie cuatro = serie(TipoCarga.PORCENTAJE_RM, 4, null, 50.0, null, null);
+        List<CrearPlantillaRequest.Ejercicio> nuevos = List.of(
+                new CrearPlantillaRequest.Ejercicio(PRENSA_ID, "pausa", List.of(cuatro), true),
+                new CrearPlantillaRequest.Ejercicio(SENTADILLA_ID, null, List.of(SIN_CARGA, SIN_CARGA), true));
+
+        service.reemplazarDia(entrenador, JUGADOR_ID, PLAN_ID, DIAS.get(0), nuevos);
+
+        verify(planes).flush();
+        List<PlanAsignadoEjercicio> delDia = primerDia().getEjercicios();
+        assertThat(delDia).extracting(PlanAsignadoEjercicio::getOrden).containsExactly(1, 2);
+        assertThat(delDia).extracting(PlanAsignadoEjercicio::getEjercicio).containsExactly(prensa, sentadilla);
+        assertThat(delDia).extracting(PlanAsignadoEjercicio::isCombinadoConAnterior).containsExactly(false, true);
+        assertThat(delDia.get(0).getObservacion()).isEqualTo("pausa");
+        assertThat(delDia.get(0).getSeries().get(0).getEjercicioBase()).isSameAs(prensa);
+        assertThat(delDia.get(1).getSeries()).extracting(PlanAsignadoSerie::getOrden).containsExactly(1, 2);
+        assertThat(ids(delDia)).doesNotContainAnyElementsOf(EJERCICIOS);
+    }
+
+    @Test
+    void reemplazarDiaConUnaSerieHechaOSinEjerciciosOInvalidoNoTocaNada() {
+        List<CrearPlantillaRequest.Ejercicio> bien = List.of(
+                new CrearPlantillaRequest.Ejercicio(PRENSA_ID, null, List.of(SIN_CARGA)));
+        when(resultados.existsByDiaId(DIAS.get(0))).thenReturn(true);
+        assertThatThrownBy(() -> service.reemplazarDia(entrenador, JUGADOR_ID, PLAN_ID, DIAS.get(0), bien))
+                .isInstanceOf(ConflictoException.class);
+        when(resultados.existsByDiaId(DIAS.get(0))).thenReturn(false);
+
+        List<List<CrearPlantillaRequest.Ejercicio>> pedidos = List.of(
+                List.of(),
+                List.of(bien.get(0), new CrearPlantillaRequest.Ejercicio(999, null, List.of(SIN_CARGA))),
+                List.of(bien.get(0), new CrearPlantillaRequest.Ejercicio(PRENSA_ID, null,
+                        List.of(serie(TipoCarga.KILOS_FIJOS, 5, null, 80.0, 40.0, null)))));
+        for (List<CrearPlantillaRequest.Ejercicio> pedido : pedidos) {
+            assertThatThrownBy(() -> service.reemplazarDia(entrenador, JUGADOR_ID, PLAN_ID, DIAS.get(0), pedido))
+                    .isInstanceOfAny(DatosInvalidosException.class, RecursoNoEncontradoException.class);
+        }
+        assertThat(ids(primerDia().getEjercicios())).isEqualTo(EJERCICIOS);
+        assertThat(ids(primerEjercicio().getSeries())).isEqualTo(SERIES);
+        verify(planes, never()).flush();
+    }
+
     @Test
     void reemplazarSeriesConUnaHechaDa409SinTocarNada() {
         when(resultados.existsByEjercicioDiaId(EJERCICIOS.get(0))).thenReturn(true);
@@ -706,6 +751,8 @@ class EdicionPlanAsignadoServiceTest {
                 u -> service.renombrarDia(u, jugadorId, planId, DIAS.get(0) + base, "Otro"),
                 u -> service.agregarEjercicio(u, jugadorId, planId, DIAS.get(0) + base,
                         new CrearPlantillaRequest.Ejercicio(PRENSA_ID, null, List.of())),
+                u -> service.reemplazarDia(u, jugadorId, planId, DIAS.get(0) + base,
+                        List.of(new CrearPlantillaRequest.Ejercicio(PRENSA_ID, null, List.of()))),
                 u -> service.agregarEjercicioAlBloque(u, jugadorId, planId, EJERCICIOS.get(0) + base,
                         new CrearPlantillaRequest.Ejercicio(PRENSA_ID, null, List.of())),
                 u -> service.quitarEjercicio(u, jugadorId, planId, EJERCICIOS.get(0) + base),

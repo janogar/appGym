@@ -264,6 +264,60 @@ class EdicionPlantillaServiceTest {
         verify(plantillas).flush();
     }
 
+    // Importar escritura (decisión 139)
+
+    @Test
+    void reemplazarDiaPoneSoloLosNuevosConSusBloquesObservacionesYSeries() {
+        CrearPlantillaRequest.Serie cuatro = serie(TipoCarga.PORCENTAJE_RM, 4, null, 50.0, null, null);
+        CrearPlantillaRequest.Serie conKilos = serie(TipoCarga.KILOS_FIJOS, 8, null, null, 40.0, null);
+        List<CrearPlantillaRequest.Ejercicio> nuevos = List.of(
+                new CrearPlantillaRequest.Ejercicio(SENTADILLA_ID, " pausa ", List.of(cuatro, cuatro), true),
+                new CrearPlantillaRequest.Ejercicio(PRENSA_ID, null, List.of(conKilos), true),
+                new CrearPlantillaRequest.Ejercicio(SENTADILLA_ID, null, List.of(SIN_CARGA), false));
+
+        PlantillaResponse response = service.reemplazarDia(entrenador, PLANTILLA_ID, DIAS.get(0), nuevos);
+
+        verify(plantillas).flush();
+        List<PlantillaResponse.Ejercicio> delDia = response.semanas().get(0).dias().get(0).ejercicios();
+        assertThat(delDia).extracting(PlantillaResponse.Ejercicio::orden).containsExactly(1, 2, 3);
+        assertThat(delDia).extracting(PlantillaResponse.Ejercicio::ejercicioId)
+                .containsExactly(SENTADILLA_ID, PRENSA_ID, SENTADILLA_ID);
+        assertThat(delDia).extracting(PlantillaResponse.Ejercicio::combinadoConAnterior)
+                .containsExactly(false, true, false);
+        assertThat(delDia.get(0).observacion()).isEqualTo("pausa");
+        assertThat(delDia.get(0).series()).extracting(PlantillaResponse.Serie::ejercicioBaseId)
+                .containsOnly(SENTADILLA_ID);
+        assertThat(delDia.get(1).series()).extracting(PlantillaResponse.Serie::kilos).containsExactly(40.0);
+        assertThat(ids(primerEjercicio().getDia().getEjercicios())).doesNotContainAnyElementsOf(EJERCICIOS);
+        assertThat(plantilla.getSemanas().get(0).getDias().get(1).getEjercicios()).isEmpty();
+    }
+
+    @Test
+    void reemplazarDiaSinEjerciciosConUnaSerieInvalidaOUnEjercicioInexistenteODesactivadoNoTocaNada() {
+        when(ejercicios.findById(999)).thenReturn(Optional.empty());
+        Ejercicio apagado = new Ejercicio(12, "Apagado", "P");
+        apagado.setActivo(false);
+        when(ejercicios.findById(12)).thenReturn(Optional.of(apagado));
+        CrearPlantillaRequest.Ejercicio bien = new CrearPlantillaRequest.Ejercicio(PRENSA_ID, null, List.of(SIN_CARGA));
+        List<List<CrearPlantillaRequest.Ejercicio>> pedidos = List.of(
+                List.of(),
+                List.of(bien, new CrearPlantillaRequest.Ejercicio(PRENSA_ID, null,
+                        List.of(serie(TipoCarga.KILOS_FIJOS, 5, null, null, null, null)))),
+                List.of(bien, new CrearPlantillaRequest.Ejercicio(999, null, List.of(SIN_CARGA))),
+                List.of(bien, new CrearPlantillaRequest.Ejercicio(PRENSA_ID, null,
+                        List.of(serie(TipoCarga.PORCENTAJE_RM, 5, null, 70.0, null, 999)))),
+                List.of(bien, new CrearPlantillaRequest.Ejercicio(12, null, List.of(SIN_CARGA))));
+
+        for (List<CrearPlantillaRequest.Ejercicio> pedido : pedidos) {
+            assertThatThrownBy(() -> service.reemplazarDia(entrenador, PLANTILLA_ID, DIAS.get(0), pedido))
+                    .isInstanceOfAny(DatosInvalidosException.class, RecursoNoEncontradoException.class,
+                            ConflictoException.class);
+        }
+        assertThat(ids(primerEjercicio().getDia().getEjercicios())).isEqualTo(EJERCICIOS);
+        assertThat(ids(primerEjercicio().getSeries())).isEqualTo(SERIES);
+        verify(plantillas, never()).flush();
+    }
+
     @Test
     void quitaYMueveEjerciciosRenumerando() {
         service.quitarEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(1));
@@ -649,6 +703,8 @@ class EdicionPlantillaServiceTest {
                 u -> service.renombrarDia(u, id, dia, "X"),
                 u -> service.agregarEjercicio(u, id, dia,
                         new CrearPlantillaRequest.Ejercicio(SENTADILLA_ID, null, List.of())),
+                u -> service.reemplazarDia(u, id, dia,
+                        List.of(new CrearPlantillaRequest.Ejercicio(SENTADILLA_ID, null, List.of()))),
                 u -> service.agregarEjercicioAlBloque(u, id, ejercicio,
                         new CrearPlantillaRequest.Ejercicio(SENTADILLA_ID, null, List.of())),
                 u -> service.quitarEjercicio(u, id, ejercicio),

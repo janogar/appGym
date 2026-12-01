@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.entrenamiento.app_entrenamiento.dto.AgregarSeriesRequest;
+import com.entrenamiento.app_entrenamiento.dto.ReemplazarDiaRequest;
 import com.entrenamiento.app_entrenamiento.dto.ReemplazarSeriesRequest;
 import com.entrenamiento.app_entrenamiento.dto.CrearPlantillaRequest;
 import com.entrenamiento.app_entrenamiento.dto.MoverDiaPlanRequest;
@@ -281,6 +282,27 @@ public class PlanAsignadoController {
             @PathVariable int diaId,
             @Valid @RequestBody CrearPlantillaRequest.Ejercicio request) {
         return edicion.agregarEjercicio(principal.usuarioAutenticado(), jugadorId, planId, diaId, request);
+    }
+
+    @PutMapping("/planes/{planId}/dias/{diaId}/ejercicios")
+    @Operation(summary = "Reemplazar el contenido del día",
+            description = "Al menos un ejercicio, cada uno como en el alta (con su observación, su bloque y sus "
+                    + "series). Reemplazan a todos los que tiene el día, todo o nada. Con alguna serie hecha en "
+                    + "el día no se reemplaza.")
+    @ApiResponse(responseCode = "200", description = COMPLETO)
+    @ApiResponse(responseCode = "400", description = "Ningún ejercicio, datos inválidos o campos que no "
+            + "corresponden al tipo de carga")
+    @ApiResponse(responseCode = "401", description = SIN_CREDENCIALES)
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Jugador, plan, día, ejercicio o ejercicio base inexistente")
+    @ApiResponse(responseCode = "409", description = INACTIVO_O_EJERCICIO + " o el día tiene series hechas")
+    public PlanAsignadoResponse reemplazarDia(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int jugadorId,
+            @PathVariable int planId,
+            @PathVariable int diaId,
+            @Valid @RequestBody ReemplazarDiaRequest request) {
+        return edicion.reemplazarDia(principal.usuarioAutenticado(), jugadorId, planId, diaId, request.ejercicios());
     }
 
     @DeleteMapping("/planes/{planId}/ejercicios/{ejercicioId}")

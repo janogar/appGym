@@ -2,6 +2,16 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-01 — T98: "Importar escritura" de un día
+
+- **Objetivo:** reemplazar el contenido de un día pegando texto, con revisión de nombres y vista previa (decisión 139).
+- **Resultado:**
+  - API: `PUT …/dias/{diaId}/ejercicios` en plantilla y plan asignado (mínimo 1 ejercicio, todo o nada, reglas de la 70 y la 80; 409 en el plan con alguna serie hecha en el día). DTO `ReemplazarDiaRequest`, `reemplazarDia` en los dos services.
+  - Web: `escrituraDia.ts` (renglones, bloques, nombre y series, día a texto), `resolverNombres.ts` (igual, palabras de la 116 y parecidos con 1–2 letras) y el cajón de tres pasos (Escribir, Revisar, Así queda) con el botón "Importar escritura" en cada día, oculto en el plan con series hechas.
+  - Sin el vocabulario aprendido (T99). `OpenApiTest` pasó a 123 operaciones.
+- **Verificaciones:** `./mvnw clean verify` en verde (879 del backend, 382 de Vitest en 30 archivos). Probado a mano con una base descartable en la plantilla: ejemplo, parecidos, "Buscar otro", "Así queda", guardado y reapertura con el día pasado a texto y el aviso de reemplazo; no en el plan asignado, ni "Crear" de un ✗, ni el celular.
+- **Pendientes:** la prueba a mano que falta, anotada en `NEXT_ACTION.md`, y tres cosas vistas de paso en `CURRENT_STATE.md`.
+
 ## 2026-12-01 — T97: notación escrita de un ejercicio al agregar y al editar sus series
 
 - **Objetivo:** escribir las series de un ejercicio en una línea (`4x50% 3x60% 2x70% 2x2 80% "pausa"`), en `+ Ejercicio` y al editar sus series, en plantillas y planes asignados (decisión 138).

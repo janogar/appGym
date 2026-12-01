@@ -282,6 +282,15 @@ export function EditorPlanAsignado() {
           }),
         ),
       ),
+    reemplazarDia: (diaId, ejercicios) =>
+      guardar(() =>
+        pedir(
+          cliente.PUT('/api/jugadores/{jugadorId}/planes/{planId}/dias/{diaId}/ejercicios', {
+            params: { path: { ...path, diaId } },
+            body: { ejercicios },
+          }),
+        ),
+      ),
     reemplazarSeries: (ejercicioId, series, observacion) =>
       guardar(() =>
         pedir(

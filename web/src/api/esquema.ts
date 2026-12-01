@@ -662,7 +662,11 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /**
+         * Reemplazar el contenido del día
+         * @description Al menos un ejercicio, cada uno como en el alta (con su observación, su bloque y sus series). Reemplazan a todos los que tiene el día, todo o nada.
+         */
+        put: operations["reemplazarDia"];
         /**
          * Agregar un ejercicio al final del día
          * @description Con sus series.
@@ -1054,7 +1058,11 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /**
+         * Reemplazar el contenido del día
+         * @description Al menos un ejercicio, cada uno como en el alta (con su observación, su bloque y sus series). Reemplazan a todos los que tiene el día, todo o nada. Con alguna serie hecha en el día no se reemplaza.
+         */
+        put: operations["reemplazarDia_1"];
         /**
          * Agregar un ejercicio al final del día
          * @description Con sus series.
@@ -2440,6 +2448,9 @@ export interface components {
         };
         AgregarSeriesRequest: {
             series: components["schemas"]["CrearPlantillaRequestSerie"][];
+        };
+        ReemplazarDiaRequest: {
+            ejercicios: components["schemas"]["CrearPlantillaRequestEjercicio"][];
         };
         ReemplazarSeriesRequest: {
             series: components["schemas"]["CrearPlantillaRequestSerie"][];
@@ -5049,6 +5060,78 @@ export interface operations {
             };
         };
     };
+    reemplazarDia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                diaId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReemplazarDiaRequest"];
+            };
+        };
+        responses: {
+            /** @description La plantilla completa, después del cambio */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlantillaResponse"];
+                };
+            };
+            /** @description Ningún ejercicio, datos inválidos o campos que no corresponden al tipo de carga */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Plantilla de otro entrenador, o el usuario es ADMIN o JUGADOR */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Plantilla, día, ejercicio o ejercicio base inexistente */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Un ejercicio o ejercicio base está desactivado */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     separarEjercicio: {
         parameters: {
             query?: never;
@@ -6462,6 +6545,79 @@ export interface operations {
                 };
             };
             /** @description El plan no está activo, o el jugador está desactivado, o un ejercicio o ejercicio base está desactivado o el ejercicio tiene series hechas */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    reemplazarDia_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jugadorId: number;
+                planId: number;
+                diaId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReemplazarDiaRequest"];
+            };
+        };
+        responses: {
+            /** @description El plan completo, después del cambio */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlanAsignadoResponse"];
+                };
+            };
+            /** @description Ningún ejercicio, datos inválidos o campos que no corresponden al tipo de carga */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Jugador de otro entrenador, o el usuario es ADMIN o JUGADOR */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Jugador, plan, día, ejercicio o ejercicio base inexistente */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El plan no está activo, o el jugador está desactivado, o un ejercicio o ejercicio base está desactivado o el día tiene series hechas */
             409: {
                 headers: {
                     [name: string]: unknown;

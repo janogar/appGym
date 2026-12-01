@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.entrenamiento.app_entrenamiento.dto.AgregarSeriesRequest;
+import com.entrenamiento.app_entrenamiento.dto.ReemplazarDiaRequest;
 import com.entrenamiento.app_entrenamiento.dto.ReemplazarSeriesRequest;
 import com.entrenamiento.app_entrenamiento.dto.AsignarPlantillaRequest;
 import com.entrenamiento.app_entrenamiento.dto.CrearPlantillaRequest;
@@ -304,6 +305,25 @@ public class PlantillaController {
             @PathVariable int diaId,
             @Valid @RequestBody CrearPlantillaRequest.Ejercicio request) {
         return edicion.agregarEjercicio(principal.usuarioAutenticado(), id, diaId, request);
+    }
+
+    @PutMapping("/{id}/dias/{diaId}/ejercicios")
+    @Operation(summary = "Reemplazar el contenido del día",
+            description = "Al menos un ejercicio, cada uno como en el alta (con su observación, su bloque y sus "
+                    + "series). Reemplazan a todos los que tiene el día, todo o nada.")
+    @ApiResponse(responseCode = "200", description = COMPLETA)
+    @ApiResponse(responseCode = "400", description = "Ningún ejercicio, datos inválidos o campos que no "
+            + "corresponden al tipo de carga")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Plantilla, día, ejercicio o ejercicio base inexistente")
+    @ApiResponse(responseCode = "409", description = DESACTIVADO)
+    public PlantillaResponse reemplazarDia(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @PathVariable int diaId,
+            @Valid @RequestBody ReemplazarDiaRequest request) {
+        return edicion.reemplazarDia(principal.usuarioAutenticado(), id, diaId, request.ejercicios());
     }
 
     @DeleteMapping("/{id}/ejercicios/{ejercicioId}")

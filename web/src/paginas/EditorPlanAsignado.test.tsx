@@ -973,3 +973,42 @@ describe('notación escrita en el plan asignado (decisión 138)', () => {
     expect(screen.getByRole('button', { name: 'Editar las series de Press banca' })).toBeEnabled()
   })
 })
+
+describe('"Importar escritura" en el plan asignado (decisión 139)', () => {
+  it('reemplaza un día sin series hechas; en uno con series hechas no está el botón', async () => {
+    const { recibido, handler } = cambio('put', '/dias/502/ejercicios', plan())
+    await abrirEditor(handler)
+
+    expect(within(dia(1)).queryByRole('button', { name: /Importar escritura/ })).not.toBeInTheDocument()
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Importar escritura al día 3' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Importar escritura · Día 3' })
+    const campo = within(cajon).getByRole('textbox', { name: 'Un ejercicio por renglón' })
+    expect(campo).toHaveValue('Press banca 8x40kg')
+
+    await userEvent.clear(campo)
+    await userEvent.click(campo)
+    await userEvent.paste('Bloque\nSentadila 5x5 75%\nPress banca 3x8 40kg "lento"')
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Revisar' }))
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Confirmar Sentadilla' }))
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
+    expect(within(cajon).getByRole('note')).toHaveTextContent('Reemplaza el ejercicio que tiene el día.')
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Confirmar y guardar' }))
+
+    await waitFor(() => expect(recibido.veces).toBe(1))
+    expect(recibido.cuerpo).toEqual({
+      ejercicios: [
+        {
+          ejercicioId: 1,
+          combinadoConAnterior: false,
+          series: Array.from({ length: 5 }, () => ({ tipoCarga: 'PORCENTAJE_RM', repeticiones: 5, porcentaje: 75 })),
+        },
+        {
+          ejercicioId: 3,
+          combinadoConAnterior: true,
+          observacion: 'lento',
+          series: Array.from({ length: 3 }, () => ({ tipoCarga: 'KILOS_FIJOS', repeticiones: 8, kilos: 40 })),
+        },
+      ],
+    })
+  })
+})

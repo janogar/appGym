@@ -2,7 +2,9 @@ package com.entrenamiento.app_entrenamiento.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -165,6 +167,8 @@ class EdicionPlantillaControllerTest extends ApiTest {
                 new Operacion(patch(base + "/dias/" + dia), "{\"nombre\": \"Otro\"}"),
                 new Operacion(post(base + "/dias/" + dia + "/ejercicios"),
                         "{\"ejercicioId\": " + prensa.getId() + ", \"series\": []}"),
+                new Operacion(put(base + "/dias/" + dia + "/ejercicios"),
+                        "{\"ejercicios\": [{\"ejercicioId\": " + prensa.getId() + ", \"series\": []}]}"),
                 new Operacion(post(base + "/ejercicios/" + ejercicio + "/bloque"),
                         "{\"ejercicioId\": " + prensa.getId() + ", \"series\": []}"),
                 new Operacion(delete(base + "/ejercicios/" + ejercicio), null),
@@ -619,6 +623,35 @@ class EdicionPlantillaControllerTest extends ApiTest {
     }
 
     @Test
+    void reemplazarElDiaPoneSoloLosNuevosConBloquesYSeries() throws Exception {
+        String cuerpo = """
+                {"ejercicios": [
+                  {"ejercicioId": %1$d, "observacion": "pausa", "series": [
+                    {"tipoCarga": "PORCENTAJE_RM", "porcentaje": 50, "repeticiones": 4},
+                    {"tipoCarga": "PORCENTAJE_RM", "porcentaje": 60, "repeticiones": 3}
+                  ]},
+                  {"ejercicioId": %2$d, "series": [{"tipoCarga": "KILOS_FIJOS", "kilos": 40, "repeticiones": 8}]},
+                  {"ejercicioId": %1$d, "combinadoConAnterior": true, "series": [%3$s]}
+                ]}
+                """.formatted(sentadilla.getId(), prensa.getId(), SIN_CARGA);
+
+        enviar(put(RUTA + "/" + id + "/dias/" + dias.get(0) + "/ejercicios"), entrenador, cuerpo)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].id").isNumber());
+        String dia = "$.semanas[0].dias[0]";
+        leerDesdeLaBase()
+                .andExpect(jsonPath(dia + ".ejercicios[*].orden", contains(1, 2, 3)))
+                .andExpect(jsonPath(dia + ".ejercicios[*].ejercicioId",
+                        contains(sentadilla.getId(), prensa.getId(), sentadilla.getId())))
+                .andExpect(jsonPath(dia + ".ejercicios[*].combinadoConAnterior", contains(false, false, true)))
+                .andExpect(jsonPath(dia + ".ejercicios[0].observacion").value("pausa"))
+                .andExpect(jsonPath(dia + ".ejercicios[0].series[*].porcentaje", contains(50.0, 60.0)))
+                .andExpect(jsonPath(dia + ".ejercicios[1].series[0].kilos").value(40.0))
+                .andExpect(jsonPath(dia + ".ejercicios[2].series[0].segundos").value(30))
+                .andExpect(jsonPath(dia + ".ejercicios[*].id", not(hasItem(ejercicios.get(0)))));
+    }
+
+    @Test
     void quitarUnaSerieRenumeraLasDemas() throws Exception {
         enviar(delete(RUTA + "/" + id + "/series/" + series.get(1)), entrenador, null)
                 .andExpect(status().isOk());
@@ -692,6 +725,11 @@ class EdicionPlantillaControllerTest extends ApiTest {
                 new Operacion(post(base + "/dias/" + dias.get(0) + "/mover"), "{\"numero\": 0}"),
                 new Operacion(post(base + "/dias/" + dias.get(0) + "/mover"), "{\"numero\": 8}"),
                 new Operacion(post(base + "/dias/" + dias.get(0) + "/ejercicios"), "{\"series\": []}"),
+                new Operacion(put(base + "/dias/" + dias.get(0) + "/ejercicios"), "{}"),
+                new Operacion(put(base + "/dias/" + dias.get(0) + "/ejercicios"), "{\"ejercicios\": []}"),
+                new Operacion(put(base + "/dias/" + dias.get(0) + "/ejercicios"),
+                        "{\"ejercicios\": [{\"ejercicioId\": " + prensa.getId() + ", \"series\": ["
+                                + "{\"tipoCarga\": \"KILOS_FIJOS\", \"repeticiones\": 5}]}]}"),
                 new Operacion(post(base + "/ejercicios/" + ejercicios.get(0) + "/bloque"), "{\"series\": []}"),
                 new Operacion(post(base + "/ejercicios/" + ejercicios.get(0) + "/mover"), "{\"posicion\": 4}"),
                 new Operacion(post(base + "/ejercicios/" + ejercicios.get(0) + "/bloque/mover"), "{\"posicion\": 0}"),

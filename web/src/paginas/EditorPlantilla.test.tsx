@@ -1667,3 +1667,196 @@ describe('notación escrita (decisión 138)', () => {
     })
   })
 })
+
+describe('"Importar escritura" de un día (decisión 139)', () => {
+  const EJEMPLO = `Arranque 4x50% 3x60% 2x70% 2x2 80%
+Envión 3+1 50% 2+2 60%
+Clean pull max 70%
+
+Bloque
+Sentadilla 5x5 75%
+Remo con barra 3x8 40kg
+Plancha 3x30s
+
+Bloque
+Saltos al cajón 4x5
+Abdominales 4x15`
+
+  // Todos los del ejemplo menos Abdominales; "Saltos al cajón" se parece a "Salto al cajón".
+  function catalogoDelEjemplo() {
+    const lista = [
+      { id: 1, nombre: 'SENTADILLA', tipo: 'P', activo: true },
+      { id: 3, nombre: 'Salto al cajón', tipo: 'PLIO', activo: true },
+      { id: 11, nombre: 'Arranque', tipo: 'P', activo: true },
+      { id: 12, nombre: 'Envión', tipo: 'P', activo: true },
+      { id: 13, nombre: 'Clean pull', tipo: 'P', activo: true },
+      { id: 14, nombre: 'Remo con barra', tipo: 'P', activo: true },
+      { id: 15, nombre: 'Plancha', tipo: 'WU', activo: true },
+    ]
+    return [
+      http.get('/api/ejercicios', () => HttpResponse.json(lista)),
+      http.post('/api/ejercicios', async ({ request }) => {
+        const cuerpo = (await request.json()) as { nombre: string; tipo: string }
+        const nuevo = { id: 16, ...cuerpo, activo: true }
+        lista.push(nuevo)
+        return HttpResponse.json(nuevo, { status: 201 })
+      }),
+    ]
+  }
+
+  async function abrirConEjemplo(...handlers: Parameters<typeof servidor.use>) {
+    servidor.use(sesionDeEntrenador, ...catalogoDelEjemplo(), lectura().handler, ...handlers)
+    renderizar('/plantillas/10')
+    await screen.findByRole('heading', { name: 'Fuerza A' })
+  }
+
+  /** Pega el ejemplo, resuelve los dos renglones que faltan y llega a "Así queda". */
+  async function pegarYResolver(cajon: HTMLElement) {
+    const campo = within(cajon).getByRole('textbox', { name: 'Un ejercicio por renglón' })
+    await userEvent.clear(campo)
+    await userEvent.click(campo)
+    await userEvent.paste(EJEMPLO)
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Revisar' }))
+
+    const renglones = within(cajon).getByRole('list', { name: 'Renglones' })
+    expect(within(renglones).getAllByText(/^✓/)).toHaveLength(6)
+    expect(within(cajon).getByText('Faltan 2 renglones')).toBeInTheDocument()
+    expect(within(cajon).getByRole('button', { name: 'Guardar' })).toBeDisabled()
+
+    const saltos = within(renglones).getByRole('listitem', { name: 'Renglón 11' })
+    expect(within(saltos).getByText('? ¿Es Salto al cajón?')).toBeInTheDocument()
+    await userEvent.click(within(saltos).getByRole('button', { name: 'Confirmar Salto al cajón' }))
+
+    const abdominales = within(renglones).getByRole('listitem', { name: 'Renglón 12' })
+    expect(within(abdominales).getByText('✗ No está en el catálogo o está desactivado')).toBeInTheDocument()
+    await userEvent.click(within(abdominales).getByRole('button', { name: 'Crear' }))
+    const nuevo = within(abdominales).getByRole('group', { name: 'Ejercicio nuevo' })
+    expect(within(nuevo).getByRole('textbox', { name: /Nombre del ejercicio nuevo/ })).toHaveValue('Abdominales')
+    await userEvent.click(within(nuevo).getByRole('button', { name: 'Crear' }))
+
+    await waitFor(() => expect(within(cajon).queryByText(/^Falta/)).not.toBeInTheDocument())
+    expect(within(renglones).getAllByText(/^✓/)).toHaveLength(8)
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
+  }
+
+  /** Lo que muestra "Así queda": cada ejercicio con sus series, y los bloques. */
+  function asiQueda(cajon: HTMLElement) {
+    const dia = within(cajon).getByRole('list', { name: 'Así queda el día' })
+    return {
+      ejercicios: within(dia)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+      bloques: within(dia)
+        .getAllByRole('group', { name: 'Ejercicios combinados' })
+        .map((bloque) => within(bloque).getAllByRole('listitem').map((item) => item.getAttribute('aria-label'))),
+    }
+  }
+
+  const pct = (repeticiones: number, porcentaje: number, repeticionesParte2?: number) =>
+    repeticionesParte2 === undefined
+      ? { tipoCarga: 'PORCENTAJE_RM', repeticiones, porcentaje }
+      : { tipoCarga: 'PORCENTAJE_RM', repeticiones, repeticionesParte2, porcentaje }
+  const veces = <T,>(n: number, serie: T) => Array.from({ length: n }, () => serie)
+  const CUERPO_DEL_EJEMPLO = {
+    ejercicios: [
+      { ejercicioId: 11, combinadoConAnterior: false, series: [pct(4, 50), pct(3, 60), pct(2, 70), pct(2, 80), pct(2, 80)] },
+      { ejercicioId: 12, combinadoConAnterior: false, series: [pct(3, 50, 1), pct(2, 60, 2)] },
+      { ejercicioId: 13, combinadoConAnterior: false, series: [{ tipoCarga: 'PORCENTAJE_RM', alMaximo: true, porcentaje: 70 }] },
+      { ejercicioId: 1, combinadoConAnterior: false, series: veces(5, pct(5, 75)) },
+      { ejercicioId: 14, combinadoConAnterior: true, series: veces(3, { tipoCarga: 'KILOS_FIJOS', repeticiones: 8, kilos: 40 }) },
+      { ejercicioId: 15, combinadoConAnterior: true, series: veces(3, { tipoCarga: 'SIN_CARGA', segundos: 30 }) },
+      { ejercicioId: 3, combinadoConAnterior: false, series: veces(4, { tipoCarga: 'SIN_CARGA', repeticiones: 5 }) },
+      { ejercicioId: 16, combinadoConAnterior: true, series: veces(4, { tipoCarga: 'SIN_CARGA', repeticiones: 15 }) },
+    ],
+  }
+
+  it('el ejemplo pegado en un día vacío queda como en "Así queda" y se guarda en un solo pedido', async () => {
+    const { recibido, handler } = cambio('put', '/dias/1001/ejercicios')
+    await abrirConEjemplo(handler)
+
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Importar escritura al día 3' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Importar escritura · Día 3' })
+    const campo = within(cajon).getByRole('textbox', { name: 'Un ejercicio por renglón' })
+    expect(campo).toHaveValue('')
+    expect(campo).toHaveAttribute('placeholder', EJEMPLO)
+
+    await userEvent.click(within(cajon).getByRole('button', { name: '¿Cómo se escribe?' }))
+    expect(within(cajon).getByRole('note', { name: 'Cómo se escribe' })).toBeInTheDocument()
+    await pegarYResolver(cajon)
+
+    expect(asiQueda(cajon)).toEqual({
+      ejercicios: [
+        'Arranque1. 4 reps · 50 %2. 3 reps · 60 %3. 2 reps · 70 %4. 2 reps · 80 %5. 2 reps · 80 %',
+        'Envión1. 3+1 reps · 50 %2. 2+2 reps · 60 %',
+        'Clean pull1. máx. reps · 70 %',
+        `SENTADILLA${[1, 2, 3, 4, 5].map((n) => `${n}. 5 reps · 75 %`).join('')}`,
+        `Remo con barra${[1, 2, 3].map((n) => `${n}. 8 reps · 40 kg`).join('')}`,
+        `Plancha${[1, 2, 3].map((n) => `${n}. 30 s · sin carga`).join('')}`,
+        `Salto al cajón${[1, 2, 3, 4].map((n) => `${n}. 5 reps · sin carga`).join('')}`,
+        `Abdominales${[1, 2, 3, 4].map((n) => `${n}. 15 reps · sin carga`).join('')}`,
+      ],
+      bloques: [
+        ['SENTADILLA', 'Remo con barra', 'Plancha'],
+        ['Salto al cajón', 'Abdominales'],
+      ],
+    })
+    expect(within(cajon).queryByRole('note')).not.toBeInTheDocument()
+    expect(recibido.veces).toBe(0)
+
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Confirmar y guardar' }))
+    await waitFor(() => expect(recibido.veces).toBe(1))
+    expect(recibido.cuerpo).toEqual(CUERPO_DEL_EJEMPLO)
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Importar escritura · Día 3' })).not.toBeInTheDocument(),
+    )
+  })
+
+  it('en un día con ejercicios abre el día pasado a texto y avisa que el ejemplo los reemplaza', async () => {
+    const { recibido, handler } = cambio('put', '/dias/1000/ejercicios')
+    await abrirConEjemplo(handler)
+
+    await userEvent.click(within(dia(1)).getByRole('button', { name: 'Importar escritura al día 1' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Importar escritura · Día 1' })
+    const campo = within(cajon).getByRole('textbox', { name: 'Un ejercicio por renglón' })
+    expect(campo).toHaveValue('SENTADILLA 8x75% 8+4 20kg "Bajar lento"\nPress de banca 5x72,5% 1x30s')
+    // Press de banca toma el RM de SENTADILLA.
+    expect(within(cajon).getByRole('note')).toHaveTextContent('toma el RM de otro ejercicio')
+
+    await pegarYResolver(cajon)
+    expect(asiQueda(cajon).bloques).toEqual([
+      ['SENTADILLA', 'Remo con barra', 'Plancha'],
+      ['Salto al cajón', 'Abdominales'],
+    ])
+    expect(within(cajon).getByRole('note')).toHaveTextContent('Reemplaza los 2 ejercicios que tiene el día.')
+
+    // "Volver a cambiar" vuelve al texto con lo elegido ya escrito.
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Volver a cambiar' }))
+    expect(within(cajon).getByRole('textbox', { name: 'Un ejercicio por renglón' })).toHaveValue(
+      EJEMPLO.replace('Saltos al cajón', 'Salto al cajón'),
+    )
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Revisar' }))
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Confirmar y guardar' }))
+
+    await waitFor(() => expect(recibido.veces).toBe(1))
+    expect(recibido.cuerpo).toEqual(CUERPO_DEL_EJEMPLO)
+  })
+
+  it('un renglón mal escrito queda en ⚠ con el error y "Corregir el texto" vuelve a escribir', async () => {
+    await abrirConEjemplo()
+
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Importar escritura al día 3' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Importar escritura · Día 3' })
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Revisar' }))
+    expect(within(cajon).getByText('Escribí al menos un ejercicio')).toBeInTheDocument()
+
+    await userEvent.type(within(cajon).getByRole('textbox', { name: 'Un ejercicio por renglón' }), 'Sentadilla 3x2 80')
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Revisar' }))
+    expect(within(cajon).getByText('⚠ “3x2 80” sin %: ¿falta el %?')).toBeInTheDocument()
+    expect(within(cajon).getByText('Falta 1 renglón')).toBeInTheDocument()
+    expect(within(cajon).getByRole('button', { name: 'Guardar' })).toBeDisabled()
+
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Corregir el texto' }))
+    expect(within(cajon).getByRole('textbox', { name: 'Un ejercicio por renglón' })).toHaveValue('Sentadilla 3x2 80')
+  })
+})

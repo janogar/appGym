@@ -4,6 +4,7 @@ import {
   Badge,
   Button,
   Card,
+  Code,
   Drawer,
   Group,
   Loader,
@@ -16,6 +17,7 @@ import {
   Stack,
   Anchor,
   Text,
+  Textarea,
   TextInput,
   Title,
   UnstyledButton,
@@ -37,6 +39,7 @@ import {
   porNombre,
 } from '../busqueda'
 import { agruparEnBloques, destinosAlMover } from '../bloques'
+import { conNombre, EJEMPLO_DIA, escribirDia, leerEscritura, type RenglonEscrito } from '../escrituraDia'
 import {
   describirParte,
   EJEMPLO_NOTACION,
@@ -53,6 +56,7 @@ import {
   type SeriesVolumen,
   textoSeriesVolumen,
 } from '../seriesVolumen'
+import { type Resolucion, resolverNombre } from '../resolverNombres'
 import { useSesion } from '../sesion/contexto'
 import { AsignarPlantilla } from './AsignarPlantilla'
 import { Confirmacion } from './Jugadores'
@@ -160,6 +164,11 @@ export interface Operaciones {
   reemplazarSeries: (ejercicioId: number, series: NuevaSerie[], observacion?: string) => Promise<boolean>
   moverSerie: (serieId: number, posicion: number) => Promise<boolean>
   quitarSerie: (serieId: number) => Promise<boolean>
+  /**
+   * Todo el contenido del día por los ejercicios nuevos, con sus bloques y series, todo o nada
+   * ("Importar escritura", decisión 139).
+   */
+  reemplazarDia: (diaId: number, ejercicios: NuevoEjercicio[]) => Promise<boolean>
 }
 
 // ---------------------------------------------------------------------------
@@ -1513,6 +1522,411 @@ function FormularioEditarSeries({
   )
 }
 
+// ---------------------------------------------------------------------------
+// "Importar escritura" de un día (decisión 139): Escribir, Revisar y Así queda.
+
+type PasoEscritura = 'escribir' | 'revisar' | 'asiQueda'
+
+const PASOS_ESCRITURA: Record<PasoEscritura, string> = {
+  escribir: 'Paso 1 de 3 · Escribir',
+  revisar: 'Paso 2 de 3 · Revisar',
+  asiQueda: 'Paso 3 de 3 · Así queda',
+}
+
+interface EjercicioDelCatalogo {
+  id: number
+  nombre: string
+}
+
+/** Un renglón revisado: lo leído y, si las series se leen, el ejercicio que le corresponde. */
+interface RenglonRevisado {
+  renglon: RenglonEscrito
+  resolucion: Resolucion<EjercicioDelCatalogo> | null
+}
+
+function revisar(texto: string, catalogo: EjercicioDelCatalogo[]): RenglonRevisado[] {
+  return leerEscritura(texto).map((renglon) => ({
+    renglon,
+    resolucion: 'error' in renglon.lectura ? null : resolverNombre(renglon.nombre, catalogo),
+  }))
+}
+
+/** El ejercicio del catálogo de un renglón ya resuelto, o null si falta algo. */
+function resuelto({ resolucion }: RenglonRevisado): EjercicioDelCatalogo | null {
+  return resolucion?.estado === 'encontrado' ? resolucion.ejercicio : null
+}
+
+/** El día armado con lo escrito, como cuerpos de la API. Solo con todos los renglones resueltos. */
+function ejerciciosDeEscritura(revisados: RenglonRevisado[]): NuevoEjercicio[] {
+  return revisados.flatMap((revisado) => {
+    const ejercicio = resuelto(revisado)
+    const { lectura, combinadoConAnterior } = revisado.renglon
+    if (ejercicio === null || 'error' in lectura) {
+      return []
+    }
+    const nuevo: NuevoEjercicio = {
+      ejercicioId: ejercicio.id,
+      series: seriesDeNotacion(lectura.notacion).map(nuevaDeNotada),
+      combinadoConAnterior,
+    }
+    if (lectura.notacion.observacion !== undefined && lectura.notacion.observacion !== '') {
+      nuevo.observacion = lectura.notacion.observacion
+    }
+    return [nuevo]
+  })
+}
+
+function ReglasEscritura() {
+  return (
+    <Stack gap={4} role="note" aria-label="Cómo se escribe">
+      <Text size="sm">Un ejercicio por renglón: el nombre y después sus series.</Text>
+      <Text size="sm">
+        <Code>3x2 80%</Code> 3 series de 2 al 80 % · <Code>4x50%</Code> 1 serie de 4 al 50 % · <Code>3+1 50%</Code>{' '}
+        combinada · <Code>max 70%</Code> al máximo · <Code>3x5 60kg</Code> con kilos · <Code>3x30s</Code> segundos ·{' '}
+        <Code>3x6</Code> sin carga.
+      </Text>
+      <Text size="sm">
+        El % va siempre. La observación va al final, entre comillas: <Code>"pausa abajo 2s"</Code>.
+      </Text>
+      <Text size="sm">
+        Un renglón <Code>Bloque</Code> abre un bloque: los renglones siguientes entran en él hasta una línea en blanco o
+        el siguiente <Code>Bloque</Code>.
+      </Text>
+    </Stack>
+  )
+}
+
+/** Lo que se puede hacer con un renglón de la revisión que no está resuelto. */
+function ResolverRenglon({
+  revisado,
+  opciones,
+  alElegir,
+  alCorregir,
+}: {
+  revisado: RenglonRevisado
+  opciones: Opcion[]
+  alElegir: (ejercicioId: number) => void
+  alCorregir: () => void
+}) {
+  const [buscando, setBuscando] = useState(false)
+  const [creando, setCreando] = useState(false)
+  const { renglon, resolucion } = revisado
+
+  if (resolucion === null) {
+    return (
+      <Group>
+        <Button variant="subtle" size="compact-sm" onClick={alCorregir}>
+          Corregir el texto
+        </Button>
+      </Group>
+    )
+  }
+  if (resolucion.estado === 'encontrado') {
+    return null
+  }
+  return (
+    <Stack gap={6}>
+      <Group gap="xs">
+        {resolucion.estado === 'parecidos' &&
+          resolucion.candidatos.map((candidato) => (
+            <Button
+              key={candidato.id}
+              size="compact-sm"
+              variant={candidato === resolucion.elegido ? 'filled' : 'default'}
+              onClick={() => alElegir(candidato.id)}
+            >
+              {candidato === resolucion.elegido ? `Confirmar ${candidato.nombre}` : candidato.nombre}
+            </Button>
+          ))}
+        {resolucion.estado === 'ninguno' && !creando && (
+          <Button size="compact-sm" variant="default" onClick={() => setCreando(true)}>
+            Crear
+          </Button>
+        )}
+        {!buscando && (
+          <Button size="compact-sm" variant="subtle" onClick={() => setBuscando(true)}>
+            Buscar otro
+          </Button>
+        )}
+      </Group>
+      {creando && (
+        <AltaRapidaEjercicio nombreInicial={renglon.nombre} alCrear={alElegir} alCancelar={() => setCreando(false)} />
+      )}
+      {buscando && (
+        <Select
+          label={`Ejercicio para "${renglon.nombre}"`}
+          placeholder="Buscá un ejercicio"
+          searchable
+          autoFocus
+          filter={filtroEjercicios}
+          limit={LIMITE_EJERCICIOS}
+          renderOption={opcionConTipo}
+          nothingFoundMessage="No hay ejercicios con ese nombre"
+          data={opciones}
+          value={null}
+          onChange={(valor) => {
+            if (valor !== null) {
+              alElegir(Number(valor))
+            }
+          }}
+        />
+      )}
+    </Stack>
+  )
+}
+
+/** La marca de un renglón en la revisión: ✓, ?, ✗ o ⚠, con lo que corresponde. */
+function MarcaRenglon({ revisado }: { revisado: RenglonRevisado }) {
+  const { renglon, resolucion } = revisado
+  if (resolucion === null) {
+    return (
+      <Text size="sm" c="orange">
+        ⚠ {'error' in renglon.lectura ? renglon.lectura.error : ''}
+      </Text>
+    )
+  }
+  switch (resolucion.estado) {
+    case 'encontrado':
+      return (
+        <Text size="sm" c="green">
+          ✓ {resolucion.ejercicio.nombre}
+        </Text>
+      )
+    case 'parecidos':
+      return (
+        <Text size="sm" c="yellow.8">
+          ? {resolucion.elegido === null ? '¿Cuál de estos es?' : `¿Es ${resolucion.elegido.nombre}?`}
+        </Text>
+      )
+    case 'ninguno':
+      return (
+        <Text size="sm" c="red">
+          ✗ No está en el catálogo o está desactivado
+        </Text>
+      )
+  }
+}
+
+/** El día como quedaría, con el aspecto del editor: bloques en recuadros y cada serie. */
+function DiaAsiQueda({ revisados }: { revisados: RenglonRevisado[] }) {
+  const ejercicios: EjercicioEditable[] = revisados.flatMap((revisado, i) => {
+    const ejercicio = resuelto(revisado)
+    const { lectura, combinadoConAnterior } = revisado.renglon
+    if (ejercicio === null || 'error' in lectura) {
+      return []
+    }
+    return [
+      {
+        id: i,
+        ejercicioId: ejercicio.id,
+        ejercicioNombre: ejercicio.nombre,
+        observacion: lectura.notacion.observacion,
+        combinadoConAnterior,
+        series: seriesDeNotacion(lectura.notacion).map((serie, j) => ({ id: j, ...nuevaDeNotada(serie) })),
+      },
+    ]
+  })
+  return (
+    <Stack gap="md" role="list" aria-label="Así queda el día">
+      {agruparEnBloques(ejercicios).map((bloque) => (
+        <RecuadroBloque key={bloque[0].id} cantidad={bloque.length}>
+          {bloque.map((ejercicio) => (
+            <Card key={ejercicio.id} withBorder padding="xs" role="listitem" aria-label={ejercicio.ejercicioNombre}>
+              <Text fw={500}>{ejercicio.ejercicioNombre}</Text>
+              {ejercicio.observacion != null && ejercicio.observacion !== '' && (
+                <Text size="sm" c="dimmed">
+                  {ejercicio.observacion}
+                </Text>
+              )}
+              {ejercicio.series.map((serie, j) => (
+                <Text key={serie.id} size="sm">
+                  {j + 1}. {textoSerie(serie, ejercicio)}
+                </Text>
+              ))}
+            </Card>
+          ))}
+        </RecuadroBloque>
+      ))}
+    </Stack>
+  )
+}
+
+function FormularioImportarEscritura({
+  dia,
+  catalogo,
+  opciones,
+  rmBasePorEjercicio,
+  operaciones,
+  alCerrar,
+}: {
+  dia: DiaEditable
+  catalogo: Ejercicio[]
+  opciones: Opcion[]
+  rmBasePorEjercicio: Map<number, RmBaseDefault>
+  operaciones: Operaciones
+  alCerrar: () => void
+}) {
+  const queryClient = useQueryClient()
+  const [texto, setTexto] = useState(() => escribirDia(dia.ejercicios))
+  const [paso, setPaso] = useState<PasoEscritura>('escribir')
+  const [conReglas, setConReglas] = useState(false)
+  const [error, setError] = useState<string>()
+  const [enviando, setEnviando] = useState(false)
+
+  const delCatalogo: EjercicioDelCatalogo[] = catalogo.map((e) => ({ id: e.id ?? 0, nombre: e.nombre ?? '' }))
+  const revisados = revisar(texto, delCatalogo)
+  const faltan = revisados.filter((revisado) => resuelto(revisado) === null).length
+  const tenia = dia.ejercicios.length
+  // La escritura no lleva el ejercicio base: las series en % toman el del catálogo (decisión 137).
+  const conOtraBase = dia.ejercicios.some((ejercicio) =>
+    ejercicio.series.some(
+      (serie) =>
+        serie.tipoCarga === 'PORCENTAJE_RM' &&
+        serie.ejercicioBaseId != null &&
+        serie.ejercicioBaseId !== (rmBasePorEjercicio.get(ejercicio.ejercicioId)?.id ?? ejercicio.ejercicioId),
+    ),
+  )
+
+  /** Lo elegido para un renglón pasa al texto con el nombre del catálogo. */
+  function elegir(linea: number, ejercicioId: number) {
+    const elegido =
+      catalogo.find((e) => e.id === ejercicioId) ??
+      queryClient.getQueryData<Ejercicio[]>(['ejercicios'])?.find((e) => e.id === ejercicioId)
+    if (elegido?.nombre !== undefined) {
+      setTexto((actual) => conNombre(actual, linea, elegido.nombre ?? ''))
+    }
+  }
+
+  function aRevisar() {
+    if (revisados.length === 0) {
+      setError('Escribí al menos un ejercicio')
+      return
+    }
+    setError(undefined)
+    setPaso('revisar')
+  }
+
+  async function guardar() {
+    if (enviando || faltan > 0) {
+      return
+    }
+    setEnviando(true)
+    const guardado = await operaciones.reemplazarDia(dia.id, ejerciciosDeEscritura(revisados))
+    setEnviando(false)
+    if (guardado) {
+      alCerrar()
+    }
+  }
+
+  return (
+    <Stack gap="sm">
+      <Text size="sm" c="dimmed">
+        {PASOS_ESCRITURA[paso]}
+      </Text>
+      {paso === 'escribir' && (
+        <>
+          <Textarea
+            label="Un ejercicio por renglón"
+            placeholder={EJEMPLO_DIA}
+            rows={11}
+            resize="vertical"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            data-autofocus
+            value={texto}
+            error={error}
+            onChange={(evento) => {
+              setTexto(evento.currentTarget.value)
+              setError(undefined)
+            }}
+          />
+          <Group>
+            <Anchor component="button" type="button" size="sm" aria-expanded={conReglas} onClick={() => setConReglas((v) => !v)}>
+              ¿Cómo se escribe?
+            </Anchor>
+          </Group>
+          {conReglas && <ReglasEscritura />}
+          {conOtraBase && (
+            <Alert color="yellow" role="note">
+              Alguna serie en % toma el RM de otro ejercicio. Al guardar, todas toman el RM base del catálogo.
+            </Alert>
+          )}
+          <Group grow>
+            <Button variant="default" onClick={alCerrar}>
+              Cancelar
+            </Button>
+            <Button onClick={aRevisar}>Revisar</Button>
+          </Group>
+        </>
+      )}
+      {paso === 'revisar' && (
+        <>
+          <Stack gap="xs" role="list" aria-label="Renglones">
+            {revisados.map((revisado) => (
+              <Card
+                key={`${revisado.renglon.linea}-${revisado.renglon.nombre}`}
+                withBorder
+                padding="xs"
+                role="listitem"
+                aria-label={`Renglón ${revisado.renglon.linea + 1}`}
+              >
+                <Stack gap={4}>
+                  <Text size="sm" ff="monospace" style={{ overflowWrap: 'anywhere' }}>
+                    {revisado.renglon.combinadoConAnterior ? '↳ ' : ''}
+                    {revisado.renglon.nombre} {revisado.renglon.resto}
+                  </Text>
+                  <MarcaRenglon revisado={revisado} />
+                  <ResolverRenglon
+                    key={texto}
+                    revisado={revisado}
+                    opciones={opciones}
+                    alElegir={(ejercicioId) => elegir(revisado.renglon.linea, ejercicioId)}
+                    alCorregir={() => setPaso('escribir')}
+                  />
+                </Stack>
+              </Card>
+            ))}
+          </Stack>
+          {faltan > 0 && (
+            <Text size="sm" c="dimmed">
+              {faltan === 1 ? 'Falta 1 renglón' : `Faltan ${faltan} renglones`}
+            </Text>
+          )}
+          <Group grow>
+            <Button variant="default" onClick={() => setPaso('escribir')}>
+              Volver a escribir
+            </Button>
+            <Button disabled={faltan > 0} onClick={() => setPaso('asiQueda')}>
+              Guardar
+            </Button>
+          </Group>
+        </>
+      )}
+      {paso === 'asiQueda' && (
+        <>
+          <DiaAsiQueda revisados={revisados} />
+          {tenia > 0 && (
+            <Alert color="yellow" role="note">
+              {tenia === 1
+                ? 'Reemplaza el ejercicio que tiene el día.'
+                : `Reemplaza los ${tenia} ejercicios que tiene el día.`}
+            </Alert>
+          )}
+          <Group grow>
+            <Button variant="default" onClick={() => setPaso('escribir')}>
+              Volver a cambiar
+            </Button>
+            <Button loading={enviando} onClick={() => void guardar()}>
+              Confirmar y guardar
+            </Button>
+          </Group>
+        </>
+      )}
+    </Stack>
+  )
+}
+
 /** "Reemplazar…": otro ejercicio del catálogo en su lugar, con la observación, el bloque y las series. */
 function FormularioReemplazo({
   ejercicio,
@@ -2043,6 +2457,7 @@ function TarjetaDia({
   alEditarSeries,
   alReemplazar,
   alCambiarNumero,
+  alImportar,
   alConfirmar,
   alVerVideo,
 }: {
@@ -2058,6 +2473,7 @@ function TarjetaDia({
   alEditarSeries: (ejercicioId: number) => void
   alReemplazar: (ejercicioId: number) => void
   alCambiarNumero: () => void
+  alImportar: () => void
   alConfirmar: (confirmar: Confirmar) => void
   alVerVideo: (video: VideoAbierto) => void
 }) {
@@ -2100,9 +2516,9 @@ function TarjetaDia({
   return (
     <Card withBorder padding="sm" role="group" aria-label={`Día ${dia.numero}`}>
       <Stack gap="sm">
-        <Group justify="space-between" wrap="nowrap" gap="xs" align={conFecha ? 'flex-start' : undefined}>
+        <Group justify="space-between" wrap="wrap" gap="xs" align={conFecha ? 'flex-start' : undefined}>
           {conFecha ? (
-            <Stack gap={2} style={{ minWidth: 0, flex: 1 }}>
+            <Stack gap={2} style={{ minWidth: 0, flex: '1 1 12rem' }}>
               <Group gap="xs">
                 <Text fw={700}>
                   Día {dia.numero} · {fechaCorta(dia.fechaActual ?? '')}
@@ -2116,7 +2532,7 @@ function TarjetaDia({
               {nombre}
             </Stack>
           ) : (
-            <Group gap={6} wrap="nowrap" style={{ minWidth: 0, flex: 1 }}>
+            <Group gap={6} wrap="nowrap" style={{ minWidth: 0, flex: '1 1 12rem' }}>
               <Text fw={700} style={{ flexShrink: 0 }}>
                 Día {dia.numero} ·
               </Text>
@@ -2124,12 +2540,25 @@ function TarjetaDia({
             </Group>
           )}
           {!soloLectura && (
-            <MenuAcciones etiqueta={`Acciones del día ${dia.numero}`}>
-              <Menu.Item onClick={alCambiarNumero}>{conFecha ? 'Mover a otra fecha…' : 'Cambiar a día…'}</Menu.Item>
-              <Menu.Item color="red" onClick={quitar}>
-                Quitar
-              </Menu.Item>
-            </MenuAcciones>
+            <Group gap="xs" wrap="nowrap" ml="auto">
+              {/* En el plan asignado, un día con alguna serie hecha no se reemplaza (decisión 139). */}
+              {hechasDe(ejercicios) === 0 && (
+                <Button
+                  variant="subtle"
+                  size="compact-sm"
+                  aria-label={`Importar escritura al día ${dia.numero}`}
+                  onClick={alImportar}
+                >
+                  Importar escritura
+                </Button>
+              )}
+              <MenuAcciones etiqueta={`Acciones del día ${dia.numero}`}>
+                <Menu.Item onClick={alCambiarNumero}>{conFecha ? 'Mover a otra fecha…' : 'Cambiar a día…'}</Menu.Item>
+                <Menu.Item color="red" onClick={quitar}>
+                  Quitar
+                </Menu.Item>
+              </MenuAcciones>
+            </Group>
           )}
         </Group>
         {ejercicios.length > 0 && (
@@ -2284,6 +2713,7 @@ export function Editor({
   const [editandoSeriesEn, setEditandoSeriesEn] = useState<number | null>(null)
   const [reemplazandoEn, setReemplazandoEn] = useState<number | null>(null)
   const [cambiandoDia, setCambiandoDia] = useState<number | null>(null)
+  const [importandoEn, setImportandoEn] = useState<number | null>(null)
   const [duplicando, setDuplicando] = useState<number | null>(null)
   const [aConfirmar, setAConfirmar] = useState<Confirmar | null>(null)
   const [confirmando, setConfirmando] = useState(false)
@@ -2370,6 +2800,7 @@ export function Editor({
   const diaACambiar = semana?.dias.find((d) => d.id === cambiandoDia && d.fechaActual === undefined)
   const diaAMover = semana?.dias.find((d) => d.id === cambiandoDia && d.fechaActual !== undefined)
   const semanaADuplicar = semanas.find((s) => s.id === duplicando)
+  const diaAImportar = semana?.dias.find((d) => d.id === importandoEn)
   const libres = DIAS_POSIBLES.filter((n) => !semana?.dias.some((d) => d.numero === n))
 
   return (
@@ -2428,6 +2859,7 @@ export function Editor({
                 alEditarSeries={setEditandoSeriesEn}
                 alReemplazar={setReemplazandoEn}
                 alCambiarNumero={() => setCambiandoDia(dia.id)}
+                alImportar={() => setImportandoEn(dia.id)}
                 alConfirmar={setAConfirmar}
                 alVerVideo={setVideoAbierto}
               />
@@ -2559,6 +2991,26 @@ export function Editor({
             opciones={opciones}
             operaciones={operaciones}
             alCerrar={() => setReemplazandoEn(null)}
+          />
+        )}
+      </Drawer>
+
+      <Drawer
+        opened={diaAImportar !== undefined}
+        onClose={() => setImportandoEn(null)}
+        position="bottom"
+        styles={CAJON}
+        title={`Importar escritura · Día ${diaAImportar?.numero ?? ''}`}
+      >
+        {diaAImportar !== undefined && (
+          <FormularioImportarEscritura
+            key={diaAImportar.id}
+            dia={diaAImportar}
+            catalogo={catalogo.data ?? []}
+            opciones={opciones}
+            rmBasePorEjercicio={rmBasePorEjercicio}
+            operaciones={operaciones}
+            alCerrar={() => setImportandoEn(null)}
           />
         )}
       </Drawer>
@@ -3001,6 +3453,15 @@ function EdicionPlantilla() {
           cliente.POST('/api/plantillas/{id}/ejercicios/{ejercicioId}/series/varias', {
             params: { path: { id, ejercicioId } },
             body: { series },
+          }),
+        ),
+      ),
+    reemplazarDia: (diaId, ejercicios) =>
+      guardar(() =>
+        pedir(
+          cliente.PUT('/api/plantillas/{id}/dias/{diaId}/ejercicios', {
+            params: { path: { id, diaId } },
+            body: { ejercicios },
           }),
         ),
       ),

@@ -122,6 +122,30 @@ public class EdicionPlanAsignadoService {
         return planService.respuesta(plan);
     }
 
+    // Todo el contenido del día por los ejercicios nuevos, como en la
+    // plantilla (decisión 139). Con alguna serie hecha en el día, 409. Se
+    // validan antes de tocar nada: todo o nada.
+    public PlanAsignadoResponse reemplazarDia(
+            UsuarioAutenticado autenticado,
+            int jugadorId,
+            int planId,
+            int diaId,
+            List<CrearPlantillaRequest.Ejercicio> request) {
+
+        PlanAsignado plan = editable(autenticado, jugadorId, planId);
+        PlanAsignadoDia dia = dia(plan, diaId);
+        if (resultados.existsByDiaId(dia.getId())) {
+            throw new ConflictoException("El día tiene series hechas: no se puede reemplazar su contenido.");
+        }
+        Map<Integer, Ejercicio> cargados = new HashMap<>();
+        EdicionPlantillaService.validarDia(request, ejercicioId -> ejercicio(ejercicioId, cargados));
+        for (PlanAsignadoEjercicio anterior : List.copyOf(dia.getEjercicios())) {
+            dia.quitarEjercicio(anterior);
+        }
+        agregarEjercicios(dia, request, cargados);
+        return guardar(plan);
+    }
+
     // Ejercicios del día
 
     public PlanAsignadoResponse agregarEjercicio(
