@@ -314,3 +314,89 @@ Tomadas al definir el paso 8 en T41 (2026-11-28).
 130. **Se levanta la decisión 42.** `desarrollo` se puede mergear a `main` (y el push a `main` despliega) sin esperar al paso 4: no quedan bloqueantes en el código y `main` ya se desplegó varias veces. Cada merge a `main` sigue pidiendo la aprobación explícita del usuario. Aprobada el 2026-11-30 (T88).
 131. **Clips de técnica por serie.** `clip_tecnica` (V28, uno por serie, `ON DELETE CASCADE` desde serie y jugador) guarda los metadatos y el comentario único del entrenador (`comentario`, `comentado_en`), mientras que el MP4 de 720p sin audio ni metadatos y la portada JPEG se guardan en `app.clips.carpeta` (`CLIPS_CARPETA`) con nombre UUID. Solo el jugador con `usa_clips` activa sube (hasta 30 s y 100 MB, día de hoy o pasado, plan activo) y borra (sin plazo, también en plan inactivo); solo su entrenador comenta (`PUT`/`DELETE …/comentario`); jugador, entrenador y ADMIN leen enlaces firmados HMAC-SHA256 que vencen a los 5 minutos y se sirven públicamente con soporte `Range` (`206`) en `/api/clips/{clipId}/{tipo}`. El borrado programado (84) elimina clips de más de 90 días y archivos huérfanos de más de 1 día, y borra los archivos al borrar una cuenta. Aprobada el 2026-11-30 en T89.
 132. **Plan sin día abierto, "Hecho" rápido y PDF del día.** Reemplaza en la 96 que se abra solo el día de hoy: en `/plan` y en `/jugadores/:id/plan` no se abre ningún día hasta que se elige uno (`?dia=`); se muestra la semana del día de hoy, del próximo o del último, con "Elegí un día para ver sus ejercicios", y el aviso "Hoy no tenés entrenamiento. El próximo es el …" sin abrirlo. Cambiar de semana tampoco abre un día. En un día de hoy o pasado de su plan activo, el jugador marca una serie pendiente con lo planificado sin abrir el cajón (botón "Hecho"), todas las de un ejercicio ("Ejercicio hecho", desde 2 series) o las de un bloque de combinados ("Bloque terminado"), estas dos con confirmación. Se usa el `POST …/resultado` de siempre, uno por serie y en orden: kilos calculados (0 sin carga), repeticiones planificadas, y en una serie por tiempo `repeticiones: 0` con los segundos (68); sin RPE. Las series en % sin RM no se marcan rápido (se avisa en la confirmación). Si un pedido falla, se corta y se avisa cuántas se marcaron; el RM que sube se avisa como en el cajón (97). El jugador y el entrenador bajan un PDF del día elegido ("Descargar PDF"), con cada ejercicio, su observación, sus series con la carga y lo ya hecho, y una columna vacía para anotar; los combinados van juntos. Lo arma la web con `jspdf` y `jspdf-autotable`, cargados recién al tocar el botón (119). La API no cambia. Aprobada el 2026-12-01 en T91.
+
+### Paso 11: armado rápido de planes
+
+Acordadas con el usuario el 2026-12-01, antes de implementar, para que quede fija la idea del armado de planes. Si al implementar una tarea hace falta precisar algo (rutas exactas, códigos de error), se precisa en su cierre sin cambiar lo que dicen.
+
+133. **Paso 11: armado rápido de planes.** El usuario pidió el 2026-12-01 que armar un plan lleve menos toques, sobre todo con cargas distintas por serie (`4x50% 3x60% 2x70% 2x2 80%`), combinadas (`3+1 50%`), series a repeticiones máximas ("calidad") y bloques. La forma de cargar de siempre (cajones, "+ Ejercicio", "+ Serie", "+ Varias") sigue vigente: la escritura es una forma más, y las dos conviven en el mismo día. Entran, en este orden (T92–T100 en `CURRENT_STATE.md`): el servidor responde más rápido a cada cambio del editor (T92, sin decisión propia); Enter y "Agregar y seguir" (134); bloques como recuadro (135); series a repeticiones máximas (136); RM base y RM estimado en el catálogo (137); la notación escrita (138); "Importar escritura" de un día (139); y el vocabulario aprendido (140). Aprobada el 2026-12-01.
+134. **Enter y "Agregar y seguir" en el editor.** En los cajones del editor de plantillas y del plan asignado ("+ Ejercicio", "+ Varias", editar serie), Enter pasa al campo siguiente: Ejercicio → Series × volumen → Carga → % o kilos → botón. En el buscador de ejercicio, Enter elige el resaltado y salta a las series; en el último campo, Enter guarda. Los campos opcionales (observación, ejercicio base, parte 2) no están en la cadena y se llega a ellos tocándolos. En el celular, el teclado muestra "Siguiente" en los campos intermedios y "Listo" en el último (`enterKeyHint`). "+ Ejercicio" suma "Agregar y seguir": guarda y deja el cajón abierto y vacío, con el foco en Ejercicio y la carga anterior elegida (% del RM, kilos o sin carga; por repeticiones, por tiempo o máximas). "Agregar" sigue cerrando el cajón. Solo la web. Aprobada el 2026-12-01; se aplica en T93.
+135. **Bloques como recuadro.** Un bloque de ejercicios combinados se crea primero y se llena después. Cada día tiene abajo "+ Ejercicio" y "+ Bloque"; "+ Bloque" abre el cajón de agregar en modo bloque, donde con "Agregar y seguir" (134) los ejercicios van uno tras otro al mismo bloque, y "Terminar bloque" lo cierra. Cada bloque se ve como un recuadro con "+ Ejercicio al bloque" (agrega al final de ese bloque aunque haya ejercicios debajo) y un menú ⋯ con Subir y Bajar (mueven el bloque entero) y "Deshacer bloque" (sus ejercicios quedan sueltos). El menú de un ejercicio de un bloque tiene "Sacar del bloque" en lugar de "Unir con el anterior" y "Separar". Subir y Bajar dentro del bloque lo mueven sin sacarlo; en el borde del bloque, lo sacan. Un bloque de un solo ejercicio se ve como ejercicio suelto. El dato sigue siendo `combinadoConAnterior` (121), sin migración; la API suma, en la plantilla y en el plan asignado, agregar un ejercicio dentro de un bloque, mover un bloque entero y deshacerlo, con los permisos y errores de la edición (71, 73) y devolviendo el recurso completo. Las rutas `unir` y `separar` quedan, pero la web deja de usarlas. Reemplaza en la 121 que mover un ejercicio lo saque de su bloque, y en la 121 y la 122 el "Unir con el anterior" / "Separar" del editor. Aprobada el 2026-12-01; se aplica en T94.
+136. **Series a repeticiones máximas ("calidad").** Una serie puede ir al máximo de repeticiones posibles: guarda `al_maximo` (V29) y no lleva repeticiones, parte 2 ni segundos, pero sí su carga como cualquier serie (% del RM, kilos fijos o sin carga). Vale en la plantilla y en el plan asignado, y se copia al asignar y al duplicar una semana (126). El editor la ofrece como tercera opción de volumen ("Por repeticiones", "Por tiempo", "Máximas"). El jugador ve "máx. reps" con la carga, también en el PDF del día (132), y registra las repeticiones que hizo como en cualquier serie; el RM sigue la 68 y la 75 (solo sube con un resultado de exactamente 1 repetición). "Hecho" rápido (132) no marca una serie al máximo, porque no hay repeticiones planificadas, y abre el cajón; "Ejercicio hecho" y "Bloque terminado" la saltean y lo avisan en la confirmación. Aprobada el 2026-12-01; se aplica en T95.
+137. **RM base y RM estimado en el catálogo.** Amplía la 27. Cada ejercicio del catálogo puede guardar (V30), y los editan su creador o el ADMIN (80):
+     - **"Su % sale del RM de"** otro ejercicio. Por ejemplo, el tirón de arranque toma el RM del arranque. Vacío es el propio. Al agregar el ejercicio a una plantilla o un plan, en el editor o escrito (138), sus series en % toman ese ejercicio base solas; en cada serie se puede cambiar como hoy.
+     - **Un RM estimado** como un porcentaje del RM de otro ejercicio. Por ejemplo, la sentadilla frontal ≈ 80 % de la sentadilla. Se usa solo si el jugador no tiene RM propio del ejercicio (el del ejercicio base de la serie): los kilos se calculan con ese RM estimado, redondeados como siempre (30), y se ven marcados "estimado", con el aviso "cargá tu RM" que ya existe (96). Cuando el jugador carga su RM, se usa el suyo. Sin RM del otro ejercicio tampoco hay estimado, y queda el aviso de hoy (51, 73).
+     - El RM estimado no se guarda como `RegistroRM` ni cuenta como RM vigente (28). Unificar (81) pasa estas referencias al ejercicio que queda. Un ejercicio no puede tomar como base o estimado a sí mismo.
+
+     Aprobada el 2026-12-01; se aplica en T96.
+138. **Notación escrita de un ejercicio.** Amplía la 120 y la 122. Las series de un ejercicio se escriben en una línea, con partes que se suman en orden:
+
+     | Se escribe | Significa |
+     |---|---|
+     | `4x50%` | 1 serie de 4 repeticiones al 50 % (con el % o los kg pegados: repeticiones × carga) |
+     | `3x2 80%` | 3 series de 2 al 80 % (series × repeticiones, y después la carga) |
+     | `3+1 50%` | 1 serie combinada 3+1 al 50 % |
+     | `2x2+1 70%` | 2 series de 2+1 al 70 % |
+     | `max 70%` / `3xmax 60%` | 1 o 3 series al máximo de repeticiones (136) |
+     | `4x40kg` / `3x5 60kg` | 1 serie de 4 con 40 kg / 3 series de 5 con 60 kg |
+     | `3x30s` | 3 series de 30 segundos |
+     | `3x6` | 3 series de 6 sin carga |
+     | `"pausa abajo 2s"` | al final del renglón, entre comillas: la observación del ejercicio |
+
+     Ejemplo: `4x50% 3x60% 2x70% 2x2 80%` son 5 series.
+
+     - El `%` es obligatorio para el porcentaje: así se distingue `4x50%` de `3x2 80%`.
+     - Se aceptan mayúsculas, espacios de más y coma decimal.
+     - Cada error dice qué no entendió ("`3x2 80` sin %: ¿falta el %?").
+     - El % toma el RM del ejercicio base del catálogo (137); la notación no tiene forma de escribir otro ejercicio base.
+     - En "+ Ejercicio" las series se escriben en un solo campo con esta notación, con lo que entendió debajo. Los controles de hoy (volumen, carga, %) siguen como alternativa.
+     - Tocar las series de un ejercicio abre la misma línea ya escrita para corregirla. Al guardar se reemplazan todas sus series, todo o nada, con un endpoint nuevo en la plantilla y en el plan asignado. En el plan asignado, un ejercicio con alguna serie hecha da 409 y se edita serie por serie, como hoy. Tocar una serie sola sigue abriendo su cajón.
+
+     Aprobada el 2026-12-01; se aplica en T97.
+139. **"Importar escritura" de un día.** Arriba de cada tarjeta de día, al lado de "Día N" y antes del menú ⋯ (en el celular, debajo del título si no entra), el botón "Importar escritura" abre un cajón con un campo de texto grande: un ejercicio por renglón, con su nombre y sus series en la notación de la 138. Es solo para un día; una semana se arma día por día o duplicando (126). Con el campo vacío se ve este ejemplo atenuado, que desaparece al escribir y vuelve si se borra todo:
+
+     ```
+     Arranque 4x50% 3x60% 2x70% 2x2 80%
+     Envión 3+1 50% 2+2 60%
+     Clean pull max 70%
+
+     Bloque
+     Sentadilla 5x5 75%
+     Remo con barra 3x8 40kg
+     Plancha 3x30s
+
+     Bloque
+     Saltos al cajón 4x5
+     Abdominales 4x15
+     ```
+
+     - Debajo del campo, el link "¿Cómo se escribe?" despliega las reglas resumidas sin perder lo escrito.
+     - Si el día ya tiene ejercicios, el campo se abre con el día pasado a texto en lugar del ejemplo.
+     - Un renglón "Bloque" abre un bloque (135), y los renglones siguientes entran en él hasta una línea en blanco o el siguiente "Bloque". Fuera de un bloque, las líneas en blanco no cuentan.
+
+     Hay tres pasos, y nada se guarda hasta el último:
+
+     1. **Escribir.**
+     2. **Revisar.** Cada renglón se marca según su caso:
+        - **✓** el nombre coincide, sin tildes ni mayúsculas y con la búsqueda por palabras de la 116, o es una palabra aprendida (140).
+        - **?** hay parecidos, con tolerancia a errores de tipeo. Si hay uno solo muy parecido, viene elegido y se confirma.
+        - **✗** el ejercicio no existe o está desactivado (80): "Crear" abre el alta rápida, con el aviso de duplicados (124), y "Buscar otro" permite elegir.
+        - **⚠** las series están mal escritas, y se muestra el error.
+
+        Lo que se elige se pasa al texto. "Guardar" está apagado mientras quede algo sin resolver ("Faltan N renglones").
+     3. **Así queda.** El día armado con el aspecto del editor: bloques en recuadros, cada serie con su volumen y su carga, y "máx." en las series al máximo. Si el día tenía ejercicios, avisa que los reemplaza. Abajo, "Confirmar y guardar" o "Volver a cambiar", que vuelve al texto con lo corregido.
+
+     La API suma, en la plantilla y en el plan asignado, reemplazar el contenido de un día (ejercicios, observaciones, bloques y series) en un solo pedido, todo o nada, con las reglas de la 70 y la 80 y los permisos de la edición (71, 73). En el plan asignado, un día con alguna serie hecha da 409 y la web no muestra el botón. Aprobada el 2026-12-01; se aplica en T98.
+140. **Vocabulario aprendido.** Cuando el entrenador elige un ejercicio para un texto que no coincidía exacto, en la revisión de la 139 o en el buscador de "+ Ejercicio", la app guarda la pareja (V31; el texto normalizado sin tildes, en minúscula y sin espacios de más, y el ejercicio) y cuántas veces la confirmó. Sirve para errores de tipeo ("sentadila") y para abreviaturas ("arr").
+     - **De quién es.** Cada entrenador tiene su vocabulario, y el catálogo no cambia.
+     - **Cuándo se usa solo.** Con 1 confirmación, la próxima vez el texto aparece como `?` con ese ejercicio ya elegido arriba. Con 2 o más, aparece con ✓ y la marca "aprendido".
+     - **Correcciones y dudas.** Elegir otro ejercicio para ese texto cuenta para el nuevo, y el anterior deja de usarse solo. Si un texto apunta a dos ejercicios sin uno claro, vuelve a preguntar con los dos arriba.
+     - **"Mi vocabulario".** En `/ejercicios`, lista lo aprendido ("sentadila → Sentadilla · 5 veces") y permite borrarlo.
+     - **Cambios en el catálogo y las cuentas.**
+       - Al unificar (81), lo aprendido pasa al ejercicio que queda.
+       - Borrar un ejercicio borra su vocabulario.
+       - Un ejercicio desactivado no se usa solo.
+       - El borrado programado de la cuenta del entrenador (84) borra su vocabulario.
+     - **API.** Las confirmaciones viajan con el guardado, sin pedidos extra cuando se pueda. Lee y borra lo aprendido solo el propio entrenador; otro rol recibe 403.
+
+     Aprobada el 2026-12-01; se aplica en T99.

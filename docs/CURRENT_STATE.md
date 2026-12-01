@@ -28,6 +28,7 @@ Antes era la sección 7 de `ARQUITECTURA.md` (hoy `DECISIONS.md`). Los números 
 | 8 | Web con framework, pensada para celular (decisiones 44 y 67); único cliente de la v1, después del paso 5 | ✅ Hecho (T41–T64) |
 | 9 | Backups fuera del servidor, Android, arreglos que ve el usuario y mejoras pedidas tras usar la v1 (decisiones 115 y 116) | ✅ Hecho (T65–T79) |
 | 10 | Duplicados, panel del entrenador, progresión, funciones por jugador (peso corporal, RPE, clips de técnica) y videos del catálogo | 🔄 En curso (T80–T90) |
+| 11 | Armado rápido de planes: editor más rápido, Enter y "Agregar y seguir", bloques como recuadro, series a repeticiones máximas, RM base y estimado, notación escrita, "Importar escritura" de un día y vocabulario aprendido (decisiones 133–140) | ⏳ Definido (T92–T100), después de T90 |
 
 ## Paso 10: tareas
 
@@ -48,6 +49,22 @@ Definidas en T80 (decisión 123) con lo acordado el 2026-11-29 y el 2026-11-30 (
 | T90 | M | Cierre del paso: merge a `main` con permiso, deploy y prueba a mano | `main` desplegado con el paso 10 y probado en el servidor | Pendiente |
 
 Decidido en T80: las funciones por jugador arrancan apagadas; un clip tiene hasta 30 s y 100 MB; el entrenador deja un comentario por clip (excepción a la sección 5 solo para los clips).
+
+## Paso 11: tareas
+
+Definidas el 2026-12-01 (decisión 133); las reglas de cada una ya están en `DECISIONS.md` (134–140). Arranca después de T90, para no mezclarlo con el merge del paso 10. Cada tarea de código es un commit que pasa `./mvnw test` y, si toca la web, `./mvnw verify`.
+
+| Tarea | Riesgo | Contenido | Terminado cuando | Estado |
+|---|---|---|---|---|
+| T92 | B | El servidor responde más rápido a cada cambio del editor: `default_batch_fetch_size` (y `JOIN FETCH` si hace falta) en la lectura de plantillas y planes; la API no cambia | Un test con las estadísticas de Hibernate muestra la baja de consultas en una plantilla de 4 semanas × 4 días × 6 ejercicios × 4 series, anotada en el cierre | Pendiente |
+| T93 | B | Enter al campo siguiente y "Agregar y seguir" en los cajones del editor (decisión 134) | Un día de varios ejercicios se carga solo con el teclado; tests de Vitest | Pendiente |
+| T94 | M | Bloques como recuadro: "+ Bloque", "+ Ejercicio al bloque", mover y deshacer un bloque, "Sacar del bloque" (decisión 135) | Un día con dos bloques se arma sin "Unir"; tests de API y de Vitest | Pendiente |
+| T95 | M | Series a repeticiones máximas, V29 (decisión 136) | Una serie al máximo se asigna, se ve y se registra; tests de migración, API y Vitest | Pendiente |
+| T96 | M | RM base y RM estimado en el catálogo, V30 (decisión 137) | Un tirón de arranque toma el RM del arranque solo; una sentadilla frontal sin RM muestra kilos "estimado" con el 80 % de la sentadilla; tests de migración, API y Vitest | Pendiente |
+| T97 | M | Notación escrita de un ejercicio en "+ Ejercicio" y al editar sus series (decisión 138) | `4x50% 3x60% 2x70% 2x2 80%`, `3+1 50% 2+2 60%` y `4x40kg "pausa"` arman lo correcto al agregar y al editar; tests unitarios, de API y de Vitest | Pendiente |
+| T98 | A | "Importar escritura" de un día: ejemplo, "Bloque", revisión, "Así queda" y reemplazo del día en un pedido (decisión 139) | El ejemplo de la decisión, pegado en un día vacío y en uno con ejercicios, queda igual que en "Así queda"; tests de API y de Vitest | Pendiente |
+| T99 | M | Vocabulario aprendido por entrenador, V31 (decisión 140) | "sentadila" confirmado dos veces sale solo la tercera; tests de migración, API y Vitest | Pendiente |
+| T100 | M | Cierre del paso: merge a `main` con permiso (42), deploy con V29–V31 y prueba a mano en el celular; mover esta lista a `HISTORIAL.md` | `main` desplegado con el paso 11 y probado | Pendiente |
 
 ## Pasos 3, 4, 5, 8 y 9: tareas
 
