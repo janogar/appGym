@@ -1337,3 +1337,126 @@ describe('teclado y "Agregar y seguir"', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Serie 1 de SENTADILLA' })).not.toBeInTheDocument())
   })
 })
+
+describe('series al máximo ("Máximas")', () => {
+  it('"+ Ejercicio" con "Máximas" usa Cantidad de series, Enter y "Agregar y seguir"', async () => {
+    const enviados: unknown[] = []
+    await abrirEditor(
+      '/plantillas/10',
+      http.post('/api/plantillas/10/dias/1001/ejercicios', async ({ request }) => {
+        enviados.push(await request.json())
+        return HttpResponse.json(plantilla(), { status: 201 })
+      }),
+    )
+
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Agregar un ejercicio al día 3' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Agregar ejercicio' })
+    await userEvent.click(within(cajon).getByRole('radio', { name: 'Máximas' }))
+    const cantidad = () => within(cajon).getByRole('textbox', { name: /Cantidad de series/ })
+    expect(within(cajon).queryByLabelText(/Series ×/)).not.toBeInTheDocument()
+
+    // Valida el rango 1..20 y muestra la descripción.
+    await userEvent.type(cantidad(), '0')
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Agregar' }))
+    expect(await within(cajon).findByText('Las series van de 1 a 20')).toBeInTheDocument()
+
+    await userEvent.clear(cantidad())
+    await userEvent.type(cantidad(), '1')
+    expect(within(cajon).getByText('1 serie al máximo')).toBeInTheDocument()
+    await userEvent.clear(cantidad())
+    await userEvent.type(cantidad(), '3')
+    expect(within(cajon).getByText('3 series al máximo')).toBeInTheDocument()
+
+    const ejercicio = () => within(cajon).getByRole('combobox', { name: 'Ejercicio' })
+    await userEvent.click(ejercicio())
+    await userEvent.type(ejercicio(), 'sent{Enter}')
+    await waitFor(() => expect(cantidad()).toHaveFocus())
+    await userEvent.keyboard('{Enter}')
+    expect(within(cajon).getByRole('radio', { name: '% del RM' })).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    await userEvent.type(within(cajon).getByRole('textbox', { name: /^Porcentaje/ }), '70')
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Agregar y seguir' }))
+
+    await waitFor(() => expect(enviados).toHaveLength(1))
+    expect(enviados[0]).toEqual({
+      ejercicioId: 1,
+      series: Array.from({ length: 3 }, () => ({ tipoCarga: 'PORCENTAJE_RM', alMaximo: true, porcentaje: 70 })),
+    })
+    await waitFor(() => expect(ejercicio()).toHaveFocus())
+    expect(within(cajon).getByRole('radio', { name: 'Máximas' })).toBeChecked()
+    expect(cantidad()).toHaveValue('')
+  })
+
+  it('muestra "máx. reps", "+ Varias" precarga "1", "+ Serie" y "Duplicar" conservan alMaximo y editar solo muestra la carga', async () => {
+    const conMaxima = plantilla()
+    conMaxima.semanas![0].dias![1].ejercicios![0].series!.push({
+      id: 9010,
+      orden: 3,
+      tipoCarga: 'PORCENTAJE_RM',
+      alMaximo: true,
+      porcentaje: 75,
+      ejercicioBaseId: 1,
+      ejercicioBaseNombre: 'SENTADILLA',
+    })
+    const { recibido: serieAgregada, handler: postSerie } = cambio('post', '/ejercicios/5000/series', conMaxima, 201)
+    const { recibido: variasAgregadas, handler: postVarias } = cambio(
+      'post',
+      '/ejercicios/5000/series/varias',
+      conMaxima,
+      201,
+    )
+    const { recibido: semanaDuplicada, handler: postSemana } = cambio('post', '/semanas', conMaxima, 201)
+    await abrirCon(conMaxima, postSerie, postVarias, postSemana)
+
+    expect(screen.getByText('3. máx. reps · 75 %')).toBeInTheDocument()
+
+    // + Serie copia la última conservando alMaximo.
+    await userEvent.click(screen.getByRole('button', { name: 'Agregar una serie a SENTADILLA' }))
+    await waitFor(() => expect(serieAgregada.veces).toBe(1))
+    expect(serieAgregada.cuerpo).toEqual({ tipoCarga: 'PORCENTAJE_RM', alMaximo: true, porcentaje: 75 })
+
+    // + Varias precarga "1" cuando la última es al máximo.
+    await userEvent.click(screen.getByRole('button', { name: 'Agregar varias series a SENTADILLA' }))
+    const cajonVarias = await screen.findByRole('dialog', { name: 'Agregar series a SENTADILLA' })
+    const campoCantidad = within(cajonVarias).getByRole('textbox', { name: /Cantidad de series/ })
+    expect(campoCantidad).toHaveValue('1')
+    expect(within(cajonVarias).getByText('1 serie al máximo')).toBeInTheDocument()
+    await userEvent.clear(campoCantidad)
+    await userEvent.type(campoCantidad, '2')
+    await userEvent.click(within(cajonVarias).getByRole('button', { name: 'Agregar' }))
+    await waitFor(() => expect(variasAgregadas.veces).toBe(1))
+    expect(variasAgregadas.cuerpo).toEqual({
+      series: [
+        { tipoCarga: 'PORCENTAJE_RM', alMaximo: true, porcentaje: 75 },
+        { tipoCarga: 'PORCENTAJE_RM', alMaximo: true, porcentaje: 75 },
+      ],
+    })
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Agregar series/ })).not.toBeInTheDocument())
+
+    // Al editar una serie al máximo solo se muestra la carga.
+    await userEvent.click(screen.getByRole('button', { name: '3. máx. reps · 75 %' }))
+    const cajonEditar = await screen.findByRole('dialog', { name: 'Serie 3 de SENTADILLA' })
+    expect(within(cajonEditar).getByRole('radio', { name: 'Máximas' })).toBeChecked()
+    expect(within(cajonEditar).queryByRole('textbox', { name: /^Repeticiones/ })).not.toBeInTheDocument()
+    expect(within(cajonEditar).queryByRole('textbox', { name: /^Segundos/ })).not.toBeInTheDocument()
+    expect(within(cajonEditar).getByRole('textbox', { name: /^Porcentaje/ })).toHaveValue('75')
+    await userEvent.click(within(cajonEditar).getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Serie 3 de SENTADILLA' })).not.toBeInTheDocument())
+
+    // Duplicar semana con progresión conserva alMaximo y suma el %.
+    await userEvent.click(screen.getByRole('button', { name: 'Acciones de la semana 1' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Duplicar' }))
+    const modalDuplicar = await screen.findByRole('dialog', { name: 'Duplicar semana 1' })
+    await userEvent.type(within(modalDuplicar).getByLabelText('Ajuste en % del RM'), '5')
+    await userEvent.click(within(modalDuplicar).getByRole('button', { name: 'Duplicar' }))
+    await waitFor(() => expect(semanaDuplicada.veces).toBe(1))
+    const duplicada = semanaDuplicada.cuerpo as {
+      dias: { ejercicios: { series: unknown[] }[] }[]
+    }
+    expect(duplicada.dias[0].ejercicios[0].series[2]).toEqual({
+      tipoCarga: 'PORCENTAJE_RM',
+      alMaximo: true,
+      porcentaje: 80,
+    })
+  })
+})

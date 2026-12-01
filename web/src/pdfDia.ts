@@ -40,7 +40,7 @@ function ejercicioPdf(ejercicio: Ejercicio): EjercicioPdf {
     avisos: [...sinRm].map((base) => `Falta el RM de ${base} para los kilos`),
     filas: series.map((serie, indice) => [
       String(indice + 1),
-      serie.segundos == null ? `${volumen(serie)} rep` : volumen(serie),
+      !serie.alMaximo && serie.segundos == null ? `${volumen(serie)} rep` : volumen(serie),
       cargaEnTexto(serie, ejercicio) || '-',
       serie.resultado ? hecho(serie.resultado).replace(/^Hecho: /, '') : '',
     ]),

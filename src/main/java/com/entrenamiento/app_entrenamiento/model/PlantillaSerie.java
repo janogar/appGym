@@ -11,8 +11,9 @@ import jakarta.persistence.ManyToOne;
 
 // Serie de un ejercicio del día de una plantilla. Según el tipo de carga:
 // PORCENTAJE_RM lleva porcentajeRm (en %) y ejercicioBase (decisión 27);
-// KILOS_FIJOS lleva kilos; SIN_CARGA, ninguno. Repeticiones o segundos, uno
-// solo; repeticionesParte2 solo con repeticiones. Los CHECK de V9 lo exigen.
+// KILOS_FIJOS lleva kilos; SIN_CARGA, ninguno. Repeticiones, segundos o
+// alMaximo, uno solo (decisión 136, V29); repeticionesParte2 solo con
+// repeticiones. Los CHECK de V9 y V29 lo exigen.
 @Entity
 public class PlantillaSerie {
 
@@ -35,6 +36,9 @@ public class PlantillaSerie {
 
     private Integer segundos;
 
+    @Column(name = "al_maximo")
+    private boolean alMaximo;
+
     @Column(name = "porcentaje_rm")
     private Double porcentajeRm;
 
@@ -53,6 +57,7 @@ public class PlantillaSerie {
             Integer repeticiones,
             Integer repeticionesParte2,
             Integer segundos,
+            boolean alMaximo,
             Double porcentajeRm,
             Double kilos,
             Ejercicio ejercicioBase) {
@@ -63,6 +68,7 @@ public class PlantillaSerie {
         this.repeticiones = repeticiones;
         this.repeticionesParte2 = repeticionesParte2;
         this.segundos = segundos;
+        this.alMaximo = alMaximo;
         this.porcentajeRm = porcentajeRm;
         this.kilos = kilos;
         this.ejercicioBase = ejercicioBase;
@@ -96,6 +102,10 @@ public class PlantillaSerie {
         return segundos;
     }
 
+    public boolean isAlMaximo() {
+        return alMaximo;
+    }
+
     public Double getPorcentajeRm() {
         return porcentajeRm;
     }
@@ -115,6 +125,7 @@ public class PlantillaSerie {
             Integer repeticiones,
             Integer repeticionesParte2,
             Integer segundos,
+            boolean alMaximo,
             Double porcentajeRm,
             Double kilos,
             Ejercicio ejercicioBase) {
@@ -123,6 +134,7 @@ public class PlantillaSerie {
         this.repeticiones = repeticiones;
         this.repeticionesParte2 = repeticionesParte2;
         this.segundos = segundos;
+        this.alMaximo = alMaximo;
         this.porcentajeRm = porcentajeRm;
         this.kilos = kilos;
         this.ejercicioBase = ejercicioBase;

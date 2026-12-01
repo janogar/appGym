@@ -490,6 +490,24 @@ class EdicionPlanAsignadoServiceTest {
     }
 
     @Test
+    void agregarYReemplazarSerieAlMaximoEnPlanAsignado() {
+        service.agregarSerie(entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(1),
+                new CrearPlantillaRequest.Serie(TipoCarga.KILOS_FIJOS, null, null, null, null, 45.0, null, true));
+        PlanAsignadoSerie agregada = primerDia().getEjercicios().get(1).getSeries().get(0);
+        assertThat(agregada.isAlMaximo()).isTrue();
+        assertThat(agregada.getRepeticiones()).isNull();
+        assertThat(agregada.getKilos()).isEqualTo(45.0);
+
+        service.reemplazarSerie(entrenador, JUGADOR_ID, PLAN_ID, SERIES.get(0),
+                new CrearPlantillaRequest.Serie(TipoCarga.SIN_CARGA, null, null, null, null, null, null, true));
+        PlanAsignadoSerie reemplazada = primerEjercicio().getSeries().get(0);
+        assertThat(reemplazada.isAlMaximo()).isTrue();
+        assertThat(reemplazada.getTipoCarga()).isEqualTo(TipoCarga.SIN_CARGA);
+        assertThat(reemplazada.getRepeticiones()).isNull();
+        assertThat(reemplazada.getPorcentajeRm()).isNull();
+    }
+
+    @Test
     void agregarVariasSeriesLasPoneAlFinalConLaBasePorDefecto() {
         CrearPlantillaRequest.Serie seis = serie(TipoCarga.PORCENTAJE_RM, 6, null, 75.0, null, null);
 

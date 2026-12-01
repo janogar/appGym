@@ -347,7 +347,7 @@ public class EdicionPlanAsignadoService {
         PlanAsignadoSerie serie = serie(plan, serieId);
         PlantillaService.validar(request);
         serie.reemplazar(request.tipoCarga(), request.repeticiones(), request.repeticionesParte2(),
-                request.segundos(), request.porcentaje(), request.kilos(),
+                request.segundos(), Boolean.TRUE.equals(request.alMaximo()), request.porcentaje(), request.kilos(),
                 base(serie.getEjercicioDia(), request, new HashMap<>()));
         return planService.respuesta(plan);
     }
@@ -437,8 +437,8 @@ public class EdicionPlanAsignadoService {
 
         PlantillaService.validar(serie);
         delDia.agregarSerie(delDia.getSeries().size() + 1, serie.tipoCarga(), serie.repeticiones(),
-                serie.repeticionesParte2(), serie.segundos(), serie.porcentaje(), serie.kilos(),
-                base(delDia, serie, cargados));
+                serie.repeticionesParte2(), serie.segundos(), Boolean.TRUE.equals(serie.alMaximo()),
+                serie.porcentaje(), serie.kilos(), base(delDia, serie, cargados));
     }
 
     // Ejercicio del que toma el RM una serie en %: por defecto, el mismo

@@ -13,11 +13,14 @@ type ResultadoRequest = components['schemas']['ResultadoPlanRequest']
 const KILOS = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 })
 
 /**
- * El resultado igual a lo planificado, o null si la carga no se conoce (en % sin RM): esa
- * serie se carga desde el cajón. Una serie por tiempo manda repeticiones: 0, así no sube el
- * RM (decisión 68), como el cajón.
+ * El resultado igual a lo planificado, o null si la carga no se conoce (en % sin RM) o la
+ * serie es al máximo (decisión 136): esa serie se carga desde el cajón. Una serie por tiempo
+ * manda repeticiones: 0, así no sube el RM (decisión 68), como el cajón.
  */
 export function cuerpoPlanificado(serie: Serie): ResultadoRequest | null {
+  if (serie.alMaximo) {
+    return null
+  }
   let peso: number
   if (serie.tipoCarga === 'SIN_CARGA') {
     peso = 0

@@ -81,7 +81,10 @@ const DIA = {
       ejercicioId: 5,
       ejercicioNombre: 'Peso muerto',
       combinadoConAnterior: true,
-      series: [serie(1, { tipoCarga: 'KILOS_FIJOS', repeticiones: 5, kilos: 60 })],
+      series: [
+        serie(1, { tipoCarga: 'KILOS_FIJOS', repeticiones: 5, kilos: 60 }),
+        serie(2, { tipoCarga: 'PORCENTAJE_RM', alMaximo: true, porcentaje: 70, ejercicioBaseId: 5, kilos: 70 }),
+      ],
     },
     {
       id: 114,
@@ -117,7 +120,10 @@ describe('PDF del día', () => {
     const [hip, pesoMuerto] = contenido.bloques[1].ejercicios
     expect(hip.avisos).toEqual(['Falta el RM de Hip thrust para los kilos'])
     expect(hip.filas).toEqual([['1', '10 rep', '72,5 %', '']])
-    expect(pesoMuerto.filas).toEqual([['1', '5 rep', '60 kg', '']])
+    expect(pesoMuerto.filas).toEqual([
+      ['1', '5 rep', '60 kg', ''],
+      ['2', 'máx. reps', '70 kg (70 %)', ''],
+    ])
     expect(contenido.bloques[2].ejercicios[0].filas).toEqual([['1', '30 s', '-', '']])
   })
 

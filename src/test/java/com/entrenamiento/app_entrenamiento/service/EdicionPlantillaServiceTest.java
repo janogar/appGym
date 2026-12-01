@@ -514,6 +514,15 @@ class EdicionPlantillaServiceTest {
         assertThat(serie.kilos()).isEqualTo(40.0);
         assertThat(serie.porcentaje()).isNull();
         assertThat(serie.ejercicioBaseId()).isNull();
+        assertThat(serie.alMaximo()).isFalse();
+
+        PlantillaResponse maxima = service.reemplazarSerie(entrenador, PLANTILLA_ID, SERIES.get(1),
+                new CrearPlantillaRequest.Serie(TipoCarga.PORCENTAJE_RM, null, null, null, 70.0, null, null, true));
+        PlantillaResponse.Serie reemplazada = maxima.semanas().get(0).dias().get(0).ejercicios().get(0).series().get(1);
+        assertThat(reemplazada.alMaximo()).isTrue();
+        assertThat(reemplazada.repeticiones()).isNull();
+        assertThat(reemplazada.kilos()).isNull();
+        assertThat(reemplazada.porcentaje()).isEqualTo(70.0);
     }
 
     @Test

@@ -69,6 +69,7 @@ public final class PlantillaMapper {
                 serie.getRepeticiones(),
                 serie.getRepeticionesParte2(),
                 serie.getSegundos(),
+                serie.isAlMaximo(),
                 serie.getPorcentajeRm(),
                 serie.getKilos(),
                 serie.getEjercicioBase() == null ? null : serie.getEjercicioBase().getId(),

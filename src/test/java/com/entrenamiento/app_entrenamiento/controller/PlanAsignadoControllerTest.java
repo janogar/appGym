@@ -642,6 +642,13 @@ class PlanAsignadoControllerTest extends ApiTest {
                 TipoCarga.PORCENTAJE_RM, TipoCarga.PORCENTAJE_RM, TipoCarga.SIN_CARGA, TipoCarga.KILOS_FIJOS);
         assertThat(leidas.get(1).getRepeticiones()).isEqualTo(6);
         assertThat(leidas.get(1).getPorcentajeRm()).isEqualTo(50.0);
+
+        editar(entrenador, conCuerpo(put(base + "/series/" + series.get(0)),
+                "{\"tipoCarga\": \"KILOS_FIJOS\", \"kilos\": 60, \"alMaximo\": true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].series[1].alMaximo").value(true))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].series[1].repeticiones", nullValue()))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].series[1].kilos").value(60.0));
     }
 
     @Test

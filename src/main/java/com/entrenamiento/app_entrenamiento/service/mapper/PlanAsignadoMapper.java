@@ -265,6 +265,7 @@ public final class PlanAsignadoMapper {
                 serie.getRepeticiones(),
                 serie.getRepeticionesParte2(),
                 serie.getSegundos(),
+                serie.isAlMaximo(),
                 serie.getPorcentajeRm(),
                 serie.getEjercicioBase() == null ? null : serie.getEjercicioBase().getId(),
                 serie.getEjercicioBase() == null ? null : serie.getEjercicioBase().getNombre(),

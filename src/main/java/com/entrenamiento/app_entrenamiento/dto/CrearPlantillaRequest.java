@@ -19,8 +19,8 @@ import jakarta.validation.constraints.Positive;
 // de la lista. Las listas pueden estar vacías.
 // Cada serie usa los campos de su tipo de carga: PORCENTAJE_RM {porcentaje,
 // ejercicioBaseId?} (base null = el mismo ejercicio, decisión 27);
-// KILOS_FIJOS {kilos}; SIN_CARGA ninguno. Repeticiones o segundos, uno solo;
-// repeticionesParte2 solo con repeticiones.
+// KILOS_FIJOS {kilos}; SIN_CARGA ninguno. Repeticiones, segundos o alMaximo,
+// uno solo (decisión 136); repeticionesParte2 solo con repeticiones.
 public record CrearPlantillaRequest(
         @NotBlank String nombre,
         @NotNull @Valid List<Semana> semanas) {
@@ -49,6 +49,8 @@ public record CrearPlantillaRequest(
         }
     }
 
+    // alMaximo es opcional (null = false): repeticiones máximas ("calidad",
+    // decisión 136); en true no lleva repeticiones, parte 2 ni segundos.
     public record Serie(
             @NotNull TipoCarga tipoCarga,
             @Positive Integer repeticiones,
@@ -56,6 +58,18 @@ public record CrearPlantillaRequest(
             @Positive Integer segundos,
             @DecimalMin(value = "0", inclusive = false) @DecimalMax("115") Double porcentaje,
             @Positive Double kilos,
-            Integer ejercicioBaseId) {
+            Integer ejercicioBaseId,
+            Boolean alMaximo) {
+
+        public Serie(
+                TipoCarga tipoCarga,
+                Integer repeticiones,
+                Integer repeticionesParte2,
+                Integer segundos,
+                Double porcentaje,
+                Double kilos,
+                Integer ejercicioBaseId) {
+            this(tipoCarga, repeticiones, repeticionesParte2, segundos, porcentaje, kilos, ejercicioBaseId, null);
+        }
     }
 }

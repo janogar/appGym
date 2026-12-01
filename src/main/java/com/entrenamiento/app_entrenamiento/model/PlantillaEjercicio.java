@@ -90,8 +90,23 @@ public class PlantillaEjercicio {
             Double kilos,
             Ejercicio ejercicioBase) {
 
+        return agregarSerie(orden, tipoCarga, repeticiones, repeticionesParte2, segundos, false,
+                porcentajeRm, kilos, ejercicioBase);
+    }
+
+    public PlantillaSerie agregarSerie(
+            int orden,
+            TipoCarga tipoCarga,
+            Integer repeticiones,
+            Integer repeticionesParte2,
+            Integer segundos,
+            boolean alMaximo,
+            Double porcentajeRm,
+            Double kilos,
+            Ejercicio ejercicioBase) {
+
         PlantillaSerie serie = new PlantillaSerie(this, orden, tipoCarga, repeticiones, repeticionesParte2,
-                segundos, porcentajeRm, kilos, ejercicioBase);
+                segundos, alMaximo, porcentajeRm, kilos, ejercicioBase);
         series.add(serie);
         return serie;
     }

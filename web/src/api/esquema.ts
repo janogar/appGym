@@ -2036,6 +2036,7 @@ export interface components {
             repeticionesParte2?: number;
             /** Format: int32 */
             segundos?: number;
+            alMaximo?: boolean;
             /** Format: double */
             porcentaje?: number;
             /** Format: double */
@@ -2095,6 +2096,7 @@ export interface components {
             repeticionesParte2?: number;
             /** Format: int32 */
             segundos?: number;
+            alMaximo?: boolean;
             /** Format: double */
             porcentaje?: number;
             /** Format: double */
@@ -2226,6 +2228,7 @@ export interface components {
             repeticionesParte2?: number;
             /** Format: int32 */
             segundos?: number;
+            alMaximo?: boolean;
             /** Format: double */
             porcentaje?: number;
             /** Format: int32 */

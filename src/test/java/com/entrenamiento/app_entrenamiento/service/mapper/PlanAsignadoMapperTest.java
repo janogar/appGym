@@ -91,6 +91,25 @@ class PlanAsignadoMapperTest {
         assertThat(PlanAsignadoMapper.kilos(serie, 100.0)).isNull();
     }
 
+    @Test
+    void alMaximoCalculaKilosYSeMapeaEnLaRespuesta() {
+        PlanAsignado plan = delDia.getDia().getSemana().getPlan();
+        ReflectionTestUtils.setField(plan, "jugador", new Usuario("J", "j@test", "x", Rol.JUGADOR, true));
+        delDia.agregarSerie(1, TipoCarga.PORCENTAJE_RM, null, null, null, true, 75.0, null, sentadilla);
+
+        PlanAsignadoResponse response = PlanAsignadoMapper.aResponse(
+                plan,
+                List.of(rm(1, sentadilla, 100, HOY)),
+                List.of(),
+                List.of(),
+                List.of(),
+                HOY);
+        PlanAsignadoResponse.Serie mapeada = response.semanas().get(0).dias().get(0).ejercicios().get(0).series().get(0);
+        assertThat(mapeada.alMaximo()).isTrue();
+        assertThat(mapeada.repeticiones()).isNull();
+        assertThat(mapeada.kilos()).isEqualTo(75.0);
+    }
+
     // RM según la fecha
 
     @Test

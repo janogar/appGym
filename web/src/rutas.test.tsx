@@ -1461,6 +1461,91 @@ describe('plan del jugador', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Marcar hecha la serie 1 de Peso muerto' }))
       expect(await screen.findByText('¡Nuevo RM en Peso muerto: 60 kg!')).toBeInTheDocument()
     })
+
+    it('una serie al máximo muestra "máx. reps", "Hecho" abre el cajón con peso precargado y repeticiones vacías', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      const { cuerpos, handler } = postContado()
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        planCon((ejercicios) => {
+          ejercicios[3].series = [
+            { id: 1131, orden: 1, tipoCarga: 'KILOS_FIJOS', alMaximo: true, kilos: 60, hecha: false, resultado: null },
+          ]
+        }),
+        handler,
+      )
+      renderizar('/plan?dia=11')
+      await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+
+      expect(fila('Peso muerto', 1)).toHaveTextContent(/^1máx\. reps60 kgHecho$/)
+      await userEvent.click(screen.getByRole('button', { name: 'Marcar hecha la serie 1 de Peso muerto' }))
+      // No manda el POST: abre el cajón del resultado con el peso precargado y repeticiones vacías.
+      expect(cuerpos).toHaveLength(0)
+      const cajon = await screen.findByRole('dialog', { name: 'Peso muerto · Serie 1' })
+      expect(within(cajon).getByText(/Planificado:/)).toHaveTextContent('Planificado: máx. reps · 60 kg')
+      expect(within(cajon).getByRole('textbox', { name: /Peso/ })).toHaveValue('60')
+      expect(within(cajon).getByRole('textbox', { name: /Repeticiones/ })).toHaveValue('')
+
+      await userEvent.type(within(cajon).getByRole('textbox', { name: /Repeticiones/ }), '9')
+      await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
+
+      await waitFor(() => expect(cuerpos).toEqual([{ serieId: '1131', peso: 60, repeticiones: 9 }]))
+    })
+
+    it('"Ejercicio hecho" y "Bloque terminado" saltean las series al máximo y lo avisan separado del % sin RM', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      const { cuerpos, handler } = postContado()
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        planCon((ejercicios) => {
+          // Sentadilla: 2 series normales pendientes y 1 serie al máximo pendiente.
+          const seriesSentadilla = ejercicios[0].series as Record<string, unknown>[]
+          Object.assign(seriesSentadilla[0], { hecha: false, resultado: null })
+          seriesSentadilla.push({
+            id: 1103,
+            orden: 3,
+            tipoCarga: 'PORCENTAJE_RM',
+            alMaximo: true,
+            porcentaje: 65,
+            kilos: 71.5,
+            hecha: false,
+            resultado: null,
+          })
+          // Bloque combinado con Hip thrust (sin RM), Peso muerto (1 normal) y Plancha (al máximo).
+          ejercicios[3].combinadoConAnterior = true
+          ejercicios[4].combinadoConAnterior = true
+          ejercicios[4].series = [
+            { id: 1141, orden: 1, tipoCarga: 'SIN_CARGA', alMaximo: true, hecha: false, resultado: null },
+          ]
+        }),
+        handler,
+      )
+      renderizar('/plan?dia=11')
+      await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+
+      await userEvent.click(screen.getByRole('button', { name: 'Ejercicio hecho' }))
+      const confirmacionEjercicio = await screen.findByRole('dialog', { name: 'Sentadilla hecho' })
+      expect(within(confirmacionEjercicio).getByText(/¿Marcar hechas 2 series con lo planificado\?/)).toBeInTheDocument()
+      expect(
+        within(confirmacionEjercicio).getByText('1 serie al máximo queda sin marcar: cargala desde la serie.'),
+      ).toBeInTheDocument()
+      await userEvent.click(within(confirmacionEjercicio).getByRole('button', { name: 'Cancelar' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+      const bloque = screen.getByRole('group', { name: 'Ejercicios combinados' })
+      await userEvent.click(within(bloque).getByRole('button', { name: 'Bloque terminado' }))
+      const confirmacionBloque = await screen.findByRole('dialog', { name: 'Bloque terminado' })
+      expect(within(confirmacionBloque).getByText(/¿Marcar hechas 1 series/)).toBeInTheDocument()
+      expect(
+        within(confirmacionBloque).getByText('1 serie en % sin RM queda sin marcar: cargala desde la serie.'),
+      ).toBeInTheDocument()
+      expect(
+        within(confirmacionBloque).getByText('1 serie al máximo queda sin marcar: cargala desde la serie.'),
+      ).toBeInTheDocument()
+      await userEvent.click(within(confirmacionBloque).getByRole('button', { name: 'Marcar hechas' }))
+
+      await waitFor(() => expect(cuerpos).toEqual([{ serieId: '1131', peso: 60, repeticiones: 5 }]))
+    })
   })
 
   describe('comentario del día', () => {

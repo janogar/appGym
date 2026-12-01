@@ -277,6 +277,30 @@ class ResultadoPlanControllerTest extends ApiTest {
         assertThat(altasRM().get(0).getDetalle()).contains("110.0 kg (resultado)");
     }
 
+    @Test
+    void unaSerieAlMaximoRegistraResultadoYSubeElRmConUnaRepeticion() throws Exception {
+        String agregada = como(entrenador, conCuerpo(
+                post("/api/jugadores/" + jugador.getId() + "/planes/" + plan + "/ejercicios/"
+                        + JsonPath.read(leer(admin, "/planes/" + plan).andReturn().getResponse().getContentAsString(),
+                                "$.semanas[1].dias[0].ejercicios[0].id")
+                        + "/series"),
+                "{\"tipoCarga\": \"KILOS_FIJOS\", \"kilos\": 100, \"alMaximo\": true}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        int serieAlMaximoId = JsonPath.read(agregada, "$.semanas[1].dias[0].ejercicios[0].series[1].id");
+
+        registrar(serieAlMaximoId, 115, 1)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.repeticiones").value(1))
+                .andExpect(jsonPath("$.rmActualizado").value(true));
+
+        leer(jugador, "/plan")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[1].dias[0].ejercicios[0].series[1].alMaximo").value(true))
+                .andExpect(jsonPath("$.semanas[1].dias[0].ejercicios[0].series[1].hecha").value(true))
+                .andExpect(jsonPath("$.semanas[1].dias[0].ejercicios[0].series[1].resultado.repeticiones").value(1));
+    }
+
     // Edición y borrado
 
     @Test

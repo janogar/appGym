@@ -191,6 +191,33 @@ class PlantillaServiceTest {
     }
 
     @Test
+    void creaYValidaSeriesAlMaximoConLosTresTiposDeCarga() {
+        CrearPlantillaRequest request = conSeries(
+                new CrearPlantillaRequest.Serie(TipoCarga.PORCENTAJE_RM, null, null, null, 75.0, null, null, true),
+                new CrearPlantillaRequest.Serie(TipoCarga.KILOS_FIJOS, null, null, null, null, 40.0, null, true),
+                new CrearPlantillaRequest.Serie(TipoCarga.SIN_CARGA, null, null, null, null, null, null, true));
+
+        PlantillaResponse response = service.crear(entrenador, request);
+        List<PlantillaResponse.Serie> series = response.semanas().get(0).dias().get(0).ejercicios().get(0).series();
+        assertThat(series).extracting(PlantillaResponse.Serie::alMaximo).containsExactly(true, true, true);
+        assertThat(series).extracting(PlantillaResponse.Serie::repeticiones).containsExactly(null, null, null);
+        assertThat(series).extracting(PlantillaResponse.Serie::segundos).containsExactly(null, null, null);
+        assertThat(series.get(0).ejercicioBaseId()).isEqualTo(SENTADILLA_ID);
+        assertThat(series.get(1).kilos()).isEqualTo(40.0);
+
+        List<CrearPlantillaRequest.Serie> invalidas = List.of(
+                new CrearPlantillaRequest.Serie(TipoCarga.SIN_CARGA, 8, null, null, null, null, null, true),
+                new CrearPlantillaRequest.Serie(TipoCarga.SIN_CARGA, null, null, 30, null, null, null, true),
+                new CrearPlantillaRequest.Serie(TipoCarga.SIN_CARGA, null, 3, null, null, null, null, true),
+                new CrearPlantillaRequest.Serie(TipoCarga.SIN_CARGA, null, null, null, null, null, null, false));
+        for (CrearPlantillaRequest.Serie invalida : invalidas) {
+            assertThatThrownBy(() -> service.crear(entrenador, conSeries(invalida)))
+                    .as(invalida.toString())
+                    .isInstanceOf(DatosInvalidosException.class);
+        }
+    }
+
+    @Test
     void lasSeriesConCamposDeOtroTipoODeVolumenMalArmadoDan400() {
         List<CrearPlantillaRequest.Serie> invalidas = List.of(
                 serie(TipoCarga.SIN_CARGA, null, null, null, null, null, null),

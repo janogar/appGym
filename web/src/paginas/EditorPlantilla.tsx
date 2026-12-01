@@ -39,6 +39,7 @@ import { agruparEnBloques, destinosAlMover } from '../bloques'
 import {
   describirSeriesVolumen,
   leerSeriesVolumen,
+  SERIES_MAXIMAS,
   type SeriesVolumen,
   textoSeriesVolumen,
 } from '../seriesVolumen'
@@ -68,6 +69,7 @@ export interface SerieEditable {
   repeticiones?: number | null
   repeticionesParte2?: number | null
   segundos?: number | null
+  alMaximo?: boolean
   porcentaje?: number | null
   kilos?: number | null
   ejercicioBaseId?: number | null
@@ -198,10 +200,12 @@ function baseEsOtro(serie: SerieEditable, ejercicioId: number): boolean {
   return serie.ejercicioBaseId != null && serie.ejercicioBaseId !== ejercicioId
 }
 
-/** "8 reps · 75 % de SENTADILLA", "8+4 reps · 20 kg" o "30 s · sin carga". */
+/** "8 reps · 75 % de SENTADILLA", "8+4 reps · 20 kg", "30 s · sin carga" o "máx. reps · 75 %". */
 function textoSerie(serie: SerieEditable, ejercicio: EjercicioEditable): string {
   let volumen: string
-  if (serie.segundos != null) {
+  if (serie.alMaximo) {
+    volumen = 'máx. reps'
+  } else if (serie.segundos != null) {
     volumen = `${serie.segundos} s`
   } else {
     const repes = `${serie.repeticiones ?? ''}${serie.repeticionesParte2 != null ? `+${serie.repeticionesParte2}` : ''}`
@@ -246,7 +250,9 @@ function ajusteDecimal(texto: string): number | null {
 /** Los campos de una serie que pide su tipo de carga, para copiarla o duplicar su semana. */
 function camposDeSerie(serie: SerieEditable, ejercicioId: number, progresion?: Progresion): NuevaSerie {
   const campos: NuevaSerie = { tipoCarga: serie.tipoCarga }
-  if (serie.segundos != null) {
+  if (serie.alMaximo) {
+    campos.alMaximo = true
+  } else if (serie.segundos != null) {
     campos.segundos = serie.segundos
   } else {
     campos.repeticiones = serie.repeticiones ?? undefined
@@ -324,7 +330,7 @@ function avisoFueraDeRango(cantidad: number): string {
 // ---------------------------------------------------------------------------
 // El formulario de una serie (decisión 70)
 
-type Volumen = 'reps' | 'tiempo'
+type Volumen = 'reps' | 'tiempo' | 'maximo'
 
 interface ValoresSerie {
   volumen: Volumen
@@ -380,7 +386,7 @@ function conComa(valor: number | null | undefined): string {
 
 function desdeSerie(serie: SerieEditable, ejercicioId: number): ValoresSerie {
   return {
-    volumen: serie.segundos != null ? 'tiempo' : 'reps',
+    volumen: serie.alMaximo ? 'maximo' : serie.segundos != null ? 'tiempo' : 'reps',
     repeticiones: serie.repeticiones != null ? String(serie.repeticiones) : '',
     parte2: serie.repeticionesParte2 != null ? String(serie.repeticionesParte2) : '',
     segundos: serie.segundos != null ? String(serie.segundos) : '',
@@ -400,7 +406,7 @@ function validarSerie(valores: ValoresSerie): ErroresSerie {
     if (valores.parte2.trim() !== '' && entero(valores.parte2) === null) {
       errores.parte2 = ENTERO_INVALIDO
     }
-  } else if (entero(valores.segundos) === null) {
+  } else if (valores.volumen === 'tiempo' && entero(valores.segundos) === null) {
     errores.segundos = ENTERO_INVALIDO
   }
   return { ...errores, ...validarCarga(valores) }
@@ -424,7 +430,9 @@ function validarCarga(valores: ValoresSerie): ErroresSerie {
 /** Solo los campos del volumen y del tipo de carga elegidos. */
 function aSerie(valores: ValoresSerie, ejercicioId: number | null): NuevaSerie {
   const serie: NuevaSerie = { tipoCarga: valores.carga }
-  if (valores.volumen === 'reps') {
+  if (valores.volumen === 'maximo') {
+    serie.alMaximo = true
+  } else if (valores.volumen === 'reps') {
     serie.repeticiones = entero(valores.repeticiones) ?? undefined
     if (valores.parte2.trim() !== '') {
       serie.repeticionesParte2 = entero(valores.parte2) ?? undefined
@@ -459,16 +467,36 @@ interface ErroresVarias extends ErroresSerie {
   seriesVolumen?: string
 }
 
+function leerCantidadSeries(texto: string): { valor: number } | { error: string } {
+  const cantidad = entero(texto)
+  if (cantidad === null || cantidad > SERIES_MAXIMAS) {
+    return { error: `Las series van de 1 a ${SERIES_MAXIMAS}` }
+  }
+  return { valor: cantidad }
+}
+
 /**
- * Las series iguales de "series × volumen" con la carga elegida, o null y los errores. Con
- * "Por tiempo" elegido (valores.volumen), el volumen son segundos.
+ * Las series iguales de "series × volumen" (o cantidad de series al máximo) con la carga elegida,
+ * o null y los errores. Con "Por tiempo" elegido (valores.volumen), el volumen son segundos.
  */
 function seriesIguales(
   texto: string,
+  cantidadTexto: string,
   valores: ValoresSerie,
   ejercicioId: number | null,
 ): { series: NuevaSerie[] | null; errores: ErroresVarias } {
   const errores: ErroresVarias = validarCarga(valores)
+  if (valores.volumen === 'maximo') {
+    const leido = leerCantidadSeries(cantidadTexto)
+    if ('error' in leido) {
+      errores.seriesVolumen = leido.error
+    }
+    if ('error' in leido || Object.keys(errores).length > 0) {
+      return { series: null, errores }
+    }
+    const serie = aSerie(valores, ejercicioId)
+    return { series: Array.from({ length: leido.valor }, () => ({ ...serie })), errores }
+  }
   const leido = leerSeriesVolumen(texto, valores.volumen === 'tiempo')
   if ('error' in leido) {
     errores.seriesVolumen = leido.error
@@ -494,7 +522,7 @@ function conBaseDesactivado(
     : opciones
 }
 
-/** Por repeticiones o por tiempo. */
+/** Por repeticiones, por tiempo o al máximo de repeticiones. */
 function ElegirVolumen({ valor, alCambiar }: { valor: Volumen; alCambiar: (volumen: Volumen) => void }) {
   return (
     <SegmentedControl
@@ -505,6 +533,7 @@ function ElegirVolumen({ valor, alCambiar }: { valor: Volumen; alCambiar: (volum
       data={[
         { value: 'reps', label: 'Por repeticiones' },
         { value: 'tiempo', label: 'Por tiempo' },
+        { value: 'maximo', label: 'Máximas' },
       ]}
     />
   )
@@ -563,38 +592,91 @@ function CampoSeriesVolumen({
   )
 }
 
-/** Los campos de "series × volumen": por repeticiones o por tiempo, y el campo. */
+function CampoCantidadSeries({
+  valor,
+  error,
+  inputRef,
+  autoFocus,
+  alCambiar,
+  alSiguiente,
+}: {
+  valor: string
+  error?: string
+  inputRef?: RefObject<HTMLInputElement | null>
+  autoFocus?: boolean
+  alCambiar: (valor: string) => void
+  alSiguiente?: () => void
+}) {
+  const leido = leerCantidadSeries(valor)
+  return (
+    <TextInput
+      ref={inputRef}
+      label="Cantidad de series"
+      required
+      inputMode="numeric"
+      placeholder="1"
+      autoComplete="off"
+      data-autofocus={autoFocus || undefined}
+      enterKeyHint={alSiguiente !== undefined ? 'next' : undefined}
+      value={valor}
+      description={
+        'valor' in leido ? `${leido.valor} ${leido.valor === 1 ? 'serie' : 'series'} al máximo` : undefined
+      }
+      error={'valor' in leido ? undefined : error}
+      inputWrapperOrder={['label', 'input', 'description', 'error']}
+      onChange={(evento) => alCambiar(evento.currentTarget.value)}
+      onKeyDown={alSiguiente === undefined ? undefined : (evento) => manejarEnter(evento, alSiguiente)}
+    />
+  )
+}
+
+/** Los campos de "series × volumen": por repeticiones, por tiempo o cantidad de series al máximo. */
 function CamposSeriesVolumen({
   texto,
+  cantidad,
   valores,
   error,
   inputRef,
   autoFocus,
   alCambiarTexto,
+  alCambiarCantidad,
   alCambiarValores,
   alSiguiente,
 }: {
   texto: string
+  cantidad: string
   valores: ValoresSerie
   error?: string
   inputRef?: RefObject<HTMLInputElement | null>
   autoFocus?: boolean
   alCambiarTexto: (texto: string) => void
+  alCambiarCantidad: (cantidad: string) => void
   alCambiarValores: (valores: ValoresSerie) => void
   alSiguiente?: () => void
 }) {
   return (
     <>
       <ElegirVolumen valor={valores.volumen} alCambiar={(volumen) => alCambiarValores({ ...valores, volumen })} />
-      <CampoSeriesVolumen
-        valor={texto}
-        porTiempo={valores.volumen === 'tiempo'}
-        error={error}
-        inputRef={inputRef}
-        autoFocus={autoFocus}
-        alCambiar={alCambiarTexto}
-        alSiguiente={alSiguiente}
-      />
+      {valores.volumen === 'maximo' ? (
+        <CampoCantidadSeries
+          valor={cantidad}
+          error={error}
+          inputRef={inputRef}
+          autoFocus={autoFocus}
+          alCambiar={alCambiarCantidad}
+          alSiguiente={alSiguiente}
+        />
+      ) : (
+        <CampoSeriesVolumen
+          valor={texto}
+          porTiempo={valores.volumen === 'tiempo'}
+          error={error}
+          inputRef={inputRef}
+          autoFocus={autoFocus}
+          alCambiar={alCambiarTexto}
+          alSiguiente={alSiguiente}
+        />
+      )}
     </>
   )
 }
@@ -787,7 +869,7 @@ function CamposSerie({
   return (
     <>
       <ElegirVolumen valor={valores.volumen} alCambiar={(volumen) => cambiar({ volumen })} />
-      {valores.volumen === 'reps' ? (
+      {valores.volumen === 'reps' && (
         <Group grow align="flex-start">
           <TextInput
             label="Repeticiones"
@@ -808,7 +890,8 @@ function CamposSerie({
             onChange={(evento) => cambiar({ parte2: evento.currentTarget.value })}
           />
         </Group>
-      ) : (
+      )}
+      {valores.volumen === 'tiempo' && (
         <TextInput
           label="Segundos"
           required
@@ -957,6 +1040,7 @@ function FormularioEjercicio({
   const [ejercicioId, setEjercicioId] = useState<string | null>(null)
   const [observacion, setObservacion] = useState('')
   const [seriesVolumen, setSeriesVolumen] = useState('')
+  const [cantidadSeries, setCantidadSeries] = useState('')
   const [valores, setValores] = useState(SERIE_NUEVA)
   const [errores, setErrores] = useState<ErroresVarias & { ejercicio?: string }>({})
   const [enviando, setEnviando] = useState<'cerrar' | 'seguir' | null>(null)
@@ -973,6 +1057,7 @@ function FormularioEjercicio({
     ejercicioId === null &&
     observacion.trim() === '' &&
     seriesVolumen.trim() === '' &&
+    cantidadSeries.trim() === '' &&
     valores.porcentaje.trim() === '' &&
     valores.kilos.trim() === '' &&
     valores.baseId === null
@@ -986,7 +1071,7 @@ function FormularioEjercicio({
       return
     }
     const id = ejercicioId === null ? null : Number(ejercicioId)
-    const { series, errores: encontrados } = seriesIguales(seriesVolumen, valores, id)
+    const { series, errores: encontrados } = seriesIguales(seriesVolumen, cantidadSeries, valores, id)
     setErrores(id === null ? { ...encontrados, ejercicio: 'Elegí un ejercicio' } : encontrados)
     if (id === null || series === null) {
       return
@@ -1009,6 +1094,7 @@ function FormularioEjercicio({
         setEjercicioId(null)
         setObservacion('')
         setSeriesVolumen('')
+        setCantidadSeries('')
         setValores((actual) => ({ ...SERIE_NUEVA, volumen: actual.volumen, carga: actual.carga }))
         setErrores({})
         setCiclo((n) => n + 1)
@@ -1049,10 +1135,12 @@ function FormularioEjercicio({
         />
         <CamposSeriesVolumen
           texto={seriesVolumen}
+          cantidad={cantidadSeries}
           valores={valores}
           error={errores.seriesVolumen}
           inputRef={seriesRef}
           alCambiarTexto={setSeriesVolumen}
+          alCambiarCantidad={setCantidadSeries}
           alCambiarValores={setValores}
           alSiguiente={() => enfocarRadio(cargaRef.current)}
         />
@@ -1099,7 +1187,10 @@ function FormularioVarias({
 }) {
   const cargaRef = useRef<HTMLDivElement>(null)
   const ultima = ejercicio.series.at(-1) ?? null
-  const [seriesVolumen, setSeriesVolumen] = useState(ultima === null ? '' : textoSeriesVolumen(1, ultima, true))
+  const [seriesVolumen, setSeriesVolumen] = useState(
+    ultima === null || ultima.alMaximo ? '' : textoSeriesVolumen(1, ultima, true),
+  )
+  const [cantidadSeries, setCantidadSeries] = useState(ultima?.alMaximo ? '1' : '')
   const [valores, setValores] = useState(ultima === null ? SERIE_NUEVA : desdeSerie(ultima, ejercicio.ejercicioId))
   const [errores, setErrores] = useState<ErroresVarias>({})
   const [enviando, setEnviando] = useState(false)
@@ -1108,7 +1199,12 @@ function FormularioVarias({
     if (enviando) {
       return
     }
-    const { series, errores: encontrados } = seriesIguales(seriesVolumen, valores, ejercicio.ejercicioId)
+    const { series, errores: encontrados } = seriesIguales(
+      seriesVolumen,
+      cantidadSeries,
+      valores,
+      ejercicio.ejercicioId,
+    )
     setErrores(encontrados)
     if (series === null) {
       return
@@ -1132,10 +1228,12 @@ function FormularioVarias({
       <Stack gap="sm">
         <CamposSeriesVolumen
           texto={seriesVolumen}
+          cantidad={cantidadSeries}
           valores={valores}
           error={errores.seriesVolumen}
           autoFocus
           alCambiarTexto={setSeriesVolumen}
+          alCambiarCantidad={setCantidadSeries}
           alCambiarValores={setValores}
           alSiguiente={() => enfocarRadio(cargaRef.current)}
         />

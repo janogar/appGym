@@ -2,6 +2,17 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-01 — T95: Series a repeticiones máximas ("calidad"), V29
+
+- **Objetivo:** permitir planificar series al máximo de repeticiones ("Máximas") en plantillas y planes asignados, mostrarlas como `"máx. reps"` en el plan del jugador y el PDF, y abrir el cajón del resultado al tocar `"Hecho"` en lugar de guardar directo (decisión 136).
+- **Resultado:**
+  - Migración `V29__series_al_maximo.sql`: agrega `al_maximo` (`boolean NOT NULL DEFAULT false`) a `plantilla_serie` y `plan_asignado_serie` y reemplaza los `CHECK` de volumen por los tres modos mutuamente excluyentes.
+  - Backend: `alMaximo` en `PlantillaSerie`, `PlanAsignadoSerie`, `PlanAsignado.desde`, DTOs (`CrearPlantillaRequest.Serie`, `PlantillaResponse.Serie`, `PlanAsignadoResponse.Serie`), mappers y validación en `PlantillaService`, `EdicionPlantillaService` y `EdicionPlanAsignadoService`.
+  - Web: `esquema.ts`, `"Máximas"` con `"Cantidad de series"` (1–20) en `EditorPlantilla.tsx` y `EditorPlanAsignado.tsx`, `"máx. reps"` en `formatoPlan.ts`, `Plan.tsx` y `pdfDia.ts`, `cuerpoPlanificado` devolviendo `null` en `HechoRapido.ts`, `"Hecho"` abriendo el cajón con peso precargado y repeticiones vacías, y aviso separado en `"Ejercicio hecho"` / `"Bloque terminado"`.
+  - Tests: `MigracionSeriesAlMaximoTest` (V29), unitarios, de API, `pdfDia.test.ts`, `EditorPlantilla.test.tsx`, `EditorPlanAsignado.test.tsx` y `rutas.test.tsx`.
+- **Verificaciones:** `npm run lint`, `npx tsc --noEmit` y `./mvnw clean verify` en verde (851 tests de backend, 340 de Vitest en 27 archivos). No probado a mano en navegador.
+- **Pendientes:** ninguno (verificación manual en navegador anotada en `NEXT_ACTION.md`).
+
 ## 2026-12-01 — T94: Bloques como recuadro (`+ Bloque`, `+ Ejercicio al bloque`, mover/deshacer bloque, `Sacar del bloque`)
 
 - **Objetivo:** armar bloques sin "Unir con el anterior" / "Separar" en el editor de plantillas y planes asignados: `+ Bloque`, `+ Ejercicio al bloque`, acciones del bloque (`Subir`, `Bajar`, `Deshacer bloque`), `Sacar del bloque`, mover un ejercicio suelto salteando bloques enteros y conservar unido el bloque al quitar o mover un ejercicio dentro de él (decisión 135).

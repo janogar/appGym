@@ -877,4 +877,38 @@ describe('buscador de ejercicios', () => {
     await waitFor(() => expect(enviados).toHaveLength(2))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Agregar ejercicio' })).not.toBeInTheDocument())
   })
+
+  it('lee y edita una serie al máximo en el plan asignado', async () => {
+    const conMaxima = plan()
+    conMaxima.semanas![0].dias![0].ejercicios![0].series!.push({
+      id: 50109,
+      orden: 3,
+      tipoCarga: 'KILOS_FIJOS',
+      alMaximo: true,
+      kilos: 60,
+      hecha: false,
+    })
+    let enviado: unknown
+    servidor.use(
+      ...conAna({ inicial: conMaxima }).handlers,
+      http.put('/api/jugadores/10/planes/5/series/50109', async ({ request }) => {
+        enviado = await request.json()
+        return HttpResponse.json(conMaxima)
+      }),
+    )
+    renderizar('/jugadores/10/planes/5/editar')
+    await screen.findByRole('heading', { name: 'Fuerza 2' })
+
+    expect(screen.getByText('3. máx. reps · 60 kg')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '3. máx. reps · 60 kg' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Serie 3 de Sentadilla' })
+    expect(within(cajon).getByRole('radio', { name: 'Máximas' })).toBeChecked()
+    expect(within(cajon).queryByRole('textbox', { name: /^Repeticiones/ })).not.toBeInTheDocument()
+    const kilos = within(cajon).getByRole('textbox', { name: /^Kilos/ })
+    await userEvent.clear(kilos)
+    await userEvent.type(kilos, '65')
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(enviado).toEqual({ tipoCarga: 'KILOS_FIJOS', alMaximo: true, kilos: 65 }))
+  })
 })

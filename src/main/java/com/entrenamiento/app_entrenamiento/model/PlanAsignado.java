@@ -70,8 +70,8 @@ public class PlanAsignado {
                             ejercicioOrigen.getOrden(), ejercicioOrigen.getObservacion());
                     for (PlantillaSerie serie : ejercicioOrigen.getSeries()) {
                         delDia.agregarSerie(serie.getOrden(), serie.getTipoCarga(), serie.getRepeticiones(),
-                                serie.getRepeticionesParte2(), serie.getSegundos(), serie.getPorcentajeRm(),
-                                serie.getKilos(), serie.getEjercicioBase());
+                                serie.getRepeticionesParte2(), serie.getSegundos(), serie.isAlMaximo(),
+                                serie.getPorcentajeRm(), serie.getKilos(), serie.getEjercicioBase());
                     }
                 }
             }

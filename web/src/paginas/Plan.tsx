@@ -148,13 +148,13 @@ function Carga({ serie, ejercicio }: { serie: Serie; ejercicio: Ejercicio }) {
   )
 }
 
-/** "5 + 3 rep · 88 kg (80 %)" o "30 s". */
+/** "5 + 3 rep · 88 kg (80 %)", "30 s" o "máx. reps · 88 kg (80 %)". */
 function Planificado({ serie, ejercicio }: { serie: Serie; ejercicio: Ejercicio }) {
   const conCarga = serie.tipoCarga !== 'SIN_CARGA' && (serie.kilos != null || serie.porcentaje != null)
   return (
     <>
       {volumen(serie)}
-      {serie.segundos == null && ' rep'}
+      {!serie.alMaximo && serie.segundos == null && ' rep'}
       {conCarga && (
         <>
           {' · '}
@@ -171,6 +171,8 @@ interface PedidoDeVarias {
   lista: SerieAMarcar[]
   /** Pendientes que no se pueden marcar rápido (en % sin RM). */
   sinCarga: number
+  /** Pendientes al máximo que se cargan desde la serie. */
+  alMaximo: number
 }
 
 /** El "Hecho" rápido del día visible (decisión 132). */
@@ -186,20 +188,25 @@ function ordenadas(ejercicio: Ejercicio): Serie[] {
   return [...(ejercicio.series ?? [])].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
 }
 
-/** Las series marcables y las pendientes sin carga de unos ejercicios, en orden. */
-function paraMarcar(ejercicios: Ejercicio[]): { lista: SerieAMarcar[]; sinCarga: number } {
+/** Las series marcables y las pendientes que quedan sin marcar (% sin RM o al máximo). */
+function paraMarcar(ejercicios: Ejercicio[]): { lista: SerieAMarcar[]; sinCarga: number; alMaximo: number } {
   const lista: SerieAMarcar[] = []
   let sinCarga = 0
+  let alMaximo = 0
   for (const ejercicio of ejercicios) {
     for (const serie of ordenadas(ejercicio)) {
       if (sePuedeMarcar(serie)) {
         lista.push({ serie, ejercicioNombre: ejercicio.ejercicioNombre ?? '' })
       } else if (pendiente(serie)) {
-        sinCarga++
+        if (serie.alMaximo) {
+          alMaximo++
+        } else {
+          sinCarga++
+        }
       }
     }
   }
-  return { lista, sinCarga }
+  return { lista, sinCarga, alMaximo }
 }
 
 function TarjetaEjercicio({
@@ -220,8 +227,9 @@ function TarjetaEjercicio({
   alVerClip: (clip: ClipTecnica, serieNumero: number, ejercicioNombre: string) => void
 }) {
   const lasSeries = ordenadas(ejercicio)
-  const marcables = marcado.activo ? paraMarcar([ejercicio]) : { lista: [], sinCarga: 0 }
-  const conBotones = marcables.lista.length > 0
+  const marcables = marcado.activo ? paraMarcar([ejercicio]) : { lista: [], sinCarga: 0, alMaximo: 0 }
+  const tieneBotonHecho = (serie: Serie) => sePuedeMarcar(serie) || (pendiente(serie) && Boolean(serie.alMaximo))
+  const conBotones = marcado.activo && lasSeries.some(tieneBotonHecho)
   // Un aviso por ejercicio base sin RM (en % sin kilos), con el link al alta de su RM (decisión 99).
   const sinRm = [
     ...new Map(
@@ -317,7 +325,7 @@ function TarjetaEjercicio({
                 </Table.Td>
                 {conBotones && (
                   <Table.Td ta="right">
-                    {sePuedeMarcar(serie) && (
+                    {tieneBotonHecho(serie) && (
                       <Button
                         variant="light"
                         color="teal"
@@ -326,7 +334,11 @@ function TarjetaEjercicio({
                         aria-label={`Marcar hecha la serie ${indice + 1} de ${nombre}`}
                         onClick={(evento) => {
                           evento.stopPropagation()
-                          marcado.marcar([{ serie, ejercicioNombre: nombre }])
+                          if (serie.alMaximo) {
+                            alElegirSerie(serie, indice + 1)
+                          } else {
+                            marcado.marcar([{ serie, ejercicioNombre: nombre }])
+                          }
                         }}
                       >
                         Hecho
@@ -783,6 +795,13 @@ export function VistaPlan({
             {aConfirmar?.sinCarga === 1
               ? '1 serie en % sin RM queda sin marcar: cargala desde la serie.'
               : `${aConfirmar?.sinCarga} series en % sin RM quedan sin marcar: cargalas desde la serie.`}
+          </Text>
+        )}
+        {(aConfirmar?.alMaximo ?? 0) > 0 && (
+          <Text size="sm" c="dimmed">
+            {aConfirmar?.alMaximo === 1
+              ? '1 serie al máximo queda sin marcar: cargala desde la serie.'
+              : `${aConfirmar?.alMaximo} series al máximo quedan sin marcar: cargalas desde la serie.`}
           </Text>
         )}
       </Confirmacion>

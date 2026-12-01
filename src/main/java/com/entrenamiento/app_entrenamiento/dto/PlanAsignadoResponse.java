@@ -68,6 +68,7 @@ public record PlanAsignadoResponse(
             Integer repeticiones,
             Integer repeticionesParte2,
             Integer segundos,
+            boolean alMaximo,
             Double porcentaje,
             Integer ejercicioBaseId,
             String ejercicioBaseNombre,

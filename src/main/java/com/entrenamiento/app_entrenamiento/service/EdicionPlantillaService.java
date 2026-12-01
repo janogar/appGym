@@ -450,7 +450,7 @@ public class EdicionPlantillaService {
         PlantillaSerie serie = serie(plantilla, serieId);
         PlantillaService.validar(request);
         serie.reemplazar(request.tipoCarga(), request.repeticiones(), request.repeticionesParte2(),
-                request.segundos(), request.porcentaje(), request.kilos(),
+                request.segundos(), Boolean.TRUE.equals(request.alMaximo()), request.porcentaje(), request.kilos(),
                 plantillaService.base(serie.getEjercicioDia(), request, new HashMap<>()));
         return PlantillaMapper.aResponse(plantilla);
     }

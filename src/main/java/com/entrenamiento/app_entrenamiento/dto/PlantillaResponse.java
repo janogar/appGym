@@ -42,6 +42,7 @@ public record PlantillaResponse(
             Integer repeticiones,
             Integer repeticionesParte2,
             Integer segundos,
+            boolean alMaximo,
             Double porcentaje,
             Double kilos,
             Integer ejercicioBaseId,

@@ -46,6 +46,7 @@ function aSemanas(plan: PlanAsignado): SemanaEditable[] {
               repeticiones: serie.repeticiones,
               repeticionesParte2: serie.repeticionesParte2,
               segundos: serie.segundos,
+              alMaximo: serie.alMaximo ?? false,
               porcentaje: serie.porcentaje,
               kilos: serie.kilos,
               ejercicioBaseId: serie.ejercicioBaseId,

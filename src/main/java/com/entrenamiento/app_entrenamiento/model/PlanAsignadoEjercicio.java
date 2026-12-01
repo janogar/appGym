@@ -90,8 +90,23 @@ public class PlanAsignadoEjercicio {
             Double kilos,
             Ejercicio ejercicioBase) {
 
+        return agregarSerie(orden, tipoCarga, repeticiones, repeticionesParte2, segundos, false,
+                porcentajeRm, kilos, ejercicioBase);
+    }
+
+    public PlanAsignadoSerie agregarSerie(
+            int orden,
+            TipoCarga tipoCarga,
+            Integer repeticiones,
+            Integer repeticionesParte2,
+            Integer segundos,
+            boolean alMaximo,
+            Double porcentajeRm,
+            Double kilos,
+            Ejercicio ejercicioBase) {
+
         PlanAsignadoSerie serie = new PlanAsignadoSerie(this, orden, tipoCarga, repeticiones, repeticionesParte2,
-                segundos, porcentajeRm, kilos, ejercicioBase);
+                segundos, alMaximo, porcentajeRm, kilos, ejercicioBase);
         series.add(serie);
         return serie;
     }

@@ -91,7 +91,8 @@ class AsignacionPlanControllerTest extends ApiTest {
                       {"ejercicioId": %1$d, "observacion": "Bajar lento", "series": [
                         {"tipoCarga": "PORCENTAJE_RM", "porcentaje": 75, "repeticiones": 8, "ejercicioBaseId": %2$d},
                         {"tipoCarga": "KILOS_FIJOS", "kilos": 40, "repeticiones": 5, "repeticionesParte2": 3},
-                        {"tipoCarga": "SIN_CARGA", "segundos": 30}
+                        {"tipoCarga": "SIN_CARGA", "segundos": 30},
+                        {"tipoCarga": "PORCENTAJE_RM", "porcentaje": 70, "alMaximo": true}
                       ]},
                       {"ejercicioId": %2$d, "series": []}
                     ]},
@@ -162,16 +163,18 @@ class AsignacionPlanControllerTest extends ApiTest {
                 .containsExactly("Bajar lento", null);
 
         List<PlanAsignadoSerie> series = dia.getEjercicios().get(0).getSeries();
-        assertThat(series).extracting(PlanAsignadoSerie::getOrden).containsExactly(1, 2, 3);
+        assertThat(series).extracting(PlanAsignadoSerie::getOrden).containsExactly(1, 2, 3, 4);
         assertThat(series).extracting(PlanAsignadoSerie::getTipoCarga)
-                .containsExactly(TipoCarga.PORCENTAJE_RM, TipoCarga.KILOS_FIJOS, TipoCarga.SIN_CARGA);
-        assertThat(series).extracting(PlanAsignadoSerie::getRepeticiones).containsExactly(8, 5, null);
-        assertThat(series).extracting(PlanAsignadoSerie::getRepeticionesParte2).containsExactly(null, 3, null);
-        assertThat(series).extracting(PlanAsignadoSerie::getSegundos).containsExactly(null, null, 30);
-        assertThat(series).extracting(PlanAsignadoSerie::getPorcentajeRm).containsExactly(75.0, null, null);
-        assertThat(series).extracting(PlanAsignadoSerie::getKilos).containsExactly(null, 40.0, null);
+                .containsExactly(TipoCarga.PORCENTAJE_RM, TipoCarga.KILOS_FIJOS, TipoCarga.SIN_CARGA,
+                        TipoCarga.PORCENTAJE_RM);
+        assertThat(series).extracting(PlanAsignadoSerie::getRepeticiones).containsExactly(8, 5, null, null);
+        assertThat(series).extracting(PlanAsignadoSerie::getRepeticionesParte2).containsExactly(null, 3, null, null);
+        assertThat(series).extracting(PlanAsignadoSerie::getSegundos).containsExactly(null, null, 30, null);
+        assertThat(series).extracting(PlanAsignadoSerie::isAlMaximo).containsExactly(false, false, false, true);
+        assertThat(series).extracting(PlanAsignadoSerie::getPorcentajeRm).containsExactly(75.0, null, null, 70.0);
+        assertThat(series).extracting(PlanAsignadoSerie::getKilos).containsExactly(null, 40.0, null, null);
         assertThat(series).extracting(s -> s.getEjercicioBase() == null ? null : s.getEjercicioBase().getId())
-                .containsExactly(prensa.getId(), null, null);
+                .containsExactly(prensa.getId(), null, null, sentadilla.getId());
         assertThat(dia.getEjercicios().get(1).getSeries()).isEmpty();
     }
 

@@ -159,8 +159,8 @@ public class PlantillaService {
     void agregarSerie(PlantillaEjercicio delDia, CrearPlantillaRequest.Serie serie, Map<Integer, Ejercicio> cargados) {
         validar(serie);
         delDia.agregarSerie(delDia.getSeries().size() + 1, serie.tipoCarga(), serie.repeticiones(),
-                serie.repeticionesParte2(), serie.segundos(), serie.porcentaje(), serie.kilos(),
-                base(delDia, serie, cargados));
+                serie.repeticionesParte2(), serie.segundos(), Boolean.TRUE.equals(serie.alMaximo()),
+                serie.porcentaje(), serie.kilos(), base(delDia, serie, cargados));
     }
 
     // Ejercicio del que toma el RM una serie en %: por defecto, el mismo
@@ -174,8 +174,13 @@ public class PlantillaService {
 
     // Reglas entre campos de una serie; los rangos los valida Bean Validation.
     static void validar(CrearPlantillaRequest.Serie serie) {
-        if ((serie.repeticiones() == null) == (serie.segundos() == null)) {
-            throw new DatosInvalidosException("Cada serie lleva repeticiones o segundos, uno de los dos.");
+        boolean alMaximo = Boolean.TRUE.equals(serie.alMaximo());
+        int modos = (serie.repeticiones() != null ? 1 : 0)
+                + (serie.segundos() != null ? 1 : 0)
+                + (alMaximo ? 1 : 0);
+        if (modos != 1) {
+            throw new DatosInvalidosException(
+                    "Cada serie lleva repeticiones, segundos o al máximo, uno solo.");
         }
         if (serie.repeticionesParte2() != null && serie.repeticiones() == null) {
             throw new DatosInvalidosException("repeticionesParte2 va solo junto con repeticiones.");

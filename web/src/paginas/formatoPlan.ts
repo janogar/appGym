@@ -28,8 +28,11 @@ export function repeticiones(repes: number | undefined, parte2: number | undefin
   return parte2 === undefined || parte2 === null ? `${repes ?? ''}` : `${repes ?? ''} + ${parte2}`
 }
 
-/** "5", "5 + 3" o "30 s". */
+/** "5", "5 + 3", "30 s" o "máx. reps". */
 export function volumen(serie: Serie): string {
+  if (serie.alMaximo) {
+    return 'máx. reps'
+  }
   if (serie.segundos !== undefined && serie.segundos !== null) {
     return `${serie.segundos} s`
   }

@@ -639,6 +639,15 @@ class EdicionPlantillaControllerTest extends ApiTest {
                 .andExpect(jsonPath(serie + ".ejercicioBaseId").value(sentadilla.getId()))
                 .andExpect(jsonPath(serie + ".segundos").value(20))
                 .andExpect(jsonPath(serie + ".kilos", nullValue()));
+
+        enviar(put(RUTA + "/" + id + "/series/" + series.get(1)), entrenador,
+                "{\"tipoCarga\": \"PORCENTAJE_RM\", \"porcentaje\": 75, \"alMaximo\": true}")
+                .andExpect(status().isOk());
+        leerDesdeLaBase()
+                .andExpect(jsonPath(serie + ".alMaximo").value(true))
+                .andExpect(jsonPath(serie + ".repeticiones", nullValue()))
+                .andExpect(jsonPath(serie + ".segundos", nullValue()))
+                .andExpect(jsonPath(serie + ".porcentaje").value(75.0));
     }
 
     // Errores

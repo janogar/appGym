@@ -153,7 +153,49 @@ class PlantillaControllerTest extends ApiTest {
                 .andExpect(jsonPath(serie + "[2].ejercicioBaseId", nullValue()))
                 .andExpect(jsonPath(serie + "[3].segundos").value(30))
                 .andExpect(jsonPath(serie + "[3].repeticiones", nullValue()))
-                .andExpect(jsonPath(serie + "[3].kilos", nullValue()));
+                .andExpect(jsonPath(serie + "[3].kilos", nullValue()))
+                .andExpect(jsonPath(serie + "[*].alMaximo", contains(false, false, false, false)));
+    }
+
+    @Test
+    void creaYValidaSeriesAlMaximoEnPlantilla() throws Exception {
+        String cuerpo = """
+                {"nombre": "Calidad", "semanas": [{"dias": [{"numero": 1, "ejercicios": [
+                  {"ejercicioId": %d, "series": [
+                    {"tipoCarga": "PORCENTAJE_RM", "porcentaje": 70, "alMaximo": true},
+                    {"tipoCarga": "KILOS_FIJOS", "kilos": 50, "alMaximo": true},
+                    {"tipoCarga": "SIN_CARGA", "alMaximo": true}
+                  ]}
+                ]}]}]}
+                """.formatted(sentadilla.getId());
+
+        String respuesta = mvc.perform(post(RUTA).with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        int creadaId = JsonPath.read(respuesta, "$.id");
+        em.flush();
+        em.clear();
+
+        String series = "$.semanas[0].dias[0].ejercicios[0].series";
+        mvc.perform(get(RUTA + "/" + creadaId).with(conCredenciales(entrenador)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(series + "[*].alMaximo", contains(true, true, true)))
+                .andExpect(jsonPath(series + "[*].repeticiones", contains(nullValue(), nullValue(), nullValue())))
+                .andExpect(jsonPath(series + "[*].segundos", contains(nullValue(), nullValue(), nullValue())))
+                .andExpect(jsonPath(series + "[0].porcentaje").value(70.0))
+                .andExpect(jsonPath(series + "[1].kilos").value(50.0));
+
+        for (String invalida : List.of(
+                conSerie("{\"tipoCarga\": \"SIN_CARGA\", \"alMaximo\": true, \"repeticiones\": 5}"),
+                conSerie("{\"tipoCarga\": \"SIN_CARGA\", \"alMaximo\": true, \"segundos\": 30}"),
+                conSerie("{\"tipoCarga\": \"SIN_CARGA\", \"alMaximo\": true, \"repeticionesParte2\": 3}"),
+                conSerie("{\"tipoCarga\": \"SIN_CARGA\", \"alMaximo\": false}"))) {
+            mvc.perform(post(RUTA).with(conCredenciales(entrenador))
+                            .contentType(MediaType.APPLICATION_JSON).content(invalida))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+        }
     }
 
     @Test
