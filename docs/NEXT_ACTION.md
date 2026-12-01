@@ -21,6 +21,8 @@ Tercera tarea del paso 11 (decisiones 133 y 135; lista en `CURRENT_STATE.md`). R
 
 ### Archivos
 
+- `src/main/java/com/entrenamiento/app_entrenamiento/model/PlantillaDia.java`
+- `src/main/java/com/entrenamiento/app_entrenamiento/model/PlanAsignadoDia.java`
 - `src/main/java/com/entrenamiento/app_entrenamiento/service/EdicionPlantillaService.java`
 - `src/main/java/com/entrenamiento/app_entrenamiento/service/EdicionPlanAsignadoService.java`
 - `src/main/java/com/entrenamiento/app_entrenamiento/controller/PlantillaController.java`
@@ -46,6 +48,25 @@ Tercera tarea del paso 11 (decisiones 133 y 135; lista en `CURRENT_STATE.md`). R
 
 - Migraciones de base de datos.
 - Series a repeticiones máximas (T95), RM base/estimado (T96) ni notación escrita (T97–T98).
+
+### Acordado con el usuario (2026-12-01, con /acordar)
+
+- **Endpoints nuevos** (en `/api/plantillas/{id}` y `/api/jugadores/{jugadorId}/planes/{planId}`, con los permisos, errores y respuesta completa de las decisiones 71 y 73: `401`, `403`, `404`, `409` en plan inactivo / jugador desactivado / ejercicio o base desactivado, `400` en datos o posición inválida):
+  - `POST …/ejercicios/{ejercicioId}/bloque` → `201 Created`, body `CrearPlantillaRequest.Ejercicio` (ignora `combinadoConAnterior` del body). Inserta el ejercicio al final del bloque que contiene a `ejercicioId` con `combinadoConAnterior = true` y renumera 1..N (aunque haya ejercicios debajo). Funciona con cualquier `ejercicioId` del bloque (la web pasa `bloque[0].id`); si estaba suelto, forma un bloque de 2.
+  - `POST …/ejercicios/{ejercicioId}/bloque/mover` → `200 OK`, body `MoverPosicionRequest` (`{ posicion }`, 1..cantidad de bloques del día, contando cada ejercicio suelto como un bloque de 1; fuera de rango → `400`). Mueve el bloque entero conservando `combinadoConAnterior` interno de todos los bloques y renumera 1..N.
+  - `POST …/ejercicios/{ejercicioId}/bloque/deshacer` → `200 OK`, sin body. Pone `combinadoConAnterior = false` en todos los ejercicios del bloque sin cambiar su orden; idempotente si ya está suelto.
+  - `POST …/ejercicios/{ejercicioId}/bloque/sacar` → `200 OK`, sin body. Saca ese ejercicio de su bloque dejando unido al resto: si es el primero de `[A, B, C]` → `[A], [B, C]` (`B` pasa a `false`); si es el último → `[A, B], [C]` (`C` pasa a `false`); si está en el medio (`B`) → `[A, C], [B]` (el bloque `[A, C]` queda unido y `B` pasa suelto justo debajo del bloque). Idempotente si ya está suelto.
+- **Reglas en endpoints existentes:**
+  - `POST …/ejercicios/{ejercicioId}/mover` (`{ posicion }`): si `posicion` cae dentro del mismo bloque `[inicio..fin]`, lo reordena dentro del bloque sin sacarlo (`bloque[0]` queda `false` y el resto `true`); si cae fuera, lo saca sin romper el resto de su bloque original, lo inserta en `posicion` con `combinadoConAnterior = false` y, si el ejercicio siguiente tenía `combinadoConAnterior = true`, lo pasa a `false` para no fusionarlo por accidente.
+  - `DELETE …/ejercicios/{ejercicioId}`: si se quita el primero de un bloque (`combinadoConAnterior = false`), el siguiente hereda `false` para no fusionar el resto del bloque con el ejercicio anterior.
+  - `POST …/ejercicios/{ejercicioId}/unir` y `…/separar` se conservan en el backend, pero la web deja de usarlas.
+- **Web (`esquema.ts`, `bloques.ts`, `RecuadroBloque.tsx`, `EditorPlantilla.tsx`, `EditorPlanAsignado.tsx`):**
+  - Pie de cada día (`TarjetaDia`): `+ Ejercicio` y `+ Bloque` (ocultos en `soloLectura`).
+  - Modo `+ Bloque`: abre el cajón de agregar ejercicio (`"Nuevo bloque"`). El 1.º se guarda con `POST …/dias/{diaId}/ejercicios` (`combinadoConAnterior: false`), y los siguientes con `combinadoConAnterior: true`. Muestra cuántos ejercicios lleva el bloque, conserva `"Agregar y seguir"` (T93) y tiene `"Terminar bloque"` y `"Cancelar"`. `"Terminar bloque"` guarda y cierra si el formulario tiene datos cargados, y cierra directo sin error si está vacío tras haber agregado ≥ 1 ejercicio con `"Agregar y seguir"`. Con 1 solo ejercicio agregado, queda como ejercicio suelto.
+  - `RecuadroBloque` (bloques de 2+): agrega prop opcional `acciones?: ReactNode` en el encabezado `"Combinados · N ejercicios"` (compatible con `Plan.tsx`, que no cambia). En el editor (cuando `!soloLectura`): menú `⋯` (`Acciones del bloque`) con `Subir`, `Bajar` (vía `moverBloque`) y `Deshacer bloque` (sin modal de confirmación); pie con `+ Ejercicio al bloque`, que abre el cajón (`"Agregar ejercicio al bloque"`) llamando `POST …/ejercicios/{bloque[0].id}/bloque` con `"Agregar y seguir"` y `"Agregar"`.
+  - Menú de cada ejercicio (`TarjetaEjercicio`): se quitan `"Unir con el anterior"` y `"Separar"`; dentro de un bloque de 2+ muestra `"Sacar del bloque"`. `Subir`/`Bajar` dentro del bloque mueven a `pos ± 1`; en un ejercicio suelto o en el borde del bloque saltan el bloque vecino entero (ej. `[P, Q], [X]` → Subir en `X` da `[X], [P, Q]`; Subir en `A` de `[P, Q], [A, B]` da `[A], [P, Q], [B]`).
+- **Verificación:** tests unitarios (`EdicionPlantillaServiceTest`, `EdicionPlanAsignadoServiceTest`), de API (`EdicionPlantillaControllerTest`, `PlanAsignadoControllerTest` cubriendo permisos 403, plan inactivo 409, agregar a bloque en medio del día, mover bloque, deshacer, sacar inicio/medio/fin, mover ejercicio dentro/borde, `unir`/`separar` vigentes) y Vitest (`EditorPlantilla.test.tsx`, `EditorPlanAsignado.test.tsx`), cerrando con `./mvnw clean verify`.
+- **Decisión nueva:** ninguna (detalla la decisión 135).
 
 ## Verificación pendiente
 
