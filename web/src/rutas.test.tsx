@@ -1584,6 +1584,25 @@ describe('plan del jugador', () => {
     })
   })
 
+  it('un día sin nombre no muestra "·" colgado en el botón, el título ni el cajón de mover día', async () => {
+    ahora('2026-11-30T15:00:00Z')
+    servidor.use(
+      refreshCon(TOKEN_JUGADOR),
+      http.get('/api/jugadores/7/plan', () =>
+        HttpResponse.json(planConDia(12, { nombre: '', movidoPorEntrenador: false })),
+      ),
+    )
+    renderizar('/plan?dia=12')
+
+    expect(await screen.findByRole('heading', { name: 'mié 2/12' })).toBeInTheDocument()
+    expect(diasVisibles()).toEqual(['lun 30/11 · Piernas', 'mié 2/12'])
+
+    await userEvent.click(screen.getByRole('button', { name: 'Mover día' }))
+    const cajon = await screen.findByRole('dialog')
+    expect(within(cajon).getByText('mié 2/12')).toBeInTheDocument()
+    expect(within(cajon).queryByText(/mié 2\/12 ·/)).not.toBeInTheDocument()
+  })
+
   describe('hecho rápido (decisión 132)', () => {
     const RUTA_RESULTADO = '/api/jugadores/7/planes/1/series/:serieId/resultado'
 

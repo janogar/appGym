@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-02 — T114: día sin nombre sin "·" colgado
+
+- **Objetivo:** evitar el `" · "` colgado cuando un día del plan no tiene nombre en `BotonDia`, el título del día, el cajón de mover día (`Plan.tsx`) y el título del PDF (`pdfDia.ts`), compartiendo el formato desde `formatoPlan.ts`.
+- **Resultado:** se agregó `tituloDia` en `formatoPlan.ts` y se usó en los 3 lugares de `Plan.tsx` y en `contenidoPdfDia` (`pdfDia.ts`), con tests en `pdfDia.test.ts` y `rutas.test.tsx`. Commit `web: evitar "·" colgado en días sin nombre (T114)`.
+- **Verificaciones:** `./mvnw clean verify`: 892 tests del backend y 424 de Vitest (30 archivos), todos en verde. No probado a mano.
+- **Pendientes:** ver a mano en el navegador y el celular un día sin nombre en `/plan`, el cajón de mover día y el PDF (en "Verificación pendiente" de `NEXT_ACTION.md`).
+
 ## 2026-12-02 — T113: "rep" / "reps" y "1 serie" en el plan
 
 - **Objetivo:** mostrar `"rep"` en singular (1) y `"reps"` en plural (resto) en `Plan.tsx`, `formatoPlan.ts` y `pdfDia.ts`, y corregir `"1 series"` por `"1 serie"` (`"¿Marcar hecha 1 serie…"`) en la confirmación del marcado rápido de `Plan.tsx`.

@@ -1,6 +1,7 @@
 // Formatos del plan asignado que comparten la pantalla del plan y su PDF (T91).
 import type { components } from '../api/esquema'
 
+type Dia = components['schemas']['PlanAsignadoResponseDia']
 type Ejercicio = components['schemas']['PlanAsignadoResponseEjercicio']
 type Serie = components['schemas']['PlanAsignadoResponseSerie']
 type Resultado = components['schemas']['PlanAsignadoResponseResultado']
@@ -15,6 +16,16 @@ export function fechaCorta(fecha: string | undefined): string {
   const [anio, mes, dia] = fecha.split('-').map(Number)
   const diaDeLaSemana = new Date(Date.UTC(anio, mes - 1, dia)).getUTCDay()
   return `${DIAS_DE_LA_SEMANA[diaDeLaSemana]} ${dia}/${mes}`
+}
+
+/** "mié 2/12 · Torso" o "mié 2/12" si el día no tiene nombre. */
+export function tituloDia(dia: Pick<Dia, 'fechaActual' | 'nombre'>): string {
+  const fecha = fechaCorta(dia.fechaActual)
+  const nombre = (dia.nombre ?? '').trim()
+  if (fecha === '') {
+    return nombre
+  }
+  return nombre === '' ? fecha : `${fecha} · ${nombre}`
 }
 
 const NUMERO = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 })

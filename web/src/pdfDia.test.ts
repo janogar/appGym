@@ -209,4 +209,12 @@ describe('PDF del día', () => {
       ['3', '1 + 1 reps', '-', ''],
     ])
   })
+
+  it('arma el título sin "·" colgado cuando el día no tiene nombre', () => {
+    const sinNombreVacio = { ...DIA, nombre: '' } as unknown as components['schemas']['PlanAsignadoResponseDia']
+    const sinNombreFaltante = { ...DIA, nombre: undefined } as unknown as components['schemas']['PlanAsignadoResponseDia']
+
+    expect(contenidoPdfDia('Fuerza de base', sinNombreVacio).titulo).toBe('lun 30/11')
+    expect(contenidoPdfDia('Fuerza de base', sinNombreFaltante).titulo).toBe('lun 30/11')
+  })
 })

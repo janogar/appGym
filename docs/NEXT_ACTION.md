@@ -2,17 +2,19 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T114 — Día sin nombre sin "·" colgado (paso 13)
+## Siguiente tarea: T115 — Día empezado (paso 13)
 
-El paso 13 (T108–T118, decisiones 145–149) está en `CURRENT_STATE.md`, con el orden sugerido. T108, T109, T110, T111, T112 y T113 se hicieron el 2026-12-02.
+El paso 13 (T108–T118, decisiones 145–149) está en `CURRENT_STATE.md`, con el orden sugerido. T108, T109, T110, T111, T112, T113 y T114 se hicieron el 2026-12-02.
 
-- **Qué hacer:** evitar el `" · "` colgado cuando `dia.nombre` falta o está vacío en `BotonDia`, el título del día y el título del cajón de mover día (`Plan.tsx`), y en el título del PDF (`pdfDia.ts`), compartiendo el formato desde `formatoPlan.ts`.
-- **Archivos:** `web/src/paginas/formatoPlan.ts`, `web/src/paginas/Plan.tsx`, `web/src/pdfDia.ts`, `web/src/rutas.test.tsx` y `web/src/pdfDia.test.ts`.
-- **Decisión nueva:** ninguna (arreglo sin regla nueva).
-- **Terminado cuando:** un día sin nombre se ve `"mié 2/12"` (sin `" · "`) en el botón del día, el título del día, el cajón de mover día y el PDF, y un día con nombre se sigue viendo `"mié 2/12 · Torso"`; tests de Vitest en verde con `./mvnw clean verify`.
-- **Fuera de alcance:** el resto del paso 13 (T115–T118).
+- **Qué hacer:** aplicar la decisión 148 (`docs/DECISIONS.md`) en `BotonDia` (`Plan.tsx`, compartido por `/plan` y `/jugadores/:id/plan`): cuando un día tiene algunas series hechas y no todas, mostrar `"<hechas>/<total>"` (por ejemplo `"13/22"`) en el badge en lugar de `"Pendiente"`; sin series hechas (o sin series), `"Pendiente"`; con todas hechas, `"Completo"`.
+- **Archivos:** `web/src/paginas/Plan.tsx`, `web/src/rutas.test.tsx` y `web/src/JugadorEntrenador.test.tsx` (si hace falta cubrir `/jugadores/:id/plan`).
+- **Decisión nueva:** ninguna (aplica la decisión 148, ya aprobada).
+- **Terminado cuando:** en `/plan` y `/jugadores/:id/plan`, un día con 0 series hechas muestra `"Pendiente"`, uno con algunas hechas muestra `"<hechas>/<total>"` (por ejemplo `"13/22"`) y uno con todas hechas muestra `"Completo"`; tests de Vitest en verde con `./mvnw clean verify`.
+- **Fuera de alcance:** el resto del paso 13 (T116–T118).
 
 ## Verificación pendiente
+
+- **Día sin nombre sin "·" colgado (T114).** Lo cubren los tests de Vitest y `pdfDia.test.ts`; no se vio a mano en el navegador ni en el celular que un día sin nombre muestre `"mié 2/12"` (sin `" · "`) en el botón del día, el título del día, el cajón de mover día y el PDF.
 
 - **Singular/plural de "rep"/"reps" y "1 serie" en el plan (T113).** Lo cubren los tests de Vitest; no se vio a mano en el navegador ni en el celular que 1 repetición muestre "1 rep", varias "5 reps" / "Hecho: 8 reps" (en `/plan`, `/jugadores/:id/plan` y el PDF) y que marcar 1 sola serie pregunte "¿Marcar hecha 1 serie…".
 

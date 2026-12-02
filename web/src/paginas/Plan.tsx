@@ -29,7 +29,7 @@ import { useSesion } from '../sesion/contexto'
 import { ComentarioDia } from './ComentarioDia'
 import { type ClipAbierto, type ClipTecnica, ModalClip } from './ClipSerie'
 import { EstadoDia } from './EstadoDia'
-import { fechaCorta, hecho, nombreDelBase, numero, volumen, volumenConUnidad } from './formatoPlan'
+import { fechaCorta, hecho, nombreDelBase, numero, tituloDia, volumen, volumenConUnidad } from './formatoPlan'
 import {
   faltaCargar,
   type Marcado,
@@ -494,7 +494,7 @@ function ContenidoDelDia({
       <div>
         <Group justify="space-between" wrap="nowrap" align="flex-start">
           <Title order={2} size="h3">
-            {fechaCorta(dia.fechaActual)} · {dia.nombre}
+            {tituloDia(dia)}
           </Title>
           <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
             {!soloLectura && sePuedeMover(dia, hoy) && (
@@ -591,7 +591,7 @@ function BotonDia({ dia, hoy, elegido, alElegir }: { dia: Dia; hoy: string; eleg
         </Group>
       }
     >
-      {fechaCorta(dia.fechaActual)} · {dia.nombre}
+      {tituloDia(dia)}
     </Button>
   )
 }
@@ -750,7 +750,7 @@ export function VistaPlan({
       ? null
       : {
           id: diaVisible.id ?? 0,
-          titulo: `${fechaCorta(diaVisible.fechaActual)} · ${diaVisible.nombre}`,
+          titulo: tituloDia(diaVisible),
           original:
             original !== undefined && original !== diaVisible.fechaActual && original >= hoy
               ? { fecha: original, etiqueta: fechaCorta(original) }

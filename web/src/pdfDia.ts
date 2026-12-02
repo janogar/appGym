@@ -3,7 +3,7 @@
 import type { components } from './api/esquema'
 import { agruparEnBloques } from './bloques'
 import { normalizar } from './busqueda'
-import { cargaEnTexto, fechaCorta, hecho, nombreDelBase, volumenConUnidad } from './paginas/formatoPlan'
+import { cargaEnTexto, hecho, nombreDelBase, tituloDia, volumenConUnidad } from './paginas/formatoPlan'
 
 type Dia = components['schemas']['PlanAsignadoResponseDia']
 type Ejercicio = components['schemas']['PlanAsignadoResponseEjercicio']
@@ -67,7 +67,7 @@ function nombreArchivo(dia: Dia): string {
 export function contenidoPdfDia(planNombre: string, dia: Dia): ContenidoPdf {
   const ejercicios = [...(dia.ejercicios ?? [])].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
   return {
-    titulo: `${fechaCorta(dia.fechaActual)} · ${dia.nombre ?? ''}`,
+    titulo: tituloDia(dia),
     subtitulo: planNombre,
     bloques: agruparEnBloques(ejercicios).map((bloque) => ({
       combinados: bloque.length > 1,
