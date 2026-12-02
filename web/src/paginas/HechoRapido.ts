@@ -55,6 +55,26 @@ export interface SerieAMarcar {
   ejercicioNombre: string
 }
 
+/** Una pendiente que "Ejercicio hecho" o "Bloque terminado" no marca (decisiones 136 y 144). */
+export interface SerieSalteada {
+  ejercicioNombre: string
+  /** El número de la serie en su ejercicio, como en la tabla. */
+  numero: number
+  motivo: 'al máximo' | '% sin RM'
+}
+
+/** "Falta cargar: Hip thrust serie 1 (% sin RM), Plancha serie 1 (al máximo)" (decisión 144). */
+export function faltaCargar(salteadas: SerieSalteada[]): string {
+  const series = salteadas.map(({ ejercicioNombre, numero, motivo }) => `${ejercicioNombre} serie ${numero} (${motivo})`)
+  return `Falta cargar: ${series.join(', ')}`
+}
+
+/** Las series a marcar y las pendientes que se saltean, para el aviso final. */
+export interface Marcado {
+  lista: SerieAMarcar[]
+  salteadas: SerieSalteada[]
+}
+
 function seMarcaron(cantidad: number): string {
   return cantidad === 1 ? 'Se marcó 1 serie' : `Se marcaron ${cantidad} series`
 }
@@ -64,11 +84,11 @@ interface Resumen {
   error: unknown
 }
 
-/** La mutación que marca una lista de series, de a una, y avisa cómo terminó. */
+/** La mutación que marca una lista de series, de a una, y avisa cómo terminó y qué series se saltearon. */
 export function useMarcarHecho(jugadorId: number, planId: number) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (lista: SerieAMarcar[]): Promise<Resumen> => {
+    mutationFn: async ({ lista }: Marcado): Promise<Resumen> => {
       let marcadas = 0
       for (const { serie, ejercicioNombre } of lista) {
         const body = cuerpoPlanificado(serie)
@@ -95,17 +115,20 @@ export function useMarcarHecho(jugadorId: number, planId: number) {
       }
       return { marcadas, error: null }
     },
-    onSuccess: ({ marcadas, error }, lista) => {
+    onSuccess: ({ marcadas, error }, { lista, salteadas }) => {
       // Kilos recalculados y ✓ al día, también si cortó a mitad.
       void queryClient.invalidateQueries({ queryKey: ['plan', jugadorId] })
+      // El detalle de la API puede terminar en punto: no se duplica.
+      const conFalta = (mensaje: string) =>
+        salteadas.length > 0 ? `${mensaje.replace(/\.$/, '')}. ${faltaCargar(salteadas)}` : mensaje
       if (error !== null) {
         const detalle = error instanceof ErrorApi ? error.detalle : 'Ocurrió un error inesperado.'
         notifications.show({
           color: 'red',
-          message: marcadas > 0 ? `${seMarcaron(marcadas)} y después falló: ${detalle}` : detalle,
+          message: conFalta(marcadas > 0 ? `${seMarcaron(marcadas)} y después falló: ${detalle}` : detalle),
         })
-      } else if (lista.length > 1) {
-        notifications.show({ color: 'teal', message: seMarcaron(marcadas) })
+      } else if (lista.length > 1 || salteadas.length > 0) {
+        notifications.show({ color: 'teal', message: conFalta(seMarcaron(marcadas)) })
       }
     },
   })

@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-02 — T103: avisar qué series saltea "Bloque terminado"
+
+- **Objetivo:** aplicar la decisión 144: que "Ejercicio hecho" y "Bloque terminado" nombren, en la confirmación y en el aviso final, cada serie que queda sin marcar, con el ejercicio, su número y el motivo.
+- **Resultado:** `paraMarcar` (`Plan.tsx`) devuelve las salteadas (al máximo o en % sin RM) con el número de la tabla, y `faltaCargar` (`HechoRapido.ts`) arma "Falta cargar: Plancha serie 1 (al máximo)". La confirmación muestra esa línea y `useMarcarHecho` la suma al aviso final, también tras un error y aunque se haya marcado una sola serie. Siguen salteándose y cortando en el primer error. Los tests de hecho rápido de `rutas.test.tsx` esperan los textos nuevos; el de T102 ahora afirma que el aviso final nombra la serie al máximo. Commit `T103: avisar qué series saltea 'Bloque terminado' (decisión 144)`.
+- **Verificaciones:** `./mvnw clean verify`: 892 tests del backend en verde; Vitest 397 de 398: falló por tiempo "duplica con descarga (negativos) y con 0 copia igual" de `EditorPlantilla.test.tsx` (no tocado), que pasa con el archivo solo (49 de 49). eslint en verde en los archivos tocados. No probado a mano.
+- **Pendientes:** ninguno nuevo (el test por tiempo se sumó a "Sin paso asignado").
+
 ## 2026-12-02 — T102: diagnóstico de "Bloque terminado"
 
 - **Objetivo:** saber por qué "Bloque terminado" en `/plan` no marcó todo el bloque (caso que reportó el usuario el 2026-12-02) y dejarlo reproducido con un test.

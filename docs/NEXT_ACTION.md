@@ -2,14 +2,16 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T103 — Avisar qué series saltea "Bloque terminado"
+## Siguiente tarea: T104 — Volver al mismo lugar del plan
 
-- **Qué hacer:** aplicar la decisión 144. "Ejercicio hecho" y "Bloque terminado" siguen salteando las series al máximo (136) y las en % sin kilos conocidos (132), y siguen cortando en el primer error. Lo nuevo es que la confirmación y el aviso final nombran cada serie que queda sin marcar, con el ejercicio, su número y el motivo; por ejemplo: "Falta cargar: Plancha serie 1 (al máximo)". Hoy `paraMarcar` solo cuenta las salteadas (`sinCarga` y `alMaximo`), la confirmación dice "N series al máximo quedan sin marcar…" y el aviso final de `useMarcarHecho` solo dice "Se marcaron N series".
-- **Archivos:** `web/src/paginas/Plan.tsx` (`paraMarcar`, `PedidoDeVarias`, el modal de confirmación), `web/src/paginas/HechoRapido.ts` (el aviso de `useMarcarHecho`) y `web/src/rutas.test.tsx` (los tests de "hecho rápido (decisión 132)").
-- **Terminado cuando:** el test de T102 ("tras "Bloque terminado", la serie al máximo queda pendiente…") pasa con el aviso nuevo, que nombra la serie salteada (hoy afirma que el aviso final no la nombra: esa parte cambia); los tests de "Ejercicio hecho" y "Bloque terminado" con series al máximo y en % sin RM esperan los textos nuevos; un bloque con series normales sigue quedando todo marcado con un toque; tests de Vitest en verde.
-- **Fuera de alcance:** marcar las series al máximo o en % sin kilos (se siguen salteando); seguir después de un error (sigue cortando); el "Hecho" de una sola serie y el cajón del resultado; las otras tareas del paso 12 (T104, T106).
+- **Qué hacer:** aplicar la decisión 142. Al volver a la app o recargar en `/plan` o `/jugadores/:id/plan`, se ve la misma semana, el mismo día y la misma posición de la pantalla. La semana pasa a la URL (`?semana=`, junto a `?dia=`) en lugar del estado `semanaManual`, y la posición del scroll se guarda en `sessionStorage` por ruta y se recupera cuando el plan termina de cargar (hoy `ProveedorSesion` y `Plan` muestran un `Loader` mientras cargan, así que la página arranca arriba). No cambia la API.
+- **Archivos:** `web/src/paginas/Plan.tsx` (`semanaManual`, `elegirSemana`, `elegirDia`, `sinDia` y la carga del plan) y `web/src/rutas.test.tsx` (tests del plan del jugador y del entrenador con `?plan=`).
+- **Terminado cuando:** recargar con un día abierto y la pantalla bajada deja la misma semana, el mismo día y la misma posición, en `/plan` y en `/jugadores/:id/plan`; elegir otra semana sin día abierto queda en la URL; cerrar el día tocándolo (T101) sigue funcionando; tests de Vitest en verde; probado a mano en el celular saliendo y volviendo a la app (si no se puede en la sesión, queda para la prueba de T106).
+- **Fuera de alcance:** cambios en la API; `ScrollRestoration` o `refetchOnWindowFocus` en otras páginas; el "Hecho" rápido y sus avisos (T103); las otras tareas del paso 12 (T106).
 
 ## Verificación pendiente
+
+- **Series salteadas nombradas (T103).** Lo cubren los tests de Vitest; no se vio a mano en `/plan` que la confirmación y el aviso final de "Ejercicio hecho" y "Bloque terminado" digan "Falta cargar: … serie N (al máximo)" o "(% sin RM)" (queda para la prueba en el celular de T106).
 
 - **"Unir con el de arriba" (T105).** Lo cubren los tests de Vitest; no se vio a mano en `/plantillas/:id` ni en `/jugadores/:id/planes/:planId/editar` (queda para la prueba en el celular de T106).
 

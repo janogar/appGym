@@ -30,7 +30,15 @@ import { ComentarioDia } from './ComentarioDia'
 import { type ClipAbierto, type ClipTecnica, ModalClip } from './ClipSerie'
 import { EstadoDia } from './EstadoDia'
 import { fechaCorta, hecho, nombreDelBase, numero, volumen } from './formatoPlan'
-import { pendiente, type SerieAMarcar, sePuedeMarcar, useMarcarHecho } from './HechoRapido'
+import {
+  faltaCargar,
+  type Marcado,
+  pendiente,
+  type SerieAMarcar,
+  type SerieSalteada,
+  sePuedeMarcar,
+  useMarcarHecho,
+} from './HechoRapido'
 import { Confirmacion } from './Jugadores'
 import { BotonVideo, ModalVideo, type VideoAbierto } from './ModalVideo'
 import { CajonMoverDia, type DiaAMover } from './MoverDia'
@@ -166,14 +174,9 @@ function Planificado({ serie, ejercicio }: { serie: Serie; ejercicio: Ejercicio 
   )
 }
 
-/** Varias series para marcar con lo planificado, a confirmar. */
-interface PedidoDeVarias {
+/** Varias series para marcar con lo planificado, a confirmar, y las pendientes que se saltean. */
+interface PedidoDeVarias extends Marcado {
   titulo: string
-  lista: SerieAMarcar[]
-  /** Pendientes que no se pueden marcar rápido (en % sin RM). */
-  sinCarga: number
-  /** Pendientes al máximo que se cargan desde la serie. */
-  alMaximo: number
 }
 
 /** El "Hecho" rápido del día visible (decisión 132). */
@@ -189,25 +192,21 @@ function ordenadas(ejercicio: Ejercicio): Serie[] {
   return [...(ejercicio.series ?? [])].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
 }
 
-/** Las series marcables y las pendientes que quedan sin marcar (% sin RM o al máximo). */
-function paraMarcar(ejercicios: Ejercicio[]): { lista: SerieAMarcar[]; sinCarga: number; alMaximo: number } {
+/** Las series marcables y las pendientes que quedan sin marcar (% sin RM o al máximo), en orden. */
+function paraMarcar(ejercicios: Ejercicio[]): Marcado {
   const lista: SerieAMarcar[] = []
-  let sinCarga = 0
-  let alMaximo = 0
+  const salteadas: SerieSalteada[] = []
   for (const ejercicio of ejercicios) {
-    for (const serie of ordenadas(ejercicio)) {
+    const ejercicioNombre = ejercicio.ejercicioNombre ?? ''
+    ordenadas(ejercicio).forEach((serie, indice) => {
       if (sePuedeMarcar(serie)) {
-        lista.push({ serie, ejercicioNombre: ejercicio.ejercicioNombre ?? '' })
+        lista.push({ serie, ejercicioNombre })
       } else if (pendiente(serie)) {
-        if (serie.alMaximo) {
-          alMaximo++
-        } else {
-          sinCarga++
-        }
+        salteadas.push({ ejercicioNombre, numero: indice + 1, motivo: serie.alMaximo ? 'al máximo' : '% sin RM' })
       }
-    }
+    })
   }
-  return { lista, sinCarga, alMaximo }
+  return { lista, salteadas }
 }
 
 function TarjetaEjercicio({
@@ -228,7 +227,7 @@ function TarjetaEjercicio({
   alVerClip: (clip: ClipTecnica, serieNumero: number, ejercicioNombre: string) => void
 }) {
   const lasSeries = ordenadas(ejercicio)
-  const marcables = marcado.activo ? paraMarcar([ejercicio]) : { lista: [], sinCarga: 0, alMaximo: 0 }
+  const marcables = marcado.activo ? paraMarcar([ejercicio]) : { lista: [], salteadas: [] }
   const tieneBotonHecho = (serie: Serie) => sePuedeMarcar(serie) || (pendiente(serie) && Boolean(serie.alMaximo))
   const conBotones = marcado.activo && lasSeries.some(tieneBotonHecho)
   // Un aviso por ejercicio base sin RM (en % sin kilos), con el link al alta de su RM (decisión 99).
@@ -731,7 +730,7 @@ export function VistaPlan({
       diaVisible !== undefined &&
       (diaVisible.fechaActual ?? '') <= hoy,
     enviando: marcarHecho.isPending,
-    marcar: (lista) => marcarHecho.mutate(lista),
+    marcar: (lista) => marcarHecho.mutate({ lista, salteadas: [] }),
     confirmar: setAConfirmar,
   }
 
@@ -808,7 +807,7 @@ export function VistaPlan({
         enviando={marcarHecho.isPending}
         alConfirmar={() => {
           if (aConfirmar !== null) {
-            marcarHecho.mutate(aConfirmar.lista, { onSettled: () => setAConfirmar(null) })
+            marcarHecho.mutate(aConfirmar, { onSettled: () => setAConfirmar(null) })
           }
         }}
         alCerrar={() => setAConfirmar(null)}
@@ -816,18 +815,9 @@ export function VistaPlan({
         <Text>
           ¿Marcar hechas {aConfirmar?.lista.length} series con lo planificado? Si algo cambió, cargalo desde la serie.
         </Text>
-        {(aConfirmar?.sinCarga ?? 0) > 0 && (
+        {aConfirmar !== null && aConfirmar.salteadas.length > 0 && (
           <Text size="sm" c="dimmed">
-            {aConfirmar?.sinCarga === 1
-              ? '1 serie en % sin RM queda sin marcar: cargala desde la serie.'
-              : `${aConfirmar?.sinCarga} series en % sin RM quedan sin marcar: cargalas desde la serie.`}
-          </Text>
-        )}
-        {(aConfirmar?.alMaximo ?? 0) > 0 && (
-          <Text size="sm" c="dimmed">
-            {aConfirmar?.alMaximo === 1
-              ? '1 serie al máximo queda sin marcar: cargala desde la serie.'
-              : `${aConfirmar?.alMaximo} series al máximo quedan sin marcar: cargalas desde la serie.`}
+            {faltaCargar(aConfirmar.salteadas)}
           </Text>
         )}
       </Confirmacion>
