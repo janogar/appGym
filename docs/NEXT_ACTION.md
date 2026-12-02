@@ -2,17 +2,19 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T117 — "Corregir el texto" pone el cursor en el primer renglón con error (paso 13)
+## Siguiente tarea: T118 — Cierre del paso 13: merge a `main`, deploy y prueba a mano
 
-El paso 13 (T108–T118, decisiones 145–149) está en `CURRENT_STATE.md`, con el orden sugerido. T108, T109, T110, T111, T112, T113, T114, T115 y T116 se hicieron el 2026-12-02.
+El paso 13 (T108–T118, decisiones 145–149) está en `CURRENT_STATE.md`. T108–T117 se hicieron el 2026-12-02.
 
-- **Qué hacer:** en la revisión de "Importar escritura" (`EditorPlantilla.tsx`), al tocar `"Corregir el texto"` volver al paso de escribir poniendo el foco y el cursor (selección en el `Textarea`) al principio del primer renglón con error. Arreglo sin decisión nueva.
-- **Archivos:** `web/src/paginas/EditorPlantilla.tsx` y `web/src/paginas/EditorPlantilla.test.tsx`.
+- **Qué hacer:** pedir permiso al usuario para mergear `desarrollo` a `main` (fast-forward, decisión 130), desplegar en el servidor y recorrer con el usuario a mano en la web de escritorio y en el celular las verificaciones pendientes del paso 13 (T108–T117). Al cerrar T118, mover la lista de tareas del paso 13 de `CURRENT_STATE.md` a `HISTORIAL.md` dejando solo la fila del paso 13 en la hoja de ruta.
+- **Archivos:** ninguno de código; al cerrar, `docs/CURRENT_STATE.md`, `docs/HISTORIAL.md`, `docs/NEXT_ACTION.md` y `docs/SESSION_LOG.md`.
 - **Decisión nueva:** ninguna.
-- **Terminado cuando:** tras tocar `"Corregir el texto"` en "Importar escritura" con al menos un renglón con error, el foco está en el `Textarea` y el cursor queda al principio del primer renglón con error; tests de Vitest en verde con `./mvnw clean verify`.
-- **Fuera de alcance:** el resto del paso 13 (T118).
+- **Terminado cuando:** `main` desplegado con el paso 13 y probado a mano con el usuario en el celular y en la web de escritorio (cada punto de T108–T117 verificado o anotado si aparece algo).
+- **Fuera de alcance:** cambios nuevos de código no ligados al cierre o deploy, y la prueba manual completa de toda la app (T107, último paso).
 
 ## Verificación pendiente
+
+- **Cursor en el primer renglón con error al corregir escritura (T117).** Lo cubren los tests de Vitest en `EditorPlantilla.test.tsx`; no se vio a mano en el navegador ni en el celular que en "Importar escritura", al tocar `"Corregir el texto"` sobre un renglón `⚠`, vuelva al paso de escribir con el foco en el `Textarea` y el cursor al principio del primer renglón con error.
 
 - **"Mi plan" vuelve a la semana y al día (T116).** Lo cubren los tests de Vitest en `rutas.test.tsx`; no se vio a mano en el navegador ni en el celular que abrir un día en `/plan`, ir a otra página y volver desde `"Mi plan"` deje la misma semana y el mismo día (con la posición), ni que cerrar el día y volver no lo abra.
 

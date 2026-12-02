@@ -1902,6 +1902,16 @@ function DiaAsiQueda({ revisados }: { revisados: RenglonRevisado[] }) {
   )
 }
 
+/** Índice de carácter en el texto donde empieza una línea (0-based). */
+function inicioDeLinea(texto: string, linea: number): number {
+  const lineas = texto.split('\n')
+  let posicion = 0
+  for (let i = 0; i < linea && i < lineas.length; i++) {
+    posicion += lineas[i].length + 1
+  }
+  return posicion
+}
+
 function FormularioImportarEscritura({
   dia,
   catalogo,
@@ -1920,12 +1930,23 @@ function FormularioImportarEscritura({
   alCerrar: () => void
 }) {
   const queryClient = useQueryClient()
+  const textoRef = useRef<HTMLTextAreaElement>(null)
+  const cursorPendiente = useRef<number | null>(null)
   const [texto, setTexto] = useState(() => escribirDia(dia.ejercicios))
   const [paso, setPaso] = useState<PasoEscritura>('escribir')
   const [conReglas, setConReglas] = useState(false)
   const [confirmados, setConfirmados] = useState(() => new Map<number, { texto: string; ejercicioId: number }>())
   const [error, setError] = useState<string>()
   const [enviando, setEnviando] = useState(false)
+
+  useEffect(() => {
+    if (paso === 'escribir' && cursorPendiente.current !== null && textoRef.current !== null) {
+      const posicion = cursorPendiente.current
+      cursorPendiente.current = null
+      textoRef.current.focus()
+      textoRef.current.setSelectionRange(posicion, posicion)
+    }
+  }, [paso])
 
   const delCatalogo: EjercicioDelCatalogo[] = catalogo.map((e) => ({ id: e.id ?? 0, nombre: e.nombre ?? '' }))
   const revisados = revisar(texto, delCatalogo, vocabulario)
@@ -1973,6 +1994,14 @@ function FormularioImportarEscritura({
     setPaso('revisar')
   }
 
+  function corregir() {
+    const primeroConError = revisados.find((revisado) => 'error' in revisado.renglon.lectura)
+    if (primeroConError !== undefined) {
+      cursorPendiente.current = inicioDeLinea(texto, primeroConError.renglon.linea)
+    }
+    setPaso('escribir')
+  }
+
   async function guardar() {
     if (enviando || faltan > 0) {
       return
@@ -1997,6 +2026,7 @@ function FormularioImportarEscritura({
       {paso === 'escribir' && (
         <>
           <Textarea
+            ref={textoRef}
             label="Un ejercicio por renglón"
             placeholder={EJEMPLO_DIA}
             rows={11}
@@ -2054,7 +2084,7 @@ function FormularioImportarEscritura({
                     revisado={revisado}
                     opciones={opciones}
                     alElegir={(ejercicioId) => elegir(revisado.renglon.linea, revisado.renglon.nombre, ejercicioId)}
-                    alCorregir={() => setPaso('escribir')}
+                    alCorregir={corregir}
                   />
                 </Stack>
               </Card>

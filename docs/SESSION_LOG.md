@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-02 — T117: "Corregir el texto" pone el cursor en el primer renglón con error
+
+- **Objetivo:** en "Importar escritura" (`EditorPlantilla.tsx`), al tocar `"Corregir el texto"`, volver al paso de escribir con foco en el `Textarea` y el cursor al principio del primer renglón con error.
+- **Resultado:** en `FormularioImportarEscritura` (`EditorPlantilla.tsx`) se agregó `inicioDeLinea`, `textoRef`, `cursorPendiente`, `corregir()` y un `useEffect` al pasar a `'escribir'` para enfocar y ubicar la selección al inicio del primer renglón con error; tests en `EditorPlantilla.test.tsx`.
+- **Verificaciones:** `./mvnw clean verify`: 892 tests del backend y 430 de Vitest (30 archivos), todos en verde. No probado a mano.
+- **Pendientes:** ver a mano en el navegador y el celular que `"Corregir el texto"` deje el foco en el `Textarea` y el cursor al principio del primer renglón con error (en "Verificación pendiente" de `NEXT_ACTION.md`).
+
 ## 2026-12-02 — T116: "Mi plan" vuelve a la semana y al día
 
 - **Objetivo:** aplicar la decisión 149 en `/plan` (`Plan.tsx`) para que al volver a `/plan` sin `?semana=` ni `?dia=` (por ejemplo, desde el menú `"Mi plan"`) se recuperen los últimos de esa pestaña guardados en `sessionStorage`, y cerrar el día tocándolo (decisión 141) borre el día guardado.

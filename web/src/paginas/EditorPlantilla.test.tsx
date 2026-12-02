@@ -2153,7 +2153,34 @@ Abdominales 4x15`
     expect(within(cajon).getByRole('button', { name: 'Guardar' })).toBeDisabled()
 
     await userEvent.click(within(cajon).getByRole('button', { name: 'Corregir el texto' }))
-    expect(within(cajon).getByRole('textbox', { name: 'Un ejercicio por renglón' })).toHaveValue('Sentadilla 3x2 80')
+    const campo = within(cajon).getByRole('textbox', { name: 'Un ejercicio por renglón' }) as HTMLTextAreaElement
+    expect(campo).toHaveValue('Sentadilla 3x2 80')
+    expect(campo).toHaveFocus()
+    expect(campo.selectionStart).toBe(0)
+    expect(campo.selectionEnd).toBe(0)
+  })
+
+  it('"Corregir el texto" pone el foco y el cursor al principio del primer renglón con error', async () => {
+    await abrirConEjemplo()
+
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Importar escritura al día 3' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Importar escritura · Día 3' })
+    const texto = 'Arranque 4x50%\n\nBloque\nSentadilla 3x2 80\nRemo 3x8 40k'
+    await userEvent.type(
+      within(cajon).getByRole('textbox', { name: 'Un ejercicio por renglón' }),
+      texto.replaceAll('\n', '{Enter}'),
+    )
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Revisar' }))
+
+    const botonesCorregir = within(cajon).getAllByRole('button', { name: 'Corregir el texto' })
+    expect(botonesCorregir).toHaveLength(2)
+    await userEvent.click(botonesCorregir[1])
+
+    const campo = within(cajon).getByRole('textbox', { name: 'Un ejercicio por renglón' }) as HTMLTextAreaElement
+    const inicioPrimerError = 'Arranque 4x50%\n\nBloque\n'.length
+    expect(campo).toHaveFocus()
+    expect(campo.selectionStart).toBe(inicioPrimerError)
+    expect(campo.selectionEnd).toBe(inicioPrimerError)
   })
 })
 
