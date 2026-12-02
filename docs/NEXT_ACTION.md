@@ -2,17 +2,19 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T116 — "Mi plan" vuelve a la semana y al día (paso 13)
+## Siguiente tarea: T117 — "Corregir el texto" pone el cursor en el primer renglón con error (paso 13)
 
-El paso 13 (T108–T118, decisiones 145–149) está en `CURRENT_STATE.md`, con el orden sugerido. T108, T109, T110, T111, T112, T113, T114 y T115 se hicieron el 2026-12-02.
+El paso 13 (T108–T118, decisiones 145–149) está en `CURRENT_STATE.md`, con el orden sugerido. T108, T109, T110, T111, T112, T113, T114, T115 y T116 se hicieron el 2026-12-02.
 
-- **Qué hacer:** aplicar la decisión 149 (`docs/DECISIONS.md`) en `/plan` (`Plan.tsx`): al entrar a `/plan` sin `?semana=` ni `?dia=` (por ejemplo, desde el menú), recuperar los últimos de esa pestaña guardados en `sessionStorage` como la posición; cerrar el día tocándolo (decisión 141) lo borra.
-- **Archivos:** `web/src/paginas/Plan.tsx` y `web/src/rutas.test.tsx`.
-- **Decisión nueva:** ninguna (aplica la decisión 149, ya aprobada).
-- **Terminado cuando:** abrir un día en `/plan`, ir a otra página y volver a `/plan` sin parámetros deja la misma semana y el mismo día; cerrar el día y volver no lo abre; tests de Vitest en verde con `./mvnw clean verify`.
-- **Fuera de alcance:** el resto del paso 13 (T117–T118).
+- **Qué hacer:** en la revisión de "Importar escritura" (`EditorPlantilla.tsx`), al tocar `"Corregir el texto"` volver al paso de escribir poniendo el foco y el cursor (selección en el `Textarea`) al principio del primer renglón con error. Arreglo sin decisión nueva.
+- **Archivos:** `web/src/paginas/EditorPlantilla.tsx` y `web/src/paginas/EditorPlantilla.test.tsx`.
+- **Decisión nueva:** ninguna.
+- **Terminado cuando:** tras tocar `"Corregir el texto"` en "Importar escritura" con al menos un renglón con error, el foco está en el `Textarea` y el cursor queda al principio del primer renglón con error; tests de Vitest en verde con `./mvnw clean verify`.
+- **Fuera de alcance:** el resto del paso 13 (T118).
 
 ## Verificación pendiente
+
+- **"Mi plan" vuelve a la semana y al día (T116).** Lo cubren los tests de Vitest en `rutas.test.tsx`; no se vio a mano en el navegador ni en el celular que abrir un día en `/plan`, ir a otra página y volver desde `"Mi plan"` deje la misma semana y el mismo día (con la posición), ni que cerrar el día y volver no lo abra.
 
 - **Día empezado en el botón del plan (T115).** Lo cubren los tests de Vitest en `rutas.test.tsx` y `JugadorEntrenador.test.tsx`; no se vio a mano en el navegador ni en el celular que un día con algunas series hechas muestre `"<hechas>/<total>"`, sin hechas `"Pendiente"` y con todas `"Completo"`.
 

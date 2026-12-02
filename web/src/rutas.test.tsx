@@ -1,7 +1,7 @@
 import { MantineProvider } from '@mantine/core'
 import { Notifications, notifications } from '@mantine/notifications'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, type RouteObject } from 'react-router'
@@ -132,6 +132,7 @@ function renderizar(ruta: string, rutasDelTest: RouteObject[] = rutas) {
 
 afterEach(() => {
   borrarToken()
+  sessionStorage.clear()
 })
 
 describe('login', () => {
@@ -1070,6 +1071,121 @@ describe('plan del jugador', () => {
 
       expect(await screen.findByRole('heading', { name: 'lun 7/12 · Piernas' })).toBeInTheDocument()
       expect(scrollTo).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('volver a la semana y al día en Mi plan (decisión 149)', () => {
+    const scrollYOriginal = Object.getOwnPropertyDescriptor(window, 'scrollY')
+
+    afterEach(() => {
+      vi.restoreAllMocks()
+      if (scrollYOriginal !== undefined) {
+        Object.defineProperty(window, 'scrollY', scrollYOriginal)
+      }
+    })
+
+    it('abrir un día en /plan, ir a otra página y volver desde "Mi plan" deja la misma semana y el mismo día', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      servidor.use(refreshCon(TOKEN_JUGADOR), conPlan, rmsContados().handler)
+      const router = renderizar('/plan')
+
+      await userEvent.click(await screen.findByRole('radio', { name: 'Sem 2' }))
+      await userEvent.click(screen.getByRole('button', { name: /lun 7\/12 · Piernas/ }))
+      expect(await screen.findByRole('heading', { name: 'lun 7/12 · Piernas' })).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('link', { name: 'Mis RM' }))
+      expect(await screen.findByRole('heading', { name: 'Mis RM' })).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('link', { name: 'Mi plan' }))
+      expect(await screen.findByRole('heading', { name: 'lun 7/12 · Piernas' })).toBeInTheDocument()
+      expect(screen.getByRole('radio', { name: 'Sem 2' })).toBeChecked()
+      expect(router.state.location.search).toBe('?dia=21')
+    })
+
+    it('cambiar de semana sin abrir un día y volver desde "Mi plan" deja esa semana sin abrir un día', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      servidor.use(refreshCon(TOKEN_JUGADOR), conPlan, rmsContados().handler)
+      const router = renderizar('/plan')
+
+      await userEvent.click(await screen.findByRole('radio', { name: 'Sem 2' }))
+      expect(await screen.findByText('Elegí un día para ver sus ejercicios.')).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('link', { name: 'Mis RM' }))
+      expect(await screen.findByRole('heading', { name: 'Mis RM' })).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('link', { name: 'Mi plan' }))
+      expect(await screen.findByText('Elegí un día para ver sus ejercicios.')).toBeInTheDocument()
+      expect(screen.getByRole('radio', { name: 'Sem 2' })).toBeChecked()
+      expect(screen.queryByRole('heading', { name: 'lun 7/12 · Piernas' })).not.toBeInTheDocument()
+      expect(router.state.location.search).toBe('?semana=2')
+    })
+
+    it('cerrar el día abierto y volver a /plan sin parámetros no lo abre', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      servidor.use(refreshCon(TOKEN_JUGADOR), conPlan, rmsContados().handler)
+      const router = renderizar('/plan')
+
+      await userEvent.click(await screen.findByRole('radio', { name: 'Sem 2' }))
+      const lunes = () => screen.getByRole('button', { name: /lun 7\/12 · Piernas/ })
+      await userEvent.click(lunes())
+      expect(await screen.findByRole('heading', { name: 'lun 7/12 · Piernas' })).toBeInTheDocument()
+
+      // Tocar el día abierto lo cierra y borra el día guardado.
+      await userEvent.click(lunes())
+      expect(await screen.findByText('Elegí un día para ver sus ejercicios.')).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('link', { name: 'Mis RM' }))
+      expect(await screen.findByRole('heading', { name: 'Mis RM' })).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('link', { name: 'Mi plan' }))
+      expect(await screen.findByText('Elegí un día para ver sus ejercicios.')).toBeInTheDocument()
+      expect(screen.getByRole('radio', { name: 'Sem 2' })).toBeChecked()
+      expect(screen.queryByRole('heading', { name: 'lun 7/12 · Piernas' })).not.toBeInTheDocument()
+      expect(router.state.location.search).toBe('?semana=2')
+    })
+
+    it('al volver desde "Mi plan" con un día y posición guardados, recupera la posición con el día abierto', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      servidor.use(refreshCon(TOKEN_JUGADOR), conPlan, rmsContados().handler)
+      renderizar('/plan')
+
+      await userEvent.click(await screen.findByRole('radio', { name: 'Sem 2' }))
+      await userEvent.click(screen.getByRole('button', { name: /lun 7\/12 · Piernas/ }))
+      expect(await screen.findByRole('heading', { name: 'lun 7/12 · Piernas' })).toBeInTheDocument()
+
+      Object.defineProperty(window, 'scrollY', { value: 640, configurable: true })
+      fireEvent.scroll(window)
+
+      await userEvent.click(screen.getByRole('link', { name: 'Mis RM' }))
+      expect(await screen.findByRole('heading', { name: 'Mis RM' })).toBeInTheDocument()
+
+      const conElDia: boolean[] = []
+      const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {
+        conElDia.push(screen.queryByRole('heading', { name: 'lun 7/12 · Piernas' }) !== null)
+      })
+      await userEvent.click(screen.getByRole('link', { name: 'Mi plan' }))
+
+      expect(await screen.findByRole('heading', { name: 'lun 7/12 · Piernas' })).toBeInTheDocument()
+      expect(scrollTo).toHaveBeenCalledWith(0, 640)
+      expect(conElDia).toEqual([true])
+    })
+
+    it('entrar con ?semana= o ?dia= explícitos pisa lo guardado en la pestaña', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      servidor.use(refreshCon(TOKEN_JUGADOR), conPlan)
+      renderizar('/plan?dia=21')
+      expect(await screen.findByRole('heading', { name: 'lun 7/12 · Piernas' })).toBeInTheDocument()
+
+      cleanup()
+      renderizar('/plan?semana=1')
+      expect(await screen.findByRole('radio', { name: 'Sem 1' })).toBeChecked()
+      expect(screen.getByText('Elegí un día para ver sus ejercicios.')).toBeInTheDocument()
+
+      cleanup()
+      renderizar('/plan')
+      expect(await screen.findByRole('radio', { name: 'Sem 1' })).toBeChecked()
+      expect(screen.queryByRole('heading', { name: 'lun 7/12 · Piernas' })).not.toBeInTheDocument()
+      expect(screen.getByText('Elegí un día para ver sus ejercicios.')).toBeInTheDocument()
     })
   })
 

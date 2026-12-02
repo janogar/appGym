@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-02 — T116: "Mi plan" vuelve a la semana y al día
+
+- **Objetivo:** aplicar la decisión 149 en `/plan` (`Plan.tsx`) para que al volver a `/plan` sin `?semana=` ni `?dia=` (por ejemplo, desde el menú `"Mi plan"`) se recuperen los últimos de esa pestaña guardados en `sessionStorage`, y cerrar el día tocándolo (decisión 141) borre el día guardado.
+- **Resultado:** en `VistaPlan` (`Plan.tsx`, `!soloLectura`) se guarda en `sessionStorage` (`plan:${jugadorId}:${plan.id}`) la semana/día y se recupera al entrar sin parámetros antes del montaje para respetar el scroll guardado; tests agregados en `rutas.test.tsx`. Commit `feat(web): T116 volver a la semana y al día en Mi plan`.
+- **Verificaciones:** `./mvnw clean verify`: 892 tests del backend y 429 de Vitest (30 archivos), todos en verde. No probado a mano.
+- **Pendientes:** ver a mano en el navegador y el celular que volver desde `"Mi plan"` tras abrir un día o cambiar de semana mantenga el lugar, y que cerrar el día no lo vuelva a abrir (en "Verificación pendiente" de `NEXT_ACTION.md`).
+
 ## 2026-12-02 — T115: día empezado en el botón del plan
 
 - **Objetivo:** aplicar la decisión 148 en `BotonDia` (`Plan.tsx`, compartido por `/plan` y `/jugadores/:id/plan`) para mostrar `"<hechas>/<total>"` en días con algunas series hechas, `"Pendiente"` sin hechas y `"Completo"` con todas hechas.

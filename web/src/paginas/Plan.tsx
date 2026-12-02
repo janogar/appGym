@@ -17,7 +17,7 @@ import {
 } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { useQuery } from '@tanstack/react-query'
-import { useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router'
 
 import { cliente, pedir } from '../api/cliente'
@@ -620,6 +620,41 @@ function conSemana(actuales: URLSearchParams, numero: number | undefined): URLSe
   return nuevos
 }
 
+interface PlanGuardado {
+  semana?: number
+  diaId?: number
+}
+
+/** Lee la última semana y día guardados en `sessionStorage` para esta pestaña (decisión 149). */
+function leerPlanGuardado(clave: string): PlanGuardado | null {
+  try {
+    const bruto = sessionStorage.getItem(clave)
+    if (bruto === null) {
+      return null
+    }
+    const leido = JSON.parse(bruto) as unknown
+    if (typeof leido !== 'object' || leido === null) {
+      return null
+    }
+    const { semana, diaId } = leido as Record<string, unknown>
+    return {
+      semana: typeof semana === 'number' && Number.isFinite(semana) ? semana : undefined,
+      diaId: typeof diaId === 'number' && Number.isFinite(diaId) ? diaId : undefined,
+    }
+  } catch {
+    return null
+  }
+}
+
+/** Guarda en `sessionStorage` la última semana y día vistos en `/plan` (decisión 149). */
+function guardarPlanEnPestana(clave: string, valor: PlanGuardado) {
+  try {
+    sessionStorage.setItem(clave, JSON.stringify(valor))
+  } catch {
+    // Sin sessionStorage no se guarda.
+  }
+}
+
 /**
  * Guarda la posición de la pantalla en sessionStorage por ruta y la recupera al montarse, cuando el plan ya
  * cargó: al recargar o volver a la app se ve el mismo lugar (decisión 142). Es de layout para que el listener
@@ -699,26 +734,63 @@ export function VistaPlan({
   const semanas = semanasOrdenadas(plan)
   const dias = semanas.flatMap((semana) => semana.dias ?? [])
 
-  const idPedido = Number(parametros.get('dia'))
-  const diaElegido = dias.find((dia) => dia.id === idPedido)
+  const clavePlan = `plan:${jugadorId}:${plan.id ?? 0}`
+  const sinParametros = !parametros.has('semana') && !parametros.has('dia')
+  const guardado = !soloLectura && sinParametros ? leerPlanGuardado(clavePlan) : null
+
+  const idPedido = parametros.has('dia') ? Number(parametros.get('dia')) : guardado?.diaId
+  const diaElegido = idPedido !== undefined ? dias.find((dia) => dia.id === idPedido) : undefined
   // Sin ?dia= no se abre ningún día: el jugador elige (decisión 132). Se muestra la semana
   // del día de hoy, del próximo o del último (decisión 96).
   const deReferencia = diaElegido === undefined ? diaQueSeAbre(dias, hoy) : null
   const diaDeLaSemana = diaElegido ?? deReferencia?.dia
   const semanaDelDia = semanas.find((semana) => semana.dias?.some((dia) => dia.id === diaDeLaSemana?.id))
   // La semana elegida sin día abierto está en ?semana= (decisión 142); con un día abierto, la da el día.
-  const semanaDeLaUrl = parametros.has('semana')
-    ? semanas.find((semana) => semana.numero === Number(parametros.get('semana')))
-    : undefined
+  const numeroSemanaPedido = parametros.has('semana')
+    ? Number(parametros.get('semana'))
+    : diaElegido === undefined
+      ? guardado?.semana
+      : undefined
+  const semanaDeLaUrl =
+    numeroSemanaPedido !== undefined
+      ? semanas.find((semana) => semana.numero === numeroSemanaPedido)
+      : undefined
   const semanaElegida = semanaDeLaUrl ?? semanaDelDia ?? semanas[0]
 
   const diaVisible = semanaElegida?.dias?.some((dia) => dia.id === diaElegido?.id) ? diaElegido : undefined
+
+  // Guarda semana y día de /plan en sessionStorage de la pestaña y los recupera al entrar sin parámetros (decisión 149).
+  useEffect(() => {
+    if (soloLectura) {
+      return
+    }
+    if (sinParametros) {
+      if (diaElegido !== undefined) {
+        setParametros((actuales) => conDia(actuales, diaElegido), { replace: true })
+      } else if (semanaDeLaUrl !== undefined) {
+        setParametros((actuales) => conSemana(actuales, semanaDeLaUrl.numero), { replace: true })
+      }
+      return
+    }
+    if (parametros.has('dia') && diaElegido?.id !== undefined) {
+      guardarPlanEnPestana(clavePlan, { diaId: diaElegido.id })
+    } else if (parametros.has('semana') && semanaDeLaUrl?.numero !== undefined) {
+      guardarPlanEnPestana(clavePlan, { semana: semanaDeLaUrl.numero })
+    }
+  }, [soloLectura, sinParametros, parametros, diaElegido, semanaDeLaUrl, clavePlan, setParametros])
 
   // Tocar el día abierto lo cierra y deja a la vista su semana, como al cambiar de semana (decisión 141).
   function elegirDia(dia: Dia) {
     setDelCajon(null)
     setMoviendo(false)
     if (dia.id === diaVisible?.id) {
+      if (semanaElegida?.numero === undefined) {
+        try {
+          sessionStorage.removeItem(clavePlan)
+        } catch {
+          // Sin sessionStorage no hay nada que borrar.
+        }
+      }
       setParametros((actuales) => conSemana(actuales, semanaElegida?.numero))
       return
     }
