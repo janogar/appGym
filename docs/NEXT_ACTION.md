@@ -2,13 +2,13 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T100 — Cierre del paso 11
+## Siguiente tarea: T101 — Tocar el día abierto lo cierra
 
-- **Qué hacer:** cerrar el paso 11: pedir permiso para mergear `desarrollo` a `main` (decisión 42), desplegar en el servidor con las migraciones V29–V31 y probar a mano el paso 11 en el celular; luego mover la lista de tareas del paso 11 a `docs/HISTORIAL.md` y actualizar el estado del paso.
-- **Archivos:** `docs/CURRENT_STATE.md`, `docs/HISTORIAL.md`, `docs/SESSION_LOG.md` y `docs/NEXT_ACTION.md` (más `main` al mergear y el servidor al desplegar).
-- **Decisión nueva:** ninguna.
-- **Terminado cuando:** `main` desplegado con el paso 11 (V29–V31) y probado a mano en el celular; lista del paso 11 movida a `HISTORIAL.md`.
-- **Fuera de alcance:** tareas nuevas fuera del paso 11.
+- **Qué hacer:** en `/plan` (jugador) y en `/jugadores/:id/plan` (entrenador, `soloLectura`), tocar el botón del día que está abierto lo cierra: se saca `?dia=` con `sinDia` (como al cambiar de semana) y se cierran el cajón del resultado y el de mover (`setDelCajon(null)`, `setMoviendo(false)`). La semana queda la misma: al cerrar, `semanaManual` toma la semana del día que se cerró, para que no salte a la semana de referencia. El resto de `?` (por ejemplo `?plan=` del entrenador) no se toca.
+- **Archivos:** `web/src/paginas/Plan.tsx` (`VistaPlan`, `elegirDia`) y `web/src/rutas.test.tsx` (tests del plan del jugador y del entrenador).
+- **Decisión nueva:** ninguna; aplica la 141 ("Cerrar el día tocándolo", aprobada el 2026-12-02).
+- **Terminado cuando:** tocar dos veces el mismo día lo abre y lo cierra (sin `?dia=` en la URL, el botón sin `aria-pressed` y "Elegí un día para ver sus ejercicios." a la vista), en la misma semana, tanto en `/plan` como en `/jugadores/:id/plan`; tocar otro día con uno abierto sigue cambiando de día; tests de Vitest en verde y `./mvnw clean verify` en verde.
+- **Fuera de alcance:** las otras tareas del paso 12 (T102–T106): "Bloque terminado", la posición al volver a la app (`?semana=` y scroll) y "Unir con el de arriba".
 
 ## Verificación pendiente
 
