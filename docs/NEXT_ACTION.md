@@ -2,17 +2,19 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T115 — Día empezado (paso 13)
+## Siguiente tarea: T116 — "Mi plan" vuelve a la semana y al día (paso 13)
 
-El paso 13 (T108–T118, decisiones 145–149) está en `CURRENT_STATE.md`, con el orden sugerido. T108, T109, T110, T111, T112, T113 y T114 se hicieron el 2026-12-02.
+El paso 13 (T108–T118, decisiones 145–149) está en `CURRENT_STATE.md`, con el orden sugerido. T108, T109, T110, T111, T112, T113, T114 y T115 se hicieron el 2026-12-02.
 
-- **Qué hacer:** aplicar la decisión 148 (`docs/DECISIONS.md`) en `BotonDia` (`Plan.tsx`, compartido por `/plan` y `/jugadores/:id/plan`): cuando un día tiene algunas series hechas y no todas, mostrar `"<hechas>/<total>"` (por ejemplo `"13/22"`) en el badge en lugar de `"Pendiente"`; sin series hechas (o sin series), `"Pendiente"`; con todas hechas, `"Completo"`.
-- **Archivos:** `web/src/paginas/Plan.tsx`, `web/src/rutas.test.tsx` y `web/src/JugadorEntrenador.test.tsx` (si hace falta cubrir `/jugadores/:id/plan`).
-- **Decisión nueva:** ninguna (aplica la decisión 148, ya aprobada).
-- **Terminado cuando:** en `/plan` y `/jugadores/:id/plan`, un día con 0 series hechas muestra `"Pendiente"`, uno con algunas hechas muestra `"<hechas>/<total>"` (por ejemplo `"13/22"`) y uno con todas hechas muestra `"Completo"`; tests de Vitest en verde con `./mvnw clean verify`.
-- **Fuera de alcance:** el resto del paso 13 (T116–T118).
+- **Qué hacer:** aplicar la decisión 149 (`docs/DECISIONS.md`) en `/plan` (`Plan.tsx`): al entrar a `/plan` sin `?semana=` ni `?dia=` (por ejemplo, desde el menú), recuperar los últimos de esa pestaña guardados en `sessionStorage` como la posición; cerrar el día tocándolo (decisión 141) lo borra.
+- **Archivos:** `web/src/paginas/Plan.tsx` y `web/src/rutas.test.tsx`.
+- **Decisión nueva:** ninguna (aplica la decisión 149, ya aprobada).
+- **Terminado cuando:** abrir un día en `/plan`, ir a otra página y volver a `/plan` sin parámetros deja la misma semana y el mismo día; cerrar el día y volver no lo abre; tests de Vitest en verde con `./mvnw clean verify`.
+- **Fuera de alcance:** el resto del paso 13 (T117–T118).
 
 ## Verificación pendiente
+
+- **Día empezado en el botón del plan (T115).** Lo cubren los tests de Vitest en `rutas.test.tsx` y `JugadorEntrenador.test.tsx`; no se vio a mano en el navegador ni en el celular que un día con algunas series hechas muestre `"<hechas>/<total>"`, sin hechas `"Pendiente"` y con todas `"Completo"`.
 
 - **Día sin nombre sin "·" colgado (T114).** Lo cubren los tests de Vitest y `pdfDia.test.ts`; no se vio a mano en el navegador ni en el celular que un día sin nombre muestre `"mié 2/12"` (sin `" · "`) en el botón del día, el título del día, el cajón de mover día y el PDF.
 

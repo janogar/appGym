@@ -250,6 +250,8 @@ describe('plan de un jugador para el entrenador', () => {
     expect(await screen.findByRole('heading', { name: 'Ana Pérez', level: 1 })).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'Plan' })).toHaveValue('Fuerza 2 (desde 30/11/2026) · activo')
     expect(await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /lun 30\/11 · Piernas.*1\/3/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /jue 3\/12 · Torso.*Pendiente/ })).toBeInTheDocument()
     expect(pedidos).toEqual(['5'])
 
     // La serie hecha con su resultado; la otra, sin.
@@ -301,7 +303,7 @@ describe('plan de un jugador para el entrenador', () => {
     await elegirPlan(/Fuerza 1/)
 
     expect(router.state.location.search).toBe('?plan=4')
-    await userEvent.click(await screen.findByRole('button', { name: /lun 5\/10 · Básico/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /lun 5\/10 · Básico.*Completo/ }))
     expect(await screen.findByRole('heading', { name: 'lun 5/10 · Básico' })).toBeInTheDocument()
     expect(within(tarjeta('Peso muerto')).getByText('Hecho: 65 kg × 5')).toBeInTheDocument()
     expect(router.state.location.search).toBe('?plan=4&dia=401')

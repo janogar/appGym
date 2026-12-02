@@ -118,9 +118,12 @@ function series(dia: Dia): Serie[] {
   return (dia.ejercicios ?? []).flatMap((ejercicio) => ejercicio.series ?? [])
 }
 
-function estaCompleto(dia: Dia): boolean {
+function estadoDia(dia: Dia): string {
   const todas = series(dia)
-  return todas.length > 0 && todas.every((serie) => serie.hecha)
+  const hechas = todas.filter((serie) => serie.hecha).length
+  if (hechas === 0) return 'Pendiente'
+  if (hechas === todas.length) return 'Completo'
+  return `${hechas}/${todas.length}`
 }
 
 /**
@@ -570,7 +573,7 @@ function ContenidoDelDia({
 }
 
 function BotonDia({ dia, hoy, elegido, alElegir }: { dia: Dia; hoy: string; elegido: boolean; alElegir: () => void }) {
-  const estado = estaCompleto(dia) ? 'Completo' : 'Pendiente'
+  const estado = estadoDia(dia)
   return (
     <Button
       variant={elegido ? 'filled' : 'default'}

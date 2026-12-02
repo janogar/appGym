@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-02 — T115: día empezado en el botón del plan
+
+- **Objetivo:** aplicar la decisión 148 en `BotonDia` (`Plan.tsx`, compartido por `/plan` y `/jugadores/:id/plan`) para mostrar `"<hechas>/<total>"` en días con algunas series hechas, `"Pendiente"` sin hechas y `"Completo"` con todas hechas.
+- **Resultado:** se reemplazó `estaCompleto` por `estadoDia` en `Plan.tsx` y se actualizaron/agregaron tests en `rutas.test.tsx` y `JugadorEntrenador.test.tsx`. Commit `T115: día empezado en el botón del plan`.
+- **Verificaciones:** `./mvnw clean verify`: 892 tests del backend y 424 de Vitest (30 archivos), todos en verde. No probado a mano.
+- **Pendientes:** ver a mano en el navegador y el celular el badge de día empezado (`"<hechas>/<total>"`), `"Pendiente"` y `"Completo"` en `/plan` y `/jugadores/:id/plan` (en "Verificación pendiente" de `NEXT_ACTION.md`).
+
 ## 2026-12-02 — T114: día sin nombre sin "·" colgado
 
 - **Objetivo:** evitar el `" · "` colgado cuando un día del plan no tiene nombre en `BotonDia`, el título del día, el cajón de mover día (`Plan.tsx`) y el título del PDF (`pdfDia.ts`), compartiendo el formato desde `formatoPlan.ts`.

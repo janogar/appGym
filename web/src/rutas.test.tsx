@@ -1073,7 +1073,7 @@ describe('plan del jugador', () => {
     })
   })
 
-  it('un día con todas las series hechas se marca completo', async () => {
+  it('un día con todas las series hechas se marca completo y uno empezado muestra hechas/total', async () => {
     ahora('2026-11-30T15:00:00Z')
     const torsoHecho = structuredClone(PLAN)
     const serieTorso = torsoHecho.semanas[1].dias[0].ejercicios[0].series[0]
@@ -1085,7 +1085,7 @@ describe('plan del jugador', () => {
     renderizar('/plan')
 
     expect(await screen.findByRole('button', { name: /mié 2\/12 · Torso.*Completo/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /lun 30\/11 · Piernas.*Pendiente/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /lun 30\/11 · Piernas.*1\/6/ })).toBeInTheDocument()
   })
 
   it('sin plan activo (404) muestra el mensaje, sin error', async () => {
@@ -1455,7 +1455,7 @@ describe('plan del jugador', () => {
     const grupo = screen.getByRole('group', { name: 'Días de la semana' })
     return within(grupo)
       .getAllByRole('button')
-      .map((boton) => (boton.textContent ?? '').replace(/(Hoy)?(Completo|Pendiente)$/, ''))
+      .map((boton) => (boton.textContent ?? '').replace(/(Hoy)?(Completo|Pendiente|\d+\/\d+)$/, ''))
   }
 
   describe('mover un día', () => {
