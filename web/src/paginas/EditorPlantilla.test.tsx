@@ -681,6 +681,80 @@ describe('editar', () => {
     await userEvent.keyboard('{Escape}')
   })
 
+  it('"Unir con el de arriba" arma un bloque con dos sueltos, suma un tercero al final y se puede sacar', async () => {
+    const estado = plantilla()
+    // Día 3 con tres ejercicios sueltos, agregados por separado.
+    dias(estado, 0)[0].ejercicios = [
+      { id: 6001, orden: 1, ejercicioId: 1, ejercicioNombre: 'SENTADILLA', combinadoConAnterior: false, series: [] },
+      { id: 6002, orden: 2, ejercicioId: 2, ejercicioNombre: 'Press de banca', combinadoConAnterior: false, series: [] },
+      { id: 6003, orden: 3, ejercicioId: 3, ejercicioNombre: 'Salto al cajón', combinadoConAnterior: false, series: [] },
+    ]
+    const delDia3 = (ejId: unknown) => (dias(estado, 0)[0].ejercicios ?? []).find((e) => e.id === Number(ejId))!
+    const recibidos: string[] = []
+    await abrirCon(
+      estado,
+      http.post('/api/plantillas/10/ejercicios/:ejId/unir', ({ params }) => {
+        recibidos.push(`unir:${params.ejId}`)
+        delDia3(params.ejId).combinadoConAnterior = true
+        return HttpResponse.json(estado)
+      }),
+      // El último de un bloque queda suelto debajo.
+      http.post('/api/plantillas/10/ejercicios/:ejId/bloque/sacar', ({ params }) => {
+        recibidos.push(`sacar:${params.ejId}`)
+        delDia3(params.ejId).combinadoConAnterior = false
+        return HttpResponse.json(estado)
+      }),
+    )
+    const menuDe = async (nombre: string) => {
+      const boton = within(dia(3)).getByRole('button', { name: `Acciones de ${nombre}` })
+      await userEvent.click(boton)
+      return waitFor(() => {
+        const id = boton.getAttribute('aria-controls')
+        const el = id ? document.getElementById(id) : null
+        expect(el).not.toBeNull()
+        return el!
+      })
+    }
+    const recuadros = () => within(dia(3)).queryAllByRole('group', { name: 'Ejercicios combinados' })
+    const unir = { name: 'Unir con el de arriba', hidden: true }
+
+    // El primero del día no tiene con quién unirse.
+    let menu = await menuDe('SENTADILLA')
+    expect(within(menu).getByRole('menuitem', { name: 'Quitar', hidden: true })).toBeInTheDocument()
+    expect(within(menu).queryByRole('menuitem', unir)).not.toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+
+    // Dos sueltos forman un bloque nuevo.
+    menu = await menuDe('Press de banca')
+    await userEvent.click(within(menu).getByRole('menuitem', unir))
+    await waitFor(() => expect(recuadros()).toHaveLength(1))
+    expect(within(recuadros()[0]).getByText('Combinados · 2 ejercicios')).toBeInTheDocument()
+    expect(recibidos).toEqual(['unir:6002'])
+
+    // Uno que ya está en un bloque no tiene la opción.
+    menu = await menuDe('Press de banca')
+    expect(within(menu).getByRole('menuitem', { name: 'Sacar del bloque', hidden: true })).toBeInTheDocument()
+    expect(within(menu).queryByRole('menuitem', unir)).not.toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+
+    // El suelto de abajo entra al final del bloque de arriba.
+    menu = await menuDe('Salto al cajón')
+    await userEvent.click(within(menu).getByRole('menuitem', unir))
+    await waitFor(() => expect(within(recuadros()[0]).getByText('Combinados · 3 ejercicios')).toBeInTheDocument())
+    expect(recuadros()).toHaveLength(1)
+    expect(within(recuadros()[0]).getAllByRole('listitem').map((e) => e.getAttribute('aria-label'))).toEqual([
+      'SENTADILLA',
+      'Press de banca',
+      'Salto al cajón',
+    ])
+
+    // Y se separa con "Sacar del bloque".
+    menu = await menuDe('Salto al cajón')
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Sacar del bloque', hidden: true }))
+    await waitFor(() => expect(within(recuadros()[0]).getByText('Combinados · 2 ejercicios')).toBeInTheDocument())
+    expect(recibidos).toEqual(['unir:6002', 'unir:6003', 'sacar:6003'])
+  })
+
   it('arma un día con dos bloques sin "Unir", mueve y deshace un bloque, y saca del bloque', async () => {
     const estado = plantilla()
     // Día 3 vacío para armar dos bloques desde cero.

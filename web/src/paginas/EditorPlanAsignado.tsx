@@ -264,6 +264,14 @@ export function EditorPlanAsignado() {
           }),
         ),
       ),
+    unirConElDeArriba: (ejercicioId) =>
+      guardar(() =>
+        pedir(
+          cliente.POST('/api/jugadores/{jugadorId}/planes/{planId}/ejercicios/{ejercicioId}/unir', {
+            params: { path: { ...path, ejercicioId } },
+          }),
+        ),
+      ),
     agregarSerie: (ejercicioId, body) =>
       guardar(() =>
         pedir(

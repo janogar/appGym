@@ -2,15 +2,17 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T105 — "Unir con el de arriba" en el editor
+## Siguiente tarea: T102 — Diagnóstico de "Bloque terminado"
 
-- **Qué hacer:** en el menú ⋯ de un ejercicio suelto que tiene algo arriba, volver a poner "Unir con el de arriba" (decisión 143). Si arriba hay un ejercicio suelto, los dos forman un bloque nuevo; si arriba hay un bloque, el ejercicio entra al final de ese bloque. Llama a la ruta `…/ejercicios/{ejercicioId}/unir` que ya existe, en la plantilla y en el plan asignado, con los permisos y errores de la edición (decisiones 71 y 73). "Sacar del bloque" y "Deshacer bloque" quedan como están.
-- **Archivos:** `web/src/paginas/EditorPlantilla.tsx` (el menú del ejercicio y las operaciones; lo usa también `EditorPlanAsignado.tsx`), `web/src/paginas/EditorPlantilla.test.tsx` y `web/src/paginas/EditorPlanAsignado.test.tsx`. Solo si `unir` no cubre entrar a un bloque de arriba: `EdicionPlantillaService`, `EdicionPlanAsignadoService` y sus tests (`EdicionPlantillaServiceTest`, `EdicionPlanAsignadoServiceTest`, `EdicionPlantillaControllerTest`, `PlanAsignadoControllerTest`).
-- **Decisión nueva:** ninguna; aplica la 143 (aprobada el 2026-12-02).
-- **Terminado cuando:** dos ejercicios sueltos agregados por separado quedan en un bloque con "Unir con el de arriba", y un tercero suelto debajo se suma al final de ese bloque, tanto en la plantilla como en el plan asignado; la opción no aparece en el primer ejercicio del día ni en uno que ya está en un bloque; tests de Vitest (y de API si hubo que tocar `unir`) en verde y `./mvnw clean verify` en verde.
-- **Fuera de alcance:** las otras tareas del paso 12 (T102–T104, T106): "Bloque terminado" y volver al mismo lugar del plan. No cambiar "Sacar del bloque", "Deshacer bloque" ni "Importar escritura".
+- **Qué hacer:** reproducir el caso que reportó el usuario el 2026-12-02 ("Bloque terminado" en `/plan` no marcó todo el bloque) con un test de Vitest que falle. Hay que saber cuál de los tres casos fue: series al máximo (salteadas a propósito, decisión 136), series en % sin kilos conocidos (sin RM ni estimado, decisiones 132 y 136) o un error a mitad (`useMarcarHecho` en `HechoRapido.ts` manda un POST por serie y corta en el primer error sin seguir con las demás). Antes de escribir el test, preguntarle al usuario qué día y qué series quedaron sin marcar. Si la causa es una regla aprobada, se anota y se propone la decisión, sin cambiar código.
+- **Archivos:** `web/src/paginas/Plan.tsx` (`BloqueTerminado` y `paraMarcar`), `web/src/paginas/HechoRapido.ts` (`useMarcarHecho`) y `web/src/rutas.test.tsx` (donde están los tests de "Bloque terminado").
+- **Decisión nueva:** ninguna por ahora. Si la causa es una regla aprobada (132, 136), proponer al usuario si "Bloque terminado" debe seguir con las series que quedan después de un error o avisar mejor cuáles saltea; la decisión se aprueba antes de T103.
+- **Terminado cuando:** se sabe la causa y hay un test que la reproduce (en rojo si es un bug, o documentando el comportamiento si es una regla aprobada); la causa queda anotada en la fila de T102 de `CURRENT_STATE.md` para T103.
+- **Fuera de alcance:** el arreglo de "Bloque terminado" (es T103); las otras tareas del paso 12 (T104, T106). No cambiar "Ejercicio hecho" ni el cajón del resultado.
 
 ## Verificación pendiente
+
+- **"Unir con el de arriba" (T105).** Lo cubren los tests de Vitest; no se vio a mano en `/plantillas/:id` ni en `/jugadores/:id/planes/:planId/editar` (queda para la prueba en el celular de T106).
 
 - **Cerrar el día tocándolo (T101).** Lo cubren los tests de Vitest; no se vio a mano en `/plan` ni en `/jugadores/:id/plan` (queda para la prueba en el celular de T106).
 

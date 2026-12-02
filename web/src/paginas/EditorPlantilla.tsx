@@ -160,6 +160,11 @@ export interface Operaciones {
   moverBloque: (ejercicioId: number, posicion: number) => Promise<boolean>
   deshacerBloque: (ejercicioId: number) => Promise<boolean>
   sacarDelBloque: (ejercicioId: number) => Promise<boolean>
+  /**
+   * Une un ejercicio suelto con lo de arriba (decisión 143): con un suelto forma un bloque
+   * nuevo; con un bloque, entra al final de ese bloque.
+   */
+  unirConElDeArriba: (ejercicioId: number) => Promise<boolean>
   agregarSerie: (ejercicioId: number, serie: NuevaSerie) => Promise<boolean>
   /** Varias series al final del ejercicio, en un solo pedido (decisión 120). */
   agregarSeries: (ejercicioId: number, series: NuevaSerie[]) => Promise<boolean>
@@ -2432,6 +2437,7 @@ function TarjetaEjercicio({
   destinoSubir,
   destinoBajar,
   enBloque,
+  puedeUnir,
   desactivado,
   soloLectura,
   operaciones,
@@ -2446,6 +2452,8 @@ function TarjetaEjercicio({
   destinoSubir: number | null
   destinoBajar: number | null
   enBloque: boolean
+  /** Suelto y con algo arriba en el día: puede unirse (decisión 143). */
+  puedeUnir: boolean
   desactivado: boolean
   soloLectura: boolean
   operaciones: Operaciones
@@ -2510,6 +2518,9 @@ function TarjetaEjercicio({
             )}
             {enBloque && (
               <Menu.Item onClick={() => void operaciones.sacarDelBloque(ejercicio.id)}>Sacar del bloque</Menu.Item>
+            )}
+            {puedeUnir && (
+              <Menu.Item onClick={() => void operaciones.unirConElDeArriba(ejercicio.id)}>Unir con el de arriba</Menu.Item>
             )}
             <Menu.Item color="red" onClick={quitar}>
               Quitar
@@ -2758,6 +2769,7 @@ function TarjetaDia({
                         destinoSubir={subir}
                         destinoBajar={bajar}
                         enBloque={enBloque}
+                        puedeUnir={!enBloque && indiceBloque > 0}
                         desactivado={activos !== null && !activos.has(ejercicio.ejercicioId)}
                         soloLectura={soloLectura}
                         operaciones={operaciones}
@@ -3596,6 +3608,14 @@ function EdicionPlantilla() {
       guardar(() =>
         pedir(
           cliente.POST('/api/plantillas/{id}/ejercicios/{ejercicioId}/bloque/sacar', {
+            params: { path: { id, ejercicioId } },
+          }),
+        ),
+      ),
+    unirConElDeArriba: (ejercicioId) =>
+      guardar(() =>
+        pedir(
+          cliente.POST('/api/plantillas/{id}/ejercicios/{ejercicioId}/unir', {
             params: { path: { id, ejercicioId } },
           }),
         ),

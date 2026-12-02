@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-02 — T105: "Unir con el de arriba" en el editor
+
+- **Objetivo:** volver a poner "Unir con el de arriba" en el menú ⋯ de un ejercicio suelto del editor, en la plantilla y en el plan asignado (decisión 143), sin perder "Sacar del bloque" ni "Deshacer bloque".
+- **Resultado:** `Operaciones` suma `unirConElDeArriba`, que llama a `…/ejercicios/{ejercicioId}/unir` en `EditorPlantilla.tsx` y en `EditorPlanAsignado.tsx`; la opción aparece en un ejercicio suelto que no es el primero del día. La API no cambió: `unir` marca `combinadoConAnterior`, así que con un bloque arriba el ejercicio entra a su final. Un test nuevo en cada archivo de tests del editor (el de la plantilla también saca del bloque después de unir). Commit `T105: "Unir con el de arriba" en el editor (decisión 143)`.
+- **Verificaciones:** `./mvnw clean verify` en verde (892 tests del backend y 397 de Vitest en 30 archivos). No se probó a mano.
+- **Pendientes:** probar a mano unir en la plantilla y en el plan (queda para la prueba en el celular de T106).
+
 ## 2026-12-02 — T101: tocar el día abierto lo cierra
 
 - **Objetivo:** que en `/plan` y en `/jugadores/:id/plan` tocar el día abierto lo cierre, quedando en la misma semana (decisión 141).

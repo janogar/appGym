@@ -525,6 +525,60 @@ describe('editar el plan asignado', () => {
     await userEvent.keyboard('{Escape}')
   })
 
+  it('"Unir con el de arriba" arma un bloque con dos sueltos y suma un tercero al final en el plan asignado', async () => {
+    const estado = plan()
+    // Día 3 con tres ejercicios sueltos, agregados por separado.
+    diaDe(estado, 3).ejercicios?.push(
+      { id: 5021, orden: 2, ejercicioId: 1, ejercicioNombre: 'Sentadilla', combinadoConAnterior: false, series: [] },
+      { id: 5022, orden: 3, ejercicioId: 2, ejercicioNombre: 'Remo', combinadoConAnterior: false, series: [] },
+    )
+    const recibidos: string[] = []
+    servidor.use(
+      ...conAna({ inicial: estado }).handlers,
+      http.post('/api/jugadores/10/planes/5/ejercicios/:ejId/unir', ({ params }) => {
+        recibidos.push(`unir:${params.ejId}`)
+        diaDe(estado, 3).ejercicios!.find((e) => e.id === Number(params.ejId))!.combinadoConAnterior = true
+        return HttpResponse.json(estado)
+      }),
+    )
+    renderizar('/jugadores/10/planes/5/editar')
+    await screen.findByRole('heading', { name: 'Fuerza 2' })
+    const menuDe = async (nombre: string) => {
+      const boton = within(dia(3)).getByRole('button', { name: `Acciones de ${nombre}` })
+      await userEvent.click(boton)
+      return waitFor(() => {
+        const id = boton.getAttribute('aria-controls')
+        const el = id ? document.getElementById(id) : null
+        expect(el).not.toBeNull()
+        return el!
+      })
+    }
+    const recuadros = () => within(dia(3)).queryAllByRole('group', { name: 'Ejercicios combinados' })
+    const unir = { name: 'Unir con el de arriba', hidden: true }
+
+    // El primero del día no tiene con quién unirse.
+    let menu = await menuDe('Press banca')
+    expect(within(menu).getByRole('menuitem', { name: 'Quitar', hidden: true })).toBeInTheDocument()
+    expect(within(menu).queryByRole('menuitem', unir)).not.toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+
+    menu = await menuDe('Sentadilla')
+    await userEvent.click(within(menu).getByRole('menuitem', unir))
+    await waitFor(() => expect(recuadros()).toHaveLength(1))
+    expect(within(recuadros()[0]).getByText('Combinados · 2 ejercicios')).toBeInTheDocument()
+
+    // Ya en el bloque, no se ofrece.
+    menu = await menuDe('Sentadilla')
+    expect(within(menu).queryByRole('menuitem', unir)).not.toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+
+    menu = await menuDe('Remo')
+    await userEvent.click(within(menu).getByRole('menuitem', unir))
+    await waitFor(() => expect(within(recuadros()[0]).getByText('Combinados · 3 ejercicios')).toBeInTheDocument())
+    expect(recuadros()).toHaveLength(1)
+    expect(recibidos).toEqual(['unir:5021', 'unir:5022'])
+  })
+
   it('mueve un día a una fecha pasada', async () => {
     const movido = plan()
     Object.assign(diaDe(movido, 1), { fechaActual: '2026-11-20', movidoPorEntrenador: true })
