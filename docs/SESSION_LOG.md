@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-02 — T110: el cajón "+ Ejercicio" recuerda el modo
+
+- **Objetivo:** aplicar la decisión 146 (amplía la 138): que el cajón "+ Ejercicio" (`FormularioEjercicio`) abra en el último modo usado ("Escribir las series" o "Usar los controles"), guardado en `localStorage`, abriendo en escrito la primera vez o ante error/valor desconocido.
+- **Resultado:** en `EditorPlantilla.tsx` se agregaron `leerModoEscrito` y `guardarModoEscrito` (clave `'editor:modo-ejercicio'`, con `try/catch`) para inicializar `escrito` y persistirlo al cambiar de modo. Se agregaron 3 tests en `EditorPlantilla.test.tsx`, se limpió `localStorage` en `afterEach` y se quitaron clics repetidos a `"Usar los controles"` en `EditorPlantilla.test.tsx` y `EditorPlanAsignado.test.tsx` (con permiso del usuario). Commit `T110: recordar el modo del cajón "+ Ejercicio" (decisión 146)`, pusheado a `desarrollo` y mergeado a `main` por fast-forward con aprobación del usuario.
+- **Verificaciones:** `./mvnw clean verify`: 892 tests del backend y 419 de Vitest (30 archivos), todos en verde. No probado a mano.
+- **Pendientes:** ver a mano en el navegador y el celular que "+ Ejercicio" recuerda el modo al reabrir y recargar (en "Verificación pendiente" de `NEXT_ACTION.md`).
+
 ## 2026-12-02 — T112: Enter desde las series va a la carga elegida
 
 - **Objetivo:** aplicar la decisión 147 (corrige la 134): sacar el selector de carga de la cadena de Enter para que desde las series pase directo a "Porcentaje" o "Kilos", y con "Sin carga" guarde, en "+ Ejercicio" (controles), "+ Varias" y editar serie.

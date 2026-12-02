@@ -1194,6 +1194,24 @@ type ModoAgregarEjercicio = 'ejercicio' | 'bloque' | 'alBloque'
 
 type RmBaseDefault = { id: number; nombre: string }
 
+const CLAVE_MODO_EJERCICIO = 'editor:modo-ejercicio'
+
+function leerModoEscrito(): boolean {
+  try {
+    return localStorage.getItem(CLAVE_MODO_EJERCICIO) !== 'controles'
+  } catch {
+    return true
+  }
+}
+
+function guardarModoEscrito(escrito: boolean) {
+  try {
+    localStorage.setItem(CLAVE_MODO_EJERCICIO, escrito ? 'escrito' : 'controles')
+  } catch {
+    // Sin localStorage no se recuerda el modo.
+  }
+}
+
 /** "+ Ejercicio", "+ Bloque" o "+ Ejercicio al bloque": ejercicio, observación y series en un POST. */
 function FormularioEjercicio({
   opciones,
@@ -1217,7 +1235,12 @@ function FormularioEjercicio({
   const [ejercicioId, setEjercicioId] = useState<string | null>(null)
   const [textoBuscado, setTextoBuscado] = useState('')
   const [observacion, setObservacion] = useState('')
-  const [escrito, setEscrito] = useState(true)
+  const [escrito, setEscrito] = useState(leerModoEscrito)
+
+  function cambiarModoEscrito(nuevo: boolean) {
+    setEscrito(nuevo)
+    guardarModoEscrito(nuevo)
+  }
   const [linea, setLinea] = useState('')
   const [seriesVolumen, setSeriesVolumen] = useState('')
   const [cantidadSeries, setCantidadSeries] = useState('')
@@ -1386,7 +1409,7 @@ function FormularioEjercicio({
               }}
               alGuardar={() => void guardar(false)}
             />
-            <Anchor component="button" type="button" size="sm" ta="left" onClick={() => setEscrito(false)}>
+            <Anchor component="button" type="button" size="sm" ta="left" onClick={() => cambiarModoEscrito(false)}>
               Usar los controles
             </Anchor>
           </>
@@ -1411,7 +1434,7 @@ function FormularioEjercicio({
               alCambiar={setValores}
               alGuardar={() => void guardar(false)}
             />
-            <Anchor component="button" type="button" size="sm" ta="left" onClick={() => setEscrito(true)}>
+            <Anchor component="button" type="button" size="sm" ta="left" onClick={() => cambiarModoEscrito(true)}>
               Escribir las series
             </Anchor>
           </>

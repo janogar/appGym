@@ -58,6 +58,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers()
+  localStorage.clear()
   borrarToken()
   notifications.clean()
 })
@@ -480,7 +481,9 @@ describe('editar el plan asignado', () => {
     for (let b = 0; b < 2; b++) {
       await userEvent.click(within(dia(3)).getByRole('button', { name: 'Agregar un bloque al día 3' }))
       const cajon = await screen.findByRole('dialog', { name: 'Nuevo bloque' })
-      await userEvent.click(within(cajon).getByRole('button', { name: 'Usar los controles' }))
+      if (b === 0) {
+        await userEvent.click(within(cajon).getByRole('button', { name: 'Usar los controles' }))
+      }
       await userEvent.click(within(cajon).getByRole('radio', { name: 'Sin carga' }))
       await elegir(cajon, 'Sentadilla')
       await userEvent.type(within(cajon).getByLabelText(/Series × repeticiones/), '2x5')
@@ -498,7 +501,6 @@ describe('editar el plan asignado', () => {
     // "+ Ejercicio al bloque" en el primer bloque (pasa a 3 ejercicios).
     await userEvent.click(within(recuadros()[0]).getByRole('button', { name: '+ Ejercicio al bloque' }))
     const cajonAlBloque = await screen.findByRole('dialog', { name: 'Agregar ejercicio al bloque' })
-    await userEvent.click(within(cajonAlBloque).getByRole('button', { name: 'Usar los controles' }))
     await userEvent.click(within(cajonAlBloque).getByRole('radio', { name: 'Sin carga' }))
     await elegir(cajonAlBloque, 'Sentadilla')
     await userEvent.type(within(cajonAlBloque).getByLabelText(/Series × repeticiones/), '2x6')

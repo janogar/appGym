@@ -2,17 +2,19 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T110 — El cajón "+ Ejercicio" recuerda el modo (paso 13)
+## Siguiente tarea: T113 — "rep" / "reps" y "1 serie" en el plan (paso 13)
 
-El paso 13 (T108–T118, decisiones 145–149) está en `CURRENT_STATE.md`, con el orden sugerido. T108, T109, T111 y T112 se hicieron el 2026-12-02.
+El paso 13 (T108–T118, decisiones 145–149) está en `CURRENT_STATE.md`, con el orden sugerido. T108, T109, T110, T111 y T112 se hicieron el 2026-12-02.
 
-- **Qué hacer:** aplicar la decisión 146, que amplía la 138. El cajón "+ Ejercicio" (`FormularioEjercicio` en `EditorPlantilla.tsx`, compartido con el plan asignado) hoy inicializa `escrito` con `useState(true)` cada vez que se abre. Tiene que abrir en el último modo usado ("Escribir las series" o "Usar los controles"), guardado en `localStorage` (tolerando que falle o tenga otro valor); la primera vez abre en modo escrito.
-- **Archivos:** `web/src/paginas/EditorPlantilla.tsx` (`FormularioEjercicio`) y `web/src/paginas/EditorPlantilla.test.tsx`. Cuidar que los tests no dejen estado en `localStorage` que afecte a otros tests.
-- **Decisión nueva:** ninguna (la 146 ya está aprobada).
-- **Terminado cuando:** elegir "Usar los controles", cerrar y volver a abrir "+ Ejercicio" deja los controles (también tras recargar), volver a "Escribir las series" guarda escrito, y sin valor guardado abre escrito; tests de Vitest en verde con `./mvnw clean verify`.
-- **Fuera de alcance:** el resto del paso 13 (T113–T118).
+- **Qué hacer:** mostrar `"rep"` en singular (1) y `"reps"` en plural (resto) donde hoy hay `' rep'` fijo en `Plan.tsx` (`Planificado`), `formatoPlan.ts` (`"Hecho: N rep"`) y `pdfDia.ts` (`EditorPlantilla.tsx` ya lo distingue), y corregir `"1 series"` por `"1 serie"` (`"¿Marcar hecha 1 serie…"`) en la confirmación del marcado rápido de `Plan.tsx` (sale de "Sin paso asignado" en `CURRENT_STATE.md`).
+- **Archivos:** `web/src/paginas/Plan.tsx`, `web/src/paginas/formatoPlan.ts`, `web/src/pdfDia.ts`, `web/src/rutas.test.tsx`, `web/src/paginas/JugadorEntrenador.test.tsx` y `web/src/pdfDia.test.ts`.
+- **Decisión nueva:** ninguna (arreglo sin regla nueva).
+- **Terminado cuando:** 1 repetición se muestra como `"1 rep"`, varias como `"5 reps"` / `"Hecho: 8 reps"` (en `/plan`, `/jugadores/:id/plan` y el PDF), y marcar 1 sola serie pregunta `"¿Marcar hecha 1 serie…"`; tests de Vitest en verde con `./mvnw clean verify`.
+- **Fuera de alcance:** el resto del paso 13 (T114–T118).
 
 ## Verificación pendiente
+
+- **Modo recordado en "+ Ejercicio" (T110).** Lo cubren los tests de Vitest; no se vio a mano en el navegador ni en el celular que cambiar a "Usar los controles", cerrar y volver a abrir "+ Ejercicio" (y recargar) deje los controles, ni volver a "Escribir las series".
 
 - **Enter desde las series a la carga elegida (T112).** Lo cubren los tests de Vitest; no se vio a mano en el navegador ni en el celular que en "+ Ejercicio" (controles), "+ Varias" y editar serie Enter pase directo a "Porcentaje" o "Kilos" y que con "Sin carga" muestre "Listo" y guarde.
 

@@ -1,12 +1,12 @@
 import { MantineProvider } from '@mantine/core'
 import { Notifications, notifications } from '@mantine/notifications'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { components } from '../api/esquema'
 import { borrarToken } from '../api/sesion'
@@ -52,6 +52,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
+  localStorage.clear()
   borrarToken()
   notifications.clean()
 })
@@ -909,7 +911,6 @@ describe('editar', () => {
     // 2. "+ Bloque" con 2 ejercicios usando "Agregar y seguir" y "Terminar bloque" con datos cargados.
     await userEvent.click(within(dia(3)).getByRole('button', { name: 'Agregar un bloque al día 3' }))
     cajon = await screen.findByRole('dialog', { name: 'Nuevo bloque' })
-    await userEvent.click(within(cajon).getByRole('button', { name: 'Usar los controles' }))
     await elegir(cajon, 'Press de banca')
     await userEvent.type(within(cajon).getByLabelText(/Series × repeticiones/), '3x8')
     await userEvent.click(within(cajon).getByRole('radio', { name: 'Sin carga' }))
@@ -927,7 +928,6 @@ describe('editar', () => {
     // 3. Armar segundo bloque agregando al ejercicio suelto? No, con "+ Bloque" para armar el 2.º bloque.
     await userEvent.click(within(dia(3)).getByRole('button', { name: 'Agregar un bloque al día 3' }))
     cajon = await screen.findByRole('dialog', { name: 'Nuevo bloque' })
-    await userEvent.click(within(cajon).getByRole('button', { name: 'Usar los controles' }))
     await elegir(cajon, 'SENTADILLA')
     await userEvent.type(within(cajon).getByLabelText(/Series × repeticiones/), '2x5')
     await userEvent.click(within(cajon).getByRole('radio', { name: 'Sin carga' }))
@@ -943,7 +943,6 @@ describe('editar', () => {
     const recuadros = () => within(dia(3)).getAllByRole('group', { name: 'Ejercicios combinados' })
     await userEvent.click(within(recuadros()[0]).getByRole('button', { name: '+ Ejercicio al bloque' }))
     const cajonAlBloque = await screen.findByRole('dialog', { name: 'Agregar ejercicio al bloque' })
-    await userEvent.click(within(cajonAlBloque).getByRole('button', { name: 'Usar los controles' }))
     await elegir(cajonAlBloque, 'Salto al cajón')
     await userEvent.type(within(cajonAlBloque).getByLabelText(/Series × repeticiones/), '2x6')
     await userEvent.click(within(cajonAlBloque).getByRole('radio', { name: 'Sin carga' }))
@@ -1734,7 +1733,6 @@ describe('series al máximo ("Máximas")', () => {
     // 2. Si elige el propio ejercicio en Ejercicio base, manda ejercicioBaseId: 4 explícito.
     await userEvent.click(within(dia(3)).getByRole('button', { name: 'Agregar un ejercicio al día 3' }))
     cajon = await screen.findByRole('dialog', { name: 'Agregar ejercicio' })
-    await userEvent.click(within(cajon).getByRole('button', { name: 'Usar los controles' }))
     comboEjercicio = within(cajon).getByRole('combobox', { name: 'Ejercicio' })
     await userEvent.click(comboEjercicio)
     opciones = document.getElementById(comboEjercicio.getAttribute('aria-controls') ?? '') as HTMLElement
@@ -1892,6 +1890,72 @@ describe('notación escrita (decisión 138)', () => {
         { tipoCarga: 'SIN_CARGA', alMaximo: true },
       ],
     })
+  })
+})
+
+describe('el cajón "+ Ejercicio" recuerda el modo (decisión 146)', () => {
+  it('abre en escrito sin valor guardado, recuerda controles al reabrir y tras recargar, y vuelve a escrito', async () => {
+    await abrirEditor('/plantillas/10')
+
+    // 1. Sin valor guardado abre en modo escrito.
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Agregar un ejercicio al día 3' }))
+    let cajon = await screen.findByRole('dialog', { name: 'Agregar ejercicio' })
+    expect(within(cajon).getByLabelText(/^Series/)).toBeInTheDocument()
+
+    // 2. Cambiar a "Usar los controles", cerrar y volver a abrir deja los controles.
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Usar los controles' }))
+    expect(within(cajon).getByLabelText(/Series × repeticiones/)).toBeInTheDocument()
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Agregar ejercicio' })).not.toBeInTheDocument())
+
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Agregar un ejercicio al día 3' }))
+    cajon = await screen.findByRole('dialog', { name: 'Agregar ejercicio' })
+    expect(within(cajon).getByLabelText(/Series × repeticiones/)).toBeInTheDocument()
+
+    // 3. También tras recargar abre en controles.
+    cleanup()
+    await abrirEditor('/plantillas/10')
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Agregar un ejercicio al día 3' }))
+    cajon = await screen.findByRole('dialog', { name: 'Agregar ejercicio' })
+    expect(within(cajon).getByLabelText(/Series × repeticiones/)).toBeInTheDocument()
+
+    // 4. Volver a "Escribir las series" guarda escrito.
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Escribir las series' }))
+    expect(within(cajon).getByLabelText(/^Series/)).toBeInTheDocument()
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Agregar ejercicio' })).not.toBeInTheDocument())
+
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Agregar un ejercicio al día 3' }))
+    cajon = await screen.findByRole('dialog', { name: 'Agregar ejercicio' })
+    expect(within(cajon).getByLabelText(/^Series/)).toBeInTheDocument()
+  })
+
+  it('abre en modo escrito si localStorage tiene otro valor', async () => {
+    localStorage.setItem('editor:modo-ejercicio', 'otro')
+    await abrirEditor('/plantillas/10')
+
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Agregar un ejercicio al día 3' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Agregar ejercicio' })
+    expect(within(cajon).getByLabelText(/^Series/)).toBeInTheDocument()
+  })
+
+  it('tolera que localStorage falle al leer y al guardar', async () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('sin acceso')
+    })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('sin espacio')
+    })
+    await abrirEditor('/plantillas/10')
+
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Agregar un ejercicio al día 3' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Agregar ejercicio' })
+    expect(within(cajon).getByLabelText(/^Series/)).toBeInTheDocument()
+
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Usar los controles' }))
+    expect(within(cajon).getByLabelText(/Series × repeticiones/)).toBeInTheDocument()
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Escribir las series' }))
+    expect(within(cajon).getByLabelText(/^Series/)).toBeInTheDocument()
   })
 })
 
