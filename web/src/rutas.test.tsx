@@ -1,14 +1,14 @@
 import { MantineProvider } from '@mantine/core'
 import { Notifications, notifications } from '@mantine/notifications'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, type RouteObject } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { borrarToken, obtenerToken } from './api/sesion'
+import { borrarToken, obtenerToken, terminarSesion } from './api/sesion'
 import { SinPermiso } from './paginas/SinPermiso'
 import { rutas } from './rutas'
 import { Marco } from './sesion/Marco'
@@ -328,6 +328,66 @@ describe('logout', () => {
     expect(router.state.location.pathname).toBe('/login')
     expect(obtenerToken()).toBeNull()
     expect(logouts).toBe(1)
+  })
+
+  // T108: "Salir" no deja la página abierta para el que entra después.
+  const logoutOk = http.post('/api/auth/logout', () => new HttpResponse(null, { status: 204 }))
+  const MENSAJE_SIN_PLAN =
+    'Todavía no tenés un plan asignado. Cuando tu entrenador te asigne uno, lo vas a ver acá.'
+
+  async function salirYEntrarCon(accessToken: string) {
+    servidor.use(http.post('/api/auth/login', () => respuestaDeToken(accessToken)))
+    await userEvent.click(screen.getByRole('button', { name: 'Salir' }))
+    await screen.findByRole('heading', { name: 'Entrar' })
+    await userEvent.type(screen.getByLabelText(/Email/), 'otro@ejemplo.com')
+    await userEvent.type(screen.getByLabelText(/Contraseña/), 'secreta1234')
+    await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
+  }
+
+  it('tras "Salir" desde /plan?dia=…, un ADMIN entra a su inicio y no a /sin-permiso', async () => {
+    servidor.use(refreshCon(TOKEN_JUGADOR), sinPlan, logoutOk, usuariosDelAdmin)
+    const router = renderizar('/plan?dia=11')
+    await screen.findByText(MENSAJE_SIN_PLAN)
+
+    await salirYEntrarCon(TOKEN_ADMIN)
+
+    expect(await screen.findByRole('heading', { name: 'Usuarios' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/usuarios')
+  })
+
+  it('tras "Salir" desde /plan?dia=…, otro jugador entra a su plan sin el día del anterior', async () => {
+    servidor.use(
+      refreshCon(TOKEN_JUGADOR),
+      sinPlan,
+      logoutOk,
+      http.get('/api/jugadores/8/plan', () =>
+        HttpResponse.json({ title: 'Not Found', status: 404, detail: 'Sin plan' }, { status: 404 }),
+      ),
+    )
+    const router = renderizar('/plan?dia=11')
+    await screen.findByText(MENSAJE_SIN_PLAN)
+
+    await salirYEntrarCon(token({ sub: '8', rol: 'JUGADOR' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/plan'))
+    expect(await screen.findByText(MENSAJE_SIN_PLAN)).toBeInTheDocument()
+    expect(router.state.location.search).toBe('')
+  })
+
+  it('una sesión vencida vuelve a la ruta pedida al entrar de nuevo', async () => {
+    servidor.use(refreshCon(TOKEN_ADMIN), usuariosDelAdmin, http.post('/api/auth/login', () => respuestaDeToken(TOKEN_ADMIN)))
+    const router = renderizar('/usuarios?buscar=ana')
+    await screen.findByRole('heading', { name: 'Usuarios' })
+
+    act(() => terminarSesion())
+
+    expect(await screen.findByText('Tu sesión terminó, volvé a entrar')).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText(/Email/), 'ana@ejemplo.com')
+    await userEvent.type(screen.getByLabelText(/Contraseña/), 'secreta1234')
+    await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
+
+    expect(await screen.findByRole('heading', { name: 'Usuarios' })).toBeInTheDocument()
+    expect(router.state.location.pathname + router.state.location.search).toBe('/usuarios?buscar=ana')
   })
 })
 

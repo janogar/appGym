@@ -5,7 +5,8 @@ import type { UsuarioDelToken } from './token'
 export type EstadoSesion =
   | { estado: 'cargando' }
   // terminada: la sesión se cortó (falló un refresh) y el login muestra el aviso.
-  | { estado: 'sin-sesion'; terminada: boolean }
+  // salio: el usuario tocó "Salir"; el login no vuelve a la página que tenía abierta (T108).
+  | { estado: 'sin-sesion'; terminada: boolean; salio?: boolean }
   | { estado: 'con-sesion'; usuario: UsuarioDelToken }
 
 export interface Sesion {

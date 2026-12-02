@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-02 — T108: login después de "Salir"
+
+- **Objetivo:** que, tras "Salir", el siguiente usuario entre a su inicio y no a la página del anterior (problema 1 del paso 13).
+- **Resultado:** causa confirmada con tests: `salir` ponía `sin-sesion` y `RequiereSesion` mandaba al login con `desde` igual a la página abierta. Ahora `salir` deja `salio: true` (campo opcional nuevo en `EstadoSesion`, `contexto.ts`, aprobado por el usuario aunque no estaba en la lista) y la guardia no pone `desde` en ese caso. 3 tests nuevos en `rutas.test.tsx`. Commit `T108: login después de 'Salir' va al inicio del que entra`.
+- **Verificaciones:** `./mvnw clean verify`: 892 tests del backend y 406 de Vitest, todos en verde. Los dos tests de "Salir" fallaban antes del arreglo. No probado a mano.
+- **Pendientes:** ninguno.
+
 ## 2026-12-02 — T106: cierre del paso 12
 
 - **Objetivo:** cerrar el paso 12: merge a `main` con permiso, deploy y prueba en el celular de los cuatro arreglos.

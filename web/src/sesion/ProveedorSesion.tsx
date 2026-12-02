@@ -74,7 +74,8 @@ export function ProveedorSesion() {
     }
     borrarToken()
     queryClient.clear()
-    setSesion({ estado: 'sin-sesion', terminada: false })
+    // Sin `desde`: el que entre después va a su inicio, no a la página del anterior (T108).
+    setSesion({ estado: 'sin-sesion', terminada: false, salio: true })
     navigate('/login', { replace: true })
   }, [queryClient, navigate])
 

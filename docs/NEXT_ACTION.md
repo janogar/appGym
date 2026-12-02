@@ -2,17 +2,19 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T108 — Login después de "Salir" (paso 13)
+## Siguiente tarea: T109 — Orden del buscador de ejercicios (paso 13)
 
-El paso 13 (T108–T118, decisiones 145–149) se definió el 2026-12-02 y está en `CURRENT_STATE.md`, con el orden sugerido. T106 cerró el paso 12 ese día.
+El paso 13 (T108–T118, decisiones 145–149) está en `CURRENT_STATE.md`, con el orden sugerido. T108 se hizo el 2026-12-02.
 
-- **Qué hacer:** reproducir con un test de Vitest que, tras "Salir" desde `/plan?dia=…`, el siguiente usuario (de otro rol o con otro jugador) entra a la página del anterior, y arreglarlo. Causa probable: `salir` (`web/src/sesion/ProveedorSesion.tsx`) pone `sin-sesion` antes de navegar, y `RequiereSesion` manda al login con `desde` igual a la página abierta, que `Login.tsx` usa al entrar. `salir` no tiene que dejar `desde`.
-- **Archivos:** `web/src/sesion/ProveedorSesion.tsx`, `web/src/sesion/RequiereSesion.tsx`, `web/src/paginas/Login.tsx` y sus tests (`rutas.test.tsx` o uno nuevo de la sesión).
-- **Decisión nueva:** ninguna (es un arreglo de la 94).
-- **Terminado cuando:** tras "Salir", el siguiente entra a su inicio (`/plan`, `/hoy` o `/usuarios`); una sesión vencida sigue volviendo a la ruta pedida; tests de Vitest en verde con `./mvnw verify`.
-- **Fuera de alcance:** el resto del paso 13 (T109–T118).
+- **Qué hacer:** aplicar la decisión 145 en `filtroEjercicios` (`web/src/busqueda.ts`): primero el nombre igual a lo escrito, después los que empiezan con lo escrito y después el resto, cada grupo en orden alfabético, con la normalización de la 124 (sin tildes ni mayúsculas, plural en singular, abreviaturas completas; ver si ya está en la web o copiarla de `EjercicioService`). Enter elige el primero.
+- **Archivos:** `web/src/busqueda.ts`, `web/src/busqueda.test.ts` y un test del cajón "+ Ejercicio" (`web/src/paginas/EditorPlantilla.test.tsx`).
+- **Decisión nueva:** ninguna (aplica la 145).
+- **Terminado cuando:** "sentadilla" deja SENTADILLA primera, "cargada de potencia" deja CARGADA DE POTENCIA primera y "saltos al cajon" el que se llama así, y Enter los elige; tests de Vitest en verde con `./mvnw verify`.
+- **Fuera de alcance:** el resto del paso 13 (T110–T118).
 
 ## Verificación pendiente
+
+- **Login después de "Salir" (T108).** Lo cubren los tests de Vitest; no se vio a mano en el celular que, tras "Salir" desde `/plan?dia=…`, otro usuario entre a su inicio.
 
 - **Vocabulario aprendido (T99).** Se probó a mano sobre una base descartable en la plantilla (`Sentadila 3x5` 3 veces: `?` → `?` destacado → `✓` con `aprendido` y `Cambiar`, `+ Ejercicio` con `arr`, y `"Mi vocabulario"` en `/ejercicios` oculto vacío, con 2 entradas sin recorte y borrado con toast y persistencia tras recargar). No se vio a mano: el plan asignado, la unificación de ejercicios con vocabulario, el borrado de un ejercicio con vocabulario y el celular.
 

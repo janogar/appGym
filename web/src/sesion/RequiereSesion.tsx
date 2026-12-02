@@ -12,7 +12,7 @@ export interface DesdeRuta {
 
 /**
  * Guardia de las rutas con sesión (decisión 94):
- * - sin sesión, va al login recordando la ruta pedida;
+ * - sin sesión, va al login recordando la ruta pedida, salvo tras "Salir" (T108);
  * - con debeCambiarPassword, toda ruta lleva a /cambiar-password;
  * - con un rol que no está en `roles`, va a /sin-permiso.
  */
@@ -21,7 +21,10 @@ export function RequiereSesion({ roles }: { roles?: readonly Rol[] }) {
   const location = useLocation()
 
   if (sesion.estado !== 'con-sesion') {
-    const state: DesdeRuta = { desde: location.pathname + location.search }
+    const state: DesdeRuta | undefined =
+      sesion.estado === 'sin-sesion' && sesion.salio === true
+        ? undefined
+        : { desde: location.pathname + location.search }
     return <Navigate to="/login" replace state={state} />
   }
   if (sesion.usuario.debeCambiarPassword && location.pathname !== RUTA_CAMBIAR_PASSWORD) {
