@@ -2,17 +2,19 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T111 — Diagnóstico del "3x280" (paso 13)
+## Siguiente tarea: T112 — Enter desde las series va a la carga elegida (paso 13)
 
-El paso 13 (T108–T118, decisiones 145–149) está en `CURRENT_STATE.md`, con el orden sugerido. T108 y T109 se hicieron el 2026-12-02.
+El paso 13 (T108–T118, decisiones 145–149) está en `CURRENT_STATE.md`, con el orden sugerido. T108, T109 y T111 se hicieron el 2026-12-02.
 
-- **Qué hacer:** el usuario reportó (problema 4 del paso 13) que una vez, en el cajón "+ Ejercicio", Enter en "Series × volumen" no movió el foco y el porcentaje se escribió en las series ("3x280"). Reproducirlo con un test: Enter en ese campo con lo escrito válido, inválido y con el desplegable del buscador de ejercicios abierto. Si se reproduce, arreglarlo. Esta tarea no cambia la cadena de Enter (eso es T112, decisión 147).
-- **Archivos:** `web/src/paginas/EditorPlantilla.tsx` (cajón "+ Ejercicio", campo de series y `manejarEnter`) y `web/src/paginas/EditorPlantilla.test.tsx`.
-- **Decisión nueva:** ninguna.
-- **Terminado cuando:** se sabe en qué caso pasa y hay un test que lo reproduce y queda en verde con el arreglo; si no se reproduce, se anota y se cierra sin código. Tests de Vitest en verde con `./mvnw verify`.
-- **Fuera de alcance:** la cadena nueva de Enter (T112) y el resto del paso 13 (T110, T112–T118).
+- **Qué hacer:** aplicar la decisión 147, que corrige la 134. El selector de carga sale de la cadena de Enter y se cambia tocándolo. Desde "Series × volumen" (también "Series × segundos" y "Cantidad de series"), Enter va a "Porcentaje" o "Kilos" según la carga elegida, y con "Sin carga" guarda. Va en los tres cajones: "+ Ejercicio" (modo controles), "+ Varias" y editar serie ("Repeticiones" / "Segundos"). Hoy los tres pasan al radio con `enfocarRadio(cargaRef.current)`, y el `onKeyDown` del `SegmentedControl` de `CamposCarga` lleva a % o kilos. T111 no reprodujo el "3x280" en jsdom. La causa probable es que en el celular el foco no pase al radio, y esta tarea lo evita porque Enter va directo a un campo de texto.
+- **Archivos:** `web/src/paginas/EditorPlantilla.tsx` (`CamposSerie`, `CamposCarga`, `FormularioEjercicio`, `FormularioVarias`, `enfocarRadio`) y `web/src/paginas/EditorPlantilla.test.tsx`. Hay que ajustar los tests de la cadena vieja: "teclado y 'Agregar y seguir'" (incluidos los 4 de T111, que esperan el foco en "% del RM") y "series al máximo".
+- **Decisión nueva:** ninguna (la 147 ya está aprobada).
+- **Terminado cuando:** en los tres cajones, Enter en las series lleva a "Porcentaje" o "Kilos", o guarda con "Sin carga"; tests de Vitest ajustados a la cadena nueva y en verde con `./mvnw verify`.
+- **Fuera de alcance:** que el cajón recuerde el modo (T110) y el resto del paso 13 (T113–T118).
 
 ## Verificación pendiente
+
+- **El "3x280" (T111).** No se reprodujo con tests: Enter en "Series × repeticiones" con lo escrito válido, inválido, sin ejercicio y con el desplegable de "Ejercicio" abierto. Tras T112, ver a mano en el celular que "3x2", Enter y "80" dejen el 80 en "Porcentaje".
 
 - **Orden del buscador (T109).** Lo cubren los tests de Vitest; no se vio a mano con el catálogo real que "sentadilla", "cargada de potencia" y "saltos al cajon" dejen primero el ejercicio de ese nombre en "+ Ejercicio" y que Enter lo elija, ni el orden en los otros buscadores.
 

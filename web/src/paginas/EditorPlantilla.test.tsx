@@ -1428,6 +1428,67 @@ describe('teclado y "Agregar y seguir"', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Agregar ejercicio' })).not.toBeInTheDocument())
   })
 
+  describe('Enter en "Series × repeticiones" de "+ Ejercicio" saca el foco del campo (T111, el "3x280")', () => {
+    async function abrirConControles() {
+      await abrirEditor('/plantillas/10')
+      await userEvent.click(within(dia(3)).getByRole('button', { name: 'Agregar un ejercicio al día 3' }))
+      const cajon = await screen.findByRole('dialog', { name: 'Agregar ejercicio' })
+      await userEvent.click(within(cajon).getByRole('button', { name: 'Usar los controles' }))
+      return {
+        cajon,
+        ejercicio: () => within(cajon).getByRole('combobox', { name: 'Ejercicio' }),
+        seriesReps: () => within(cajon).getByLabelText(/Series × repeticiones/),
+        porcentaje: () => within(cajon).getByRole('textbox', { name: /^Porcentaje/ }),
+      }
+    }
+
+    /** "3x2", Enter, Enter y "80": el 80 tiene que quedar en Porcentaje y no en las series. */
+    async function escribirSeriesYPorcentaje(campos: Awaited<ReturnType<typeof abrirConControles>>, series = '3x2') {
+      await userEvent.type(campos.seriesReps(), `${series}{Enter}`)
+      expect(within(campos.cajon).getByRole('radio', { name: '% del RM' })).toHaveFocus()
+      await userEvent.keyboard('{Enter}80')
+      expect(campos.seriesReps()).toHaveValue(series)
+      expect(campos.porcentaje()).toHaveValue('80')
+    }
+
+    it('con lo escrito válido, después de elegir el ejercicio con Enter', async () => {
+      const campos = await abrirConControles()
+      await userEvent.click(campos.ejercicio())
+      await userEvent.type(campos.ejercicio(), 'sent{Enter}')
+      await waitFor(() => expect(campos.seriesReps()).toHaveFocus())
+      await escribirSeriesYPorcentaje(campos)
+    })
+
+    it('con lo escrito inválido o sin ejercicio elegido', async () => {
+      const campos = await abrirConControles()
+      await userEvent.click(campos.seriesReps())
+      await escribirSeriesYPorcentaje(campos, '3x')
+      await userEvent.clear(campos.porcentaje())
+      await userEvent.clear(campos.seriesReps())
+      await escribirSeriesYPorcentaje(campos, 'abc')
+    })
+
+    it('con el desplegable del buscador abierto al pasar a las series con el mouse', async () => {
+      const campos = await abrirConControles()
+      await userEvent.click(campos.ejercicio())
+      await userEvent.type(campos.ejercicio(), 'sent')
+      expect(campos.ejercicio()).toHaveAttribute('aria-expanded', 'true')
+      await userEvent.click(campos.seriesReps())
+      await escribirSeriesYPorcentaje(campos)
+    })
+
+    it('con el desplegable abierto y un ejercicio ya elegido (Enter sin opción resaltada)', async () => {
+      const campos = await abrirConControles()
+      await userEvent.click(campos.ejercicio())
+      await userEvent.type(campos.ejercicio(), 'sent{Enter}')
+      await waitFor(() => expect(campos.seriesReps()).toHaveFocus())
+      await userEvent.click(campos.ejercicio())
+      await userEvent.type(campos.ejercicio(), 'zzz{Enter}')
+      await waitFor(() => expect(campos.seriesReps()).toHaveFocus())
+      await escribirSeriesYPorcentaje(campos)
+    })
+  })
+
   it('"+ Varias" recorre Series × volumen → Carga → Kilos con Enter y guarda al final', async () => {
     const { recibido, handler } = cambio('post', '/ejercicios/5000/series/varias', plantilla(), 201)
     await abrirEditor('/plantillas/10', handler)

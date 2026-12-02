@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-02 — T111: diagnóstico del "3x280"
+
+- **Objetivo:** reproducir con un test que Enter en "Series × repeticiones" del cajón "+ Ejercicio" no mueva el foco y el % se escriba en las series (problema 4 del paso 13).
+- **Resultado:** no se reproduce. 4 tests nuevos en `EditorPlantilla.test.tsx` escriben "3x2", Enter, Enter y "80" en cuatro casos: lo escrito válido; inválido y sin ejercicio; el desplegable de "Ejercicio" abierto al pasar con el mouse; y abierto con un ejercicio elegido y Enter sin opción resaltada. En todos, el 80 queda en "Porcentaje". Sin cambios en `EditorPlantilla.tsx`. `manejarEnter` solo deja el foco en el campo si el Enter llega con `isComposing` (teclado del celular) o si el navegador no enfoca el radio oculto de "% del RM"; T112 lleva el Enter directo a "Porcentaje". Commit `T111: diagnóstico del 3x280 (no se reproduce)`.
+- **Verificaciones:** `./mvnw clean verify`: 892 tests del backend y 415 de Vitest, todos en verde. No probado a mano.
+- **Pendientes:** ver a mano en el celular el "3x280" después de T112 (en "Verificación pendiente" de `NEXT_ACTION.md`).
+
 ## 2026-12-02 — T109: orden del buscador de ejercicios
 
 - **Objetivo:** que el buscador de ejercicios ponga primero el nombre igual a lo escrito (decisión 145, problema 2 del paso 13).
