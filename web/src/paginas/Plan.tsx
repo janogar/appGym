@@ -673,10 +673,18 @@ export function VistaPlan({
   const semanaElegida =
     semanas.find((semana) => semana.numero === semanaManual) ?? semanaDelDia ?? semanas[0]
 
+  const diaVisible = semanaElegida?.dias?.some((dia) => dia.id === diaElegido?.id) ? diaElegido : undefined
+
+  // Tocar el día abierto lo cierra y deja a la vista su semana, como al cambiar de semana (decisión 141).
   function elegirDia(dia: Dia) {
-    setSemanaManual(null)
     setDelCajon(null)
     setMoviendo(false)
+    if (dia.id === diaVisible?.id) {
+      setSemanaManual(semanaElegida?.numero ?? null)
+      setParametros((actuales) => sinDia(actuales))
+      return
+    }
+    setSemanaManual(null)
     setParametros((actuales) => conDia(actuales, dia))
   }
 
@@ -687,8 +695,6 @@ export function VistaPlan({
     setMoviendo(false)
     setParametros((actuales) => sinDia(actuales))
   }
-
-  const diaVisible = semanaElegida?.dias?.some((dia) => dia.id === diaElegido?.id) ? diaElegido : undefined
 
   const ejercicioDelCajon = diaVisible?.ejercicios?.find((ejercicio) => ejercicio.id === delCajon?.ejercicioId)
   const serieDelCajon = ejercicioDelCajon?.series?.find((serie) => serie.id === delCajon?.serieId)

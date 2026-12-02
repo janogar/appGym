@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-02 — T101: tocar el día abierto lo cierra
+
+- **Objetivo:** que en `/plan` y en `/jugadores/:id/plan` tocar el día abierto lo cierre, quedando en la misma semana (decisión 141).
+- **Resultado:** `elegirDia` (`web/src/paginas/Plan.tsx`) cierra el día abierto: saca `?dia=` con `sinDia` (conserva `?plan=`), cierra los cajones del resultado y de mover y deja `semanaManual` en la semana del día. Dos tests nuevos en `rutas.test.tsx` (jugador, y entrenador con `?plan=1`). Además, a pedido del usuario, se sumó T107: prueba manual de toda la app cuando terminen todos los pasos (último paso de la hoja de ruta). Commit `T101: tocar el día abierto lo cierra (decisión 141)`.
+- **Verificaciones:** `./mvnw clean verify` en verde (892 tests del backend y 395 de Vitest en 30 archivos). No se probó a mano.
+- **Pendientes:** T107 (prueba manual de toda la app, al final de la hoja de ruta).
+
 ## 2026-12-01 — T99: vocabulario aprendido por entrenador
 
 - **Objetivo:** implementar el vocabulario aprendido por entrenador (decisión 140) para recordar errores de tipeo y abreviaturas al importar escritura o buscar en `+ Ejercicio`.

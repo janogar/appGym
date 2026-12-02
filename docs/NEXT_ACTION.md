@@ -2,15 +2,17 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T101 — Tocar el día abierto lo cierra
+## Siguiente tarea: T105 — "Unir con el de arriba" en el editor
 
-- **Qué hacer:** en `/plan` (jugador) y en `/jugadores/:id/plan` (entrenador, `soloLectura`), tocar el botón del día que está abierto lo cierra: se saca `?dia=` con `sinDia` (como al cambiar de semana) y se cierran el cajón del resultado y el de mover (`setDelCajon(null)`, `setMoviendo(false)`). La semana queda la misma: al cerrar, `semanaManual` toma la semana del día que se cerró, para que no salte a la semana de referencia. El resto de `?` (por ejemplo `?plan=` del entrenador) no se toca.
-- **Archivos:** `web/src/paginas/Plan.tsx` (`VistaPlan`, `elegirDia`) y `web/src/rutas.test.tsx` (tests del plan del jugador y del entrenador).
-- **Decisión nueva:** ninguna; aplica la 141 ("Cerrar el día tocándolo", aprobada el 2026-12-02).
-- **Terminado cuando:** tocar dos veces el mismo día lo abre y lo cierra (sin `?dia=` en la URL, el botón sin `aria-pressed` y "Elegí un día para ver sus ejercicios." a la vista), en la misma semana, tanto en `/plan` como en `/jugadores/:id/plan`; tocar otro día con uno abierto sigue cambiando de día; tests de Vitest en verde y `./mvnw clean verify` en verde.
-- **Fuera de alcance:** las otras tareas del paso 12 (T102–T106): "Bloque terminado", la posición al volver a la app (`?semana=` y scroll) y "Unir con el de arriba".
+- **Qué hacer:** en el menú ⋯ de un ejercicio suelto que tiene algo arriba, volver a poner "Unir con el de arriba" (decisión 143). Si arriba hay un ejercicio suelto, los dos forman un bloque nuevo; si arriba hay un bloque, el ejercicio entra al final de ese bloque. Llama a la ruta `…/ejercicios/{ejercicioId}/unir` que ya existe, en la plantilla y en el plan asignado, con los permisos y errores de la edición (decisiones 71 y 73). "Sacar del bloque" y "Deshacer bloque" quedan como están.
+- **Archivos:** `web/src/paginas/EditorPlantilla.tsx` (el menú del ejercicio y las operaciones; lo usa también `EditorPlanAsignado.tsx`), `web/src/paginas/EditorPlantilla.test.tsx` y `web/src/paginas/EditorPlanAsignado.test.tsx`. Solo si `unir` no cubre entrar a un bloque de arriba: `EdicionPlantillaService`, `EdicionPlanAsignadoService` y sus tests (`EdicionPlantillaServiceTest`, `EdicionPlanAsignadoServiceTest`, `EdicionPlantillaControllerTest`, `PlanAsignadoControllerTest`).
+- **Decisión nueva:** ninguna; aplica la 143 (aprobada el 2026-12-02).
+- **Terminado cuando:** dos ejercicios sueltos agregados por separado quedan en un bloque con "Unir con el de arriba", y un tercero suelto debajo se suma al final de ese bloque, tanto en la plantilla como en el plan asignado; la opción no aparece en el primer ejercicio del día ni en uno que ya está en un bloque; tests de Vitest (y de API si hubo que tocar `unir`) en verde y `./mvnw clean verify` en verde.
+- **Fuera de alcance:** las otras tareas del paso 12 (T102–T104, T106): "Bloque terminado" y volver al mismo lugar del plan. No cambiar "Sacar del bloque", "Deshacer bloque" ni "Importar escritura".
 
 ## Verificación pendiente
+
+- **Cerrar el día tocándolo (T101).** Lo cubren los tests de Vitest; no se vio a mano en `/plan` ni en `/jugadores/:id/plan` (queda para la prueba en el celular de T106).
 
 - **Vocabulario aprendido (T99).** Se probó a mano sobre una base descartable en la plantilla (`Sentadila 3x5` 3 veces: `?` → `?` destacado → `✓` con `aprendido` y `Cambiar`, `+ Ejercicio` con `arr`, y `"Mi vocabulario"` en `/ejercicios` oculto vacío, con 2 entradas sin recorte y borrado con toast y persistencia tras recargar). No se vio a mano: el plan asignado, la unificación de ejercicios con vocabulario, el borrado de un ejercicio con vocabulario y el celular.
 

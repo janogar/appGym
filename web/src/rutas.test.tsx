@@ -881,6 +881,57 @@ describe('plan del jugador', () => {
     expect(router.state.location.search).toBe('?dia=21')
   })
 
+  /** Toca dos veces el lun 7/12 (semana 2, no la de hoy): lo abre y lo cierra en la misma semana (decisión 141). */
+  async function abrirYCerrarElDia(router: ReturnType<typeof renderizar>, conPlanDelEntrenador: string) {
+    const lunes = () => screen.getByRole('button', { name: /lun 7\/12 · Piernas/ })
+    await userEvent.click(lunes())
+    expect(await screen.findByRole('heading', { name: 'lun 7/12 · Piernas' })).toBeInTheDocument()
+    expect(router.state.location.search).toBe(`?${conPlanDelEntrenador}dia=21`)
+    expect(lunes()).toHaveAttribute('aria-pressed', 'true')
+
+    // Otro día con uno abierto sigue cambiando de día.
+    await userEvent.click(screen.getByRole('button', { name: /mié 9\/12 · Torso/ }))
+    expect(await screen.findByRole('heading', { name: 'mié 9/12 · Torso' })).toBeInTheDocument()
+    expect(router.state.location.search).toBe(`?${conPlanDelEntrenador}dia=22`)
+
+    await userEvent.click(lunes())
+    expect(await screen.findByRole('heading', { name: 'lun 7/12 · Piernas' })).toBeInTheDocument()
+    await userEvent.click(lunes())
+    expect(await screen.findByText('Elegí un día para ver sus ejercicios.')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'lun 7/12 · Piernas' })).not.toBeInTheDocument()
+    expect(lunes()).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('radio', { name: 'Sem 2' })).toBeChecked()
+    expect(router.state.location.search).toBe(conPlanDelEntrenador === '' ? '' : `?${conPlanDelEntrenador.slice(0, -1)}`)
+  }
+
+  it('tocar el día abierto lo cierra y se queda en su semana', async () => {
+    ahora('2026-11-30T15:00:00Z')
+    servidor.use(refreshCon(TOKEN_JUGADOR), conPlan)
+    const router = renderizar('/plan')
+    await userEvent.click(await screen.findByRole('radio', { name: 'Sem 2' }))
+
+    await abrirYCerrarElDia(router, '')
+    expect(screen.queryByText(/Hoy no tenés entrenamiento/)).not.toBeInTheDocument()
+  })
+
+  it('en el plan de un jugador del entrenador, tocar el día abierto lo cierra y conserva ?plan=', async () => {
+    ahora('2026-11-30T15:00:00Z')
+    servidor.use(
+      refreshCon(TOKEN_ENTRENADOR),
+      http.get('/api/jugadores/7/planes', () =>
+        HttpResponse.json([
+          { id: 1, jugadorId: 7, nombre: 'Fuerza de base', fechaInicio: '2026-11-30', activo: true, semanas: 2 },
+        ]),
+      ),
+      http.get('/api/jugadores/7/planes/1', () => HttpResponse.json(PLAN)),
+    )
+    const router = renderizar('/jugadores/7/plan?plan=1')
+    // La página baja en su propio chunk (decisión 119).
+    await userEvent.click(await screen.findByRole('radio', { name: 'Sem 2' }, { timeout: 5000 }))
+
+    await abrirYCerrarElDia(router, 'plan=1&')
+  })
+
   it('un día con todas las series hechas se marca completo', async () => {
     ahora('2026-11-30T15:00:00Z')
     const torsoHecho = structuredClone(PLAN)
