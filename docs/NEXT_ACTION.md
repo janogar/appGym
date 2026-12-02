@@ -2,17 +2,19 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T112 — Enter desde las series va a la carga elegida (paso 13)
+## Siguiente tarea: T110 — El cajón "+ Ejercicio" recuerda el modo (paso 13)
 
-El paso 13 (T108–T118, decisiones 145–149) está en `CURRENT_STATE.md`, con el orden sugerido. T108, T109 y T111 se hicieron el 2026-12-02.
+El paso 13 (T108–T118, decisiones 145–149) está en `CURRENT_STATE.md`, con el orden sugerido. T108, T109, T111 y T112 se hicieron el 2026-12-02.
 
-- **Qué hacer:** aplicar la decisión 147, que corrige la 134. El selector de carga sale de la cadena de Enter y se cambia tocándolo. Desde "Series × volumen" (también "Series × segundos" y "Cantidad de series"), Enter va a "Porcentaje" o "Kilos" según la carga elegida, y con "Sin carga" guarda. Va en los tres cajones: "+ Ejercicio" (modo controles), "+ Varias" y editar serie ("Repeticiones" / "Segundos"). Hoy los tres pasan al radio con `enfocarRadio(cargaRef.current)`, y el `onKeyDown` del `SegmentedControl` de `CamposCarga` lleva a % o kilos. T111 no reprodujo el "3x280" en jsdom. La causa probable es que en el celular el foco no pase al radio, y esta tarea lo evita porque Enter va directo a un campo de texto.
-- **Archivos:** `web/src/paginas/EditorPlantilla.tsx` (`CamposSerie`, `CamposCarga`, `FormularioEjercicio`, `FormularioVarias`, `enfocarRadio`) y `web/src/paginas/EditorPlantilla.test.tsx`. Hay que ajustar los tests de la cadena vieja: "teclado y 'Agregar y seguir'" (incluidos los 4 de T111, que esperan el foco en "% del RM") y "series al máximo".
-- **Decisión nueva:** ninguna (la 147 ya está aprobada).
-- **Terminado cuando:** en los tres cajones, Enter en las series lleva a "Porcentaje" o "Kilos", o guarda con "Sin carga"; tests de Vitest ajustados a la cadena nueva y en verde con `./mvnw verify`.
-- **Fuera de alcance:** que el cajón recuerde el modo (T110) y el resto del paso 13 (T113–T118).
+- **Qué hacer:** aplicar la decisión 146, que amplía la 138. El cajón "+ Ejercicio" (`FormularioEjercicio` en `EditorPlantilla.tsx`, compartido con el plan asignado) hoy inicializa `escrito` con `useState(true)` cada vez que se abre. Tiene que abrir en el último modo usado ("Escribir las series" o "Usar los controles"), guardado en `localStorage` (tolerando que falle o tenga otro valor); la primera vez abre en modo escrito.
+- **Archivos:** `web/src/paginas/EditorPlantilla.tsx` (`FormularioEjercicio`) y `web/src/paginas/EditorPlantilla.test.tsx`. Cuidar que los tests no dejen estado en `localStorage` que afecte a otros tests.
+- **Decisión nueva:** ninguna (la 146 ya está aprobada).
+- **Terminado cuando:** elegir "Usar los controles", cerrar y volver a abrir "+ Ejercicio" deja los controles (también tras recargar), volver a "Escribir las series" guarda escrito, y sin valor guardado abre escrito; tests de Vitest en verde con `./mvnw clean verify`.
+- **Fuera de alcance:** el resto del paso 13 (T113–T118).
 
 ## Verificación pendiente
+
+- **Enter desde las series a la carga elegida (T112).** Lo cubren los tests de Vitest; no se vio a mano en el navegador ni en el celular que en "+ Ejercicio" (controles), "+ Varias" y editar serie Enter pase directo a "Porcentaje" o "Kilos" y que con "Sin carga" muestre "Listo" y guarde.
 
 - **El "3x280" (T111).** No se reprodujo con tests: Enter en "Series × repeticiones" con lo escrito válido, inválido, sin ejercicio y con el desplegable de "Ejercicio" abierto. Tras T112, ver a mano en el celular que "3x2", Enter y "80" dejen el 80 en "Porcentaje".
 

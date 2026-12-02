@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-02 — T112: Enter desde las series va a la carga elegida
+
+- **Objetivo:** aplicar la decisión 147 (corrige la 134): sacar el selector de carga de la cadena de Enter para que desde las series pase directo a "Porcentaje" o "Kilos", y con "Sin carga" guarde, en "+ Ejercicio" (controles), "+ Varias" y editar serie.
+- **Resultado:** en `EditorPlantilla.tsx` se eliminó `enfocarRadio` y el `ref`/`onKeyDown` del `SegmentedControl` de `CamposCarga`, pasando una única `valorRef` compartida entre "Porcentaje" y "Kilos"; en `CamposSerie`, `FormularioEjercicio` y `FormularioVarias`, Enter desde las series enfoca `valorRef` o guarda si la carga es `SIN_CARGA`, y `enterKeyHint` pasa a `"done"` con `SIN_CARGA`. Se ajustaron los tests de teclado en `EditorPlantilla.test.tsx` (incluidos los 4 de T111, `+ Varias`, editar serie y `Máximas`, más guardado directo con `Sin carga`) y en `EditorPlanAsignado.test.tsx` (con permiso del usuario). Commit `T112: Enter desde las series va a la carga elegida (decisión 147)`.
+- **Verificaciones:** `./mvnw clean verify`: 892 tests del backend y 416 de Vitest (30 archivos), todos en verde. No probado a mano.
+- **Pendientes:** ver a mano en el navegador y el celular la nueva cadena de Enter y el "3x280" (en "Verificación pendiente" de `NEXT_ACTION.md`).
+
 ## 2026-12-02 — T111: diagnóstico del "3x280"
 
 - **Objetivo:** reproducir con un test que Enter en "Series × repeticiones" del cajón "+ Ejercicio" no mueva el foco y el % se escriba en las series (problema 4 del paso 13).

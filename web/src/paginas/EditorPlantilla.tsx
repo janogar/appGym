@@ -585,11 +585,6 @@ function ElegirVolumen({ valor, alCambiar }: { valor: Volumen; alCambiar: (volum
   )
 }
 
-/** Foco en el radio elegido de un SegmentedControl. */
-function enfocarRadio(grupo: HTMLDivElement | null) {
-  grupo?.querySelector<HTMLInputElement>('input[type="radio"]:checked')?.focus()
-}
-
 function manejarEnter(evento: KeyboardEvent<HTMLElement>, accion?: () => void) {
   if (accion !== undefined && evento.key === 'Enter' && !evento.nativeEvent.isComposing) {
     evento.preventDefault()
@@ -695,6 +690,7 @@ function CampoSeriesVolumen({
   error,
   inputRef,
   autoFocus,
+  teclaEnter = 'next',
   alCambiar,
   alSiguiente,
 }: {
@@ -703,6 +699,7 @@ function CampoSeriesVolumen({
   error?: string
   inputRef?: RefObject<HTMLInputElement | null>
   autoFocus?: boolean
+  teclaEnter?: 'next' | 'done'
   alCambiar: (valor: string) => void
   alSiguiente?: () => void
 }) {
@@ -715,7 +712,7 @@ function CampoSeriesVolumen({
       placeholder={porTiempo ? '3x30' : '3x6'}
       autoComplete="off"
       data-autofocus={autoFocus || undefined}
-      enterKeyHint={alSiguiente !== undefined ? 'next' : undefined}
+      enterKeyHint={alSiguiente !== undefined ? teclaEnter : undefined}
       value={valor}
       description={'valor' in leido ? describirSeriesVolumen(leido.valor) : undefined}
       error={'valor' in leido ? undefined : error}
@@ -731,6 +728,7 @@ function CampoCantidadSeries({
   error,
   inputRef,
   autoFocus,
+  teclaEnter = 'next',
   alCambiar,
   alSiguiente,
 }: {
@@ -738,6 +736,7 @@ function CampoCantidadSeries({
   error?: string
   inputRef?: RefObject<HTMLInputElement | null>
   autoFocus?: boolean
+  teclaEnter?: 'next' | 'done'
   alCambiar: (valor: string) => void
   alSiguiente?: () => void
 }) {
@@ -751,7 +750,7 @@ function CampoCantidadSeries({
       placeholder="1"
       autoComplete="off"
       data-autofocus={autoFocus || undefined}
-      enterKeyHint={alSiguiente !== undefined ? 'next' : undefined}
+      enterKeyHint={alSiguiente !== undefined ? teclaEnter : undefined}
       value={valor}
       description={
         'valor' in leido ? `${leido.valor} ${leido.valor === 1 ? 'serie' : 'series'} al máximo` : undefined
@@ -788,6 +787,7 @@ function CamposSeriesVolumen({
   alCambiarValores: (valores: ValoresSerie) => void
   alSiguiente?: () => void
 }) {
+  const teclaEnter = valores.carga === 'SIN_CARGA' ? 'done' : 'next'
   return (
     <>
       <ElegirVolumen valor={valores.volumen} alCambiar={(volumen) => alCambiarValores({ ...valores, volumen })} />
@@ -797,6 +797,7 @@ function CamposSeriesVolumen({
           error={error}
           inputRef={inputRef}
           autoFocus={autoFocus}
+          teclaEnter={teclaEnter}
           alCambiar={alCambiarCantidad}
           alSiguiente={alSiguiente}
         />
@@ -807,6 +808,7 @@ function CamposSeriesVolumen({
           error={error}
           inputRef={inputRef}
           autoFocus={autoFocus}
+          teclaEnter={teclaEnter}
           alCambiar={alCambiarTexto}
           alSiguiente={alSiguiente}
         />
@@ -1044,8 +1046,10 @@ function CamposSerie({
   alCambiar: (valores: ValoresSerie) => void
   alGuardar: () => void
 }) {
-  const cargaRef = useRef<HTMLDivElement>(null)
+  const valorCargaRef = useRef<HTMLInputElement>(null)
   const cambiar = (parcial: Partial<ValoresSerie>) => alCambiar({ ...valores, ...parcial })
+  const alEnterSeries = () => (valores.carga === 'SIN_CARGA' ? alGuardar() : valorCargaRef.current?.focus())
+  const teclaEnterSeries = valores.carga === 'SIN_CARGA' ? 'done' : 'next'
   return (
     <>
       <ElegirVolumen valor={valores.volumen} alCambiar={(volumen) => cambiar({ volumen })} />
@@ -1056,11 +1060,11 @@ function CamposSerie({
             required
             data-autofocus
             inputMode="numeric"
-            enterKeyHint="next"
+            enterKeyHint={teclaEnterSeries}
             value={valores.repeticiones}
             error={errores.repeticiones}
             onChange={(evento) => cambiar({ repeticiones: evento.currentTarget.value })}
-            onKeyDown={(evento) => manejarEnter(evento, () => enfocarRadio(cargaRef.current))}
+            onKeyDown={(evento) => manejarEnter(evento, alEnterSeries)}
           />
           <TextInput
             label="Parte 2 (opcional)"
@@ -1077,18 +1081,18 @@ function CamposSerie({
           required
           data-autofocus
           inputMode="numeric"
-          enterKeyHint="next"
+          enterKeyHint={teclaEnterSeries}
           value={valores.segundos}
           error={errores.segundos}
           onChange={(evento) => cambiar({ segundos: evento.currentTarget.value })}
-          onKeyDown={(evento) => manejarEnter(evento, () => enfocarRadio(cargaRef.current))}
+          onKeyDown={(evento) => manejarEnter(evento, alEnterSeries)}
         />
       )}
       <CamposCarga
         valores={valores}
         errores={errores}
         opciones={opciones}
-        cargaRef={cargaRef}
+        valorRef={valorCargaRef}
         alCambiar={alCambiar}
         alGuardar={alGuardar}
       />
@@ -1101,39 +1105,25 @@ function CamposCarga({
   valores,
   errores,
   opciones,
-  cargaRef,
+  valorRef,
   alCambiar,
   alGuardar,
 }: {
   valores: ValoresSerie
   errores: ErroresSerie
   opciones: Opcion[]
-  cargaRef: RefObject<HTMLDivElement | null>
+  valorRef: RefObject<HTMLInputElement | null>
   alCambiar: (valores: ValoresSerie) => void
   alGuardar: () => void
 }) {
-  const porcentajeRef = useRef<HTMLInputElement>(null)
-  const kilosRef = useRef<HTMLInputElement>(null)
   const cambiar = (parcial: Partial<ValoresSerie>) => alCambiar({ ...valores, ...parcial })
   return (
     <>
       <SegmentedControl
-        ref={cargaRef}
         aria-label="Carga"
         fullWidth
         value={valores.carga}
         onChange={(valor) => cambiar({ carga: valor as TipoCarga })}
-        onKeyDown={(evento) =>
-          manejarEnter(evento, () => {
-            if (valores.carga === 'PORCENTAJE_RM') {
-              porcentajeRef.current?.focus()
-            } else if (valores.carga === 'KILOS_FIJOS') {
-              kilosRef.current?.focus()
-            } else {
-              alGuardar()
-            }
-          })
-        }
         data={[
           { value: 'PORCENTAJE_RM', label: '% del RM' },
           { value: 'KILOS_FIJOS', label: 'Kilos fijos' },
@@ -1143,7 +1133,7 @@ function CamposCarga({
       {valores.carga === 'PORCENTAJE_RM' && (
         <Group grow align="flex-start">
           <TextInput
-            ref={porcentajeRef}
+            ref={valorRef}
             label="Porcentaje"
             required
             inputMode="decimal"
@@ -1171,7 +1161,7 @@ function CamposCarga({
       )}
       {valores.carga === 'KILOS_FIJOS' && (
         <TextInput
-          ref={kilosRef}
+          ref={valorRef}
           label="Kilos"
           required
           inputMode="decimal"
@@ -1223,7 +1213,7 @@ function FormularioEjercicio({
   const queryClient = useQueryClient()
   const ejercicioRef = useRef<HTMLInputElement>(null)
   const seriesRef = useRef<HTMLInputElement>(null)
-  const cargaRef = useRef<HTMLDivElement>(null)
+  const valorCargaRef = useRef<HTMLInputElement>(null)
   const [ejercicioId, setEjercicioId] = useState<string | null>(null)
   const [textoBuscado, setTextoBuscado] = useState('')
   const [observacion, setObservacion] = useState('')
@@ -1411,13 +1401,13 @@ function FormularioEjercicio({
               alCambiarTexto={setSeriesVolumen}
               alCambiarCantidad={setCantidadSeries}
               alCambiarValores={setValores}
-              alSiguiente={() => enfocarRadio(cargaRef.current)}
+              alSiguiente={() => (valores.carga === 'SIN_CARGA' ? void guardar(false) : valorCargaRef.current?.focus())}
             />
             <CamposCarga
               valores={valores}
               errores={errores}
               opciones={conOpcionSiFalta(opciones, rmBaseElegido?.id, rmBaseElegido?.nombre)}
-              cargaRef={cargaRef}
+              valorRef={valorCargaRef}
               alCambiar={setValores}
               alGuardar={() => void guardar(false)}
             />
@@ -1461,7 +1451,7 @@ function FormularioVarias({
   operaciones: Operaciones
   alCerrar: () => void
 }) {
-  const cargaRef = useRef<HTMLDivElement>(null)
+  const valorCargaRef = useRef<HTMLInputElement>(null)
   const ultima = ejercicio.series.at(-1) ?? null
   const [seriesVolumen, setSeriesVolumen] = useState(
     ultima === null || ultima.alMaximo ? '' : textoSeriesVolumen(1, ultima, true),
@@ -1516,13 +1506,13 @@ function FormularioVarias({
           alCambiarTexto={setSeriesVolumen}
           alCambiarCantidad={setCantidadSeries}
           alCambiarValores={setValores}
-          alSiguiente={() => enfocarRadio(cargaRef.current)}
+          alSiguiente={() => (valores.carga === 'SIN_CARGA' ? void guardar() : valorCargaRef.current?.focus())}
         />
         <CamposCarga
           valores={valores}
           errores={errores}
           opciones={conBaseDesactivado(opciones, ultima, ejercicio.ejercicioId, valores.baseId)}
-          cargaRef={cargaRef}
+          valorRef={valorCargaRef}
           alCambiar={setValores}
           alGuardar={() => void guardar()}
         />

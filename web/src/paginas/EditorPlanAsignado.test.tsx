@@ -912,8 +912,7 @@ describe('buscador de ejercicios', () => {
     await userEvent.type(ejercicio(), 'sent{Enter}')
     await waitFor(() => expect(seriesReps()).toHaveFocus())
     await userEvent.type(seriesReps(), '2x5{Enter}')
-    expect(within(cajon).getByRole('radio', { name: 'Kilos fijos' })).toHaveFocus()
-    await userEvent.keyboard('{Enter}')
+    expect(within(cajon).getByRole('textbox', { name: /^Kilos/ })).toHaveFocus()
     await userEvent.type(within(cajon).getByRole('textbox', { name: /^Kilos/ }), '60')
     await userEvent.click(within(cajon).getByRole('button', { name: 'Agregar y seguir' }))
 
@@ -932,7 +931,7 @@ describe('buscador de ejercicios', () => {
     await userEvent.type(ejercicio(), 'press{Enter}')
     await waitFor(() => expect(seriesReps()).toHaveFocus())
     await userEvent.type(seriesReps(), '3x8{Enter}')
-    await userEvent.keyboard('{Enter}')
+    expect(within(cajon).getByRole('textbox', { name: /^Kilos/ })).toHaveFocus()
     await userEvent.type(within(cajon).getByRole('textbox', { name: /^Kilos/ }), '45{Enter}')
 
     await waitFor(() => expect(enviados).toHaveLength(2))

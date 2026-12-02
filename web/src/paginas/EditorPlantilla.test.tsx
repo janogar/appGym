@@ -1360,9 +1360,6 @@ describe('teclado y "Agregar y seguir"', () => {
     expect(ejercicio()).toHaveValue('SENTADILLA')
 
     await userEvent.type(seriesReps(), '3x5{Enter}')
-    expect(within(cajon).getByRole('radio', { name: '% del RM' })).toHaveFocus()
-
-    await userEvent.keyboard('{Enter}')
     expect(within(cajon).getByRole('textbox', { name: /^Porcentaje/ })).toHaveFocus()
     await userEvent.type(within(cajon).getByRole('textbox', { name: /^Porcentaje/ }), '75')
     await userEvent.click(within(cajon).getByRole('button', { name: 'Agregar y seguir' }))
@@ -1393,8 +1390,6 @@ describe('teclado y "Agregar y seguir"', () => {
     await userEvent.type(ejercicio(), 'press{Enter}')
     await waitFor(() => expect(seriesSeg()).toHaveFocus())
     await userEvent.type(seriesSeg(), '3x30{Enter}')
-    expect(within(cajon).getByRole('radio', { name: 'Kilos fijos' })).toHaveFocus()
-    await userEvent.keyboard('{Enter}')
     expect(within(cajon).getByRole('textbox', { name: /^Kilos/ })).toHaveFocus()
     await userEvent.type(within(cajon).getByRole('textbox', { name: /^Kilos/ }), '40')
     await userEvent.click(within(cajon).getByRole('button', { name: 'Agregar y seguir' }))
@@ -1409,15 +1404,14 @@ describe('teclado y "Agregar y seguir"', () => {
     expect(within(cajon).getByRole('radio', { name: 'Por tiempo' })).toBeChecked()
     expect(within(cajon).getByRole('radio', { name: 'Kilos fijos' })).toBeChecked()
 
-    // 3.° ejercicio: sin carga guarda con Enter desde Carga y cierra el cajón.
+    // 3.° ejercicio: sin carga guarda con Enter desde las series y cierra el cajón.
     await userEvent.click(within(cajon).getByRole('radio', { name: 'Por repeticiones' }))
     await userEvent.click(within(cajon).getByRole('radio', { name: 'Sin carga' }))
+    expect(seriesReps()).toHaveAttribute('enterkeyhint', 'done')
     await userEvent.click(ejercicio())
     await userEvent.type(ejercicio(), 'salto{Enter}')
     await waitFor(() => expect(seriesReps()).toHaveFocus())
     await userEvent.type(seriesReps(), '2x8{Enter}')
-    expect(within(cajon).getByRole('radio', { name: 'Sin carga' })).toHaveFocus()
-    await userEvent.keyboard('{Enter}')
 
     await waitFor(() => expect(enviados).toHaveLength(3))
     expect(enviados[2]).toEqual({
@@ -1442,11 +1436,11 @@ describe('teclado y "Agregar y seguir"', () => {
       }
     }
 
-    /** "3x2", Enter, Enter y "80": el 80 tiene que quedar en Porcentaje y no en las series. */
+    /** "3x2", Enter y "80": el 80 tiene que quedar en Porcentaje y no en las series. */
     async function escribirSeriesYPorcentaje(campos: Awaited<ReturnType<typeof abrirConControles>>, series = '3x2') {
       await userEvent.type(campos.seriesReps(), `${series}{Enter}`)
-      expect(within(campos.cajon).getByRole('radio', { name: '% del RM' })).toHaveFocus()
-      await userEvent.keyboard('{Enter}80')
+      expect(campos.porcentaje()).toHaveFocus()
+      await userEvent.keyboard('80')
       expect(campos.seriesReps()).toHaveValue(series)
       expect(campos.porcentaje()).toHaveValue('80')
     }
@@ -1489,7 +1483,7 @@ describe('teclado y "Agregar y seguir"', () => {
     })
   })
 
-  it('"+ Varias" recorre Series × volumen → Carga → Kilos con Enter y guarda al final', async () => {
+  it('"+ Varias" recorre Series × volumen → Kilos con Enter y guarda al final', async () => {
     const { recibido, handler } = cambio('post', '/ejercicios/5000/series/varias', plantilla(), 201)
     await abrirEditor('/plantillas/10', handler)
 
@@ -1502,8 +1496,6 @@ describe('teclado y "Agregar y seguir"', () => {
 
     await userEvent.clear(campo)
     await userEvent.type(campo, '2x6{Enter}')
-    expect(within(cajon).getByRole('radio', { name: 'Kilos fijos' })).toHaveFocus()
-    await userEvent.keyboard('{Enter}')
     expect(kilos).toHaveFocus()
     await userEvent.clear(kilos)
     await userEvent.type(kilos, '25{Enter}')
@@ -1514,7 +1506,7 @@ describe('teclado y "Agregar y seguir"', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /Agregar series/ })).not.toBeInTheDocument())
   })
 
-  it('editar serie recorre Repeticiones → Carga → Porcentaje con Enter y guarda al final', async () => {
+  it('editar serie recorre Repeticiones → Porcentaje con Enter y guarda al final', async () => {
     const { recibido, handler } = cambio('put', '/series/9000', plantilla())
     await abrirEditor('/plantillas/10', handler)
 
@@ -1529,14 +1521,52 @@ describe('teclado y "Agregar y seguir"', () => {
 
     await userEvent.clear(reps)
     await userEvent.type(reps, '10{Enter}')
-    expect(within(cajon).getByRole('radio', { name: '% del RM' })).toHaveFocus()
-    await userEvent.keyboard('{Enter}')
     expect(porcentaje).toHaveFocus()
     await userEvent.clear(porcentaje)
     await userEvent.type(porcentaje, '80{Enter}')
 
     await waitFor(() => expect(recibido.veces).toBe(1))
     expect(recibido.cuerpo).toEqual({ tipoCarga: 'PORCENTAJE_RM', repeticiones: 10, porcentaje: 80 })
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Serie 1 de SENTADILLA' })).not.toBeInTheDocument())
+  })
+
+  it('"+ Varias" y editar serie con "Sin carga" guardan directo con Enter desde las series', async () => {
+    const { recibido: variasRecibido, handler: postVarias } = cambio(
+      'post',
+      '/ejercicios/5000/series/varias',
+      plantilla(),
+      201,
+    )
+    const { recibido: editarRecibido, handler: putSerie } = cambio('put', '/series/9000', plantilla())
+    await abrirEditor('/plantillas/10', postVarias, putSerie)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Agregar varias series a SENTADILLA' }))
+    const cajonVarias = await screen.findByRole('dialog', { name: 'Agregar series a SENTADILLA' })
+    await userEvent.click(within(cajonVarias).getByRole('radio', { name: 'Sin carga' }))
+    const campoVarias = within(cajonVarias).getByLabelText(/Series × repeticiones/)
+    expect(campoVarias).toHaveAttribute('enterkeyhint', 'done')
+    await userEvent.clear(campoVarias)
+    await userEvent.type(campoVarias, '2x10{Enter}')
+
+    await waitFor(() => expect(variasRecibido.veces).toBe(1))
+    expect(variasRecibido.cuerpo).toEqual({
+      series: [
+        { tipoCarga: 'SIN_CARGA', repeticiones: 10 },
+        { tipoCarga: 'SIN_CARGA', repeticiones: 10 },
+      ],
+    })
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Agregar series/ })).not.toBeInTheDocument())
+
+    await userEvent.click(screen.getByRole('button', { name: '1. 8 reps · 75 %' }))
+    const cajonEditar = await screen.findByRole('dialog', { name: 'Serie 1 de SENTADILLA' })
+    await userEvent.click(within(cajonEditar).getByRole('radio', { name: 'Sin carga' }))
+    const reps = within(cajonEditar).getByRole('textbox', { name: /^Repeticiones/ })
+    expect(reps).toHaveAttribute('enterkeyhint', 'done')
+    await userEvent.clear(reps)
+    await userEvent.type(reps, '12{Enter}')
+
+    await waitFor(() => expect(editarRecibido.veces).toBe(1))
+    expect(editarRecibido.cuerpo).toEqual({ tipoCarga: 'SIN_CARGA', repeticiones: 12 })
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Serie 1 de SENTADILLA' })).not.toBeInTheDocument())
   })
 })
@@ -1576,8 +1606,7 @@ describe('series al máximo ("Máximas")', () => {
     await userEvent.type(ejercicio(), 'sent{Enter}')
     await waitFor(() => expect(cantidad()).toHaveFocus())
     await userEvent.keyboard('{Enter}')
-    expect(within(cajon).getByRole('radio', { name: '% del RM' })).toHaveFocus()
-    await userEvent.keyboard('{Enter}')
+    expect(within(cajon).getByRole('textbox', { name: /^Porcentaje/ })).toHaveFocus()
     await userEvent.type(within(cajon).getByRole('textbox', { name: /^Porcentaje/ }), '70')
     await userEvent.click(within(cajon).getByRole('button', { name: 'Agregar y seguir' }))
 
