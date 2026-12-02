@@ -2,14 +2,17 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T104 — Volver al mismo lugar del plan
+## Siguiente tarea: T106 — Cierre del paso 12
 
-- **Qué hacer:** aplicar la decisión 142. Al volver a la app o recargar en `/plan` o `/jugadores/:id/plan`, se ve la misma semana, el mismo día y la misma posición de la pantalla. La semana pasa a la URL (`?semana=`, junto a `?dia=`) en lugar del estado `semanaManual`, y la posición del scroll se guarda en `sessionStorage` por ruta y se recupera cuando el plan termina de cargar (hoy `ProveedorSesion` y `Plan` muestran un `Loader` mientras cargan, así que la página arranca arriba). No cambia la API.
-- **Archivos:** `web/src/paginas/Plan.tsx` (`semanaManual`, `elegirSemana`, `elegirDia`, `sinDia` y la carga del plan) y `web/src/rutas.test.tsx` (tests del plan del jugador y del entrenador con `?plan=`).
-- **Terminado cuando:** recargar con un día abierto y la pantalla bajada deja la misma semana, el mismo día y la misma posición, en `/plan` y en `/jugadores/:id/plan`; elegir otra semana sin día abierto queda en la URL; cerrar el día tocándolo (T101) sigue funcionando; tests de Vitest en verde; probado a mano en el celular saliendo y volviendo a la app (si no se puede en la sesión, queda para la prueba de T106).
-- **Fuera de alcance:** cambios en la API; `ScrollRestoration` o `refetchOnWindowFocus` en otras páginas; el "Hecho" rápido y sus avisos (T103); las otras tareas del paso 12 (T106).
+- **Qué hacer:** cerrar el paso 12: pedir permiso para mergear `desarrollo` a `main` (decisiones 42 y 130), desplegar en el servidor (el paso 12 no trae migraciones: la base sigue en V31) y probar a mano en el celular los cuatro arreglos (cerrar el día tocándolo, "Unir con el de arriba", las series salteadas nombradas y volver al mismo lugar del plan); luego mover la lista de tareas del paso 12 a `docs/HISTORIAL.md` y actualizar el estado del paso.
+- **Archivos:** `docs/CURRENT_STATE.md`, `docs/HISTORIAL.md`, `docs/SESSION_LOG.md` y `docs/NEXT_ACTION.md` (más `main` al mergear y el servidor al desplegar).
+- **Decisión nueva:** ninguna.
+- **Terminado cuando:** `main` desplegado con el paso 12 y probado a mano en el celular; lista del paso 12 movida a `HISTORIAL.md`.
+- **Fuera de alcance:** tareas nuevas fuera del paso 12; la prueba de toda la app (T107).
 
 ## Verificación pendiente
+
+- **Volver al mismo lugar del plan (T104).** Lo cubren los tests de Vitest; no se vio a mano en `/plan` ni en `/jugadores/:id/plan` que recargar, o salir y volver a la app en el celular, deje la misma semana (`?semana=`), el mismo día y la misma posición de la pantalla (queda para la prueba en el celular de T106).
 
 - **Series salteadas nombradas (T103).** Lo cubren los tests de Vitest; no se vio a mano en `/plan` que la confirmación y el aviso final de "Ejercicio hecho" y "Bloque terminado" digan "Falta cargar: … serie N (al máximo)" o "(% sin RM)" (queda para la prueba en el celular de T106).
 

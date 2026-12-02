@@ -17,8 +17,8 @@ import {
 } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
-import { Link, Navigate, useSearchParams } from 'react-router'
+import { useLayoutEffect, useState } from 'react'
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router'
 
 import { cliente, pedir } from '../api/cliente'
 import { ErrorApi } from '../api/errores'
@@ -597,18 +597,54 @@ function BotonDia({ dia, hoy, elegido, alElegir }: { dia: Dia; hoy: string; eleg
   )
 }
 
-/** Los parámetros con el día elegido en ?dia=, sin perder los demás (el ?plan= del entrenador). */
+/**
+ * Los parámetros con el día elegido en ?dia=, sin perder los demás (el ?plan= del entrenador). Sin ?semana=:
+ * la semana la da el día.
+ */
 function conDia(actuales: URLSearchParams, dia: Dia): URLSearchParams {
   const nuevos = new URLSearchParams(actuales)
+  nuevos.delete('semana')
   nuevos.set('dia', String(dia.id))
   return nuevos
 }
 
-/** Los parámetros sin ?dia=, conservando los demás. */
-function sinDia(actuales: URLSearchParams): URLSearchParams {
+/** Los parámetros con la semana elegida en ?semana= y sin ?dia=, conservando los demás (decisión 142). */
+function conSemana(actuales: URLSearchParams, numero: number | undefined): URLSearchParams {
   const nuevos = new URLSearchParams(actuales)
   nuevos.delete('dia')
+  if (numero !== undefined) {
+    nuevos.set('semana', String(numero))
+  }
   return nuevos
+}
+
+/**
+ * Guarda la posición de la pantalla en sessionStorage por ruta y la recupera al montarse, cuando el plan ya
+ * cargó: al recargar o volver a la app se ve el mismo lugar (decisión 142). Es de layout para que el listener
+ * se saque antes de que otra página mueva la pantalla y pise lo guardado.
+ */
+function usePosicionGuardada() {
+  const { pathname } = useLocation()
+  useLayoutEffect(() => {
+    const clave = `posicion:${pathname}`
+    try {
+      const guardada = Number(sessionStorage.getItem(clave))
+      if (guardada > 0) {
+        window.scrollTo(0, guardada)
+      }
+    } catch {
+      // Sin sessionStorage no hay posición guardada: arranca arriba.
+    }
+    function guardar() {
+      try {
+        sessionStorage.setItem(clave, String(window.scrollY))
+      } catch {
+        // Sin sessionStorage no se guarda.
+      }
+    }
+    window.addEventListener('scroll', guardar, { passive: true })
+    return () => window.removeEventListener('scroll', guardar)
+  }, [pathname])
 }
 
 interface SerieDelCajon {
@@ -639,13 +675,12 @@ export function VistaPlan({
   const [parametros, setParametros] = useSearchParams()
   // Solo los ids: la serie se busca en el plan de cada render, así el cajón ve el plan recién pedido.
   const [delCajon, setDelCajon] = useState<SerieDelCajon | null>(null)
-  // La semana elegida a mano (sin día abierto); con un día abierto, la da el día.
-  const [semanaManual, setSemanaManual] = useState<number | null>(null)
   // El cajón de mover el día visible.
   const [moviendo, setMoviendo] = useState(false)
   const [videoAbierto, setVideoAbierto] = useState<VideoAbierto | null>(null)
   const [clipAbierto, setClipAbierto] = useState<ClipAbierto | null>(null)
   const [aConfirmar, setAConfirmar] = useState<PedidoDeVarias | null>(null)
+  usePosicionGuardada()
   const marcarHecho = useMarcarHecho(jugadorId, plan.id ?? 0)
   const clipsQuery = useQuery({
     queryKey: ['clips', jugadorId, plan.id ?? 0],
@@ -669,8 +704,11 @@ export function VistaPlan({
   const deReferencia = diaElegido === undefined ? diaQueSeAbre(dias, hoy) : null
   const diaDeLaSemana = diaElegido ?? deReferencia?.dia
   const semanaDelDia = semanas.find((semana) => semana.dias?.some((dia) => dia.id === diaDeLaSemana?.id))
-  const semanaElegida =
-    semanas.find((semana) => semana.numero === semanaManual) ?? semanaDelDia ?? semanas[0]
+  // La semana elegida sin día abierto está en ?semana= (decisión 142); con un día abierto, la da el día.
+  const semanaDeLaUrl = parametros.has('semana')
+    ? semanas.find((semana) => semana.numero === Number(parametros.get('semana')))
+    : undefined
+  const semanaElegida = semanaDeLaUrl ?? semanaDelDia ?? semanas[0]
 
   const diaVisible = semanaElegida?.dias?.some((dia) => dia.id === diaElegido?.id) ? diaElegido : undefined
 
@@ -679,20 +717,17 @@ export function VistaPlan({
     setDelCajon(null)
     setMoviendo(false)
     if (dia.id === diaVisible?.id) {
-      setSemanaManual(semanaElegida?.numero ?? null)
-      setParametros((actuales) => sinDia(actuales))
+      setParametros((actuales) => conSemana(actuales, semanaElegida?.numero))
       return
     }
-    setSemanaManual(null)
     setParametros((actuales) => conDia(actuales, dia))
   }
 
   // Cambiar de semana no abre ningún día: se ven sus días para elegir.
   function elegirSemana(numero: string) {
-    setSemanaManual(Number(numero))
     setDelCajon(null)
     setMoviendo(false)
-    setParametros((actuales) => sinDia(actuales))
+    setParametros((actuales) => conSemana(actuales, Number(numero)))
   }
 
   const ejercicioDelCajon = diaVisible?.ejercicios?.find((ejercicio) => ejercicio.id === delCajon?.ejercicioId)
@@ -770,7 +805,7 @@ export function VistaPlan({
           <Text c="dimmed">Esta semana no tiene días.</Text>
         )}
       </Stack>
-      {deReferencia?.esElProximo && semanaManual === null && (
+      {deReferencia?.esElProximo && semanaDeLaUrl === undefined && (
         <Alert color="blue">
           Hoy no {soloLectura ? 'tiene' : 'tenés'} entrenamiento. El próximo es el{' '}
           {fechaCorta(deReferencia.dia.fechaActual)}

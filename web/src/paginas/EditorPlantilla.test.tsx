@@ -190,7 +190,8 @@ async function abrirEditor(ruta = '/plantillas/10', ...handlers: Parameters<type
   const { pedidos, handler } = lectura()
   servidor.use(sesionDeEntrenador, catalogo, handler, ...handlers)
   const router = renderizar(ruta)
-  await screen.findByRole('heading', { name: 'Fuerza A' })
+  // La página baja en su propio chunk (decisión 119): con la suite entera, la primera vez tarda más de 1 s.
+  await screen.findByRole('heading', { name: 'Fuerza A' }, { timeout: 5000 })
   return { router, pedidos }
 }
 
@@ -473,7 +474,7 @@ describe('agregar', () => {
     const conTres = plantilla()
     semanas(conTres).push({ ...structuredClone(semanas(conTres)[0]), id: 102, numero: 3 })
     const { recibido, handler } = cambio('post', '/semanas', conTres, 201)
-    await abrirEditor('/plantillas/10', handler)
+    const { router } = await abrirEditor('/plantillas/10', handler)
 
     await elegirEnMenu('Acciones de la semana 1', 'Duplicar')
     let modal = await screen.findByRole('dialog', { name: 'Duplicar semana 1' })
@@ -512,6 +513,8 @@ describe('agregar', () => {
     })
 
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /Duplicar semana/ })).not.toBeInTheDocument())
+    // El editor pasa a la semana nueva después de cerrar el modal: si se elige antes "Sem 1", esa navegación la pisa.
+    await waitFor(() => expect(router.state.location.search).toBe('?semana=3'))
     await userEvent.click(screen.getByRole('radio', { name: 'Sem 1' }))
     await elegirEnMenu('Acciones de la semana 1', 'Duplicar')
     modal = await screen.findByRole('dialog', { name: 'Duplicar semana 1' })
@@ -755,6 +758,7 @@ describe('editar', () => {
     expect(recibidos).toEqual(['unir:6002', 'unir:6003', 'sacar:6003'])
   })
 
+  // Es largo: con la suite entera corriendo, pasa de los 5 s por defecto.
   it('arma un día con dos bloques sin "Unir", mueve y deshace un bloque, y saca del bloque', async () => {
     const estado = plantilla()
     // Día 3 vacío para armar dos bloques desde cero.
@@ -960,7 +964,7 @@ describe('editar', () => {
     // 7. Deshacer el segundo bloque sin confirmación.
     await elegirDeBoton(within(recuadros()[1]).getByRole('button', { name: 'Acciones del bloque' }), 'Deshacer bloque')
     await waitFor(() => expect(recuadros()).toHaveLength(1))
-  })
+  }, 15000)
 
   it('Subir/Bajar de ejercicios en bloque mueve adentro de a 1 y en el borde salta el bloque vecino', async () => {
     const conBloques = plantilla()

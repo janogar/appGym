@@ -874,7 +874,7 @@ describe('plan del jugador', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Sem 2' }))
     expect(await screen.findByText('Elegí un día para ver sus ejercicios.')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'lun 30/11 · Piernas' })).not.toBeInTheDocument()
-    expect(router.state.location.search).toBe('')
+    expect(router.state.location.search).toBe('?semana=2')
 
     await userEvent.click(screen.getByRole('button', { name: /lun 7\/12 · Piernas/ }))
     expect(await screen.findByRole('heading', { name: 'lun 7/12 · Piernas' })).toBeInTheDocument()
@@ -901,7 +901,7 @@ describe('plan del jugador', () => {
     expect(screen.queryByRole('heading', { name: 'lun 7/12 · Piernas' })).not.toBeInTheDocument()
     expect(lunes()).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByRole('radio', { name: 'Sem 2' })).toBeChecked()
-    expect(router.state.location.search).toBe(conPlanDelEntrenador === '' ? '' : `?${conPlanDelEntrenador.slice(0, -1)}`)
+    expect(router.state.location.search).toBe(`?${conPlanDelEntrenador}semana=2`)
   }
 
   it('tocar el día abierto lo cierra y se queda en su semana', async () => {
@@ -930,6 +930,87 @@ describe('plan del jugador', () => {
     await userEvent.click(await screen.findByRole('radio', { name: 'Sem 2' }, { timeout: 5000 }))
 
     await abrirYCerrarElDia(router, 'plan=1&')
+  })
+
+  /** El plan PLAN como único plan del jugador 7, para la vista del entrenador. */
+  const planDelEntrenador = [
+    http.get('/api/jugadores/7/planes', () =>
+      HttpResponse.json([
+        { id: 1, jugadorId: 7, nombre: 'Fuerza de base', fechaInicio: '2026-11-30', activo: true, semanas: 2 },
+      ]),
+    ),
+    http.get('/api/jugadores/7/planes/1', () => HttpResponse.json(PLAN)),
+  ]
+
+  describe('volver al mismo lugar (decisión 142)', () => {
+    const scrollYOriginal = Object.getOwnPropertyDescriptor(window, 'scrollY')
+
+    afterEach(() => {
+      sessionStorage.clear()
+      vi.restoreAllMocks()
+      if (scrollYOriginal !== undefined) {
+        Object.defineProperty(window, 'scrollY', scrollYOriginal)
+      }
+    })
+
+    it('al recargar /plan con ?semana= se ve esa semana sin abrir un día', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      servidor.use(refreshCon(TOKEN_JUGADOR), conPlan)
+      renderizar('/plan?semana=2')
+
+      expect(await screen.findByRole('radio', { name: 'Sem 2' })).toBeChecked()
+      expect(screen.getByRole('button', { name: /lun 7\/12 · Piernas/ })).toHaveAttribute('aria-pressed', 'false')
+      expect(screen.getByText('Elegí un día para ver sus ejercicios.')).toBeInTheDocument()
+    })
+
+    it('al recargar el plan del entrenador con ?semana= se ve esa semana sin abrir un día', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      servidor.use(refreshCon(TOKEN_ENTRENADOR), ...planDelEntrenador)
+      renderizar('/jugadores/7/plan?plan=1&semana=2')
+
+      expect(await screen.findByRole('radio', { name: 'Sem 2' }, { timeout: 5000 })).toBeChecked()
+      expect(screen.getByText('Elegí un día para ver sus ejercicios.')).toBeInTheDocument()
+    })
+
+    for (const { ruta, conPlanDeLaRuta, pathname } of [
+      { ruta: '/plan?dia=21', conPlanDeLaRuta: 'jugador', pathname: '/plan' },
+      { ruta: '/jugadores/7/plan?plan=1&dia=21', conPlanDeLaRuta: 'entrenador', pathname: '/jugadores/7/plan' },
+    ]) {
+      it(`en ${pathname}, recargar con un día abierto vuelve a la misma posición cuando el plan cargó y la guarda al bajar`, async () => {
+        ahora('2026-11-30T15:00:00Z')
+        servidor.use(
+          ...(conPlanDeLaRuta === 'jugador'
+            ? [refreshCon(TOKEN_JUGADOR), conPlan]
+            : [refreshCon(TOKEN_ENTRENADOR), ...planDelEntrenador]),
+        )
+        sessionStorage.setItem(`posicion:${pathname}`, '640')
+        // Al volver a la posición, el día ya tiene que estar a la vista (si no, la página arrancaría arriba).
+        const conElDia: boolean[] = []
+        const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {
+          conElDia.push(screen.queryByRole('heading', { name: 'lun 7/12 · Piernas' }) !== null)
+        })
+        renderizar(ruta)
+
+        expect(await screen.findByRole('heading', { name: 'lun 7/12 · Piernas' }, { timeout: 5000 })).toBeInTheDocument()
+        expect(screen.getByRole('radio', { name: 'Sem 2' })).toBeChecked()
+        expect(scrollTo).toHaveBeenCalledWith(0, 640)
+        expect(conElDia).toEqual([true])
+
+        Object.defineProperty(window, 'scrollY', { value: 900, configurable: true })
+        fireEvent.scroll(window)
+        expect(sessionStorage.getItem(`posicion:${pathname}`)).toBe('900')
+      })
+    }
+
+    it('sin posición guardada no mueve la pantalla', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      servidor.use(refreshCon(TOKEN_JUGADOR), conPlan)
+      const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+      renderizar('/plan?dia=21')
+
+      expect(await screen.findByRole('heading', { name: 'lun 7/12 · Piernas' })).toBeInTheDocument()
+      expect(scrollTo).not.toHaveBeenCalled()
+    })
   })
 
   it('un día con todas las series hechas se marca completo', async () => {

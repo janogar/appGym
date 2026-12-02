@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-02 — T104: volver al mismo lugar del plan
+
+- **Objetivo:** aplicar la decisión 142: al recargar o volver a la app en `/plan` o `/jugadores/:id/plan`, ver la misma semana, el mismo día y la misma posición de la pantalla.
+- **Resultado:** en `Plan.tsx`, la semana elegida sin día abierto va en `?semana=` (sale `semanaManual`; `conSemana` reemplaza a `sinDia` y abrir un día saca `?semana=`), y `usePosicionGuardada` guarda la posición en `sessionStorage` por ruta y la recupera al montarse `VistaPlan`, cuando el plan ya cargó. En `rutas.test.tsx` hay 5 tests nuevos y 2 ajustados. Con permiso del usuario se arreglaron 4 tests que fallaban por tiempo con la suite entera, en `EditorPlantilla.test.tsx` (espera del chunk, espera de `?semana=3` en "duplica con descarga" y 15 s para el de bloques) y en `Ejercicios.test.tsx` (menú con `hidden: true`). Commit `T104: volver al mismo lugar del plan (decisión 142)`.
+- **Verificaciones:** `./mvnw clean verify`: 892 tests del backend y 403 de Vitest, todos en verde (en las dos corridas anteriores fallaron 3 y 2 tests por tiempo, que se arreglaron). No probado a mano en el celular (queda para T106).
+- **Pendientes:** el pedido de clips sin handler en los tests del plan del entrenador (a "Sin paso asignado").
+
 ## 2026-12-02 — T103: avisar qué series saltea "Bloque terminado"
 
 - **Objetivo:** aplicar la decisión 144: que "Ejercicio hecho" y "Bloque terminado" nombren, en la confirmación y en el aviso final, cada serie que queda sin marcar, con el ejercicio, su número y el motivo.

@@ -164,8 +164,8 @@ describe('catálogo', () => {
     expect(screen.queryByRole('button', { name: 'Acciones de SENTADILLA' })).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Acciones de Press de banca' }))
-    // Mientras dura la transición del desplegable de Mantine, sus ítems quedan ocultos.
-    const menu = await screen.findByRole('menu')
+    // Mientras dura la transición del desplegable de Mantine, el menú y sus ítems quedan ocultos.
+    const menu = await screen.findByRole('menu', { hidden: true })
     expect(within(menu).getAllByRole('menuitem', { hidden: true }).map((item) => item.textContent)).toEqual(['Editar', 'Borrar'])
   })
 })
