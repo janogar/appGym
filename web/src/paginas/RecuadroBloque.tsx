@@ -22,18 +22,9 @@ export function RecuadroBloque({
     return children
   }
   return (
-    <Box
-      role="group"
-      aria-label="Ejercicios combinados"
-      p="xs"
-      style={{
-        border: '2px solid var(--mantine-color-blue-filled)',
-        borderRadius: 'var(--mantine-radius-md)',
-        background: 'var(--mantine-color-blue-light)',
-      }}
-    >
+    <Box role="group" aria-label="Ejercicios combinados" p="xs" className="vk-bloque">
       <Group justify="space-between" wrap="nowrap" gap="xs" mb={6}>
-        <Text size="xs" fw={700} c="blue" tt="uppercase">
+        <Text size="xs" fw={800} tt="uppercase" className="vk-bloque-titulo">
           Combinados · {cantidad} ejercicios
         </Text>
         {acciones}

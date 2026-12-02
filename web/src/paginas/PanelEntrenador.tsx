@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Button, Card, Group, Loader, Stack, Text, Title } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Card, Group, Loader, SimpleGrid, Stack, Text, Title } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -81,9 +81,20 @@ function TarjetaJugador({ jugador }: { jugador: JugadorPanel }) {
             {hoy.etiqueta}
           </Badge>
         </Group>
-        <Text size="sm">
+        <Text size="sm" className="vk-num">
           Semana: {entrenados}/{planificados} días · Cumplimiento: {porcentaje(jugador.cumplimientoSemana)}
         </Text>
+        {jugador.cumplimientoSemana !== undefined && jugador.cumplimientoSemana !== null && (
+          <div aria-hidden="true" className="vk-progress-track">
+            <div
+              className="vk-progress-fill"
+              data-estado={
+                jugador.cumplimientoBajo ? 'bajo' : jugador.cumplimientoSemana >= 100 ? 'completo' : undefined
+              }
+              style={{ width: `${Math.min(100, Math.max(0, Math.round(jugador.cumplimientoSemana)))}%` }}
+            />
+          </div>
+        )}
         {(jugador.cumplimientoBajo || cantidadRm > 0 || cantidadComentarios > 0) && (
           <Group gap="xs" wrap="wrap">
             {jugador.cumplimientoBajo && (
@@ -97,7 +108,7 @@ function TarjetaJugador({ jugador }: { jugador: JugadorPanel }) {
               </Badge>
             )}
             {cantidadComentarios > 0 && (
-              <Badge color="blue" variant="light">
+              <Badge color="cyan" variant="light">
                 {cantidadComentarios === 1 ? '1 comentario sin leer' : `${cantidadComentarios} comentarios sin leer`}
               </Badge>
             )}
@@ -178,8 +189,45 @@ export function PanelEntrenador() {
       })),
     )
 
+    const entrenaronHoy = jugadores.filter((j) => j.entrenoHoy).length
+
     return (
       <Stack gap="lg">
+        <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xs" aria-label="Resumen">
+          <Card withBorder padding="sm" className="vk-kpi-card" data-acento="volt">
+            <Text size="xs" c="dimmed" fw={600}>
+              Activos
+            </Text>
+            <Text fz="xl" fw={800} className="vk-num">
+              {jugadores.length}
+            </Text>
+          </Card>
+          <Card withBorder padding="sm" className="vk-kpi-card" data-acento="done">
+            <Text size="xs" c="dimmed" fw={600}>
+              Entrenaron hoy
+            </Text>
+            <Text fz="xl" fw={800} c="teal" className="vk-num">
+              {entrenaronHoy}
+            </Text>
+          </Card>
+          <Card withBorder padding="sm" className="vk-kpi-card" data-acento="volt">
+            <Text size="xs" c="dimmed" fw={600}>
+              RM nuevos
+            </Text>
+            <Text fz="xl" fw={800} className="vk-num">
+              {rmNuevos.length}
+            </Text>
+          </Card>
+          <Card withBorder padding="sm" className="vk-kpi-card" data-acento="cyan">
+            <Text size="xs" c="dimmed" fw={600}>
+              Comentarios
+            </Text>
+            <Text fz="xl" fw={800} c="cyan" className="vk-num">
+              {comentariosSinLeer.length}
+            </Text>
+          </Card>
+        </SimpleGrid>
+
         {comentariosSinLeer.length > 0 && (
           <Stack gap="xs">
             <Title order={2} size="h4">
@@ -270,11 +318,11 @@ export function PanelEntrenador() {
           <Title order={2} size="h4">
             Jugadores
           </Title>
-          <Stack gap="xs" role="list" aria-label="Jugadores">
+          <SimpleGrid cols={{ base: 1, md: 2 }} spacing="sm" role="list" aria-label="Jugadores">
             {jugadores.map((jugador) => (
               <TarjetaJugador key={jugador.id} jugador={jugador} />
             ))}
-          </Stack>
+          </SimpleGrid>
         </Stack>
       </Stack>
     )

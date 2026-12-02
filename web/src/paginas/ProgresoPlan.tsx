@@ -1,5 +1,5 @@
 import { BarChart } from '@mantine/charts'
-import { Alert, Loader, Paper, Stack, Table, Text, Title } from '@mantine/core'
+import { Alert, Card, Loader, Paper, Stack, Table, Text, Title } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 
 import { cliente, pedir } from '../api/cliente'
@@ -16,14 +16,16 @@ function Cumplimiento({ progreso }: { progreso: components['schemas']['ProgresoP
     return <Text c="dimmed">Todavía no hay series para contar</Text>
   }
   return (
-    <Stack gap={0} aria-label="Cumplimiento total" role="group">
-      <Text fz={48} fw={700} lh={1.1}>
-        {porcentaje(progreso.porcentaje)}
-      </Text>
-      <Text c="dimmed">
-        {progreso.seriesHechas} de {progreso.seriesPlanificadas} series hasta hoy
-      </Text>
-    </Stack>
+    <Card withBorder padding="md">
+      <Stack gap={2} aria-label="Cumplimiento total" role="group">
+        <Text fz={48} fw={800} lh={1.05} className="vk-num">
+          {porcentaje(progreso.porcentaje)}
+        </Text>
+        <Text c="dimmed" className="vk-num">
+          {progreso.seriesHechas} de {progreso.seriesPlanificadas} series hasta hoy
+        </Text>
+      </Stack>
+    </Card>
   )
 }
 
@@ -120,7 +122,7 @@ export function ProgresoPlan({ jugadorId, planId }: { jugadorId: number; planId:
           <PorSemana
             titulo="Cumplimiento por semana"
             semanas={semanas}
-            serie={{ nombre: 'Cumplimiento', color: 'teal.6', unidad: ' %' }}
+            serie={{ nombre: 'Cumplimiento', color: 'teal.5', unidad: ' %' }}
             valor={(s) => (s.porcentaje === undefined || s.porcentaje === null ? null : Math.round(s.porcentaje))}
             formato={(valor) => String(valor)}
             columnas={['Semana', 'Series', 'Cumplimiento']}
@@ -130,7 +132,7 @@ export function ProgresoPlan({ jugadorId, planId }: { jugadorId: number; planId:
             titulo="Volumen por semana"
             semanas={semanas}
             // "1.800 kg" no entra en el ancho por defecto del eje en un celular.
-            serie={{ nombre: 'Volumen', color: 'blue.6', unidad: ' kg', anchoEje: 72 }}
+            serie={{ nombre: 'Volumen', color: 'cyan.5', unidad: ' kg', anchoEje: 72 }}
             valor={(s) => s.volumen ?? 0}
             formato={(valor) => new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(valor)}
             columnas={['Semana', 'Volumen']}

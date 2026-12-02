@@ -119,7 +119,7 @@ function Detalle({
         h={200}
         data={pesoPorFecha(resultados)}
         dataKey="fecha"
-        series={[{ name: 'Peso', color: 'grape.6' }]}
+        series={[{ name: 'Peso', color: 'cyan.5' }]}
         unit=" kg"
         curveType="linear"
         tickLine="y"

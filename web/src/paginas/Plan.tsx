@@ -24,6 +24,7 @@ import { cliente, pedir } from '../api/cliente'
 import { ErrorApi } from '../api/errores'
 import type { components } from '../api/esquema'
 import { agruparEnBloques } from '../bloques'
+import { IconoDescarga, IconoMover } from '../componentes/Iconos'
 import { fechaEnLaApi, hoyEnLaApi } from '../fechas'
 import { useSesion } from '../sesion/contexto'
 import { ComentarioDia } from './ComentarioDia'
@@ -250,7 +251,7 @@ function TarjetaEjercicio({
   ]
   const nombre = ejercicio.ejercicioNombre ?? ''
   return (
-    <Card withBorder padding="sm">
+    <Card withBorder padding="sm" className="vk-ejercicio-card">
       <Group gap="xs" wrap="nowrap">
         <Title order={3} size="h4">
           {nombre}
@@ -274,7 +275,7 @@ function TarjetaEjercicio({
         </Alert>
       ))}
       {estimados.map(([baseId, base]) => (
-        <Alert key={`est-${baseId}`} color="blue" mt="xs" p="xs">
+        <Alert key={`est-${baseId}`} color="cyan" mt="xs" p="xs">
           {soloLectura ? (
             <Text size="sm">Kilos estimados: falta su RM de {base}</Text>
           ) : (
@@ -284,7 +285,7 @@ function TarjetaEjercicio({
           )}
         </Alert>
       ))}
-      <Table mt="xs" verticalSpacing={4}>
+      <Table mt="xs" verticalSpacing={6}>
         <Table.Thead>
           <Table.Tr>
             <Table.Th>Serie</Table.Th>
@@ -305,6 +306,7 @@ function TarjetaEjercicio({
               // y su click también llega a la fila. En lectura no hay cajón.
               <Table.Tr
                 key={serie.id}
+                className={serie.hecha ? 'vk-serie-hecha' : undefined}
                 onClick={soloLectura ? undefined : () => alElegirSerie(serie, indice + 1)}
                 style={soloLectura ? undefined : { cursor: 'pointer' }}
               >
@@ -317,7 +319,7 @@ function TarjetaEjercicio({
                     </UnstyledButton>
                   )}
                   {serie.hecha && (
-                    <Text span c="teal" ml={4} aria-label="hecha">
+                    <Text span className="vk-check-pill" ml={6} aria-label="hecha">
                       ✓
                     </Text>
                   )}
@@ -376,8 +378,9 @@ function TarjetaEjercicio({
         <Button
           variant="light"
           color="teal"
-          size="xs"
-          mt="xs"
+          fullWidth
+          size="sm"
+          mt="sm"
           disabled={marcado.enviando}
           onClick={() => marcado.confirmar({ titulo: `${nombre} hecho`, ...marcables })}
         >
@@ -400,7 +403,8 @@ function BloqueTerminado({ bloque, marcado }: { bloque: Ejercicio[]; marcado: Ma
   return (
     <Button
       color="teal"
-      size="xs"
+      fullWidth
+      size="sm"
       disabled={marcado.enviando}
       onClick={() => marcado.confirmar({ titulo: 'Bloque terminado', ...marcables })}
     >
@@ -451,7 +455,14 @@ function BotonPdf({ planNombre, dia }: { planNombre: string; dia: Dia }) {
     }
   }
   return (
-    <Button variant="default" size="xs" loading={armando} onClick={() => void descargar()} style={{ flexShrink: 0 }}>
+    <Button
+      variant="default"
+      size="xs"
+      loading={armando}
+      leftSection={<IconoDescarga />}
+      onClick={() => void descargar()}
+      style={{ flexShrink: 0 }}
+    >
       Descargar PDF
     </Button>
   )
@@ -492,33 +503,47 @@ function ContenidoDelDia({
   const esFuturo = (dia.fechaActual ?? '') > hoy
   const editadoEl = fechaEdicion(dia.comentario?.editadoEn)
   const estadoEditadoEl = fechaEdicion(dia.estado?.editadoEn)
+  const todasLasSeries = series(dia)
+  const seriesHechas = todasLasSeries.filter((serie) => serie.hecha).length
+  const porcentajeDia = todasLasSeries.length > 0 ? Math.round((seriesHechas / todasLasSeries.length) * 100) : 0
   return (
     <Stack gap="sm">
-      <div>
-        <Group justify="space-between" wrap="nowrap" align="flex-start">
-          <Title order={2} size="h3">
-            {tituloDia(dia)}
-          </Title>
-          <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
-            {!soloLectura && sePuedeMover(dia, hoy) && (
-              <Button variant="light" size="xs" onClick={alMover}>
-                Mover día
-              </Button>
-            )}
-            <BotonPdf planNombre={planNombre} dia={dia} />
+      <Card withBorder padding="sm" className="vk-dia-header">
+        <Stack gap="xs">
+          <Group justify="space-between" wrap="wrap" align="flex-start" gap="xs">
+            <Title order={2} size="h3">
+              {tituloDia(dia)}
+            </Title>
+            <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
+              {!soloLectura && sePuedeMover(dia, hoy) && (
+                <Button variant="light" color="cyan" size="xs" leftSection={<IconoMover />} onClick={alMover}>
+                  Mover día
+                </Button>
+              )}
+              <BotonPdf planNombre={planNombre} dia={dia} />
+            </Group>
           </Group>
-        </Group>
-        {movido && (
-          <Text size="sm" c="dimmed">
-            Movido del {fechaCorta(dia.fechaOriginal)}
-          </Text>
-        )}
-        {dia.movidoPorEntrenador && (
-          <Text size="sm" c="dimmed">
-            {soloLectura ? 'Movido por el entrenador' : 'Movido por tu entrenador'}
-          </Text>
-        )}
-      </div>
+          {todasLasSeries.length > 0 && (
+            <div aria-hidden="true" className="vk-progress-track">
+              <div
+                className="vk-progress-fill"
+                data-estado={porcentajeDia === 100 ? 'completo' : undefined}
+                style={{ width: `${porcentajeDia}%` }}
+              />
+            </div>
+          )}
+          {movido && (
+            <Text size="sm" c="dimmed">
+              Movido del {fechaCorta(dia.fechaOriginal)}
+            </Text>
+          )}
+          {dia.movidoPorEntrenador && (
+            <Text size="sm" c="dimmed">
+              {soloLectura ? 'Movido por el entrenador' : 'Movido por tu entrenador'}
+            </Text>
+          )}
+        </Stack>
+      </Card>
       <EstadoDia
         key={`estado-${dia.id}`}
         jugadorId={jugadorId}
@@ -574,21 +599,25 @@ function ContenidoDelDia({
 
 function BotonDia({ dia, hoy, elegido, alElegir }: { dia: Dia; hoy: string; elegido: boolean; alElegir: () => void }) {
   const estado = estadoDia(dia)
+  const colorEstado = estado === 'Completo' ? 'teal' : estado === 'Pendiente' ? 'gray' : 'lime'
   return (
     <Button
       variant={elegido ? 'filled' : 'default'}
+      className="vk-dia-btn"
       fullWidth
+      h="auto"
+      py="xs"
       justify="space-between"
       aria-pressed={elegido}
       onClick={alElegir}
       rightSection={
-        <Group gap={4} wrap="nowrap">
+        <Group gap={6} wrap="nowrap">
           {dia.fechaActual === hoy && (
-            <Badge color="blue" variant={elegido ? 'white' : 'light'}>
+            <Badge color="cyan" variant={elegido ? 'white' : 'light'}>
               Hoy
             </Badge>
           )}
-          <Badge color={estado === 'Completo' ? 'teal' : 'gray'} variant={elegido ? 'white' : 'light'}>
+          <Badge color={colorEstado} variant={elegido ? 'white' : 'light'}>
             {estado}
           </Badge>
         </Group>
@@ -880,7 +909,7 @@ export function VistaPlan({
         )}
       </Stack>
       {deReferencia?.esElProximo && semanaDeLaUrl === undefined && (
-        <Alert color="blue">
+        <Alert color="cyan">
           Hoy no {soloLectura ? 'tiene' : 'tenés'} entrenamiento. El próximo es el{' '}
           {fechaCorta(deReferencia.dia.fechaActual)}
         </Alert>

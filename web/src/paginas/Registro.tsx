@@ -1,9 +1,23 @@
-import { Alert, Anchor, Button, Container, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core'
+import {
+  Alert,
+  Anchor,
+  Box,
+  Button,
+  Card,
+  Container,
+  Group,
+  PasswordInput,
+  Stack,
+  Text,
+  TextInput,
+  Title,
+} from '@mantine/core'
 import { type FormEvent, useState } from 'react'
 import { Navigate, Link as LinkRouter, useNavigate, useSearchParams } from 'react-router'
 
 import { cliente, pedir } from '../api/cliente'
 import { ErrorApi } from '../api/errores'
+import { LogoErreme } from '../componentes/LogoErreme'
 import { useSesion } from '../sesion/contexto'
 import type { AvisoLogin } from './Login'
 
@@ -79,84 +93,91 @@ export function Registro() {
   }
 
   return (
-    <Container size={420} py="xl">
-      <Text fw={700} c="blue">
-        Erreme
-      </Text>
-      <Title order={1} mb="lg">
-        Registrarse
-      </Title>
-      <form onSubmit={enviar} noValidate>
-        <Stack>
-          {error !== null && (
-            <Alert color="red" role="alert">
-              {error}
-            </Alert>
-          )}
-          <TextInput
-            label="Nombre"
-            autoComplete="given-name"
-            required
-            value={nombre}
-            onChange={(e) => setNombre(e.currentTarget.value)}
-          />
-          <TextInput
-            label="Apellido"
-            autoComplete="family-name"
-            required
-            value={apellido}
-            onChange={(e) => setApellido(e.currentTarget.value)}
-          />
-          <TextInput
-            label="Email"
-            type="email"
-            autoComplete="username"
-            required
-            value={email}
-            onChange={(e) => {
-              setEmail(e.currentTarget.value)
-              setEmailRepetido(false)
-            }}
-            error={
-              emailRepetido && (
-                <>
-                  Ya hay una cuenta con ese email.{' '}
-                  <Anchor component={LinkRouter} to="/login" size="xs">
-                    Entrar
-                  </Anchor>
-                </>
-              )
-            }
-          />
-          <PasswordInput
-            label="Contraseña"
-            description={`Al menos ${LARGO_MINIMO} caracteres`}
-            autoComplete="new-password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.currentTarget.value)}
-          />
-          <PasswordInput
-            label="Repetí la contraseña"
-            autoComplete="new-password"
-            required
-            value={repetida}
-            onChange={(e) => setRepetida(e.currentTarget.value)}
-          />
-          <TextInput
-            label="Código de invitación"
-            autoComplete="off"
-            autoCapitalize="characters"
-            spellCheck={false}
-            required
-            value={codigo}
-            onChange={(e) => setCodigo(limpiarCodigo(e.currentTarget.value))}
-          />
-          <Button type="submit" loading={enviando}>
+    <Box className="vk-auth-page">
+      <Container size={440} w="100%" py="xl">
+        <Card withBorder p="xl" radius="lg">
+          <Group gap="xs" mb="xs">
+            <LogoErreme size={34} />
+            <Text fw={800} tt="uppercase" lts="0.06em" className="vk-brand-text">
+              Erreme
+            </Text>
+          </Group>
+          <Title order={1} mb="lg">
             Registrarse
-          </Button>
-        </Stack>
-      </form>
-    </Container>
+          </Title>
+          <form onSubmit={enviar} noValidate>
+            <Stack>
+              {error !== null && (
+                <Alert color="red" role="alert">
+                  {error}
+                </Alert>
+              )}
+              <TextInput
+                label="Nombre"
+                autoComplete="given-name"
+                required
+                value={nombre}
+                onChange={(e) => setNombre(e.currentTarget.value)}
+              />
+              <TextInput
+                label="Apellido"
+                autoComplete="family-name"
+                required
+                value={apellido}
+                onChange={(e) => setApellido(e.currentTarget.value)}
+              />
+              <TextInput
+                label="Email"
+                type="email"
+                autoComplete="username"
+                required
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.currentTarget.value)
+                  setEmailRepetido(false)
+                }}
+                error={
+                  emailRepetido && (
+                    <>
+                      Ya hay una cuenta con ese email.{' '}
+                      <Anchor component={LinkRouter} to="/login" size="xs">
+                        Entrar
+                      </Anchor>
+                    </>
+                  )
+                }
+              />
+              <PasswordInput
+                label="Contraseña"
+                description={`Al menos ${LARGO_MINIMO} caracteres`}
+                autoComplete="new-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.currentTarget.value)}
+              />
+              <PasswordInput
+                label="Repetí la contraseña"
+                autoComplete="new-password"
+                required
+                value={repetida}
+                onChange={(e) => setRepetida(e.currentTarget.value)}
+              />
+              <TextInput
+                label="Código de invitación"
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                required
+                value={codigo}
+                onChange={(e) => setCodigo(limpiarCodigo(e.currentTarget.value))}
+              />
+              <Button type="submit" fullWidth size="md" loading={enviando}>
+                Registrarse
+              </Button>
+            </Stack>
+          </form>
+        </Card>
+      </Container>
+    </Box>
   )
 }

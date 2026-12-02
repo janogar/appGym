@@ -368,7 +368,7 @@ export function EditorPlanAsignado() {
     return (
       <Stack align="flex-start">
         {volver}
-        <Alert color="blue">
+        <Alert color="cyan">
           {plan.data.activo === false
             ? 'Este plan no está activo; solo se puede ver'
             : 'El jugador está desactivado; su plan solo se puede ver'}

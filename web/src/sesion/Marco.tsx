@@ -1,18 +1,30 @@
 import {
   ActionIcon,
   AppShell,
+  Box,
   Burger,
+  Divider,
   Group,
   NavLink,
   Title,
   useComputedColorScheme,
   useMantineColorScheme,
 } from '@mantine/core'
-import { useDisclosure } from '@mantine/hooks'
+import { useDisclosure, useMediaQuery } from '@mantine/hooks'
 import { Link, Outlet, useLocation } from 'react-router'
 
+import { IconoLuna, IconoMas, IconoSalir, IconoSol } from '../componentes/Iconos'
+import { iconoDeRuta } from '../componentes/iconoDeRuta'
+import { LogoErreme } from '../componentes/LogoErreme'
 import { useSesion } from './contexto'
-import { menuDe, rutaActiva } from './menu'
+import { type EntradaMenu, menuDe, rutaActiva } from './menu'
+import type { Rol } from './token'
+
+const RUTAS_BARRA_INFERIOR: Record<Rol, readonly string[]> = {
+  JUGADOR: ['/plan', '/rm', '/progreso'],
+  ENTRENADOR: ['/hoy', '/jugadores', '/plantillas', '/ejercicios'],
+  ADMIN: ['/usuarios', '/plantillas', '/ejercicios', '/auditoria'],
+}
 
 function BotonTema() {
   const { setColorScheme } = useMantineColorScheme()
@@ -26,16 +38,22 @@ function BotonTema() {
       aria-label={siguiente === 'dark' ? 'Cambiar al tema oscuro' : 'Cambiar al tema claro'}
       onClick={() => setColorScheme(siguiente)}
     >
-      <span aria-hidden>{siguiente === 'dark' ? '☾' : '☀'}</span>
+      {siguiente === 'dark' ? <IconoLuna size={17} /> : <IconoSol size={17} />}
     </ActionIcon>
   )
 }
 
-/** AppShell de las páginas con sesión: burger en el celular, barra lateral fija en pantallas grandes. */
+function entradasBarraInferior(entradas: readonly EntradaMenu[], rol: Rol): EntradaMenu[] {
+  const rutas = RUTAS_BARRA_INFERIOR[rol]
+  return entradas.filter((entrada) => rutas.includes(entrada.ruta))
+}
+
+/** AppShell de las páginas con sesión: barra lateral en escritorio y barra inferior ergonómica en el celular. */
 export function Marco() {
   const { sesion, salir } = useSesion()
   const [abierto, { toggle, close }] = useDisclosure()
   const { pathname } = useLocation()
+  const esCelular = useMediaQuery('(max-width: 47.99em)') ?? false
 
   if (sesion.estado !== 'con-sesion') {
     return null
@@ -43,38 +61,94 @@ export function Marco() {
   // Con debeCambiarPassword el menú solo ofrece "Salir".
   const entradas = sesion.usuario.debeCambiarPassword ? [] : menuDe(sesion.usuario.rol)
   const marcada = rutaActiva(entradas, pathname)
+  const principales = entradas.filter((entrada) => entrada.ruta !== '/cambiar-password')
+  const deCuenta = entradas.filter((entrada) => entrada.ruta === '/cambiar-password')
+  const conBarraInferior = esCelular && !sesion.usuario.debeCambiarPassword
+  const barraInferior = conBarraInferior ? entradasBarraInferior(entradas, sesion.usuario.rol) : []
 
   return (
     <AppShell
-      header={{ height: 56 }}
-      navbar={{ width: 240, breakpoint: 'sm', collapsed: { mobile: !abierto } }}
+      header={{ height: 60 }}
+      navbar={{ width: 248, breakpoint: 'sm', collapsed: { mobile: !abierto } }}
       padding="md"
     >
       <AppShell.Header>
         <Group h="100%" px="md" justify="space-between" wrap="nowrap">
           <Group gap="sm" wrap="nowrap">
             <Burger opened={abierto} onClick={toggle} hiddenFrom="sm" size="sm" aria-label="Menú" />
-            <Title order={4}>Erreme</Title>
+            <LogoErreme size={28} />
+            <Title order={4} className="vk-brand">
+              Erreme
+            </Title>
           </Group>
           <BotonTema />
         </Group>
       </AppShell.Header>
-      <AppShell.Navbar p="sm" aria-label="Menú principal">
-        {entradas.map((entrada) => (
+      <AppShell.Navbar p="sm" aria-label="Menú principal" style={{ display: 'flex', flexDirection: 'column' }}>
+        <Box style={{ flex: 1 }}>
+          {principales.map((entrada) => (
+            <NavLink
+              key={entrada.ruta}
+              component={Link}
+              to={entrada.ruta}
+              label={entrada.etiqueta}
+              leftSection={iconoDeRuta(entrada.ruta)}
+              active={entrada.ruta === marcada}
+              onClick={close}
+            />
+          ))}
+        </Box>
+        <div>
+          {deCuenta.length > 0 && <Divider my="xs" />}
+          {deCuenta.map((entrada) => (
+            <NavLink
+              key={entrada.ruta}
+              component={Link}
+              to={entrada.ruta}
+              label={entrada.etiqueta}
+              leftSection={iconoDeRuta(entrada.ruta)}
+              active={entrada.ruta === marcada}
+              onClick={close}
+            />
+          ))}
           <NavLink
-            key={entrada.ruta}
-            component={Link}
-            to={entrada.ruta}
-            label={entrada.etiqueta}
-            active={entrada.ruta === marcada}
-            onClick={close}
+            component="button"
+            label="Salir"
+            c="red"
+            leftSection={<IconoSalir />}
+            onClick={() => void salir()}
           />
-        ))}
-        <NavLink component="button" label="Salir" onClick={() => void salir()} />
+        </div>
       </AppShell.Navbar>
-      <AppShell.Main>
+      <AppShell.Main className={conBarraInferior ? 'vk-main-con-barra' : undefined}>
         <Outlet />
       </AppShell.Main>
+      {conBarraInferior && (
+        <nav className="vk-bottom-nav" aria-label="Navegación rápida">
+          {barraInferior.map((entrada) => (
+            <Link
+              key={entrada.ruta}
+              to={entrada.ruta}
+              className="vk-bottom-item"
+              data-active={entrada.ruta === marcada}
+              onClick={close}
+            >
+              {iconoDeRuta(entrada.ruta)}
+              <span>{entrada.etiqueta}</span>
+            </Link>
+          ))}
+          <button
+            type="button"
+            className="vk-bottom-item"
+            data-active={abierto}
+            aria-expanded={abierto}
+            onClick={toggle}
+          >
+            <IconoMas />
+            <span>Más</span>
+          </button>
+        </nav>
+      )}
     </AppShell>
   )
 }

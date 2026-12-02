@@ -81,7 +81,7 @@ export function SeccionClipJugador({
           </Button>
         </Group>
         {clip.comentario != null && (
-          <Alert color="blue" title="Comentario del entrenador">
+          <Alert color="cyan" title="Comentario del entrenador">
             <Text size="sm" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
               {clip.comentario}
             </Text>
@@ -291,7 +291,7 @@ export function ModalClip({
             </form>
           ) : (
             clipActual.comentario != null && (
-              <Alert color="blue" title="Comentario del entrenador">
+              <Alert color="cyan" title="Comentario del entrenador">
                 <Text size="sm" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
                   {clipActual.comentario}
                 </Text>

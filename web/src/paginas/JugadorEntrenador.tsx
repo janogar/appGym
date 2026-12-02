@@ -129,7 +129,7 @@ function PlanElegido({
 
   return (
     <>
-      {!planes.some((p) => p.activo) && <Alert color="blue">No tiene un plan activo</Alert>}
+      {!planes.some((p) => p.activo) && <Alert color="cyan">No tiene un plan activo</Alert>}
       {editable && (
         <Group>
           <Button variant="light" component={Link} to={`/jugadores/${jugadorId}/planes/${planId}/editar`}>

@@ -1,5 +1,6 @@
 import { ActionIcon, AspectRatio, Modal } from '@mantine/core'
 
+import { IconoPlay } from '../componentes/Iconos'
 import { embedYoutube } from './youtube'
 
 export interface VideoAbierto {
@@ -22,8 +23,10 @@ export function BotonVideo({
   }
   return (
     <ActionIcon
-      variant="subtle"
+      variant="light"
+      color="cyan"
       size="sm"
+      radius="xl"
       style={{ flexShrink: 0 }}
       aria-label={`Ver video de ${nombre}`}
       onClick={(evento) => {
@@ -31,7 +34,7 @@ export function BotonVideo({
         alAbrir({ nombre, url: video })
       }}
     >
-      <span aria-hidden>▶</span>
+      <IconoPlay size={11} />
     </ActionIcon>
   )
 }

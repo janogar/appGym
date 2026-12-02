@@ -1,4 +1,4 @@
-import { Alert, Button, PasswordInput, Stack, Text, Title } from '@mantine/core'
+import { Alert, Button, Card, PasswordInput, Stack, Text, Title } from '@mantine/core'
 import { type FormEvent, useState } from 'react'
 import { useNavigate } from 'react-router'
 
@@ -45,43 +45,45 @@ export function CambiarPassword() {
   }
 
   return (
-    <Stack maw={420}>
-      <Title order={1}>Cambiar contraseña</Title>
-      {obligatorio && <Text>Antes de seguir, tenés que elegir una contraseña nueva.</Text>}
-      <form onSubmit={enviar} noValidate>
-        <Stack>
-          <PasswordInput
-            label="Contraseña actual"
-            autoComplete="current-password"
-            required
-            value={actual}
-            onChange={(e) => setActual(e.currentTarget.value)}
-          />
-          <PasswordInput
-            label="Contraseña nueva"
-            description={`Al menos ${LARGO_MINIMO} caracteres`}
-            autoComplete="new-password"
-            required
-            value={nueva}
-            onChange={(e) => setNueva(e.currentTarget.value)}
-          />
-          <PasswordInput
-            label="Repetí la contraseña nueva"
-            autoComplete="new-password"
-            required
-            value={repetida}
-            onChange={(e) => setRepetida(e.currentTarget.value)}
-          />
-          {error !== null && (
-            <Alert color="red" role="alert">
-              {error}
-            </Alert>
-          )}
-          <Button type="submit" loading={enviando}>
-            Cambiar contraseña
-          </Button>
-        </Stack>
-      </form>
-    </Stack>
+    <Card withBorder p="lg" maw={440}>
+      <Stack>
+        <Title order={1}>Cambiar contraseña</Title>
+        {obligatorio && <Text>Antes de seguir, tenés que elegir una contraseña nueva.</Text>}
+        <form onSubmit={enviar} noValidate>
+          <Stack>
+            <PasswordInput
+              label="Contraseña actual"
+              autoComplete="current-password"
+              required
+              value={actual}
+              onChange={(e) => setActual(e.currentTarget.value)}
+            />
+            <PasswordInput
+              label="Contraseña nueva"
+              description={`Al menos ${LARGO_MINIMO} caracteres`}
+              autoComplete="new-password"
+              required
+              value={nueva}
+              onChange={(e) => setNueva(e.currentTarget.value)}
+            />
+            <PasswordInput
+              label="Repetí la contraseña nueva"
+              autoComplete="new-password"
+              required
+              value={repetida}
+              onChange={(e) => setRepetida(e.currentTarget.value)}
+            />
+            {error !== null && (
+              <Alert color="red" role="alert">
+                {error}
+              </Alert>
+            )}
+            <Button type="submit" loading={enviando}>
+              Cambiar contraseña
+            </Button>
+          </Stack>
+        </form>
+      </Stack>
+    </Card>
   )
 }
