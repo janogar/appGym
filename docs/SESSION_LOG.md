@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-02 — T106: cierre del paso 12
+
+- **Objetivo:** cerrar el paso 12: merge a `main` con permiso, deploy y prueba en el celular de los cuatro arreglos.
+- **Resultado:** `main` ya estaba en `cb6b045` con T101–T105 y el deploy de ese día salió bien (sin migraciones; la base sigue en V31). El usuario confirmó en el celular cerrar el día tocándolo, "Unir con el de arriba", las series salteadas nombradas y volver al mismo lugar del plan. No se mergeó nada: el commit de docs del paso 13 (`11d643e`) va con el próximo merge, por pedido del usuario. La lista del paso 12 pasó a `HISTORIAL.md` y el paso 13 quedó en curso. Commit `docs: cierre del paso 12 (T106)`.
+- **Verificaciones:** el código no cambió desde T104 (892 tests del backend y 403 de Vitest en verde con `./mvnw clean verify`); deploy `Deploy appGym` de `cb6b045` en verde.
+- **Pendientes:** ninguno.
+
 ## 2026-12-02 — T104: volver al mismo lugar del plan
 
 - **Objetivo:** aplicar la decisión 142: al recargar o volver a la app en `/plan` o `/jugadores/:id/plan`, ver la misma semana, el mismo día y la misma posición de la pantalla.

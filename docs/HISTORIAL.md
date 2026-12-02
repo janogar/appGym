@@ -361,6 +361,42 @@ Definidas el 2026-12-01 (decisión 133); las reglas de cada una ya están en `DE
 | T99 | M | Vocabulario aprendido por entrenador, V31 (decisión 140) | "sentadila" confirmado dos veces sale solo la tercera; tests de migración, API y Vitest | ✅ Hecho (V31 `vocabulario_entrenador` con cascadas al borrar ejercicio o entrenador, `GET`/`DELETE /api/entrenador/vocabulario`, `textoConfirmado` en carga/edición de días y `+ Ejercicio`, unificación de vocabulario, `resolverNombres.ts` con aprendizaje/correcciones, marca `aprendido` y `"Cambiar"` en el editor, y `"Mi vocabulario"` en `/ejercicios`; tests de migración, servicio, API y Vitest; probado a mano en plantilla y `/ejercicios`, no en plan asignado ni en el celular) |
 | T100 | M | Cierre del paso: merge a `main` con permiso (42), deploy con V29–V31 y prueba a mano en el celular; mover esta lista a `HISTORIAL.md` | `main` desplegado con el paso 11 y probado | ✅ Hecho (2026-12-02): `main` en `09fbb57` (fast-forward), desplegado y cerrado según el usuario |
 
+### Paso 12: tareas
+
+Definido el 2026-12-02 a partir de lo que reportó el usuario al usar la web; las decisiones 141–143 se aprobaron ese día y están en `DECISIONS.md`. Cada tarea de código es un commit que pasa `./mvnw test` y, como todas tocan la web, `./mvnw verify`.
+
+#### Problemas reportados (2026-12-02)
+
+1. **"Bloque terminado" no marcó todo el bloque** (vista `/plan` del jugador).
+2. **Tocar el día abierto no lo cierra:** para cerrarlo hay que elegir otro día o cambiar de semana.
+3. **Al salir de la app y volver, el plan vuelve arriba** en lugar de quedar donde estaba.
+4. **No se pueden unir dos ejercicios sueltos en un bloque desde el editor:** desde T94 el menú solo tiene "Sacar del bloque"; la única forma fue "Importar escritura".
+
+#### Lo que se vio en el código
+
+- **1.** "Bloque terminado" (`BloqueTerminado` en `web/src/paginas/Plan.tsx`) marca solo lo que devuelve `paraMarcar`: saltea a propósito las series al máximo (136) y las en % sin kilos conocidos (sin RM ni estimado), y `useMarcarHecho` (`HechoRapido.ts`) manda un POST por serie y **corta en el primer error** sin seguir con las demás. T102 (2026-12-02): según el usuario, las que quedaron eran series al máximo, que se saltean por la 136; los pedidos salieron bien. Solo se avisaba en la confirmación: después el botón desaparece y el aviso final no las nombra.
+- **2.** `elegirDia` en `Plan.tsx` siempre pone `?dia=`; nunca lo saca si el día ya está abierto. `elegirSemana` ya usa `sinDia`, que sirve para cerrar.
+- **3.** El día abierto ya está en la URL (`?dia=`), pero la semana elegida a mano (`semanaManual`) es estado de React y la posición del scroll no se guarda en ningún lado. Si el celular descarta la página en segundo plano, al volver se recarga: `ProveedorSesion` muestra el `Loader` y después `Plan` otro `Loader` (`plan.isPending`), así que la página arranca arriba. No hay `ScrollRestoration` ni `refetchOnWindowFocus` configurado.
+- **4.** La API ya tiene `POST …/ejercicios/{ejercicioId}/unir` y `…/separar` en `PlantillaController` y `PlanAsignadoController` (la 135 los dejó, pero la web dejó de usarlos). El arreglo es solo de la web: no hace falta migración ni endpoint nuevo.
+
+#### Decisiones
+
+- **141, 142 y 143** (cerrar el día tocándolo, volver al mismo lugar del plan y "Unir con el de arriba"): aprobadas el 2026-12-02, en `DECISIONS.md`.
+- **144** (avisar qué series saltea el marcado de varias): aprobada el 2026-12-02 en el cierre de T102, en `DECISIONS.md`; se aplica en T103.
+
+#### Tareas
+
+| Tarea | Riesgo | Contenido | Terminado cuando | Estado |
+|---|---|---|---|---|
+| T101 | B | Tocar el día abierto lo cierra (decisión 141): en `elegirDia` de `Plan.tsx`, si el día ya está abierto, `sinDia` (el botón ya marca `aria-pressed`) | Tocar dos veces el mismo día lo abre y lo cierra, en `/plan` y en `/jugadores/:id/plan`; tests de Vitest | ✅ Hecho: 2026-12-02. `elegirDia` cierra el día abierto con `sinDia`, cierra los cajones y deja `semanaManual` en su semana; 2 tests nuevos en `rutas.test.tsx` (jugador y entrenador con `?plan=`) |
+| T102 | M | Diagnóstico de "Bloque terminado": reproducir el caso del usuario (qué series del bloque quedaron sin marcar y de qué tipo: al máximo, % sin RM o un error a mitad) con un test de Vitest que falle | Se sabe la causa y hay un test que la reproduce; si la causa es una regla aprobada (136), se anota y se propone la decisión, sin cambiar código | ✅ Hecho: 2026-12-02. Causa: las series sin marcar eran al máximo, que "Bloque terminado" saltea a propósito (136); no hubo error a mitad ni % sin kilos. Solo lo avisa la confirmación: después el botón desaparece aunque el bloque no esté completo y el aviso final ("Se marcaron N series") no las nombra. Un test nuevo en `rutas.test.tsx` lo documenta (en verde); la decisión 144 pide nombrarlas, en T103 |
+| T103 | M | Avisar qué series saltea el marcado de varias (decisión 144): la confirmación y el aviso final de "Ejercicio hecho" y "Bloque terminado" nombran cada serie sin marcar, con el ejercicio, el número y el motivo (al máximo o % sin kilos) | El test de T102 pasa con el aviso nuevo; un bloque con series normales queda todo marcado con un toque; tests de Vitest | ✅ Hecho: 2026-12-02. `paraMarcar` devuelve las salteadas con su número y `faltaCargar` (`HechoRapido.ts`) arma "Falta cargar: Plancha serie 1 (al máximo)", en la confirmación y en el aviso final (también tras un error y con una sola marcada); tests de hecho rápido de `rutas.test.tsx` con los textos nuevos. No probado a mano |
+| T104 | M | Volver al mismo lugar del plan (decisión 142): `?semana=` en la URL en lugar de `semanaManual`, y guardar y recuperar el scroll de `/plan` y `/jugadores/:id/plan` en `sessionStorage` cuando el plan termina de cargar | Recargar con un día abierto y la pantalla bajada deja la misma semana, el mismo día y la misma posición; tests de Vitest; probado a mano en el celular saliendo y volviendo a la app | ✅ Hecho: 2026-12-02. `?semana=` reemplaza a `semanaManual` (`conSemana` en lugar de `sinDia`; abrir un día lo saca) y `usePosicionGuardada` (`Plan.tsx`) guarda la posición en `sessionStorage` por ruta (`posicion:<ruta>`) y la recupera al montarse `VistaPlan`, con el plan ya cargado; 5 tests nuevos en `rutas.test.tsx` (`?semana=` y posición, en las dos rutas) y 2 ajustados. Con permiso del usuario se arreglaron 4 tests que fallaban por tiempo con la suite entera (`EditorPlantilla.test.tsx` y `Ejercicios.test.tsx`). No probado a mano |
+| T105 | M | "Unir con el de arriba" en el menú de un ejercicio suelto (decisión 143), en `EditorPlantilla.tsx` (lo usa también `EditorPlanAsignado.tsx`), llamando a `…/unir` | Dos ejercicios sueltos agregados por separado quedan en un bloque, y un tercero se suma al final de ese bloque, en la plantilla y en el plan asignado; tests de Vitest (y de API si `unir` no cubre unir con un bloque arriba) | ✅ Hecho: 2026-12-02. Operación `unirConElDeArriba` (ruta `unir` de la plantilla y del plan) y opción en el menú ⋯ de un ejercicio suelto que no es el primero del día; `unir` ya cubría entrar al final de un bloque de arriba, sin cambios en la API; un test nuevo en `EditorPlantilla.test.tsx` (también saca del bloque después de unir) y otro en `EditorPlanAsignado.test.tsx`. No probado a mano |
+| T106 | M | Cierre del paso: merge a `main` con permiso, deploy y prueba a mano en el celular de los cuatro arreglos; mover esta lista a `HISTORIAL.md` | `main` desplegado con el paso 12 y probado en el celular | ✅ Hecho (2026-12-02): `main` ya estaba en `cb6b045` con T101–T105 y el deploy de ese día salió bien (sin migraciones; la base sigue en V31). El usuario probó en el celular los cuatro arreglos; las fallas que encontró pasaron al paso 13. El commit de docs del paso 13 (`11d643e`) queda para el próximo merge |
+
+Orden sugerido: T101 (rápida, hecha) → T105 (destraba armar planes, hecha) → T102 (hecha) → T103 (hecha) → T104 (hecha) → T106 (hecha).
+
 ## Problemas resueltos
 
 ### Resueltos en el paso 9

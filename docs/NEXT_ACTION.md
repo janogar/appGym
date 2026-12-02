@@ -2,23 +2,17 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T106 — Cierre del paso 12
+## Siguiente tarea: T108 — Login después de "Salir" (paso 13)
 
-- **Qué hacer:** cerrar el paso 12: pedir permiso para mergear `desarrollo` a `main` (decisiones 42 y 130), desplegar en el servidor (el paso 12 no trae migraciones: la base sigue en V31) y probar a mano en el celular los cuatro arreglos (cerrar el día tocándolo, "Unir con el de arriba", las series salteadas nombradas y volver al mismo lugar del plan); luego mover la lista de tareas del paso 12 a `docs/HISTORIAL.md` y actualizar el estado del paso.
-- **Archivos:** `docs/CURRENT_STATE.md`, `docs/HISTORIAL.md`, `docs/SESSION_LOG.md` y `docs/NEXT_ACTION.md` (más `main` al mergear y el servidor al desplegar).
-- **Decisión nueva:** ninguna.
-- **Terminado cuando:** `main` desplegado con el paso 12 y probado a mano en el celular; lista del paso 12 movida a `HISTORIAL.md`.
-- **Fuera de alcance:** tareas nuevas fuera del paso 12; la prueba de toda la app (T107).
+El paso 13 (T108–T118, decisiones 145–149) se definió el 2026-12-02 y está en `CURRENT_STATE.md`, con el orden sugerido. T106 cerró el paso 12 ese día.
+
+- **Qué hacer:** reproducir con un test de Vitest que, tras "Salir" desde `/plan?dia=…`, el siguiente usuario (de otro rol o con otro jugador) entra a la página del anterior, y arreglarlo. Causa probable: `salir` (`web/src/sesion/ProveedorSesion.tsx`) pone `sin-sesion` antes de navegar, y `RequiereSesion` manda al login con `desde` igual a la página abierta, que `Login.tsx` usa al entrar. `salir` no tiene que dejar `desde`.
+- **Archivos:** `web/src/sesion/ProveedorSesion.tsx`, `web/src/sesion/RequiereSesion.tsx`, `web/src/paginas/Login.tsx` y sus tests (`rutas.test.tsx` o uno nuevo de la sesión).
+- **Decisión nueva:** ninguna (es un arreglo de la 94).
+- **Terminado cuando:** tras "Salir", el siguiente entra a su inicio (`/plan`, `/hoy` o `/usuarios`); una sesión vencida sigue volviendo a la ruta pedida; tests de Vitest en verde con `./mvnw verify`.
+- **Fuera de alcance:** el resto del paso 13 (T109–T118).
 
 ## Verificación pendiente
-
-- **Volver al mismo lugar del plan (T104).** Lo cubren los tests de Vitest; no se vio a mano en `/plan` ni en `/jugadores/:id/plan` que recargar, o salir y volver a la app en el celular, deje la misma semana (`?semana=`), el mismo día y la misma posición de la pantalla (queda para la prueba en el celular de T106).
-
-- **Series salteadas nombradas (T103).** Lo cubren los tests de Vitest; no se vio a mano en `/plan` que la confirmación y el aviso final de "Ejercicio hecho" y "Bloque terminado" digan "Falta cargar: … serie N (al máximo)" o "(% sin RM)" (queda para la prueba en el celular de T106).
-
-- **"Unir con el de arriba" (T105).** Lo cubren los tests de Vitest; no se vio a mano en `/plantillas/:id` ni en `/jugadores/:id/planes/:planId/editar` (queda para la prueba en el celular de T106).
-
-- **Cerrar el día tocándolo (T101).** Lo cubren los tests de Vitest; no se vio a mano en `/plan` ni en `/jugadores/:id/plan` (queda para la prueba en el celular de T106).
 
 - **Vocabulario aprendido (T99).** Se probó a mano sobre una base descartable en la plantilla (`Sentadila 3x5` 3 veces: `?` → `?` destacado → `✓` con `aprendido` y `Cambiar`, `+ Ejercicio` con `arr`, y `"Mi vocabulario"` en `/ejercicios` oculto vacío, con 2 entradas sin recorte y borrado con toast y persistencia tras recargar). No se vio a mano: el plan asignado, la unificación de ejercicios con vocabulario, el borrado de un ejercicio con vocabulario y el celular.
 
