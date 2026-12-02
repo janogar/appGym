@@ -2,13 +2,12 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T102 — Diagnóstico de "Bloque terminado"
+## Siguiente tarea: T103 — Avisar qué series saltea "Bloque terminado"
 
-- **Qué hacer:** reproducir el caso que reportó el usuario el 2026-12-02 ("Bloque terminado" en `/plan` no marcó todo el bloque) con un test de Vitest que falle. Hay que saber cuál de los tres casos fue: series al máximo (salteadas a propósito, decisión 136), series en % sin kilos conocidos (sin RM ni estimado, decisiones 132 y 136) o un error a mitad (`useMarcarHecho` en `HechoRapido.ts` manda un POST por serie y corta en el primer error sin seguir con las demás). Antes de escribir el test, preguntarle al usuario qué día y qué series quedaron sin marcar. Si la causa es una regla aprobada, se anota y se propone la decisión, sin cambiar código.
-- **Archivos:** `web/src/paginas/Plan.tsx` (`BloqueTerminado` y `paraMarcar`), `web/src/paginas/HechoRapido.ts` (`useMarcarHecho`) y `web/src/rutas.test.tsx` (donde están los tests de "Bloque terminado").
-- **Decisión nueva:** ninguna por ahora. Si la causa es una regla aprobada (132, 136), proponer al usuario si "Bloque terminado" debe seguir con las series que quedan después de un error o avisar mejor cuáles saltea; la decisión se aprueba antes de T103.
-- **Terminado cuando:** se sabe la causa y hay un test que la reproduce (en rojo si es un bug, o documentando el comportamiento si es una regla aprobada); la causa queda anotada en la fila de T102 de `CURRENT_STATE.md` para T103.
-- **Fuera de alcance:** el arreglo de "Bloque terminado" (es T103); las otras tareas del paso 12 (T104, T106). No cambiar "Ejercicio hecho" ni el cajón del resultado.
+- **Qué hacer:** aplicar la decisión 144. "Ejercicio hecho" y "Bloque terminado" siguen salteando las series al máximo (136) y las en % sin kilos conocidos (132), y siguen cortando en el primer error. Lo nuevo es que la confirmación y el aviso final nombran cada serie que queda sin marcar, con el ejercicio, su número y el motivo; por ejemplo: "Falta cargar: Plancha serie 1 (al máximo)". Hoy `paraMarcar` solo cuenta las salteadas (`sinCarga` y `alMaximo`), la confirmación dice "N series al máximo quedan sin marcar…" y el aviso final de `useMarcarHecho` solo dice "Se marcaron N series".
+- **Archivos:** `web/src/paginas/Plan.tsx` (`paraMarcar`, `PedidoDeVarias`, el modal de confirmación), `web/src/paginas/HechoRapido.ts` (el aviso de `useMarcarHecho`) y `web/src/rutas.test.tsx` (los tests de "hecho rápido (decisión 132)").
+- **Terminado cuando:** el test de T102 ("tras "Bloque terminado", la serie al máximo queda pendiente…") pasa con el aviso nuevo, que nombra la serie salteada (hoy afirma que el aviso final no la nombra: esa parte cambia); los tests de "Ejercicio hecho" y "Bloque terminado" con series al máximo y en % sin RM esperan los textos nuevos; un bloque con series normales sigue quedando todo marcado con un toque; tests de Vitest en verde.
+- **Fuera de alcance:** marcar las series al máximo o en % sin kilos (se siguen salteando); seguir después de un error (sigue cortando); el "Hecho" de una sola serie y el cajón del resultado; las otras tareas del paso 12 (T104, T106).
 
 ## Verificación pendiente
 

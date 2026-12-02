@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-02 — T102: diagnóstico de "Bloque terminado"
+
+- **Objetivo:** saber por qué "Bloque terminado" en `/plan` no marcó todo el bloque (caso que reportó el usuario el 2026-12-02) y dejarlo reproducido con un test.
+- **Resultado:** el usuario confirmó que las series que quedaron eran al máximo, que "Bloque terminado" saltea a propósito (decisión 136): no hubo error a mitad ni series en % sin kilos. El salteo solo se avisa en la confirmación; después el botón desaparece aunque el bloque no esté completo y el aviso final ("Se marcaron N series") no las nombra. Un test nuevo en `rutas.test.tsx` lo documenta (en verde, sin cambios de código). El usuario aprobó la decisión 144 (nombrar las series salteadas en la confirmación y en el aviso final), que se aplica en T103. Commit `T102: diagnóstico de 'Bloque terminado' (series al máximo, decisión 136)`.
+- **Verificaciones:** `./mvnw clean verify` en verde (892 tests del backend y 398 de Vitest en 30 archivos).
+- **Pendientes:** la confirmación dice "1 series" con una sola serie (anotado en "Sin paso asignado").
+
 ## 2026-12-02 — T105: "Unir con el de arriba" en el editor
 
 - **Objetivo:** volver a poner "Unir con el de arriba" en el menú ⋯ de un ejercicio suelto del editor, en la plantilla y en el plan asignado (decisión 143), sin perder "Sacar del bloque" ni "Deshacer bloque".

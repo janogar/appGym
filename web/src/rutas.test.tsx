@@ -1642,6 +1642,64 @@ describe('plan del jugador', () => {
 
       await waitFor(() => expect(cuerpos).toEqual([{ serieId: '1131', peso: 60, repeticiones: 5 }]))
     })
+
+    // T102: el caso que reportó el usuario el 2026-12-02. "Bloque terminado" no marcó todo el
+    // bloque porque una serie era al máximo, que se saltea a propósito (decisión 136). Documenta
+    // lo que queda a la vista después de confirmar; no es un error del pedido.
+    it('tras "Bloque terminado", la serie al máximo queda pendiente, el botón se va y el aviso final no la nombra', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      const { cuerpos, handler } = postContado()
+      const plan = structuredClone(PLAN)
+      const ejercicios = plan.semanas[1].dias[1].ejercicios as unknown as Record<string, unknown>[]
+      // Bloque de Peso muerto (2 series normales) y Plancha (1 serie al máximo).
+      ejercicios[3].series = [
+        { id: 1131, orden: 1, tipoCarga: 'KILOS_FIJOS', repeticiones: 5, kilos: 60, hecha: false, resultado: null },
+        { id: 1132, orden: 2, tipoCarga: 'KILOS_FIJOS', repeticiones: 5, kilos: 60, hecha: false, resultado: null },
+      ]
+      ejercicios[4].combinadoConAnterior = true
+      ejercicios[4].series = [
+        { id: 1141, orden: 1, tipoCarga: 'SIN_CARGA', alMaximo: true, hecha: false, resultado: null },
+      ]
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        // Como la API: las series con un POST vuelven hechas.
+        http.get('/api/jugadores/7/plan', () => {
+          const actual = structuredClone(plan)
+          const delDia = actual.semanas[1].dias[1].ejercicios as unknown as { series: Record<string, unknown>[] }[]
+          for (const serie of delDia.flatMap((ejercicio) => ejercicio.series)) {
+            const cuerpo = cuerpos.find((c) => c.serieId === String(serie.id))
+            if (cuerpo !== undefined) {
+              Object.assign(serie, { hecha: true, resultado: { id: 50, fecha: '2026-11-30', peso: 60, repeticiones: 5 } })
+            }
+          }
+          return HttpResponse.json(actual)
+        }),
+        handler,
+      )
+      renderizar('/plan?dia=11')
+      await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+
+      const bloque = screen.getByRole('group', { name: 'Ejercicios combinados' })
+      await userEvent.click(within(bloque).getByRole('button', { name: 'Bloque terminado' }))
+      const confirmacion = await screen.findByRole('dialog', { name: 'Bloque terminado' })
+      expect(within(confirmacion).getByText(/¿Marcar hechas 2 series/)).toBeInTheDocument()
+      // El único aviso de la serie salteada está en la confirmación.
+      expect(within(confirmacion).getByText('1 serie al máximo queda sin marcar: cargala desde la serie.')).toBeInTheDocument()
+      await userEvent.click(within(confirmacion).getByRole('button', { name: 'Marcar hechas' }))
+
+      // Los pedidos salen bien: no hay error a mitad ni series en % sin RM.
+      expect(await screen.findByText('Se marcaron 2 series')).toBeInTheDocument()
+      expect(cuerpos.map((c) => c.serieId)).toEqual(['1131', '1132'])
+      await waitFor(() => expect(within(fila('Peso muerto', 2)).getByLabelText('hecha')).toBeInTheDocument())
+      expect(within(fila('Peso muerto', 1)).getByLabelText('hecha')).toBeInTheDocument()
+
+      // La serie al máximo sigue pendiente, con su "Hecho" que abre el cajón.
+      expect(within(fila('Plancha', 1)).queryByLabelText('hecha')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Marcar hecha la serie 1 de Plancha' })).toBeInTheDocument()
+      // "Bloque terminado" desaparece aunque el bloque no esté completo, y el aviso final no nombra la salteada.
+      expect(within(bloque).queryByRole('button', { name: 'Bloque terminado' })).not.toBeInTheDocument()
+      expect(screen.queryByText(/al máximo/)).not.toBeInTheDocument()
+    })
   })
 
   describe('comentario del día', () => {
