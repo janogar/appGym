@@ -2,17 +2,19 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T113 — "rep" / "reps" y "1 serie" en el plan (paso 13)
+## Siguiente tarea: T114 — Día sin nombre sin "·" colgado (paso 13)
 
-El paso 13 (T108–T118, decisiones 145–149) está en `CURRENT_STATE.md`, con el orden sugerido. T108, T109, T110, T111 y T112 se hicieron el 2026-12-02.
+El paso 13 (T108–T118, decisiones 145–149) está en `CURRENT_STATE.md`, con el orden sugerido. T108, T109, T110, T111, T112 y T113 se hicieron el 2026-12-02.
 
-- **Qué hacer:** mostrar `"rep"` en singular (1) y `"reps"` en plural (resto) donde hoy hay `' rep'` fijo en `Plan.tsx` (`Planificado`), `formatoPlan.ts` (`"Hecho: N rep"`) y `pdfDia.ts` (`EditorPlantilla.tsx` ya lo distingue), y corregir `"1 series"` por `"1 serie"` (`"¿Marcar hecha 1 serie…"`) en la confirmación del marcado rápido de `Plan.tsx` (sale de "Sin paso asignado" en `CURRENT_STATE.md`).
-- **Archivos:** `web/src/paginas/Plan.tsx`, `web/src/paginas/formatoPlan.ts`, `web/src/pdfDia.ts`, `web/src/rutas.test.tsx`, `web/src/paginas/JugadorEntrenador.test.tsx` y `web/src/pdfDia.test.ts`.
+- **Qué hacer:** evitar el `" · "` colgado cuando `dia.nombre` falta o está vacío en `BotonDia`, el título del día y el título del cajón de mover día (`Plan.tsx`), y en el título del PDF (`pdfDia.ts`), compartiendo el formato desde `formatoPlan.ts`.
+- **Archivos:** `web/src/paginas/formatoPlan.ts`, `web/src/paginas/Plan.tsx`, `web/src/pdfDia.ts`, `web/src/rutas.test.tsx` y `web/src/pdfDia.test.ts`.
 - **Decisión nueva:** ninguna (arreglo sin regla nueva).
-- **Terminado cuando:** 1 repetición se muestra como `"1 rep"`, varias como `"5 reps"` / `"Hecho: 8 reps"` (en `/plan`, `/jugadores/:id/plan` y el PDF), y marcar 1 sola serie pregunta `"¿Marcar hecha 1 serie…"`; tests de Vitest en verde con `./mvnw clean verify`.
-- **Fuera de alcance:** el resto del paso 13 (T114–T118).
+- **Terminado cuando:** un día sin nombre se ve `"mié 2/12"` (sin `" · "`) en el botón del día, el título del día, el cajón de mover día y el PDF, y un día con nombre se sigue viendo `"mié 2/12 · Torso"`; tests de Vitest en verde con `./mvnw clean verify`.
+- **Fuera de alcance:** el resto del paso 13 (T115–T118).
 
 ## Verificación pendiente
+
+- **Singular/plural de "rep"/"reps" y "1 serie" en el plan (T113).** Lo cubren los tests de Vitest; no se vio a mano en el navegador ni en el celular que 1 repetición muestre "1 rep", varias "5 reps" / "Hecho: 8 reps" (en `/plan`, `/jugadores/:id/plan` y el PDF) y que marcar 1 sola serie pregunte "¿Marcar hecha 1 serie…".
 
 - **Modo recordado en "+ Ejercicio" (T110).** Lo cubren los tests de Vitest; no se vio a mano en el navegador ni en el celular que cambiar a "Usar los controles", cerrar y volver a abrir "+ Ejercicio" (y recargar) deje los controles, ni volver a "Escribir las series".
 

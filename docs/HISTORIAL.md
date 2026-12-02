@@ -399,6 +399,10 @@ Orden sugerido: T101 (rápida, hecha) → T105 (destraba armar planes, hecha) �
 
 ## Problemas resueltos
 
+### Resueltos en el paso 13
+
+- **"1 series" en la confirmación (T102):** con una sola serie para marcar, la confirmación de "Ejercicio hecho" y "Bloque terminado" decía "¿Marcar hechas 1 series…" (`Plan.tsx`). Resuelto en T113: con 1 serie muestra "¿Marcar hecha 1 serie con lo planificado?" y el botón "Marcar hecha".
+
 ### Resueltos en el paso 9
 
 - **Búsqueda del `Select` de ejercicios con tildes:** el `Select` con búsqueda de Mantine (alta de RM, historial del progreso y alta de un ejercicio en el editor de plantillas) distinguía tildes: "cajon" no encontraba "Salto al cajón" (visto en T55). Resuelto en T77: el filtro compartido de `web/src/busqueda.ts` busca sin tildes ni mayúsculas y por palabras en cualquier orden.

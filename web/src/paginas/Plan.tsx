@@ -29,7 +29,7 @@ import { useSesion } from '../sesion/contexto'
 import { ComentarioDia } from './ComentarioDia'
 import { type ClipAbierto, type ClipTecnica, ModalClip } from './ClipSerie'
 import { EstadoDia } from './EstadoDia'
-import { fechaCorta, hecho, nombreDelBase, numero, volumen } from './formatoPlan'
+import { fechaCorta, hecho, nombreDelBase, numero, volumen, volumenConUnidad } from './formatoPlan'
 import {
   faltaCargar,
   type Marcado,
@@ -157,13 +157,12 @@ function Carga({ serie, ejercicio }: { serie: Serie; ejercicio: Ejercicio }) {
   )
 }
 
-/** "5 + 3 rep · 88 kg (80 %)", "30 s" o "máx. reps · 88 kg (80 %)". */
+/** "1 rep", "5 + 3 reps · 88 kg (80 %)", "30 s" o "máx. reps · 88 kg (80 %)". */
 function Planificado({ serie, ejercicio }: { serie: Serie; ejercicio: Ejercicio }) {
   const conCarga = serie.tipoCarga !== 'SIN_CARGA' && (serie.kilos != null || serie.porcentaje != null)
   return (
     <>
-      {volumen(serie)}
-      {!serie.alMaximo && serie.segundos == null && ' rep'}
+      {volumenConUnidad(serie)}
       {conCarga && (
         <>
           {' · '}
@@ -838,7 +837,7 @@ export function VistaPlan({
       <Confirmacion
         abierto={aConfirmar !== null}
         titulo={aConfirmar?.titulo ?? ''}
-        boton="Marcar hechas"
+        boton={aConfirmar?.lista.length === 1 ? 'Marcar hecha' : 'Marcar hechas'}
         enviando={marcarHecho.isPending}
         alConfirmar={() => {
           if (aConfirmar !== null) {
@@ -848,7 +847,10 @@ export function VistaPlan({
         alCerrar={() => setAConfirmar(null)}
       >
         <Text>
-          ¿Marcar hechas {aConfirmar?.lista.length} series con lo planificado? Si algo cambió, cargalo desde la serie.
+          {aConfirmar?.lista.length === 1
+            ? '¿Marcar hecha 1 serie con lo planificado?'
+            : `¿Marcar hechas ${aConfirmar?.lista.length} series con lo planificado?`}{' '}
+          Si algo cambió, cargalo desde la serie.
         </Text>
         {aConfirmar !== null && aConfirmar.salteadas.length > 0 && (
           <Text size="sm" c="dimmed">

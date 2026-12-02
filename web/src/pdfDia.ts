@@ -3,7 +3,7 @@
 import type { components } from './api/esquema'
 import { agruparEnBloques } from './bloques'
 import { normalizar } from './busqueda'
-import { cargaEnTexto, fechaCorta, hecho, nombreDelBase, volumen } from './paginas/formatoPlan'
+import { cargaEnTexto, fechaCorta, hecho, nombreDelBase, volumenConUnidad } from './paginas/formatoPlan'
 
 type Dia = components['schemas']['PlanAsignadoResponseDia']
 type Ejercicio = components['schemas']['PlanAsignadoResponseEjercicio']
@@ -48,7 +48,7 @@ function ejercicioPdf(ejercicio: Ejercicio): EjercicioPdf {
     ],
     filas: series.map((serie, indice) => [
       String(indice + 1),
-      !serie.alMaximo && serie.segundos == null ? `${volumen(serie)} rep` : volumen(serie),
+      volumenConUnidad(serie),
       cargaEnTexto(serie, ejercicio) || '-',
       serie.resultado ? hecho(serie.resultado).replace(/^Hecho: /, '') : '',
     ]),

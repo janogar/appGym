@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-02 — T113: "rep" / "reps" y "1 serie" en el plan
+
+- **Objetivo:** mostrar `"rep"` en singular (1) y `"reps"` en plural (resto) en `Plan.tsx`, `formatoPlan.ts` y `pdfDia.ts`, y corregir `"1 series"` por `"1 serie"` (`"¿Marcar hecha 1 serie…"`) en la confirmación del marcado rápido de `Plan.tsx`.
+- **Resultado:** se agregaron `conUnidadRep` y `volumenConUnidad` en `formatoPlan.ts` y se usaron en `hecho`, `Planificado` (`Plan.tsx`) y `pdfDia.ts`; en `Plan.tsx` la confirmación con 1 serie pasó a `"¿Marcar hecha 1 serie con lo planificado?"` y botón `"Marcar hecha"`. Se actualizaron y agregaron tests en `pdfDia.test.ts`, `rutas.test.tsx` y `JugadorEntrenador.test.tsx`. Commit `fix(web): singular y plural de rep/reps y 1 serie en el plan`.
+- **Verificaciones:** `./mvnw clean verify`: 892 tests del backend y 422 de Vitest (30 archivos), todos en verde. No probado a mano.
+- **Pendientes:** ver a mano en el navegador y el celular `"1 rep"` / `"reps"` y `"¿Marcar hecha 1 serie…"` (en "Verificación pendiente" de `NEXT_ACTION.md`).
+
 ## 2026-12-02 — T110: el cajón "+ Ejercicio" recuerda el modo
 
 - **Objetivo:** aplicar la decisión 146 (amplía la 138): que el cajón "+ Ejercicio" (`FormularioEjercicio`) abra en el último modo usado ("Escribir las series" o "Usar los controles"), guardado en `localStorage`, abriendo en escrito la primera vez o ante error/valor desconocido.

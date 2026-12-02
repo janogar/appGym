@@ -28,6 +28,10 @@ export function repeticiones(repes: number | undefined, parte2: number | undefin
   return parte2 === undefined || parte2 === null ? `${repes ?? ''}` : `${repes ?? ''} + ${parte2}`
 }
 
+function conUnidadRep(repes: string): string {
+  return `${repes} ${repes === '1' ? 'rep' : 'reps'}`
+}
+
 /** "5", "5 + 3", "30 s" o "máx. reps". */
 export function volumen(serie: Serie): string {
   if (serie.alMaximo) {
@@ -37,6 +41,12 @@ export function volumen(serie: Serie): string {
     return `${serie.segundos} s`
   }
   return repeticiones(serie.repeticiones, serie.repeticionesParte2)
+}
+
+/** "1 rep", "5 reps", "5 + 3 reps", "30 s" o "máx. reps". */
+export function volumenConUnidad(serie: Serie): string {
+  const texto = volumen(serie)
+  return !serie.alMaximo && serie.segundos == null ? conUnidadRep(texto) : texto
 }
 
 /** El nombre del ejercicio base de una serie en %; si no viene, el del propio ejercicio. */
@@ -67,7 +77,7 @@ export function cargaEnTexto(serie: Serie, ejercicio: Ejercicio): string {
   return `${numero(serie.kilos)} kg (${partes.join(', ')})`
 }
 
-/** "Hecho: 80 kg × 5", "Hecho: 80 kg × 5 · RPE 8", "Hecho: 30 s" o "Hecho: 5 rep". */
+/** "Hecho: 80 kg × 5", "Hecho: 80 kg × 5 · RPE 8", "Hecho: 30 s", "Hecho: 1 rep" o "Hecho: 5 reps". */
 export function hecho(resultado: Resultado): string {
   const hizo =
     resultado.duracionSegundos != null
@@ -78,6 +88,6 @@ export function hecho(resultado: Resultado): string {
       ? `Hecho: ${numero(resultado.peso)} kg × ${hizo}`
       : resultado.duracionSegundos != null
         ? `Hecho: ${hizo}`
-        : `Hecho: ${hizo} rep`
+        : `Hecho: ${conUnidadRep(hizo)}`
   return resultado.rpe == null ? base : `${base} · RPE ${resultado.rpe}`
 }

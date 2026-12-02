@@ -1192,7 +1192,7 @@ describe('plan del jugador', () => {
 
       const cajon = await abrirSerie('Serie 2 de Sentadilla')
       expect(within(cajon).getByText('Sentadilla · Serie 2')).toBeInTheDocument()
-      expect(within(cajon).getByText(/Planificado:/)).toHaveTextContent('Planificado: 5 + 3 rep · 88 kg (80 %)')
+      expect(within(cajon).getByText(/Planificado:/)).toHaveTextContent('Planificado: 5 + 3 reps · 88 kg (80 %)')
       expect(within(cajon).getByLabelText(/Peso/)).toHaveValue('88')
       expect(within(cajon).getByRole('textbox', { name: 'Repeticiones' })).toHaveValue('5')
       expect(within(cajon).getByRole('textbox', { name: 'Repeticiones de la parte 2' })).toHaveValue('3')
@@ -1401,6 +1401,44 @@ describe('plan del jugador', () => {
 
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
       expect(cuerpos).toEqual([{ serieId: '1141', peso: 0, repeticiones: 0, duracionSegundos: 45 }])
+    })
+
+    it('muestra "1 rep" en singular y "8 reps" en plural en planificado y hecho sin peso', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      const plan = structuredClone(PLAN)
+      const ejercicios = plan.semanas[1].dias[1].ejercicios as unknown as Array<{
+        series: Record<string, unknown>[]
+      }>
+      ejercicios[0].series = [
+        serie(1101, {
+          tipoCarga: 'SIN_CARGA',
+          repeticiones: 1,
+          hecha: true,
+          resultado: { id: 9, fecha: '2026-11-30', registradoEn: '2026-11-30T14:00:00Z', peso: 0, repeticiones: 1 },
+        }),
+        serie(1102, {
+          tipoCarga: 'SIN_CARGA',
+          repeticiones: 8,
+          hecha: true,
+          resultado: { id: 10, fecha: '2026-11-30', registradoEn: '2026-11-30T14:00:00Z', peso: 0, repeticiones: 8 },
+        }),
+      ]
+      servidor.use(refreshCon(TOKEN_JUGADOR), http.get('/api/jugadores/7/plan', () => HttpResponse.json(plan)))
+      renderizar('/plan?dia=11')
+
+      await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+      expect(screen.getByText('Hecho: 1 rep')).toBeInTheDocument()
+      expect(screen.getByText('Hecho: 8 reps')).toBeInTheDocument()
+
+      const cajon1 = await abrirSerie('Serie 1 de Sentadilla')
+      expect(within(cajon1).getByText(/Planificado:/)).toHaveTextContent('Planificado: 1 rep')
+      expect(within(cajon1).getByText('Hecho: 1 rep')).toBeInTheDocument()
+      await userEvent.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+      const cajon2 = await abrirSerie('Serie 2 de Sentadilla')
+      expect(within(cajon2).getByText(/Planificado:/)).toHaveTextContent('Planificado: 8 reps')
+      expect(within(cajon2).getByText('Hecho: 8 reps')).toBeInTheDocument()
     })
   })
 
@@ -1776,11 +1814,11 @@ describe('plan del jugador', () => {
       const bloque = screen.getByRole('group', { name: 'Ejercicios combinados' })
       await userEvent.click(within(bloque).getByRole('button', { name: 'Bloque terminado' }))
       const confirmacionBloque = await screen.findByRole('dialog', { name: 'Bloque terminado' })
-      expect(within(confirmacionBloque).getByText(/¿Marcar hechas 1 series/)).toBeInTheDocument()
+      expect(within(confirmacionBloque).getByText(/¿Marcar hecha 1 serie con lo planificado\?/)).toBeInTheDocument()
       expect(
         within(confirmacionBloque).getByText('Falta cargar: Hip thrust serie 1 (% sin RM), Plancha serie 1 (al máximo)'),
       ).toBeInTheDocument()
-      await userEvent.click(within(confirmacionBloque).getByRole('button', { name: 'Marcar hechas' }))
+      await userEvent.click(within(confirmacionBloque).getByRole('button', { name: 'Marcar hecha' }))
 
       await waitFor(() => expect(cuerpos).toEqual([{ serieId: '1131', peso: 60, repeticiones: 5 }]))
       // Con una sola marcada igual hay aviso final, porque nombra las salteadas.

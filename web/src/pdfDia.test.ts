@@ -113,15 +113,15 @@ describe('PDF del día', () => {
     expect(sentadilla.observacion).toBe('Bajar controlado')
     expect(sentadilla.avisos).toEqual([])
     expect(sentadilla.filas).toEqual([
-      ['1', '5 rep', '82,5 kg (75 %)', '80 kg × 5'],
-      ['2', '5 + 3 rep', '88 kg (80 %)', ''],
+      ['1', '5 reps', '82,5 kg (75 %)', '80 kg × 5'],
+      ['2', '5 + 3 reps', '88 kg (80 %)', ''],
     ])
 
     const [hip, pesoMuerto] = contenido.bloques[1].ejercicios
     expect(hip.avisos).toEqual(['Falta el RM de Hip thrust para los kilos'])
-    expect(hip.filas).toEqual([['1', '10 rep', '72,5 %', '']])
+    expect(hip.filas).toEqual([['1', '10 reps', '72,5 %', '']])
     expect(pesoMuerto.filas).toEqual([
-      ['1', '5 rep', '60 kg', ''],
+      ['1', '5 reps', '60 kg', ''],
       ['2', 'máx. reps', '70 kg (70 %)', ''],
     ])
     expect(contenido.bloques[2].ejercicios[0].filas).toEqual([['1', '30 s', '-', '']])
@@ -164,6 +164,49 @@ describe('PDF del día', () => {
     const contenido = contenidoPdfDia('Fuerza', conEstimado)
     const [frontal] = contenido.bloques[0].ejercicios
     expect(frontal.avisos).toEqual(['Kilos estimados: falta el RM de Sentadilla frontal'])
-    expect(frontal.filas).toEqual([['1', '5 rep', '60 kg (75 %, estimado)', '']])
+    expect(frontal.filas).toEqual([['1', '5 reps', '60 kg (75 %, estimado)', '']])
+  })
+
+  it('distingue singular "rep" y plural "reps" en lo planificado y en lo hecho sin peso', () => {
+    const conSingularYPlural = {
+      id: 13,
+      numero: 3,
+      nombre: 'Movilidad',
+      fechaActual: '2026-12-02',
+      ejercicios: [
+        {
+          id: 301,
+          orden: 1,
+          ejercicioId: 9,
+          ejercicioNombre: 'Dominadas',
+          series: [
+            serie(1, {
+              tipoCarga: 'SIN_CARGA',
+              repeticiones: 1,
+              hecha: true,
+              resultado: { id: 10, peso: 0, repeticiones: 1 },
+            }),
+            serie(2, {
+              tipoCarga: 'SIN_CARGA',
+              repeticiones: 8,
+              hecha: true,
+              resultado: { id: 11, peso: 0, repeticiones: 8 },
+            }),
+            serie(3, {
+              tipoCarga: 'SIN_CARGA',
+              repeticiones: 1,
+              repeticionesParte2: 1,
+            }),
+          ],
+        },
+      ],
+    } as unknown as components['schemas']['PlanAsignadoResponseDia']
+
+    const contenido = contenidoPdfDia('Fuerza', conSingularYPlural)
+    expect(contenido.bloques[0].ejercicios[0].filas).toEqual([
+      ['1', '1 rep', '-', '1 rep'],
+      ['2', '8 reps', '-', '8 reps'],
+      ['3', '1 + 1 reps', '-', ''],
+    ])
   })
 })

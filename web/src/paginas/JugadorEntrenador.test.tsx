@@ -584,4 +584,31 @@ describe('plan de un jugador para el entrenador', () => {
     expect(within(frontal).getByText('Kilos estimados: falta su RM de Sentadilla frontal')).toBeInTheDocument()
     expect(within(frontal).queryByRole('link')).not.toBeInTheDocument()
   })
+
+  it('muestra "Hecho: 1 rep" en singular y "Hecho: 8 reps" en plural cuando no hay peso', async () => {
+    const conResultadosSinPeso = structuredClone(PLAN_ACTIVO) as Record<string, unknown>
+    const dias = (conResultadosSinPeso.semanas as Array<{ dias: Array<{ ejercicios: Array<{ series: unknown[] }> }> }>)[0].dias
+    dias[0].ejercicios[0].series = [
+      serie(50101, {
+        tipoCarga: 'SIN_CARGA',
+        repeticiones: 1,
+        hecha: true,
+        resultado: { id: 9, fecha: '2026-11-30', registradoEn: '2026-11-30T14:00:00Z', peso: 0, repeticiones: 1 },
+      }),
+      serie(50102, {
+        tipoCarga: 'SIN_CARGA',
+        repeticiones: 8,
+        hecha: true,
+        resultado: { id: 10, fecha: '2026-11-30', registradoEn: '2026-11-30T14:00:00Z', peso: 0, repeticiones: 8 },
+      }),
+    ]
+    const { handlers } = conAna()
+    servidor.use(http.get('/api/jugadores/10/planes/5', () => HttpResponse.json(conResultadosSinPeso)), ...handlers)
+    renderizar('/jugadores/10/plan?dia=501')
+
+    await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+    const sentadilla = tarjeta('Sentadilla')
+    expect(within(sentadilla).getByText('Hecho: 1 rep')).toBeInTheDocument()
+    expect(within(sentadilla).getByText('Hecho: 8 reps')).toBeInTheDocument()
+  })
 })
