@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-02 — T109: orden del buscador de ejercicios
+
+- **Objetivo:** que el buscador de ejercicios ponga primero el nombre igual a lo escrito (decisión 145, problema 2 del paso 13).
+- **Resultado:** `busqueda.ts` tiene `normalizarNombre`, copia de `NombresEjercicio.normalizar` del backend (decisión 124), y `filtroEjercicios` ordena por igual / empieza con / resto, cada grupo alfabético, antes de cortar en 20; también entran los iguales o que empiezan con lo escrito ya normalizado ("cargada de potencia" encuentra "CARGADA DE POT"). Con la búsqueda vacía queda el orden de siempre. Tests nuevos en `busqueda.test.ts` y uno de "+ Ejercicio" en `EditorPlantilla.test.tsx` (falla con el filtro anterior). Commit `T109: orden del buscador de ejercicios (decisión 145)`.
+- **Verificaciones:** `./mvnw clean verify`: 892 tests del backend y 411 de Vitest, todos en verde en la segunda corrida. En la primera fallaron `CargaWebTest` (5) y `ManifestPwaTest` (1) con 401 en lugar de 200; solos pasan. No probado a mano.
+- **Pendientes:** Enter elige el primero solo en "+ Ejercicio" (los otros buscadores no tienen `selectFirstOptionOnChange`) y el 401 intermitente de `CargaWebTest` / `ManifestPwaTest`; los dos en "Sin paso asignado".
+
 ## 2026-12-02 — T108: login después de "Salir"
 
 - **Objetivo:** que, tras "Salir", el siguiente usuario entre a su inicio y no a la página del anterior (problema 1 del paso 13).

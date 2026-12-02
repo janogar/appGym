@@ -1181,6 +1181,49 @@ describe('buscador de ejercicios', () => {
       await userEvent.keyboard('{Escape}')
     }
   })
+
+  it('"+ Ejercicio" pone primero el nombre igual a lo escrito y Enter lo elige (decisión 145)', async () => {
+    servidor.use(
+      sesionDeEntrenador,
+      http.get('/api/ejercicios', () =>
+        HttpResponse.json([
+          { id: 301, nombre: 'Media sentadilla', tipo: 'P', activo: true },
+          { id: 302, nombre: 'Sentadilla búlgara', tipo: 'P', activo: true },
+          { id: 303, nombre: 'SENTADILLA', tipo: 'P', activo: true },
+          { id: 304, nombre: 'Arranque y cargada de potencia', tipo: 'P', activo: true },
+          { id: 305, nombre: 'CARGADA DE POTENCIA COLG', tipo: 'P', activo: true },
+          { id: 306, nombre: 'CARGADA DE POTENCIA', tipo: 'P', activo: true },
+          { id: 307, nombre: 'Saltos al cajón con contramovimiento', tipo: 'PLIO', activo: true },
+          { id: 308, nombre: 'Activación saltos al cajón', tipo: 'WU', activo: true },
+          { id: 309, nombre: 'SALTOS AL CAJÓN', tipo: 'PLIO', activo: true },
+        ]),
+      ),
+      lectura().handler,
+    )
+    renderizar('/plantillas/10')
+    await screen.findByRole('heading', { name: 'Fuerza A' })
+
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Agregar un ejercicio al día 3' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Agregar ejercicio' })
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Usar los controles' }))
+    const combobox = within(cajon).getByRole('combobox', { name: 'Ejercicio' })
+    const casos: [string, string[]][] = [
+      ['sentadilla', ['SENTADILLA P', 'Sentadilla búlgara P', 'Media sentadilla P']],
+      [
+        'cargada de potencia',
+        ['CARGADA DE POTENCIA P', 'CARGADA DE POTENCIA COLG P', 'Arranque y cargada de potencia P'],
+      ],
+      [
+        'saltos al cajon',
+        ['SALTOS AL CAJÓN PLIO', 'Saltos al cajón con contramovimiento PLIO', 'Activación saltos al cajón WU'],
+      ],
+    ]
+    for (const [busqueda, opciones] of casos) {
+      expect(await opcionesAlBuscar(combobox, busqueda)).toEqual(opciones)
+      await userEvent.keyboard('{Enter}')
+      expect(combobox).toHaveValue(opciones[0].replace(/ (P|PLIO)$/, ''))
+    }
+  })
 })
 
 describe('reemplazar, crear un ejercicio y series por tiempo', () => {

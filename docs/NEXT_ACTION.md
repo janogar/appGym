@@ -2,17 +2,19 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T109 — Orden del buscador de ejercicios (paso 13)
+## Siguiente tarea: T111 — Diagnóstico del "3x280" (paso 13)
 
-El paso 13 (T108–T118, decisiones 145–149) está en `CURRENT_STATE.md`, con el orden sugerido. T108 se hizo el 2026-12-02.
+El paso 13 (T108–T118, decisiones 145–149) está en `CURRENT_STATE.md`, con el orden sugerido. T108 y T109 se hicieron el 2026-12-02.
 
-- **Qué hacer:** aplicar la decisión 145 en `filtroEjercicios` (`web/src/busqueda.ts`): primero el nombre igual a lo escrito, después los que empiezan con lo escrito y después el resto, cada grupo en orden alfabético, con la normalización de la 124 (sin tildes ni mayúsculas, plural en singular, abreviaturas completas; ver si ya está en la web o copiarla de `EjercicioService`). Enter elige el primero.
-- **Archivos:** `web/src/busqueda.ts`, `web/src/busqueda.test.ts` y un test del cajón "+ Ejercicio" (`web/src/paginas/EditorPlantilla.test.tsx`).
-- **Decisión nueva:** ninguna (aplica la 145).
-- **Terminado cuando:** "sentadilla" deja SENTADILLA primera, "cargada de potencia" deja CARGADA DE POTENCIA primera y "saltos al cajon" el que se llama así, y Enter los elige; tests de Vitest en verde con `./mvnw verify`.
-- **Fuera de alcance:** el resto del paso 13 (T110–T118).
+- **Qué hacer:** el usuario reportó (problema 4 del paso 13) que una vez, en el cajón "+ Ejercicio", Enter en "Series × volumen" no movió el foco y el porcentaje se escribió en las series ("3x280"). Reproducirlo con un test: Enter en ese campo con lo escrito válido, inválido y con el desplegable del buscador de ejercicios abierto. Si se reproduce, arreglarlo. Esta tarea no cambia la cadena de Enter (eso es T112, decisión 147).
+- **Archivos:** `web/src/paginas/EditorPlantilla.tsx` (cajón "+ Ejercicio", campo de series y `manejarEnter`) y `web/src/paginas/EditorPlantilla.test.tsx`.
+- **Decisión nueva:** ninguna.
+- **Terminado cuando:** se sabe en qué caso pasa y hay un test que lo reproduce y queda en verde con el arreglo; si no se reproduce, se anota y se cierra sin código. Tests de Vitest en verde con `./mvnw verify`.
+- **Fuera de alcance:** la cadena nueva de Enter (T112) y el resto del paso 13 (T110, T112–T118).
 
 ## Verificación pendiente
+
+- **Orden del buscador (T109).** Lo cubren los tests de Vitest; no se vio a mano con el catálogo real que "sentadilla", "cargada de potencia" y "saltos al cajon" dejen primero el ejercicio de ese nombre en "+ Ejercicio" y que Enter lo elija, ni el orden en los otros buscadores.
 
 - **Login después de "Salir" (T108).** Lo cubren los tests de Vitest; no se vio a mano en el celular que, tras "Salir" desde `/plan?dia=…`, otro usuario entre a su inicio.
 

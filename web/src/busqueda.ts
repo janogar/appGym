@@ -26,6 +26,89 @@ export function coincide(texto: string, busqueda: string): boolean {
     .every((palabra) => normalizado.includes(palabra))
 }
 
+// Las abreviaturas del gimnasio completas, como `NombresEjercicio` del backend (decisión 124).
+// "C" es "C/", "con": después se saca como palabra de unión.
+const ABREVIATURAS: Record<string, string> = {
+  ABD: 'ABDOMINAL',
+  ACT: 'ACTIVACION',
+  C: 'CON',
+  CAB: 'CABALLETE',
+  COLG: 'COLGADO',
+  EXT: 'EXTENSION',
+  FZA: 'FUERZA',
+  ISO: 'ISOMETRICO',
+  LANZ: 'LANZAMIENTO',
+  LAT: 'LATERAL',
+  MANC: 'MANCUERNA',
+  POS: 'POSICION',
+  POST: 'POSTERIOR',
+  POT: 'POTENCIA',
+  ROT: 'ROTACION',
+}
+
+const DE_UNION = new Set(['DE', 'DEL', 'CON', 'AL', 'EL', 'LA', 'LOS', 'LAS'])
+
+// Consonantes tras las que el plural es "-es" (ABDOMINALES, FLEXIONES).
+const PLURAL_ES = 'LNRDJ'
+
+function singular(palabra: string): string {
+  if (palabra.length <= 3 || !palabra.endsWith('S') || palabra.endsWith('SS')) {
+    return palabra
+  }
+  if (palabra.endsWith('ES') && PLURAL_ES.includes(palabra.charAt(palabra.length - 3))) {
+    return palabra.slice(0, -2)
+  }
+  return palabra.slice(0, -1)
+}
+
+/**
+ * El nombre normalizado como en `NombresEjercicio.normalizar` del backend (decisión 124): sin tildes
+ * ni mayúsculas, los signos como espacios salvo el "+", las abreviaturas completas, el plural en
+ * singular y sin palabras de unión. "Saltos al cajón" y "SALTO AL CAJON" dan "SALTO CAJON".
+ */
+export function normalizarNombre(nombre: string): string {
+  const conEspacios = nombre
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toUpperCase()
+    .replaceAll('+', ' + ')
+    .replace(/[^A-Z0-9+]+/g, ' ')
+    .trim()
+  const palabras: string[] = []
+  for (const palabra of conEspacios.split(' ')) {
+    if (palabra === '') {
+      continue
+    }
+    let completa = singular(ABREVIATURAS[palabra] ?? palabra)
+    completa = ABREVIATURAS[completa] ?? completa
+    if (!DE_UNION.has(completa)) {
+      palabras.push(completa)
+    }
+  }
+  return palabras.join(' ')
+}
+
+/** Sin tildes, mayúsculas ni espacios de más, para ver si un nombre empieza con lo escrito a medias. */
+function sinEspaciosDeMas(texto: string): string {
+  return normalizar(texto).trim().replace(/\s+/g, ' ')
+}
+
+/**
+ * Dónde va un nombre en los resultados (decisión 145): 0 si es igual a lo escrito, 1 si empieza
+ * con lo escrito y 2 el resto. Compara normalizado como la 124 y, para lo escrito a medias
+ * ("sentadilla bu"), también solo sin tildes ni mayúsculas.
+ */
+function prioridad(nombre: string, busqueda: { clave: string; texto: string }): number {
+  const clave = normalizarNombre(nombre)
+  if (busqueda.clave !== '' && clave === busqueda.clave) {
+    return 0
+  }
+  if ((busqueda.clave !== '' && clave.startsWith(busqueda.clave)) || sinEspaciosDeMas(nombre).startsWith(busqueda.texto)) {
+    return 1
+  }
+  return 2
+}
+
 /** Una opción de los `Select` de ejercicios: el tipo va al lado del nombre. */
 export interface OpcionEjercicio {
   value: string
@@ -52,26 +135,46 @@ export const LIMITE_EJERCICIOS = 20
 
 /**
  * El `filter` de Mantine para los `Select` de ejercicios: busca solo en el nombre con `coincide`,
- * respeta los grupos (como el del historial) y corta en `limit` opciones contando las de todos.
+ * ordena con `prioridad` y por nombre (decisión 145), respeta los grupos (como el del historial) y
+ * corta en `limit` opciones contando las de todos. Entran también los iguales o que empiezan con lo
+ * escrito normalizado ("cargada de potencia" encuentra "CARGADA DE POT"). Con la búsqueda vacía
+ * quedan todas en el orden que llegan.
  */
 export const filtroEjercicios: OptionsFilter = ({ options, search, limit }) => {
+  const busqueda = { clave: normalizarNombre(search), texto: sinEspaciosDeMas(search) }
+  const encontrar = (items: ComboboxItem[]): ComboboxItem[] => {
+    const encontrados = items
+      .map((item) => ({ item, prioridad: prioridad(item.label, busqueda) }))
+      .filter(({ item, prioridad }) => prioridad < 2 || coincide(item.label, search))
+    if (busqueda.texto !== '') {
+      encontrados.sort((a, b) => a.prioridad - b.prioridad || porNombre(a.item, b.item))
+    }
+    return encontrados.map(({ item }) => item)
+  }
+
   const resultado: ComboboxParsedItem[] = []
   let quedan = limit
+  // Las opciones sin grupo seguidas se ordenan juntas.
+  let sueltas: ComboboxItem[] = []
+  const agregarSueltas = () => {
+    const items = encontrar(sueltas).slice(0, Math.max(quedan, 0))
+    resultado.push(...items)
+    quedan -= items.length
+    sueltas = []
+  }
   for (const opcion of options) {
-    if (quedan <= 0) {
-      break
-    }
     if (isOptionsGroup(opcion)) {
-      const items = opcion.items.filter((item) => coincide(item.label, search)).slice(0, quedan)
+      agregarSueltas()
+      const items = encontrar(opcion.items).slice(0, Math.max(quedan, 0))
       if (items.length > 0) {
         resultado.push({ group: opcion.group, items })
         quedan -= items.length
       }
-    } else if (coincide(opcion.label, search)) {
-      resultado.push(opcion)
-      quedan -= 1
+    } else {
+      sueltas.push(opcion)
     }
   }
+  agregarSueltas()
   return resultado
 }
 
