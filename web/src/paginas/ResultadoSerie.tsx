@@ -7,6 +7,7 @@ import { cliente, pedir } from '../api/cliente'
 import { ErrorApi } from '../api/errores'
 import type { components } from '../api/esquema'
 import { type ClipTecnica, SeccionClipJugador } from './ClipSerie'
+import { formatoTiempo } from './formatoPlan'
 
 type Serie = components['schemas']['PlanAsignadoResponseSerie']
 type Resultado = components['schemas']['PlanAsignadoResponseResultado']
@@ -56,6 +57,15 @@ type Errores = Partial<Record<keyof Campos, string>>
 
 function porTiempo(serie: Serie): boolean {
   return serie.segundos != null
+}
+
+function ayudaMinutos(texto: string): string | undefined {
+  const limpio = texto.trim()
+  if (!ENTERO.test(limpio)) {
+    return undefined
+  }
+  const segundos = Number(limpio)
+  return segundos >= 60 ? formatoTiempo(segundos) : undefined
 }
 
 /** Lo planificado (alta) o lo que ya cargó (edición). */
@@ -175,7 +185,13 @@ function Formulario({
       <Stack gap="sm">
         <TextInput label="Peso (kg)" inputMode="decimal" required {...campo('peso')} />
         {porTiempo(serie) ? (
-          <TextInput label="Segundos" inputMode="numeric" required {...campo('segundos')} />
+          <TextInput
+            label="Segundos"
+            inputMode="numeric"
+            required
+            description={ayudaMinutos(campos.segundos)}
+            {...campo('segundos')}
+          />
         ) : (
           <>
             <TextInput label="Repeticiones" inputMode="numeric" required {...campo('repeticiones')} />
@@ -191,7 +207,12 @@ function Formulario({
         <Collapse expanded={masDatos}>
           <Stack gap="sm">
             {!porTiempo(serie) && (
-              <TextInput label="Duración (segundos)" inputMode="numeric" {...campo('segundos')} />
+              <TextInput
+                label="Duración (segundos)"
+                inputMode="numeric"
+                description={ayudaMinutos(campos.segundos)}
+                {...campo('segundos')}
+              />
             )}
             <TextInput label="Altura de salto (cm)" inputMode="decimal" {...campo('alturaSaltoCm')} />
           </Stack>

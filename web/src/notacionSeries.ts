@@ -7,6 +7,7 @@
 //   max 70%      1 serie al máximo de repeticiones; 3xmax 60%, 3
 //   4x40kg       1 serie de 4 con 40 kg; 3x5 60kg, 3 series de 5 con 60 kg
 //   3x30s        3 series de 30 segundos
+//   5m / 5min    1 serie de 5 minutos; 1m30s, 1 serie de 1 min 30 s; 3x5m, 3 series de 5 min
 //   3x6          3 series de 6 sin carga
 //   "pausa"      al final, entre comillas: la observación del ejercicio
 //
@@ -48,8 +49,8 @@ export function seriesDeNotacion(notacion: Notacion): SerieNotada[] {
 const COMILLAS_ABREN = /["“]/
 const COMILLAS_CIERRAN = /["”]/
 
-// Volumen, con o sin cantidad de series: max, 6, 3+1, 30s, 3xmax, 3x6, 2x2+1, 3x30s.
-const VOLUMEN = /^(?:(\d+)x)?(?:(max)|(\d+)s|(\d+)(?:\+(\d+))?)$/
+// Volumen, con o sin cantidad de series: max, 6, 3+1, 30s, 5m, 5min, 1m30s, 3xmax, 3x6, 2x2+1, 3x30s, 3x5m.
+const VOLUMEN = /^(?:(\d+)x)?(?:(max)|(\d+)(?:min|m)(?:(\d+)s)?|(\d+)s|(\d+)(?:\+(\d+))?)$/
 // Repeticiones × carga pegadas: 4x50%, 4x40kg.
 const PEGADO = /^(\d+)x(\d+(?:\.\d+)?)(%|kg)$/
 // Una carga suelta: 80%, 60kg.
@@ -120,14 +121,19 @@ export function leerNotacion(texto: string): Leido<Notacion> {
     if (volumen === null) {
       return { error: `No entendí “${ficha}”: escribí, por ejemplo, 3x2 80%, 4x40kg, 3x30s o max 70%` }
     }
-    const [, cantidadTexto, maximo, segundos, repeticiones, parte2] = volumen
+    const [, cantidadTexto, maximo, minutos, segundosMin, segundos, repeticiones, parte2] = volumen
     const cantidad = cantidadTexto === undefined ? 1 : Number(cantidadTexto)
     if (cantidad < 1) {
       return { error: `“${ficha}” tiene 0 series` }
     }
+    if ([minutos, segundosMin].some((n) => n !== undefined && Number(n) === 0)) {
+      return { error: `“${ficha}” tiene un 0: las repeticiones, los minutos y los segundos van desde 1` }
+    }
     const serie: SerieNotada = {}
     if (maximo !== undefined) {
       serie.alMaximo = true
+    } else if (minutos !== undefined) {
+      serie.segundos = Number(minutos) * 60 + (segundosMin === undefined ? 0 : Number(segundosMin))
     } else if (segundos !== undefined) {
       serie.segundos = Number(segundos)
     } else {
@@ -159,7 +165,7 @@ function normalizar(texto: string): string {
     .replace(/(\d),(\d)/g, '$1.$2')
     .replace(/(\d)\s*x\s*(?=\d|max)/g, '$1x')
     .replace(/\s*\+\s*/g, '+')
-    .replace(/(\d)\s+(%|kg|s)(?=\s|$)/g, '$1$2')
+    .replace(/(\d)\s+(%|kg|min|m|s)(?=\s|$)/g, '$1$2')
     .replace(/\s+/g, ' ')
     .trim()
 }
@@ -251,7 +257,7 @@ function volumenDe(serie: SerieParaEscribir): string {
     return 'max'
   }
   if (serie.segundos != null) {
-    return `${serie.segundos}s`
+    return serie.segundos > 0 && serie.segundos % 60 === 0 ? `${serie.segundos / 60}m` : `${serie.segundos}s`
   }
   return `${serie.repeticiones ?? ''}${serie.repeticionesParte2 != null ? `+${serie.repeticionesParte2}` : ''}`
 }
@@ -267,8 +273,8 @@ function escribirParte(cantidad: number, serie: SerieParaEscribir): string {
   if (cantidad === 1 && simple && carga !== '') {
     return `${volumen}x${carga}`
   }
-  // Un número solo no se lee como serie: una sola de repeticiones o de segundos va con 1x.
-  const conCantidad = cantidad > 1 || (simple && !serie.alMaximo) || serie.segundos != null
+  // Un número solo no se lee como serie: una sola de repeticiones va con 1x.
+  const conCantidad = cantidad > 1 || (simple && !serie.alMaximo)
   const parte = conCantidad ? `${cantidad}x${volumen}` : volumen
   return carga === '' ? parte : `${parte} ${carga}`
 }

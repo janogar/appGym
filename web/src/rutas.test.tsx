@@ -1556,6 +1556,40 @@ describe('plan del jugador', () => {
       expect(within(cajon2).getByText(/Planificado:/)).toHaveTextContent('Planificado: 8 reps')
       expect(within(cajon2).getByText('Hecho: 8 reps')).toBeInTheDocument()
     })
+
+    it('muestra "5 min" y "1 min 30 s" en el plan y en el cajón del resultado', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      const plan = structuredClone(PLAN)
+      const ejercicios = plan.semanas[1].dias[1].ejercicios as unknown as Array<{
+        series: Record<string, unknown>[]
+      }>
+      ejercicios[4].series = [
+        serie(1141, { tipoCarga: 'SIN_CARGA', segundos: 300 }),
+        serie(1142, {
+          tipoCarga: 'SIN_CARGA',
+          segundos: 90,
+          hecha: true,
+          resultado: { id: 11, fecha: '2026-11-30', registradoEn: '2026-11-30T14:00:00Z', peso: 0, repeticiones: 0, duracionSegundos: 90 },
+        }),
+      ]
+      servidor.use(refreshCon(TOKEN_JUGADOR), http.get('/api/jugadores/7/plan', () => HttpResponse.json(plan)))
+      renderizar('/plan?dia=11')
+
+      await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+      expect(screen.getByText('5 min')).toBeInTheDocument()
+      expect(screen.getByText('1 min 30 s')).toBeInTheDocument()
+      expect(screen.getByText('Hecho: 1 min 30 s')).toBeInTheDocument()
+
+      const cajon1 = await abrirSerie('Serie 1 de Plancha')
+      expect(within(cajon1).getByText(/Planificado:/)).toHaveTextContent('Planificado: 5 min')
+      expect(within(cajon1).getByText('5 min')).toBeInTheDocument()
+      await userEvent.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+      const cajon2 = await abrirSerie('Serie 2 de Plancha')
+      expect(within(cajon2).getByText(/Planificado:/)).toHaveTextContent('Planificado: 1 min 30 s')
+      expect(within(cajon2).getByText('Hecho: 1 min 30 s')).toBeInTheDocument()
+    })
   })
 
   /** El plan con un cambio en el día dado, sin tocar PLAN. */

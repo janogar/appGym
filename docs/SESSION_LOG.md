@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-03 — T120: minutos en las series
+
+- **Objetivo:** implementar minutos en las series según la decisión 150 (`5m`, `5min`, `1m30s` guardados en segundos; `"5 min"` y `"1 min 30 s"` en editor, plan, cajón del resultado y PDF; `5m` al pasar un día a texto).
+- **Resultado:** implementado en `web/src/notacionSeries.ts`, `web/src/seriesVolumen.ts`, `web/src/paginas/formatoPlan.ts`, `web/src/paginas/EditorPlantilla.tsx` y `web/src/paginas/ResultadoSerie.tsx` (junto con `pdfDia.ts` vía `formatoPlan.ts`), más tests en Vitest.
+- **Verificaciones:** `./mvnw clean verify`: 892/892 tests de Java y `npm run build` (`tsc -b && vite build`) en verde (en esa corrida `npm-test` dio 10 timeouts de 5000 ms); `npm test` directo en `web/`: 31/31 archivos y 441/441 tests en verde; `npm run lint` en verde.
+- **Pendientes:** prueba manual en navegador (anotada en `NEXT_ACTION.md`).
+
 ## 2026-12-03 — T119: asignar una plantilla copia los bloques
 
 - **Objetivo:** copiar `combinadoConAnterior` al asignar una plantilla en `PlanAsignado.desde` y verificarlo con un test de API.

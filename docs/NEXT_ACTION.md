@@ -2,18 +2,20 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T120 — Minutos en las series
+## Siguiente tarea: T121 — Bloques con vueltas en la escritura
 
-Segunda tarea del paso 14. T119 quedó hecha el 2026-12-03.
+Tercera tarea del paso 14. T120 quedó hecha el 2026-12-03.
 
-- **Qué hacer:** implementar minutos en las series (decisión 150) en `notacionSeries.ts` (`leerNotacion`, `escribirNotacion`, `describirParte`), `seriesVolumen.ts`, `volumen` de `formatoPlan.ts`, `pdfDia.ts` y el cajón del resultado.
-- **Archivos:** `web/src/paginas/editor/notacionSeries.ts`, `web/src/paginas/editor/seriesVolumen.ts`, `web/src/paginas/plan/formatoPlan.ts`, `web/src/paginas/plan/pdfDia.ts`, el cajón del resultado (en `web/src/paginas/plan/`), y sus tests de Vitest.
-- **Decisión nueva:** ninguna (la 150 ya está aprobada en `DECISIONS.md`).
-- **Terminado cuando:** `Bici 5m` se guarda con 300 s y se ve "5 min"; `1m30s` da 90 s y "1 min 30 s"; un día con 300 s vuelve a texto como `5m`; tests de Vitest y `./mvnw clean verify` en verde; se marca hecha en `CURRENT_STATE.md`.
-- **Fuera de alcance:** `Bloque X3` en la escritura (T121), "3 vueltas" en `RecuadroBloque` (T122).
-- **Siguiente:** T121 (`Bloque X3`, decisión 151).
+- **Qué hacer:** implementar `Bloque X3` (decisión 151) en `escrituraDia.ts` (`leerEscritura`, `escribirDia`) y en el cajón "Importar escritura" de `EditorPlantilla.tsx` (revisión, "Así queda", `EJEMPLO_DIA` y "¿Cómo se escribe?").
+- **Archivos:** `web/src/escrituraDia.ts`, `web/src/escrituraDia.test.ts`, `web/src/paginas/EditorPlantilla.tsx`, `web/src/paginas/EditorPlantilla.test.tsx`.
+- **Decisión nueva:** ninguna (la 151 ya está aprobada en `DECISIONS.md`).
+- **Terminado cuando:** el ejemplo de la decisión 151 arma 3 series por ejercicio en un bloque; `3x5 60%` dentro de `Bloque X3` da el error `"Dentro de un Bloque X3 va una serie por renglón"`; un bloque con N series iguales vuelve a texto como `Bloque XN`; `Bloque` sin X sigue igual; tests de Vitest y `./mvnw clean verify` en verde; se marca hecha en `CURRENT_STATE.md`.
+- **Fuera de alcance:** "3 vueltas" en `RecuadroBloque` en el editor (T122).
+- **Siguiente:** T122 ("3 vueltas" en `RecuadroBloque`).
 
 ## Verificación pendiente
+
+- **Minutos en las series (T120).** No se vio a mano en el editor (`+ Ejercicio`, `Editar series`, `Importar escritura`), `/plan`, el cajón del resultado ni el PDF del día.
 
 - **Vocabulario aprendido (T99).** Se probó a mano sobre una base descartable en la plantilla (`Sentadila 3x5` 3 veces: `?` → `?` destacado → `✓` con `aprendido` y `Cambiar`, `+ Ejercicio` con `arr`, y `"Mi vocabulario"` en `/ejercicios` oculto vacío, con 2 entradas sin recorte y borrado con toast y persistencia tras recargar). No se vio a mano: el plan asignado, la unificación de ejercicios con vocabulario, el borrado de un ejercicio con vocabulario y el celular.
 

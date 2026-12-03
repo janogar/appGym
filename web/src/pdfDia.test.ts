@@ -91,7 +91,21 @@ const DIA = {
       orden: 4,
       ejercicioId: 6,
       ejercicioNombre: 'Plancha',
-      series: [serie(1, { tipoCarga: 'SIN_CARGA', segundos: 30 })],
+      series: [
+        serie(1, { tipoCarga: 'SIN_CARGA', segundos: 30 }),
+        serie(2, {
+          tipoCarga: 'SIN_CARGA',
+          segundos: 300,
+          hecha: true,
+          resultado: { id: 12, peso: 0, repeticiones: 0, duracionSegundos: 300 },
+        }),
+        serie(3, {
+          tipoCarga: 'SIN_CARGA',
+          segundos: 90,
+          hecha: true,
+          resultado: { id: 13, peso: 0, repeticiones: 0, duracionSegundos: 90 },
+        }),
+      ],
     },
   ],
 } as unknown as components['schemas']['PlanAsignadoResponseDia']
@@ -124,7 +138,11 @@ describe('PDF del día', () => {
       ['1', '5 reps', '60 kg', ''],
       ['2', 'máx. reps', '70 kg (70 %)', ''],
     ])
-    expect(contenido.bloques[2].ejercicios[0].filas).toEqual([['1', '30 s', '-', '']])
+    expect(contenido.bloques[2].ejercicios[0].filas).toEqual([
+      ['1', '30 s', '-', ''],
+      ['2', '5 min', '-', '5 min'],
+      ['3', '1 min 30 s', '-', '1 min 30 s'],
+    ])
   })
 
   it('descarga el PDF con una tabla por ejercicio', async () => {

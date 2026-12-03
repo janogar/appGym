@@ -69,7 +69,7 @@ import { AsignarPlantilla } from './AsignarPlantilla'
 import { Confirmacion } from './Jugadores'
 import { FormularioMoverDia } from './MoverDia'
 import { nombreDeUsuario, useEntrenadores } from './entrenadores'
-import { fechaCorta } from './formatoPlan'
+import { fechaCorta, formatoTiempo } from './formatoPlan'
 import { PasarPlantilla } from './PasarPlantilla'
 import { BotonVideo, ModalVideo, type VideoAbierto } from './ModalVideo'
 import { RecuadroBloque } from './RecuadroBloque'
@@ -242,7 +242,7 @@ function textoSerie(serie: SerieEditable, ejercicio: EjercicioEditable): string 
   if (serie.alMaximo) {
     volumen = 'máx. reps'
   } else if (serie.segundos != null) {
-    volumen = `${serie.segundos} s`
+    volumen = formatoTiempo(serie.segundos)
   } else {
     const repes = `${serie.repeticiones ?? ''}${serie.repeticionesParte2 != null ? `+${serie.repeticionesParte2}` : ''}`
     volumen = `${repes} ${repes === '1' ? 'rep' : 'reps'}`
@@ -1050,6 +1050,7 @@ function CamposSerie({
   const cambiar = (parcial: Partial<ValoresSerie>) => alCambiar({ ...valores, ...parcial })
   const alEnterSeries = () => (valores.carga === 'SIN_CARGA' ? alGuardar() : valorCargaRef.current?.focus())
   const teclaEnterSeries = valores.carga === 'SIN_CARGA' ? 'done' : 'next'
+  const segundosEnteros = entero(valores.segundos)
   return (
     <>
       <ElegirVolumen valor={valores.volumen} alCambiar={(volumen) => cambiar({ volumen })} />
@@ -1083,6 +1084,7 @@ function CamposSerie({
           inputMode="numeric"
           enterKeyHint={teclaEnterSeries}
           value={valores.segundos}
+          description={segundosEnteros !== null && segundosEnteros >= 60 ? formatoTiempo(segundosEnteros) : undefined}
           error={errores.segundos}
           onChange={(evento) => cambiar({ segundos: evento.currentTarget.value })}
           onKeyDown={(evento) => manejarEnter(evento, alEnterSeries)}

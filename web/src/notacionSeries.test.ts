@@ -43,6 +43,15 @@ describe('leerNotacion', () => {
     expect(leer('3x6').partes).toEqual([{ cantidad: 3, serie: { repeticiones: 6 } }])
   })
 
+  it('lee minutos en la notación escrita (decisión 150)', () => {
+    expect(leer('5m').partes).toEqual([{ cantidad: 1, serie: { segundos: 300 } }])
+    expect(leer('5min').partes).toEqual([{ cantidad: 1, serie: { segundos: 300 } }])
+    expect(leer('5 min').partes).toEqual([{ cantidad: 1, serie: { segundos: 300 } }])
+    expect(leer('1m30s').partes).toEqual([{ cantidad: 1, serie: { segundos: 90 } }])
+    expect(leer('3x5m 20kg').partes).toEqual([{ cantidad: 3, serie: { segundos: 300, kilos: 20 } }])
+    expect(leer('3X1MIN30S').partes).toEqual([{ cantidad: 3, serie: { segundos: 90 } }])
+  })
+
   it('suma las partes en orden: 4x50% 3x60% 2x70% 2x2 80% son 5 series', () => {
     const series = seriesDeNotacion(leer('4x50% 3x60% 2x70% 2x2 80%'))
     expect(series).toEqual([
@@ -91,7 +100,11 @@ describe('leerNotacion', () => {
     expect(error('3x6 "pausa" 2x5')).toMatch(/^La observación va al final/)
     expect(error('0x6')).toMatch(/0 series/)
     expect(error('3x0')).toMatch(/tiene un 0/)
+    expect(error('0m')).toMatch(/tiene un 0/)
+    expect(error('1m0s')).toMatch(/tiene un 0/)
+    expect(error('0m30s')).toMatch(/tiene un 0/)
     expect(error('3x30s+1')).toMatch(/^No entendí/)
+    expect(error('5m+1')).toMatch(/^No entendí/)
     expect(error('3x2 120%')).toMatch(/el % va de más de 0 a 115/)
     expect(error('4x0kg')).toMatch(/los kilos van desde más de 0/)
     expect(error('15x5 6x5')).toBe('Son 21 series: van hasta 20')
@@ -100,12 +113,14 @@ describe('leerNotacion', () => {
 
 describe('describirParte', () => {
   it('dice lo que entendió de cada parte', () => {
-    expect(leer('4x50% 3+1 50% 3xmax 4x40kg 3x30s 3x6').partes.map(describirParte)).toEqual([
+    expect(leer('4x50% 3+1 50% 3xmax 4x40kg 3x30s 5m 1m30s 3x6').partes.map(describirParte)).toEqual([
       '1 serie de 4 repeticiones al 50 %',
       '1 serie de 3 + 1 repeticiones al 50 %',
       '3 series al máximo sin carga',
       '1 serie de 4 repeticiones con 40 kg',
       '3 series de 30 segundos sin carga',
+      '1 serie de 5 minutos sin carga',
+      '1 serie de 1 minuto y 30 segundos sin carga',
       '3 series de 6 repeticiones sin carga',
     ])
     expect(describirParte({ cantidad: 1, serie: { repeticiones: 5, kilos: 22.5 } })).toBe(
@@ -130,12 +145,17 @@ describe('escribirNotacion', () => {
         { tipoCarga: 'PORCENTAJE_RM', repeticiones: 3, repeticionesParte2: 1, porcentaje: 50 },
         { tipoCarga: 'KILOS_FIJOS', repeticiones: 4, kilos: 22.5 },
         { tipoCarga: 'SIN_CARGA', segundos: 30 },
+        { tipoCarga: 'SIN_CARGA', segundos: 300 },
+        { tipoCarga: 'SIN_CARGA', segundos: 300 },
+        { tipoCarga: 'SIN_CARGA', segundos: 300 },
+        { tipoCarga: 'SIN_CARGA', segundos: 90 },
         { tipoCarga: 'SIN_CARGA', repeticiones: 6 },
         { tipoCarga: 'PORCENTAJE_RM', alMaximo: true, porcentaje: 70 },
         { tipoCarga: 'SIN_CARGA', alMaximo: true },
         { tipoCarga: 'SIN_CARGA', alMaximo: true },
       ]),
-    ).toBe('3+1 50% 4x22,5kg 1x30s 1x6 max 70% 2xmax')
+    ).toBe('3+1 50% 4x22,5kg 30s 3x5m 90s 1x6 max 70% 2xmax')
+    expect(escribirNotacion([{ tipoCarga: 'SIN_CARGA', segundos: 300 }])).toBe('5m')
   })
 
   it('leer lo escrito da las mismas series', () => {
@@ -145,6 +165,8 @@ describe('escribirNotacion', () => {
       { tipoCarga: 'PORCENTAJE_RM', repeticiones: 2, repeticionesParte2: 1, porcentaje: 70 },
       { tipoCarga: 'KILOS_FIJOS', repeticiones: 5, kilos: 60 },
       { tipoCarga: 'KILOS_FIJOS', segundos: 30, kilos: 20 },
+      { tipoCarga: 'SIN_CARGA', segundos: 300 },
+      { tipoCarga: 'SIN_CARGA', segundos: 90 },
       { tipoCarga: 'SIN_CARGA', repeticiones: 3, repeticionesParte2: 1 },
       { tipoCarga: 'SIN_CARGA', alMaximo: true },
     ]
@@ -154,6 +176,8 @@ describe('escribirNotacion', () => {
       { repeticiones: 2, repeticionesParte2: 1, porcentaje: 70 },
       { repeticiones: 5, kilos: 60 },
       { segundos: 30, kilos: 20 },
+      { segundos: 300 },
+      { segundos: 90 },
       { repeticiones: 3, repeticionesParte2: 1 },
       { alMaximo: true },
     ])

@@ -78,13 +78,15 @@ describe('escribirDia', () => {
       { ejercicioNombre: 'Sentadilla', series: [serie(75)] },
       { ejercicioNombre: 'Remo', combinadoConAnterior: true, series: [{ tipoCarga: 'KILOS_FIJOS', repeticiones: 8, kilos: 40 }] },
       { ejercicioNombre: 'Plancha', series: [{ tipoCarga: 'SIN_CARGA', segundos: 30 }] },
+      { ejercicioNombre: 'Bici', series: [{ tipoCarga: 'SIN_CARGA', segundos: 300 }] },
     ])
-    expect(texto).toBe('Arranque 2x5 50% "pausa"\n\nBloque\nSentadilla 5x75%\nRemo 8x40kg\n\nPlancha 1x30s')
+    expect(texto).toBe('Arranque 2x5 50% "pausa"\n\nBloque\nSentadilla 5x75%\nRemo 8x40kg\n\nPlancha 30s\nBici 5m')
     expect(nombresYBloques(texto)).toEqual([
       ['Arranque', false],
       ['Sentadilla', false],
       ['Remo', true],
       ['Plancha', false],
+      ['Bici', false],
     ])
   })
 

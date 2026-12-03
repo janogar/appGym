@@ -2114,7 +2114,7 @@ Abdominales 4x15`
     await userEvent.click(within(dia(1)).getByRole('button', { name: 'Importar escritura al día 1' }))
     const cajon = await screen.findByRole('dialog', { name: 'Importar escritura · Día 1' })
     const campo = within(cajon).getByRole('textbox', { name: 'Un ejercicio por renglón' })
-    expect(campo).toHaveValue('SENTADILLA 8x75% 8+4 20kg "Bajar lento"\nPress de banca 5x72,5% 1x30s')
+    expect(campo).toHaveValue('SENTADILLA 8x75% 8+4 20kg "Bajar lento"\nPress de banca 5x72,5% 30s')
     // Press de banca toma el RM de SENTADILLA.
     expect(within(cajon).getByRole('note')).toHaveTextContent('toma el RM de otro ejercicio')
 
@@ -2369,6 +2369,51 @@ describe('vocabulario aprendido en el editor (decisión 140)', () => {
     expect(recibido.cuerpo).toEqual({
       ejercicioId: 1,
       series: Array.from({ length: 3 }, () => ({ tipoCarga: 'SIN_CARGA', repeticiones: 5 })),
+    })
+  })
+})
+
+describe('minutos en las series (decisión 150)', () => {
+  it('muestra "5 min" y "1 min 30 s" en el editor y vuelve a escribir 5m al pasar a texto', async () => {
+    const conMinutos = plantilla()
+    ;(dias(conMinutos, 0)[1].ejercicios ?? [])[1].series = [
+      { id: 9002, orden: 1, tipoCarga: 'SIN_CARGA', segundos: 300 },
+      { id: 9003, orden: 2, tipoCarga: 'SIN_CARGA', segundos: 90 },
+    ]
+    await abrirCon(conMinutos)
+
+    expect(series('Press de banca')).toEqual(['1. 5 min · sin carga', '2. 1 min 30 s · sin carga'])
+
+    await userEvent.click(within(dia(1)).getByRole('button', { name: 'Importar escritura al día 1' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Importar escritura · Día 1' })
+    expect(within(cajon).getByRole('textbox', { name: 'Un ejercicio por renglón' })).toHaveValue(
+      'SENTADILLA 8x75% 8+4 20kg "Bajar lento"\nPress de banca 5m 90s',
+    )
+  })
+
+  it('importar "Press de banca 5m" y "SENTADILLA 1m30s" muestra "5 min" / "1 min 30 s" y guarda 300 s y 90 s', async () => {
+    const { recibido, handler } = cambio('put', '/dias/1001/ejercicios')
+    await abrirEditor('/plantillas/10', handler)
+
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Importar escritura al día 3' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Importar escritura · Día 3' })
+    await userEvent.type(
+      within(cajon).getByRole('textbox', { name: 'Un ejercicio por renglón' }),
+      'Press de banca 5m\nSENTADILLA 1m30s',
+    )
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Revisar' }))
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
+
+    expect(within(cajon).getByText('1. 5 min · sin carga')).toBeInTheDocument()
+    expect(within(cajon).getByText('1. 1 min 30 s · sin carga')).toBeInTheDocument()
+
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Confirmar y guardar' }))
+    await waitFor(() => expect(recibido.veces).toBe(1))
+    expect(recibido.cuerpo).toEqual({
+      ejercicios: [
+        { ejercicioId: 2, combinadoConAnterior: false, series: [{ tipoCarga: 'SIN_CARGA', segundos: 300 }] },
+        { ejercicioId: 1, combinadoConAnterior: false, series: [{ tipoCarga: 'SIN_CARGA', segundos: 90 }] },
+      ],
     })
   })
 })

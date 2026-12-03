@@ -43,13 +43,23 @@ function conUnidadRep(repes: string): string {
   return `${repes} ${repes === '1' ? 'rep' : 'reps'}`
 }
 
-/** "5", "5 + 3", "30 s" o "máx. reps". */
+/** "30 s", "5 min" o "1 min 30 s" (decisión 150). */
+export function formatoTiempo(segundos: number): string {
+  if (segundos < 60) {
+    return `${segundos} s`
+  }
+  const minutos = Math.floor(segundos / 60)
+  const resto = segundos % 60
+  return resto === 0 ? `${minutos} min` : `${minutos} min ${resto} s`
+}
+
+/** "5", "5 + 3", "30 s", "5 min", "1 min 30 s" o "máx. reps". */
 export function volumen(serie: Serie): string {
   if (serie.alMaximo) {
     return 'máx. reps'
   }
   if (serie.segundos !== undefined && serie.segundos !== null) {
-    return `${serie.segundos} s`
+    return formatoTiempo(serie.segundos)
   }
   return repeticiones(serie.repeticiones, serie.repeticionesParte2)
 }
@@ -88,11 +98,11 @@ export function cargaEnTexto(serie: Serie, ejercicio: Ejercicio): string {
   return `${numero(serie.kilos)} kg (${partes.join(', ')})`
 }
 
-/** "Hecho: 80 kg × 5", "Hecho: 80 kg × 5 · RPE 8", "Hecho: 30 s", "Hecho: 1 rep" o "Hecho: 5 reps". */
+/** "Hecho: 80 kg × 5", "Hecho: 80 kg × 5 · RPE 8", "Hecho: 30 s", "Hecho: 5 min", "Hecho: 1 rep" o "Hecho: 5 reps". */
 export function hecho(resultado: Resultado): string {
   const hizo =
     resultado.duracionSegundos != null
-      ? `${resultado.duracionSegundos} s`
+      ? formatoTiempo(resultado.duracionSegundos)
       : repeticiones(resultado.repeticiones, resultado.repeticionesParte2)
   const base =
     resultado.peso != null && resultado.peso > 0
