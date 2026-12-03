@@ -81,10 +81,29 @@ export function Marco() {
               Erreme
             </Title>
           </Group>
-          <BotonTema />
+          <Group gap="xs" wrap="nowrap">
+            <BotonTema />
+            <ActionIcon
+              variant="subtle"
+              color="red"
+              size="lg"
+              aria-label="Cerrar sesión"
+              title="Cerrar sesión"
+              onClick={() => void salir()}
+            >
+              <IconoSalir size={17} />
+            </ActionIcon>
+          </Group>
         </Group>
       </AppShell.Header>
-      <AppShell.Navbar p="sm" aria-label="Menú principal" style={{ display: 'flex', flexDirection: 'column' }}>
+      <AppShell.Navbar
+        px="sm"
+        pt="sm"
+        pb={conBarraInferior ? undefined : 'sm'}
+        className={conBarraInferior ? 'vk-navbar-con-barra' : undefined}
+        aria-label="Menú principal"
+        style={{ display: 'flex', flexDirection: 'column', overflowY: 'auto' }}
+      >
         <Box style={{ flex: 1 }}>
           {principales.map((entrada) => (
             <NavLink
@@ -116,7 +135,10 @@ export function Marco() {
             label="Salir"
             c="red"
             leftSection={<IconoSalir />}
-            onClick={() => void salir()}
+            onClick={() => {
+              close()
+              void salir()
+            }}
           />
         </div>
       </AppShell.Navbar>

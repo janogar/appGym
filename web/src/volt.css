@@ -193,6 +193,10 @@ body {
   padding-bottom: calc(74px + env(safe-area-inset-bottom));
 }
 
+.vk-navbar-con-barra {
+  padding-bottom: calc(74px + env(safe-area-inset-bottom));
+}
+
 /* Login y Registro */
 .vk-auth-page {
   min-height: 100dvh;

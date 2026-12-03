@@ -1,5 +1,6 @@
 import { MantineProvider } from '@mantine/core'
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -29,10 +30,12 @@ function renderMarco({
   rol,
   debeCambiarPassword = false,
   ruta = '/',
+  salir = vi.fn(async () => {}),
 }: {
   rol: Rol
   debeCambiarPassword?: boolean
   ruta?: string
+  salir?: () => Promise<void>
 }) {
   return render(
     <MantineProvider>
@@ -43,7 +46,7 @@ function renderMarco({
             usuario: { id: 1, rol, debeCambiarPassword },
           },
           entrar: vi.fn(),
-          salir: vi.fn(async () => {}),
+          salir,
         }}
       >
         <MemoryRouter initialEntries={[ruta]}>
@@ -94,5 +97,46 @@ describe('Marco en celular', () => {
     renderMarco({ rol: 'ADMIN', debeCambiarPassword: true, ruta: '/cambiar-password' })
 
     expect(screen.queryByRole('navigation', { name: 'Navegación rápida' })).not.toBeInTheDocument()
+  })
+
+  it('deja espacio inferior en el menú lateral cuando hay barra inferior en celular', () => {
+    simularCelular()
+    renderMarco({ rol: 'JUGADOR', ruta: '/plan' })
+
+    expect(screen.getByRole('navigation', { name: 'Menú principal' })).toHaveClass('vk-navbar-con-barra')
+  })
+
+  it('no agrega espacio inferior al menú lateral en escritorio ni con cambio de contraseña obligatorio', () => {
+    const { unmount } = renderMarco({ rol: 'JUGADOR', ruta: '/plan' })
+    expect(screen.getByRole('navigation', { name: 'Menú principal' })).not.toHaveClass('vk-navbar-con-barra')
+    unmount()
+
+    simularCelular()
+    renderMarco({ rol: 'ADMIN', debeCambiarPassword: true, ruta: '/cambiar-password' })
+    expect(screen.getByRole('navigation', { name: 'Menú principal' })).not.toHaveClass('vk-navbar-con-barra')
+  })
+})
+
+describe('cerrar sesión en Marco', () => {
+  it('muestra el botón Cerrar sesión en la barra superior y llama a salir al tocarlo (incluso con cambio de contraseña)', async () => {
+    const salir = vi.fn(async () => {})
+    const { unmount } = renderMarco({ rol: 'JUGADOR', ruta: '/plan', salir })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
+    expect(salir).toHaveBeenCalledTimes(1)
+    unmount()
+
+    const salirObligatorio = vi.fn(async () => {})
+    renderMarco({ rol: 'ADMIN', debeCambiarPassword: true, ruta: '/cambiar-password', salir: salirObligatorio })
+    await userEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
+    expect(salirObligatorio).toHaveBeenCalledTimes(1)
+  })
+
+  it('mantiene el botón Salir en el menú lateral y llama a salir al tocarlo', async () => {
+    const salir = vi.fn(async () => {})
+    renderMarco({ rol: 'ENTRENADOR', ruta: '/hoy', salir })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Salir' }))
+    expect(salir).toHaveBeenCalledTimes(1)
   })
 })
