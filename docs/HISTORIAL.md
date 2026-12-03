@@ -469,6 +469,19 @@ Minutos en las series (`Bici 5m`) y bloques con vueltas en la escritura (`Bloque
 
 Orden sugerido: T119 → T120 → T121 → T122 → T123.
 
+### Paso 15: tareas
+
+Plan cerrado por ejercicio: cada ejercicio suelto se ve cerrado y se abre al tocarlo, y un bloque abre una sola tabla con todos sus ejercicios (decisión 152). Planificado el 2026-12-03 junto con los pasos 14 y 16.
+
+| Tarea | Riesgo | Contenido | Terminado cuando | Estado |
+|---|---|---|---|---|
+| T124 | M | Ejercicio suelto cerrado en `VistaPlan` (`Plan.tsx`, `TarjetaEjercicio`): resumen con `escribirNotacion`, estado ("2/5" o ✓), abrir y cerrar al tocar; los avisos de RM se ven cerrado | El jugador y el entrenador ven cada ejercicio cerrado y lo abren; "Hecho", "Ejercicio hecho" y el cajón del resultado siguen andando; tests de `rutas.test.tsx` y `JugadorEntrenador.test.tsx` ajustados | ✅ Hecha (2026-12-03, `199daaa`) |
+| T125 | M | Bloque cerrado (recuadro con un renglón por ejercicio y "3 vueltas" si corresponde) que se abre como una sola tabla con todos sus ejercicios y sus series, con "Hecho" por fila y "Bloque terminado" (`ContenidoDelDia`, `BloqueTerminado`) | Tests de Vitest | ✅ Hecha (2026-12-03, `2b074b4`) |
+| T126 | B | Recordar los ejercicios y bloques abiertos en la pestaña junto con el día (`sessionStorage`, como las decisiones 142 y 149) | Volver con "Mi plan" o recargar deja abiertos los mismos; cerrar el día los olvida; tests de Vitest | ✅ Hecha (2026-12-03, `fcd1d2a`) |
+| T127 | M | Cierre del paso 15: merge a `main` con permiso, deploy y prueba a mano en el celular | `main` desplegado con el paso 15 y probado a mano | ✅ Hecho (2026-12-03): `./mvnw clean verify` en verde (892 + 459); `main` en `fcd1d2a` (fast-forward, con aprobación del usuario), push para desplegar y probado por el usuario en el celular sobre producción |
+
+Orden sugerido: T124 → T125 → T126 → T127.
+
 ## Problemas resueltos
 
 ### Resueltos en el paso 13

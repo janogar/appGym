@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-03 — T127: cierre del paso 15
+
+- **Objetivo:** verificar el paso 15 (T124–T126), mergear `desarrollo` a `main` con permiso, desplegar y probarlo en el celular sobre producción.
+- **Resultado:** `main` pasó a `fcd1d2a` por fast-forward con aprobación del usuario (el usuario corrió el merge y `git push origin main desarrollo` porque el permiso de la app bloqueó el comando), y el push desplegó. Paso 15 cerrado: su lista de tareas pasó a `HISTORIAL.md`.
+- **Verificaciones:** `./mvnw clean verify` en verde (892 tests de backend y 459 de Vitest en 31 archivos). El usuario probó el paso 15 en el celular sobre producción y lo dio por bueno.
+- **Pendientes:** aviso de `npm` sobre scripts de instalación de `core-js` y `fsevents` (anotado en "Sin paso asignado").
+
 ## 2026-12-03 — T126: recordar ejercicios y bloques abiertos en `sessionStorage`
 
 - **Objetivo:** persistir en `sessionStorage` por ruta y día los ejercicios sueltos y bloques abiertos de `VistaPlan` (`/plan` y `/jugadores/:id/plan`) para conservarlos al volver con `"Mi plan"` o recargar, y olvidarlos al cerrar el día (decisiones 142, 149 y 152).
