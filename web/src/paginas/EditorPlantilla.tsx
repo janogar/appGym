@@ -41,7 +41,7 @@ import {
   porNombre,
 } from '../busqueda'
 import { agruparEnBloques, destinosAlMover } from '../bloques'
-import { conNombre, EJEMPLO_DIA, escribirDia, leerEscritura, type RenglonEscrito } from '../escrituraDia'
+import { conNombre, EJEMPLO_DIA, escribirDia, leerEscritura, type RenglonEscrito, vueltasDeBloque } from '../escrituraDia'
 import {
   describirParte,
   EJEMPLO_NOTACION,
@@ -1883,7 +1883,7 @@ function DiaAsiQueda({ revisados }: { revisados: RenglonRevisado[] }) {
   return (
     <Stack gap="md" role="list" aria-label="Así queda el día">
       {agruparEnBloques(ejercicios).map((bloque) => (
-        <RecuadroBloque key={bloque[0].id} cantidad={bloque.length}>
+        <RecuadroBloque key={bloque[0].id} cantidad={bloque.length} vueltas={vueltasDeBloque(bloque)}>
           {bloque.map((ejercicio) => (
             <Card key={ejercicio.id} withBorder padding="xs" role="listitem" aria-label={ejercicio.ejercicioNombre}>
               <Text fw={500}>{ejercicio.ejercicioNombre}</Text>
@@ -2789,6 +2789,7 @@ function TarjetaDia({
                 <RecuadroBloque
                   key={primeroId}
                   cantidad={bloque.length}
+                  vueltas={vueltasDeBloque(bloque)}
                   acciones={
                     !soloLectura && enBloque ? (
                       <MenuAcciones etiqueta="Acciones del bloque">

@@ -2458,6 +2458,7 @@ Activación escapular con mancuernas 6x3kg`
 
     const asiQueda = within(cajon).getByRole('list', { name: 'Así queda el día' })
     const bloque = within(asiQueda).getByRole('group', { name: 'Ejercicios combinados' })
+    expect(within(bloque).getByText('3 vueltas')).toBeInTheDocument()
     expect(within(bloque).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       'Sentadilla de arranque1. 4 reps · 20 kg2. 4 reps · 20 kg3. 4 reps · 20 kg',
       'Abdominales con disco1. 10 reps · 10 kg2. 10 reps · 10 kg3. 10 reps · 10 kg',
@@ -2520,6 +2521,9 @@ Activación escapular con mancuernas 6x3kg`
     ]
     await abrirCon(conVueltas)
 
+    const recuadro = within(dia(1)).getByRole('group', { name: 'Ejercicios combinados' })
+    expect(within(recuadro).getByText('3 vueltas')).toBeInTheDocument()
+
     await userEvent.click(within(dia(1)).getByRole('button', { name: 'Importar escritura al día 1' }))
     const cajon = await screen.findByRole('dialog', { name: 'Importar escritura · Día 1' })
     expect(within(cajon).getByRole('textbox', { name: 'Un ejercicio por renglón' })).toHaveValue(`Bloque X3
@@ -2547,5 +2551,72 @@ Activación escapular con mancuernas 6x3kg`)
     expect(campoCorregido).toHaveFocus()
     expect(campoCorregido.selectionStart).toBe('Bloque X3\n'.length)
     expect(campoCorregido.selectionEnd).toBe('Bloque X3\n'.length)
+  })
+
+  it('muestra "N vueltas" en RecuadroBloque solo cuando todos los ejercicios tienen N (2+) series iguales', async () => {
+    const estado = plantilla()
+    ;(dias(estado, 0)[1] as { ejercicios: unknown[] }).ejercicios = [
+      // Bloque 1: 2 series iguales por ejercicio -> muestra "2 vueltas".
+      {
+        id: 501,
+        orden: 1,
+        ejercicioId: 1,
+        ejercicioNombre: 'SENTADILLA',
+        combinadoConAnterior: false,
+        series: [1, 2].map((orden) => ({ id: 100 + orden, orden, tipoCarga: 'PORCENTAJE_RM', repeticiones: 4, porcentaje: 70 })),
+      },
+      {
+        id: 502,
+        orden: 2,
+        ejercicioId: 2,
+        ejercicioNombre: 'Press de banca',
+        combinadoConAnterior: true,
+        series: [1, 2].map((orden) => ({ id: 200 + orden, orden, tipoCarga: 'SIN_CARGA', repeticiones: 10 })),
+      },
+      // Bloque 2: series distintas en el primer ejercicio -> no muestra vueltas.
+      {
+        id: 503,
+        orden: 3,
+        ejercicioId: 1,
+        ejercicioNombre: 'SENTADILLA',
+        combinadoConAnterior: false,
+        series: [
+          { id: 301, orden: 1, tipoCarga: 'PORCENTAJE_RM', repeticiones: 4, porcentaje: 70 },
+          { id: 302, orden: 2, tipoCarga: 'PORCENTAJE_RM', repeticiones: 4, porcentaje: 75 },
+        ],
+      },
+      {
+        id: 504,
+        orden: 4,
+        ejercicioId: 3,
+        ejercicioNombre: 'Salto al cajón',
+        combinadoConAnterior: true,
+        series: [1, 2].map((orden) => ({ id: 400 + orden, orden, tipoCarga: 'SIN_CARGA', repeticiones: 6 })),
+      },
+      // Bloque 3: solo 1 serie por ejercicio -> no muestra vueltas.
+      {
+        id: 505,
+        orden: 5,
+        ejercicioId: 2,
+        ejercicioNombre: 'Press de banca',
+        combinadoConAnterior: false,
+        series: [{ id: 501, orden: 1, tipoCarga: 'SIN_CARGA', repeticiones: 8 }],
+      },
+      {
+        id: 506,
+        orden: 6,
+        ejercicioId: 3,
+        ejercicioNombre: 'Salto al cajón',
+        combinadoConAnterior: true,
+        series: [{ id: 601, orden: 1, tipoCarga: 'SIN_CARGA', repeticiones: 8 }],
+      },
+    ]
+    await abrirCon(estado)
+
+    const recuadros = within(dia(1)).getAllByRole('group', { name: 'Ejercicios combinados' })
+    expect(recuadros).toHaveLength(3)
+    expect(within(recuadros[0]).getByText('2 vueltas')).toBeInTheDocument()
+    expect(within(recuadros[1]).queryByText(/vueltas/i)).not.toBeInTheDocument()
+    expect(within(recuadros[2]).queryByText(/vueltas/i)).not.toBeInTheDocument()
   })
 })

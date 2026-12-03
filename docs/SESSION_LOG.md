@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-03 — T122: "3 vueltas" en RecuadroBloque
+
+- **Objetivo:** mostrar `"N vueltas"` (decisión 151) en el recuadro del bloque del editor (`RecuadroBloque`) cuando todos sus ejercicios tienen N (2 o más) series iguales.
+- **Resultado:** se exportó `vueltasDeBloque` en `web/src/escrituraDia.ts`, se agregó la prop `vueltas` y el badge `"N vueltas"` en `web/src/paginas/RecuadroBloque.tsx`, se pasó desde `DiaAsiQueda` y `TarjetaDia` en `web/src/paginas/EditorPlantilla.tsx`, y se sumaron tests en `web/src/paginas/EditorPlantilla.test.tsx`.
+- **Verificaciones:** `./mvnw clean verify` en verde: 892 tests de backend y 452 tests de Vitest (31 archivos), `BUILD SUCCESS`.
+- **Pendientes:** verificación manual en navegador (anotada en `NEXT_ACTION.md`).
+
 ## 2026-12-03 — T121: bloques con vueltas en la escritura
 
 - **Objetivo:** implementar `Bloque XN` (decisión 151) en `escrituraDia.ts` y en el cajón "Importar escritura" de `EditorPlantilla.tsx`.

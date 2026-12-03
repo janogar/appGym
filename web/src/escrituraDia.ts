@@ -198,7 +198,7 @@ function escribirUnaSerie(serie: SerieParaEscribir): string {
   return escribirNotacion([serie]).replace(/^1x(\d+)$/, '$1')
 }
 
-function vueltasDeBloque(bloque: EjercicioParaEscribir[]): number | null {
+export function vueltasDeBloque(bloque: EjercicioParaEscribir[]): number | null {
   if (bloque.length < 2) {
     return null
   }

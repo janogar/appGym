@@ -1,4 +1,4 @@
-import { Box, Group, Stack, Text } from '@mantine/core'
+import { Badge, Box, Group, Stack, Text } from '@mantine/core'
 import type { ReactNode } from 'react'
 
 /**
@@ -7,11 +7,14 @@ import type { ReactNode } from 'react'
  */
 export function RecuadroBloque({
   cantidad,
+  vueltas,
   acciones,
   pie,
   children,
 }: {
   cantidad: number
+  /** Cantidad de vueltas si todos los ejercicios tienen N (2 o más) series iguales (decisión 151). */
+  vueltas?: number | null
   /** Acciones en el encabezado del bloque (en el editor, menú ⋯ del bloque). */
   acciones?: ReactNode
   /** Algo debajo de los ejercicios del bloque (ej. "Bloque terminado" o "+ Ejercicio al bloque"). */
@@ -24,9 +27,16 @@ export function RecuadroBloque({
   return (
     <Box role="group" aria-label="Ejercicios combinados" p="xs" className="vk-bloque">
       <Group justify="space-between" wrap="nowrap" gap="xs" mb={6}>
-        <Text size="xs" fw={800} tt="uppercase" className="vk-bloque-titulo">
-          Combinados · {cantidad} ejercicios
-        </Text>
+        <Group gap="xs" align="center" wrap="wrap">
+          <Text size="xs" fw={800} tt="uppercase" className="vk-bloque-titulo">
+            Combinados · {cantidad} ejercicios
+          </Text>
+          {vueltas != null && vueltas >= 2 && (
+            <Badge size="xs" variant="light">
+              {vueltas} vueltas
+            </Badge>
+          )}
+        </Group>
         {acciones}
       </Group>
       <Stack gap="sm">

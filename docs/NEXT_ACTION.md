@@ -2,18 +2,20 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T122 — "3 vueltas" en RecuadroBloque
+## Siguiente tarea: T123 — Cierre del paso 14
 
-Cuarta tarea del paso 14. T121 quedó hecha el 2026-12-03.
+Última tarea del paso 14. T122 quedó hecha el 2026-12-03.
 
-- **Qué hacer:** mostrar `"N vueltas"` (decisión 151) en el recuadro del bloque del editor (`RecuadroBloque` en `EditorPlantilla.tsx`) cuando todos los ejercicios del bloque tienen N (2 o más) series iguales (reutilizando o compartiendo la lógica de `escrituraDia.ts` si conviene).
-- **Archivos:** `web/src/paginas/RecuadroBloque.tsx`, `web/src/paginas/EditorPlantilla.tsx`, `web/src/paginas/EditorPlantilla.test.tsx`, `web/src/escrituraDia.ts` (solo si se exporta `vueltasDeBloque`).
-- **Decisión nueva:** ninguna (la 151 ya está aprobada en `DECISIONS.md`).
-- **Terminado cuando:** en el editor (plantilla y plan asignado, y en "Así queda"), un bloque cuyos ejercicios tienen todos N (2 o más) series iguales muestra `"N vueltas"` en el recuadro, y un bloque que no cumple esa condición no lo muestra; tests de Vitest y `./mvnw clean verify` en verde; se marca hecha en `CURRENT_STATE.md`.
-- **Fuera de alcance:** vista del plan del jugador/entrenador (T124–T126, paso 15) y merge/deploy del paso 14 (T123).
-- **Siguiente:** T123 (cierre del paso 14: merge a `main` con permiso, deploy y prueba a mano).
+- **Qué hacer:** pedir permiso al usuario para hacer merge de `desarrollo` a `main` (decisión 130), desplegar el paso 14 (T119–T122) y probar a mano en la web de escritorio y en el celular lo del paso 14 (asignar plantilla con bloques, minutos `5m` / `1m30s`, `Bloque X3` en "Importar escritura" y `"N vueltas"` en `RecuadroBloque`).
+- **Archivos:** `docs/CURRENT_STATE.md`, `docs/HISTORIAL.md`, `docs/NEXT_ACTION.md`, `docs/SESSION_LOG.md`.
+- **Decisión nueva:** ninguna (el merge a `main` pide aprobación según la decisión 130).
+- **Terminado cuando:** `main` desplegado con el paso 14 y probado a mano en el celular y en la web de escritorio; paso 14 cerrado y movido a `docs/HISTORIAL.md`.
+- **Fuera de alcance:** tareas del paso 15 (T124–T126).
+- **Siguiente:** T124 (primera tarea del paso 15: plan cerrado por ejercicio).
 
 ## Verificación pendiente
+
+- **"N vueltas" en `RecuadroBloque` (T122).** No se vio a mano en el navegador (editor de plantilla, plan asignado y "Así queda").
 
 - **Bloques con vueltas en la escritura (T121).** No se vio a mano en el cajón "Importar escritura" (`Bloque X3`, badge `"3 vueltas"` en Revisar, "Así queda", guardado, reapertura como `Bloque X3`, error `"Dentro de un Bloque X3 va una serie por renglón"` y `"¿Cómo se escribe?"`).
 
