@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-03 — T123: cierre del paso 14
+
+- **Objetivo:** probar a mano el paso 14 (T119–T122), mergear `desarrollo` a `main` con aprobación (decisión 130) para desplegar y cerrar el paso 14 en los documentos.
+- **Resultado:** prueba manual en entorno local descartable aprobada por el usuario, merge fast-forward de `desarrollo` (`6fdc433`) a `main`, `git push origin main` para desplegar, y cierre del paso 14 moviendo T119–T123 a `docs/HISTORIAL.md` y dejando T124 en `docs/NEXT_ACTION.md`.
+- **Verificaciones:** `./mvnw clean verify` en verde (892 tests de backend y 452 tests de Vitest en 31 archivos, `BUILD SUCCESS`) y prueba manual en local aprobada por el usuario.
+- **Pendientes:** verificar en producción y celular real (`https://erreme.tail7a67d4.ts.net`) lo del paso 14 una vez completado el despliegue.
+
 ## 2026-12-03 — T122: "3 vueltas" en RecuadroBloque
 
 - **Objetivo:** mostrar `"N vueltas"` (decisión 151) en el recuadro del bloque del editor (`RecuadroBloque`) cuando todos sus ejercicios tienen N (2 o más) series iguales.

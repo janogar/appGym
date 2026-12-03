@@ -2,24 +2,20 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T123 — Cierre del paso 14
+## Siguiente tarea: T124 — Ejercicio suelto cerrado en `VistaPlan`
 
-Última tarea del paso 14. T122 quedó hecha el 2026-12-03.
+Primera tarea del paso 15 (plan cerrado por ejercicio). T123 quedó hecha el 2026-12-03.
 
-- **Qué hacer:** pedir permiso al usuario para hacer merge de `desarrollo` a `main` (decisión 130), desplegar el paso 14 (T119–T122) y probar a mano en la web de escritorio y en el celular lo del paso 14 (asignar plantilla con bloques, minutos `5m` / `1m30s`, `Bloque X3` en "Importar escritura" y `"N vueltas"` en `RecuadroBloque`).
-- **Archivos:** `docs/CURRENT_STATE.md`, `docs/HISTORIAL.md`, `docs/NEXT_ACTION.md`, `docs/SESSION_LOG.md`.
-- **Decisión nueva:** ninguna (el merge a `main` pide aprobación según la decisión 130).
-- **Terminado cuando:** `main` desplegado con el paso 14 y probado a mano en el celular y en la web de escritorio; paso 14 cerrado y movido a `docs/HISTORIAL.md`.
-- **Fuera de alcance:** tareas del paso 15 (T124–T126).
-- **Siguiente:** T124 (primera tarea del paso 15: plan cerrado por ejercicio).
+- **Qué hacer:** implementar los ejercicios sueltos cerrados en `VistaPlan` (decisión 152): en `web/src/paginas/Plan.tsx` (`TarjetaEjercicio`), cada ejercicio suelto se muestra cerrado con su nombre, botón de video ▶, observación, avisos de RM, resumen de sus series usando `escribirNotacion` (`web/src/notacionSeries.ts`) y su estado (`"2/5"` o `✓`); al tocarlo se abre su tabla de series (con `"Hecho"`, `"Ejercicio hecho"` y el cajón del resultado) y al volver a tocarlo se cierra. Vale tanto para el jugador (`/plan`) como para el entrenador (`/jugadores/:id/plan`), y ajustar los tests de `web/src/rutas.test.tsx` y `web/src/paginas/JugadorEntrenador.test.tsx`.
+- **Archivos:** `web/src/paginas/Plan.tsx`, `web/src/notacionSeries.ts`, `web/src/rutas.test.tsx`, `web/src/paginas/JugadorEntrenador.test.tsx`.
+- **Decisión nueva:** ninguna (aplica la decisión 152).
+- **Terminado cuando:** `./mvnw clean verify` en verde; el jugador y el entrenador ven cada ejercicio suelto cerrado (con resumen y estado, y avisos de RM visibles) y lo abren y cierran al tocarlo; `"Hecho"`, `"Ejercicio hecho"` y el cajón del resultado siguen andando; tests ajustados y nuevos en `web/src/rutas.test.tsx` y `web/src/paginas/JugadorEntrenador.test.tsx`.
+- **Fuera de alcance:** bloques cerrados como una sola tabla (`T125`), recordar ejercicios y bloques abiertos en `sessionStorage` (`T126`), cierre/deploy del paso 15 (`T127`), tareas del paso 16 (`T128–T134`), cambiar el PDF del día.
+- **Siguiente:** T125 (bloque cerrado en una sola tabla con todos sus ejercicios).
 
 ## Verificación pendiente
 
-- **"N vueltas" en `RecuadroBloque` (T122).** No se vio a mano en el navegador (editor de plantilla, plan asignado y "Así queda").
-
-- **Bloques con vueltas en la escritura (T121).** No se vio a mano en el cajón "Importar escritura" (`Bloque X3`, badge `"3 vueltas"` en Revisar, "Así queda", guardado, reapertura como `Bloque X3`, error `"Dentro de un Bloque X3 va una serie por renglón"` y `"¿Cómo se escribe?"`).
-
-- **Minutos en las series (T120).** No se vio a mano en el editor (`+ Ejercicio`, `Editar series`, `Importar escritura`), `/plan`, el cajón del resultado ni el PDF del día.
+- **Paso 14 en producción y celular real (T119–T123).** Probado a mano en entorno local descartable (`localhost:5173`, escritorio y vista móvil); falta verificar sobre `main` desplegado en `https://erreme.tail7a67d4.ts.net` y en el celular real (asignar plantilla con bloques, minutos `5m` / `1m30s` en editor/plan/resultado/PDF, `Bloque X3` en "Importar escritura" con error y `"¿Cómo se escribe?"`, y `"N vueltas"` en `RecuadroBloque`).
 
 - **Vocabulario aprendido (T99).** Se probó a mano sobre una base descartable en la plantilla (`Sentadila 3x5` 3 veces: `?` → `?` destacado → `✓` con `aprendido` y `Cambiar`, `+ Ejercicio` con `arr`, y `"Mi vocabulario"` en `/ejercicios` oculto vacío, con 2 entradas sin recorte y borrado con toast y persistencia tras recargar). No se vio a mano: el plan asignado, la unificación de ejercicios con vocabulario, el borrado de un ejercicio con vocabulario y el celular.
 

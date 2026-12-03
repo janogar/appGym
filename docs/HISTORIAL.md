@@ -455,6 +455,20 @@ T108, T111, T113, T114 y T117 son arreglos sin regla nueva.
 
 Orden sugerido: T108 (lleva a otro usuario a datos ajenos; hecha) → T109 (elige mal el ejercicio; hecha) → T111 (hecha) → T112 (hecha) → T110 (hecha) → T113 (hecha) → T114 (hecha) → T115 (hecha) → T116 (hecha) → T117 (hecha) → T118 (hecha).
 
+### Paso 14: tareas
+
+Minutos en las series (`Bici 5m`) y bloques con vueltas en la escritura (`Bloque X3`, una serie por renglón); arreglo de los bloques que se pierden al asignar una plantilla (decisiones 150 y 151). Planificado el 2026-12-03 junto con los pasos 15 y 16.
+
+| Tarea | Riesgo | Contenido | Terminado cuando | Estado |
+|---|---|---|---|---|
+| T119 | M | Asignar una plantilla copia los bloques: `PlanAsignado.desde` copia `combinadoConAnterior` de cada ejercicio | Test de API: asignar una plantilla con un bloque deja el bloque igual en el plan asignado; sale de "Sin paso asignado" | Hecho: `PlanAsignado.desde` copia `combinadoConAnterior` con `combinarConAnterior`; test en `AsignacionPlanControllerTest` (2026-12-03) |
+| T120 | B | Minutos (decisión 150) en `notacionSeries.ts` (`leerNotacion`, `escribirNotacion`, `describirParte`), `seriesVolumen.ts`, `volumen` de `formatoPlan.ts`, `pdfDia.ts` y el cajón del resultado | `Bici 5m` se guarda con 300 s y se ve "5 min"; `1m30s` da 90 s y "1 min 30 s"; un día con 300 s vuelve a texto como `5m`; tests de Vitest | Hecho: minutos en `notacionSeries.ts`, `seriesVolumen.ts`, `formatoPlan.ts` (`formatoTiempo`), `EditorPlantilla.tsx`, `ResultadoSerie.tsx` y `pdfDia.ts` (2026-12-03) |
+| T121 | M | `Bloque X3` (decisión 151) en `escrituraDia.ts` (`leerEscritura`, `escribirDia`) y en el cajón "Importar escritura" de `EditorPlantilla.tsx` (revisión, "Así queda", `EJEMPLO_DIA` y "¿Cómo se escribe?") | El ejemplo del pedido arma 3 series por ejercicio en un bloque; `3x5 60%` dentro de `Bloque X3` da el error; un bloque con N series iguales vuelve a texto como `Bloque XN`; `Bloque` sin X sigue igual; tests de Vitest | Hecho: `Bloque XN` en `escrituraDia.ts` y en "Importar escritura" de `EditorPlantilla.tsx` (revisión, "Así queda", `EJEMPLO_DIA` y "¿Cómo se escribe?"), con tests en Vitest (2026-12-03) |
+| T122 | B | "3 vueltas" en el recuadro del bloque del editor (`RecuadroBloque` en `EditorPlantilla.tsx`) cuando todos sus ejercicios tienen N series iguales | Test de Vitest | Hecho: badge `"N vueltas"` en `RecuadroBloque.tsx` usando `vueltasDeBloque` desde `EditorPlantilla.tsx` (editor y "Así queda"), con tests en Vitest (2026-12-03) |
+| T123 | M | Cierre del paso 14: merge a `main` con permiso, deploy y prueba a mano en el celular y en la web de escritorio | `main` desplegado con el paso 14 y probado a mano | ✅ Hecho (2026-12-03): `main` en `6fdc433` (T119–T122), push para desplegar y probado a mano en local (el chequeo en celular sobre producción queda anotado en "Verificación pendiente" de `NEXT_ACTION.md`) |
+
+Orden sugerido: T119 → T120 → T121 → T122 → T123.
+
 ## Problemas resueltos
 
 ### Resueltos en el paso 13
