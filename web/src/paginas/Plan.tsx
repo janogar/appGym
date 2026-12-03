@@ -432,74 +432,76 @@ function TarjetaEjercicio({
   const { sinRm, estimados } = avisosRmDe([ejercicio])
   const nombre = ejercicio.ejercicioNombre ?? ''
   return (
-    <Card withBorder padding="sm" className="vk-ejercicio-card">
-      <div onClick={alAlternar} style={{ cursor: 'pointer' }}>
-        <Group justify="space-between" wrap="nowrap" gap="xs">
-          <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
-            <Title order={3} size="h4">
-              <UnstyledButton
-                aria-expanded={abierto}
-                fz="inherit"
-                fw="inherit"
-                lh="inherit"
-                style={{ textAlign: 'left' }}
-              >
-                {nombre}
-              </UnstyledButton>
-            </Title>
-            <BotonVideo nombre={nombre} video={ejercicio.ejercicioVideo} alAbrir={alVerVideo} />
+    <RecuadroBloque cantidad={1} siempre alAlternar={alAlternar}>
+      <Card withBorder padding="sm" className="vk-ejercicio-card">
+        <div onClick={alAlternar} style={{ cursor: 'pointer' }}>
+          <Group justify="space-between" wrap="nowrap" gap="xs">
+            <Group gap="xs" wrap="wrap" style={{ minWidth: 0 }}>
+              <Title order={3} size="h4">
+                <UnstyledButton
+                  aria-expanded={abierto}
+                  fz="inherit"
+                  fw="inherit"
+                  lh="inherit"
+                  style={{ textAlign: 'left' }}
+                >
+                  {nombre}
+                </UnstyledButton>
+              </Title>
+              <BotonVideo nombre={nombre} video={ejercicio.ejercicioVideo} alAbrir={alVerVideo} />
+              {resumen !== '' && (
+                <Text span size="sm" c="dimmed">
+                  {resumen}
+                </Text>
+              )}
+            </Group>
+            <BadgeEstado series={lasSeries} />
           </Group>
-          <BadgeEstado series={lasSeries} />
-        </Group>
-        {resumen !== '' && (
-          <Text size="sm" c="dimmed" mt={2}>
-            {resumen}
-          </Text>
-        )}
-        {ejercicio.observacion && (
-          <Text size="sm" c="dimmed">
-            {ejercicio.observacion}
-          </Text>
-        )}
-      </div>
-      <AvisosRm sinRm={sinRm} estimados={estimados} soloLectura={soloLectura} />
-      {abierto && (
-        <>
-          <Table mt="xs" verticalSpacing={6}>
-            <EncabezadoTabla conBotones={conBotones} />
-            <Table.Tbody>
-              {lasSeries.map((serie, indice) => (
-                <FilaSerie
-                  key={serie.id}
-                  ejercicio={ejercicio}
-                  serie={serie}
-                  indice={indice}
-                  soloLectura={soloLectura}
-                  marcado={marcado}
-                  conBotones={conBotones}
-                  clip={serie.id !== undefined ? clipsPorSerie.get(serie.id) : undefined}
-                  alElegirSerie={alElegirSerie}
-                  alVerClip={alVerClip}
-                />
-              ))}
-            </Table.Tbody>
-          </Table>
-          {marcables.lista.length >= 2 && (
-            <Button
-              variant="light"
-              color="teal"
-              fullWidth
-              size="sm"
-              mt="sm"
-              disabled={marcado.enviando}
-              onClick={() => marcado.confirmar({ titulo: `${nombre} hecho`, ...marcables })}
-            >
-              Ejercicio hecho
-            </Button>
+          {ejercicio.observacion && (
+            <Text size="sm" c="dimmed">
+              {ejercicio.observacion}
+            </Text>
           )}
-        </>
-      )}
-    </Card>
+        </div>
+        <AvisosRm sinRm={sinRm} estimados={estimados} soloLectura={soloLectura} />
+        {abierto && (
+          <>
+            <Table mt="xs" verticalSpacing={6}>
+              <EncabezadoTabla conBotones={conBotones} />
+              <Table.Tbody>
+                {lasSeries.map((serie, indice) => (
+                  <FilaSerie
+                    key={serie.id}
+                    ejercicio={ejercicio}
+                    serie={serie}
+                    indice={indice}
+                    soloLectura={soloLectura}
+                    marcado={marcado}
+                    conBotones={conBotones}
+                    clip={serie.id !== undefined ? clipsPorSerie.get(serie.id) : undefined}
+                    alElegirSerie={alElegirSerie}
+                    alVerClip={alVerClip}
+                  />
+                ))}
+              </Table.Tbody>
+            </Table>
+            {marcables.lista.length >= 2 && (
+              <Button
+                variant="light"
+                color="teal"
+                fullWidth
+                size="sm"
+                mt="sm"
+                disabled={marcado.enviando}
+                onClick={() => marcado.confirmar({ titulo: `${nombre} hecho`, ...marcables })}
+              >
+                Ejercicio hecho
+              </Button>
+            )}
+          </>
+        )}
+      </Card>
+    </RecuadroBloque>
   )
 }
 

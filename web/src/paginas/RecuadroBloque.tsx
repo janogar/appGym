@@ -3,10 +3,11 @@ import type { ReactNode } from 'react'
 
 /**
  * Un bloque de dos o más ejercicios, en un recuadro con borde y fondo de color para que se
- * distinga de los ejercicios sueltos. Un ejercicio solo va tal cual.
+ * distinga de los ejercicios sueltos. Con `siempre`, también envuelve un ejercicio individual.
  */
 export function RecuadroBloque({
   cantidad,
+  siempre = false,
   vueltas,
   abierto,
   alAlternar,
@@ -15,6 +16,8 @@ export function RecuadroBloque({
   children,
 }: {
   cantidad: number
+  /** Envuelve también cuando hay un único ejercicio (vista del plan). */
+  siempre?: boolean
   /** Cantidad de vueltas si todos los ejercicios tienen N (2 o más) series iguales (decisión 151). */
   vueltas?: number | null
   /** Si el bloque es colapsable en el plan, si está abierto (decisión 152). */
@@ -27,12 +30,18 @@ export function RecuadroBloque({
   pie?: ReactNode
   children: ReactNode
 }) {
-  if (cantidad < 2) {
+  if (cantidad < 2 && !siempre) {
     return children
   }
-  const titulo = `Combinados · ${cantidad} ejercicios`
+  const combinado = cantidad >= 2
+  const titulo = combinado ? `Combinados · ${cantidad} ejercicios` : 'Individual'
   return (
-    <Box role="group" aria-label="Ejercicios combinados" p="xs" className="vk-bloque">
+    <Box
+      role="group"
+      aria-label={combinado ? 'Ejercicios combinados' : 'Ejercicio individual'}
+      p="xs"
+      className="vk-bloque"
+    >
       <Group
         justify="space-between"
         wrap="nowrap"
@@ -43,7 +52,7 @@ export function RecuadroBloque({
       >
         <Group gap="xs" align="center" wrap="wrap">
           <Text size="xs" fw={800} tt="uppercase" className="vk-bloque-titulo">
-            {alAlternar !== undefined ? (
+            {combinado && alAlternar !== undefined ? (
               <UnstyledButton
                 aria-expanded={abierto}
                 fz="inherit"
@@ -59,7 +68,7 @@ export function RecuadroBloque({
               titulo
             )}
           </Text>
-          {vueltas != null && vueltas >= 2 && (
+          {combinado && vueltas != null && vueltas >= 2 && (
             <Badge size="xs" variant="light">
               {vueltas} vueltas
             </Badge>

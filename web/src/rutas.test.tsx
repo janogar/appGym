@@ -863,6 +863,9 @@ describe('plan del jugador', () => {
       ['Sentadilla', 'Sentadilla búlgara'],
       ['Peso muerto', 'Plancha'],
     ])
+    const recuadroHipThrust = screen.getByRole('heading', { name: 'Hip thrust' }).closest('[aria-label="Ejercicio individual"]') as HTMLElement
+    expect(recuadroHipThrust).not.toBeNull()
+    expect(within(recuadroHipThrust).getByText('Individual')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Hip thrust' }).closest('[aria-label="Ejercicios combinados"]')).toBeNull()
   })
 
@@ -1303,6 +1306,16 @@ describe('plan del jugador', () => {
     expect(within(sentadilla).getByRole('button', { name: 'Marcar hecha la serie 2 de Sentadilla' })).toBeInTheDocument()
 
     await userEvent.click(boton)
+    expect(boton).toHaveAttribute('aria-expanded', 'false')
+    expect(within(sentadilla).queryByRole('table')).not.toBeInTheDocument()
+
+    // Tocar el encabezado "Individual" del recuadro también abre y cierra el ejercicio.
+    const recuadroSentadilla = sentadilla.closest('[aria-label="Ejercicio individual"]') as HTMLElement
+    const encabezadoIndividual = within(recuadroSentadilla).getByText('Individual')
+    await userEvent.click(encabezadoIndividual)
+    expect(boton).toHaveAttribute('aria-expanded', 'true')
+    expect(within(sentadilla).getByRole('table')).toBeInTheDocument()
+    await userEvent.click(encabezadoIndividual)
     expect(boton).toHaveAttribute('aria-expanded', 'false')
     expect(within(sentadilla).queryByRole('table')).not.toBeInTheDocument()
   })

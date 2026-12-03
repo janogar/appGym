@@ -632,6 +632,11 @@ describe('plan de un jugador para el entrenador', () => {
     renderizar('/jugadores/10/plan?dia=501')
 
     await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+    const recuadrosIndividuales = screen.getAllByRole('group', { name: 'Ejercicio individual' })
+    expect(recuadrosIndividuales).toHaveLength(2)
+    expect(within(recuadrosIndividuales[0]).getByText('Individual')).toBeInTheDocument()
+    expect(within(recuadrosIndividuales[1]).getByText('Individual')).toBeInTheDocument()
+
     const sentadilla = tarjeta('Sentadilla')
     expect(within(sentadilla).getByText('5x75% 5x80%')).toBeInTheDocument()
     expect(within(sentadilla).getByText('1/2')).toBeInTheDocument()
