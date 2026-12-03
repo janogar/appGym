@@ -1262,9 +1262,10 @@ describe('plan del jugador', () => {
     expect(document.querySelector('iframe')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Ver video de Sentadilla búlgara' })).not.toBeInTheDocument()
 
+    const sentadilla = tarjeta('Sentadilla')
     await userEvent.click(screen.getByRole('button', { name: 'Ver video de Sentadilla' }))
     expect(screen.getByRole('button', { name: 'Sentadilla' })).toHaveAttribute('aria-expanded', 'false')
-    expect(within(tarjeta('Sentadilla')).queryByRole('table')).not.toBeInTheDocument()
+    expect(within(sentadilla).queryByRole('table')).not.toBeInTheDocument()
     const modal = await screen.findByRole('dialog', { name: 'Sentadilla' })
     expect(within(modal).getByTitle('Video de Sentadilla')).toHaveAttribute(
       'src',
@@ -1391,6 +1392,66 @@ describe('plan del jugador', () => {
     expect(botonBloque2).toHaveAttribute('aria-expanded', 'false')
     expect(within(bloques[1]).queryByRole('table')).not.toBeInTheDocument()
     expect(within(bloques[1]).queryByRole('button', { name: 'Bloque terminado' })).not.toBeInTheDocument()
+  })
+
+  it('en /plan, volver desde "Mi plan" y recargar mantienen abiertos los mismos ejercicios y bloques, y cerrar el día los olvida (decisión 152)', async () => {
+    ahora('2026-11-30T15:00:00Z')
+    const conBloque = structuredClone(PLAN)
+    ;(conBloque.semanas[1].dias[1].ejercicios[2] as Record<string, unknown>).combinadoConAnterior = true
+    servidor.use(
+      refreshCon(TOKEN_JUGADOR),
+      http.get('/api/jugadores/7/plan', () => HttpResponse.json(conBloque)),
+      rmsContados().handler,
+    )
+    renderizar('/plan')
+
+    await userEvent.click(await screen.findByRole('button', { name: /lun 30\/11 · Piernas/ }))
+    await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+
+    // Abrimos Sentadilla (suelto), el bloque (Sentadilla búlgara + Hip thrust), y abrimos y cerramos Peso muerto.
+    await userEvent.click(screen.getByRole('button', { name: 'Sentadilla' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Combinados · 2 ejercicios' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Peso muerto' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Peso muerto' }))
+
+    expect(screen.getByRole('button', { name: 'Sentadilla' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Combinados · 2 ejercicios' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Peso muerto' })).toHaveAttribute('aria-expanded', 'false')
+
+    // Volver desde "Mi plan" mantiene los mismos abiertos.
+    await userEvent.click(screen.getByRole('link', { name: 'Mis RM' }))
+    expect(await screen.findByRole('heading', { name: 'Mis RM' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('link', { name: 'Mi plan' }))
+    await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+
+    expect(screen.getByRole('button', { name: 'Sentadilla' })).toHaveAttribute('aria-expanded', 'true')
+    expect(within(tarjeta('Sentadilla')).getByRole('table')).toBeInTheDocument()
+    const bloqueAlVolver = screen.getByRole('group', { name: 'Ejercicios combinados' })
+    expect(within(bloqueAlVolver).getByRole('button', { name: 'Combinados · 2 ejercicios' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    expect(within(bloqueAlVolver).getByRole('table')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Peso muerto' })).toHaveAttribute('aria-expanded', 'false')
+    expect(within(tarjeta('Peso muerto')).queryByRole('table')).not.toBeInTheDocument()
+
+    // Recargar la página en /plan?dia=11 también mantiene los mismos abiertos.
+    cleanup()
+    renderizar('/plan?dia=11')
+    await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+    expect(screen.getByRole('button', { name: 'Sentadilla' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Combinados · 2 ejercicios' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Peso muerto' })).toHaveAttribute('aria-expanded', 'false')
+
+    // Cerrar el día olvida los abiertos al volver a abrirlo.
+    await userEvent.click(screen.getByRole('button', { name: /lun 30\/11 · Piernas/ }))
+    expect(await screen.findByText('Elegí un día para ver sus ejercicios.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /lun 30\/11 · Piernas/ }))
+    await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+
+    expect(screen.getByRole('button', { name: 'Sentadilla' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: 'Combinados · 2 ejercicios' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 
   describe('resultado de una serie', () => {

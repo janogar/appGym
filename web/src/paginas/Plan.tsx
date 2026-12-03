@@ -406,22 +406,25 @@ function FilaSerie({
 
 function TarjetaEjercicio({
   ejercicio,
+  abierto,
   soloLectura,
   marcado,
   clipsPorSerie,
+  alAlternar,
   alElegirSerie,
   alVerVideo,
   alVerClip,
 }: {
   ejercicio: Ejercicio
+  abierto: boolean
   soloLectura: boolean
   marcado: MarcadoRapido
   clipsPorSerie: Map<number, ClipTecnica>
+  alAlternar: () => void
   alElegirSerie: (serie: Serie, numero: number) => void
   alVerVideo: (video: VideoAbierto) => void
   alVerClip: (clip: ClipTecnica, serieNumero: number, ejercicioNombre: string) => void
 }) {
-  const [abierto, setAbierto] = useState(false)
   const lasSeries = ordenadas(ejercicio)
   const resumen = escribirNotacion(seriesParaEscribir(ejercicio))
   const marcables = marcado.activo ? paraMarcar([ejercicio]) : { lista: [], salteadas: [] }
@@ -430,7 +433,7 @@ function TarjetaEjercicio({
   const nombre = ejercicio.ejercicioNombre ?? ''
   return (
     <Card withBorder padding="sm" className="vk-ejercicio-card">
-      <div onClick={() => setAbierto((actual) => !actual)} style={{ cursor: 'pointer' }}>
+      <div onClick={alAlternar} style={{ cursor: 'pointer' }}>
         <Group justify="space-between" wrap="nowrap" gap="xs">
           <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
             <Title order={3} size="h4">
@@ -502,22 +505,25 @@ function TarjetaEjercicio({
 
 function TarjetaBloque({
   bloque,
+  abierto,
   soloLectura,
   marcado,
   clipsPorSerie,
+  alAlternar,
   alElegirSerie,
   alVerVideo,
   alVerClip,
 }: {
   bloque: Ejercicio[]
+  abierto: boolean
   soloLectura: boolean
   marcado: MarcadoRapido
   clipsPorSerie: Map<number, ClipTecnica>
+  alAlternar: () => void
   alElegirSerie: (ejercicio: Ejercicio, serie: Serie, numero: number) => void
   alVerVideo: (video: VideoAbierto) => void
   alVerClip: (clip: ClipTecnica, serieNumero: number, ejercicioNombre: string) => void
 }) {
-  const [abierto, setAbierto] = useState(false)
   const vueltas = vueltasDeBloque(
     bloque.map((ejercicio) => ({
       ejercicioNombre: ejercicio.ejercicioNombre ?? '',
@@ -528,19 +534,18 @@ function TarjetaBloque({
   )
   const { sinRm, estimados } = avisosRmDe(bloque)
   const conBotones = marcado.activo && bloque.some((ejercicio) => (ejercicio.series ?? []).some(tieneBotonHecho))
-  const alternar = () => setAbierto((actual) => !actual)
 
   return (
     <RecuadroBloque
       cantidad={bloque.length}
       vueltas={vueltas}
       abierto={abierto}
-      alAlternar={alternar}
+      alAlternar={alAlternar}
       pie={abierto ? <BloqueTerminado bloque={bloque} marcado={marcado} /> : undefined}
     >
       <Card withBorder padding="sm" className="vk-ejercicio-card">
         {!abierto && (
-          <Stack gap="xs" onClick={alternar} style={{ cursor: 'pointer' }}>
+          <Stack gap="xs" onClick={alAlternar} style={{ cursor: 'pointer' }}>
             {bloque.map((ejercicio) => {
               const lasSeries = ordenadas(ejercicio)
               const resumen = escribirNotacion(seriesParaEscribir(ejercicio))
@@ -705,6 +710,7 @@ function ContenidoDelDia({
   hoy,
   jugadorId,
   planId,
+  claveAbiertos,
   usaRpe,
   soloLectura,
   marcado,
@@ -719,6 +725,7 @@ function ContenidoDelDia({
   hoy: string
   jugadorId: number
   planId: number
+  claveAbiertos: string | undefined
   usaRpe: boolean
   soloLectura: boolean
   marcado: MarcadoRapido
@@ -728,8 +735,27 @@ function ContenidoDelDia({
   alVerVideo: (video: VideoAbierto) => void
   alVerClip: (clip: ClipTecnica, serieNumero: number, ejercicioNombre: string) => void
 }) {
+  const [abiertos, setAbiertos] = useState<Set<number>>(() =>
+    claveAbiertos !== undefined ? leerAbiertos(claveAbiertos) : new Set(),
+  )
   const ejercicios = [...(dia.ejercicios ?? [])].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
   const bloques = agruparEnBloques(ejercicios)
+
+  function alternar(id: number | undefined) {
+    if (id === undefined) return
+    setAbiertos((actuales) => {
+      const siguientes = new Set(actuales)
+      if (siguientes.has(id)) {
+        siguientes.delete(id)
+      } else {
+        siguientes.add(id)
+      }
+      if (claveAbiertos !== undefined) {
+        guardarAbiertos(claveAbiertos, siguientes)
+      }
+      return siguientes
+    })
+  }
   const movido = dia.fechaOriginal !== undefined && dia.fechaOriginal !== dia.fechaActual
   const esFuturo = (dia.fechaActual ?? '') > hoy
   const editadoEl = fechaEdicion(dia.comentario?.editadoEn)
@@ -794,9 +820,11 @@ function ContenidoDelDia({
             <TarjetaEjercicio
               key={bloque[0].id}
               ejercicio={bloque[0]}
+              abierto={bloque[0].id !== undefined && abiertos.has(bloque[0].id)}
               soloLectura={soloLectura}
               marcado={marcado}
               clipsPorSerie={clipsPorSerie}
+              alAlternar={() => alternar(bloque[0].id)}
               alElegirSerie={(serie, numero) => alElegirSerie(bloque[0], serie, numero)}
               alVerVideo={alVerVideo}
               alVerClip={alVerClip}
@@ -805,9 +833,11 @@ function ContenidoDelDia({
             <TarjetaBloque
               key={bloque[0].id}
               bloque={bloque}
+              abierto={bloque[0].id !== undefined && abiertos.has(bloque[0].id)}
               soloLectura={soloLectura}
               marcado={marcado}
               clipsPorSerie={clipsPorSerie}
+              alAlternar={() => alternar(bloque[0].id)}
               alElegirSerie={alElegirSerie}
               alVerVideo={alVerVideo}
               alVerClip={alVerClip}
@@ -920,6 +950,45 @@ function guardarPlanEnPestana(clave: string, valor: PlanGuardado) {
   }
 }
 
+/** Lee los ids de ejercicios y bloques abiertos de un día en `sessionStorage` (decisión 152). */
+function leerAbiertos(clave: string): Set<number> {
+  try {
+    const bruto = sessionStorage.getItem(clave)
+    if (bruto === null) {
+      return new Set()
+    }
+    const leido = JSON.parse(bruto) as unknown
+    if (!Array.isArray(leido)) {
+      return new Set()
+    }
+    return new Set(leido.filter((id): id is number => typeof id === 'number' && Number.isFinite(id)))
+  } catch {
+    return new Set()
+  }
+}
+
+/** Guarda o limpia en `sessionStorage` los ejercicios y bloques abiertos de un día (decisión 152). */
+function guardarAbiertos(clave: string, abiertos: Set<number>) {
+  try {
+    if (abiertos.size === 0) {
+      sessionStorage.removeItem(clave)
+    } else {
+      sessionStorage.setItem(clave, JSON.stringify([...abiertos]))
+    }
+  } catch {
+    // Sin sessionStorage no se guarda.
+  }
+}
+
+/** Borra de `sessionStorage` los ejercicios y bloques abiertos de un día al cerrarlo (decisión 152). */
+function olvidarAbiertos(clave: string) {
+  try {
+    sessionStorage.removeItem(clave)
+  } catch {
+    // Sin sessionStorage no hay nada que borrar.
+  }
+}
+
 /**
  * Guarda la posición de la pantalla en sessionStorage por ruta y la recupera al montarse, cuando el plan ya
  * cargó: al recargar o volver a la app se ve el mismo lugar (decisión 142). Es de layout para que el listener
@@ -974,6 +1043,7 @@ export function VistaPlan({
   soloLectura?: boolean
 }) {
   const { sesion } = useSesion()
+  const { pathname } = useLocation()
   const [parametros, setParametros] = useSearchParams()
   // Solo los ids: la serie se busca en el plan de cada render, así el cajón ve el plan recién pedido.
   const [delCajon, setDelCajon] = useState<SerieDelCajon | null>(null)
@@ -1044,11 +1114,19 @@ export function VistaPlan({
     }
   }, [soloLectura, sinParametros, parametros, diaElegido, semanaDeLaUrl, clavePlan, setParametros])
 
+  const claveAbiertos = (diaId: number | undefined) =>
+    diaId === undefined ? undefined : `abiertos:${pathname}:${jugadorId}:${plan.id ?? 0}:${diaId}`
+  const claveDiaAbiertos = claveAbiertos(diaVisible?.id)
+
   // Tocar el día abierto lo cierra y deja a la vista su semana, como al cambiar de semana (decisión 141).
   function elegirDia(dia: Dia) {
     setDelCajon(null)
     setMoviendo(false)
     if (dia.id === diaVisible?.id) {
+      const clave = claveAbiertos(dia.id)
+      if (clave !== undefined) {
+        olvidarAbiertos(clave)
+      }
       if (semanaElegida?.numero === undefined) {
         try {
           sessionStorage.removeItem(clavePlan)
@@ -1155,11 +1233,13 @@ export function VistaPlan({
       )}
       {diaVisible !== undefined && (
         <ContenidoDelDia
+          key={claveDiaAbiertos}
           planNombre={plan.nombre ?? ''}
           dia={diaVisible}
           hoy={hoy}
           jugadorId={jugadorId}
           planId={plan.id ?? 0}
+          claveAbiertos={claveDiaAbiertos}
           usaRpe={usaRpe}
           soloLectura={soloLectura}
           marcado={marcado}

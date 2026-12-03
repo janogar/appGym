@@ -15,6 +15,7 @@ beforeAll(() => {
 afterEach(() => {
   cleanup()
   servidor.resetHandlers()
+  sessionStorage.clear()
 })
 
 afterAll(() => {

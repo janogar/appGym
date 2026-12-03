@@ -1,7 +1,7 @@
 import { MantineProvider } from '@mantine/core'
 import { Notifications } from '@mantine/notifications'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter } from 'react-router'
@@ -50,6 +50,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   borrarToken()
+  sessionStorage.clear()
 })
 
 const ANA = { id: 10, nombre: 'Ana', apellido: 'Pérez', email: 'ana@ejemplo.com', rol: 'JUGADOR', activo: true }
@@ -722,5 +723,63 @@ describe('plan de un jugador para el entrenador', () => {
     await userEvent.click(boton)
     expect(boton).toHaveAttribute('aria-expanded', 'false')
     expect(within(bloque).queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  it('recargar /jugadores/:id/plan mantiene abiertos los mismos ejercicios y bloques, y cerrar el día los olvida (decisión 152)', async () => {
+    const planConBloqueYSuelto = structuredClone(PLAN_ACTIVO)
+    const ejercicios = planConBloqueYSuelto.semanas[0].dias[0].ejercicios as Record<string, unknown>[]
+    ejercicios[1].combinadoConAnterior = true
+    ejercicios.push({
+      id: 5012,
+      orden: 3,
+      ejercicioId: 5,
+      ejercicioNombre: 'Peso muerto',
+      series: [serie(50121, { tipoCarga: 'KILOS_FIJOS', repeticiones: 5, kilos: 90 })],
+    })
+    ejercicios.push({
+      id: 5013,
+      orden: 4,
+      ejercicioId: 6,
+      ejercicioNombre: 'Plancha',
+      series: [serie(50131, { tipoCarga: 'SIN_CARGA', segundos: 30 })],
+    })
+    const { handlers } = conAna()
+    servidor.use(...handlers)
+    servidor.use(http.get('/api/jugadores/10/planes/5', () => HttpResponse.json(planConBloqueYSuelto)))
+    renderizar('/jugadores/10/plan?dia=501')
+
+    await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+    await userEvent.click(screen.getByRole('button', { name: 'Combinados · 2 ejercicios' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Peso muerto' }))
+
+    expect(screen.getByRole('button', { name: 'Combinados · 2 ejercicios' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Peso muerto' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Plancha' })).toHaveAttribute('aria-expanded', 'false')
+
+    // Simula recargar la pestaña en la misma ruta del entrenador.
+    cleanup()
+    renderizar('/jugadores/10/plan?dia=501')
+    await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+
+    const bloque = screen.getByRole('group', { name: 'Ejercicios combinados' })
+    expect(within(bloque).getByRole('button', { name: 'Combinados · 2 ejercicios' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    expect(within(bloque).getByRole('table')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Peso muerto' })).toHaveAttribute('aria-expanded', 'true')
+    expect(within(tarjeta('Peso muerto')).getByRole('table')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Plancha' })).toHaveAttribute('aria-expanded', 'false')
+    expect(within(tarjeta('Plancha')).queryByRole('table')).not.toBeInTheDocument()
+
+    // Cerrar el día olvida los ejercicios y bloques abiertos.
+    await userEvent.click(screen.getByRole('button', { name: /lun 30\/11 · Piernas/ }))
+    expect(await screen.findByText('Elegí un día para ver sus ejercicios.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /lun 30\/11 · Piernas/ }))
+    await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+
+    expect(screen.getByRole('button', { name: 'Combinados · 2 ejercicios' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: 'Peso muerto' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 })

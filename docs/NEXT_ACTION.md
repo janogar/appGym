@@ -2,16 +2,16 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T126 — Recordar ejercicios y bloques abiertos en `sessionStorage`
+## Siguiente tarea: T127 — Cierre del paso 15: merge a `main`, deploy y prueba a mano
 
-Tercera tarea del paso 15 (plan cerrado por ejercicio). T125 quedó hecha el 2026-12-03.
+Cuarta y última tarea del paso 15 (plan cerrado por ejercicio). T126 quedó hecha el 2026-12-03.
 
-- **Qué hacer:** recordar los ejercicios sueltos y los bloques abiertos de `VistaPlan` en `sessionStorage` de la pestaña junto con el día (decisiones 142, 149 y 152): en `web/src/paginas/Plan.tsx`, persistir por ruta/día (tanto en `/plan` como en `/jugadores/:id/plan`) qué ejercicios (`TarjetaEjercicio`) y bloques (`TarjetaBloque`) están abiertos para que al volver con `"Mi plan"` o recargar la página queden abiertos los mismos, y al cerrar el día se olviden; agregar tests en `web/src/rutas.test.tsx` y `web/src/paginas/JugadorEntrenador.test.tsx`.
-- **Archivos:** `web/src/paginas/Plan.tsx`, `web/src/rutas.test.tsx`, `web/src/paginas/JugadorEntrenador.test.tsx`.
-- **Decisión nueva:** ninguna (aplica las decisiones 142, 149 y 152).
-- **Terminado cuando:** `./mvnw clean verify` en verde; volver con `"Mi plan"` o recargar en `/plan` y `/jugadores/:id/plan` deja abiertos los mismos ejercicios y bloques, y cerrar el día los olvida; tests de Vitest nuevos en verde.
-- **Fuera de alcance:** cierre/deploy del paso 15 (`T127`), tareas del paso 16 (`T128–T134`), cambiar el PDF del día.
-- **Siguiente:** T127 (cierre del paso 15: merge a `main` con permiso, deploy y prueba a mano en el celular).
+- **Qué hacer:** verificar el paso 15 (T124–T126: ejercicio suelto cerrado en `VistaPlan`, bloque cerrado en una sola tabla y recuerdo de abiertos en `sessionStorage` al volver con `"Mi plan"`, recargar o cerrar el día) probándolo a mano, pedir permiso al usuario para mergear `desarrollo` a `main` y desplegar (`git push origin main`, decisión 130), probar en el celular sobre producción y cerrar el paso 15 en `docs/CURRENT_STATE.md` y `docs/HISTORIAL.md`.
+- **Archivos:** `docs/CURRENT_STATE.md`, `docs/HISTORIAL.md`, `docs/NEXT_ACTION.md`, `docs/SESSION_LOG.md`.
+- **Decisión nueva:** ninguna (aplica las decisiones 130 y 152).
+- **Terminado cuando:** `./mvnw clean verify` en verde; `main` mergeado y desplegado con permiso del usuario; paso 15 probado a mano en el celular y cerrado en los documentos.
+- **Fuera de alcance:** tareas del paso 16 (`T128–T134`), cambios de código fuera de arreglos necesarios detectados en la prueba manual (si aparecen, avisar y acordar antes).
+- **Siguiente:** T128 (primera tarea del paso 16: modelo y API del circuito, decisión 153).
 
 ## Verificación pendiente
 

@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-03 — T126: recordar ejercicios y bloques abiertos en `sessionStorage`
+
+- **Objetivo:** persistir en `sessionStorage` por ruta y día los ejercicios sueltos y bloques abiertos de `VistaPlan` (`/plan` y `/jugadores/:id/plan`) para conservarlos al volver con `"Mi plan"` o recargar, y olvidarlos al cerrar el día (decisiones 142, 149 y 152).
+- **Resultado:** `TarjetaEjercicio` y `TarjetaBloque` pasaron a controladas desde `ContenidoDelDia` en `web/src/paginas/Plan.tsx`, guardando los IDs abiertos bajo `abiertos:${pathname}:${jugadorId}:${plan.id ?? 0}:${diaId}` y borrándolos al cerrar el día; se agregaron tests en `web/src/rutas.test.tsx` y `web/src/paginas/JugadorEntrenador.test.tsx`, se limpió `sessionStorage` en `web/src/test/setup.ts` y se evitó la colisión de headings con el modal de video en `web/src/rutas.test.tsx`.
+- **Verificaciones:** `./mvnw clean verify` en verde (892 tests de backend y 459 tests de Vitest en 31 archivos, `BUILD SUCCESS`). No probado a mano en navegador.
+- **Pendientes:** ninguno.
+
 ## 2026-12-03 — T125: bloque cerrado en una sola tabla en `VistaPlan`
 
 - **Objetivo:** mostrar cada bloque de 2 o más ejercicios cerrado por defecto en `VistaPlan` (`/plan` y `/jugadores/:id/plan`) con sus renglones y `"N vueltas"` si corresponde, abriendo/cerrando una sola tabla con todas sus series y `"Bloque terminado"` al pie (decisiones 151 y 152).
