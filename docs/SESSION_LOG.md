@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-03 — T119: asignar una plantilla copia los bloques
+
+- **Objetivo:** copiar `combinadoConAnterior` al asignar una plantilla en `PlanAsignado.desde` y verificarlo con un test de API.
+- **Resultado:** en `PlanAsignado.desde` (`model/PlanAsignado.java`) se agregó `delDia.combinarConAnterior(ejercicioOrigen.isCombinadoConAnterior())`, y se verificó en `AsignacionPlanControllerTest` (y que `AsignacionPlanService` ya lo copia al duplicar una semana).
+- **Verificaciones:** `./mvnw clean test`: 892 tests del backend en verde.
+- **Pendientes:** ninguno.
+
 ## 2026-12-03 — Plan de los pasos 14 a 16 y cierre de T118
 
 - **Objetivo:** planificar el pedido nuevo del usuario (minutos en las series, `Bloque X3` con una serie por renglón, plan cerrado por ejercicio y circuitos con cronómetro y "+ Vuelta") en pasos y tareas, y cerrar T118.

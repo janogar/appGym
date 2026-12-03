@@ -2,16 +2,16 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T119 — Asignar una plantilla copia los bloques
+## Siguiente tarea: T120 — Minutos en las series
 
-Primera tarea del paso 14. El paso 13 se cerró con T118 el 2026-12-03 (`main` en `3e85704`). Los pasos 14 a 16 (minutos, bloques con vueltas, plan cerrado por ejercicio y circuitos; T119–T134, decisiones 150–154) se planificaron el 2026-12-03 y están en `CURRENT_STATE.md`.
+Segunda tarea del paso 14. T119 quedó hecha el 2026-12-03.
 
-- **Qué hacer:** en `PlanAsignado.desde` (`src/main/java/.../model/PlanAsignado.java`), copiar `combinadoConAnterior` de cada `PlantillaEjercicio` al `PlanAsignadoEjercicio` (con `combinarConAnterior`). Hoy un bloque de la plantilla llega suelto al plan del jugador, y los bloques con vueltas (151) y los circuitos (153) dependen de que se copie. Ver si duplicar una semana del plan asignado ya lo copia.
-- **Archivos:** `model/PlanAsignado.java` y un test de API de la asignación (por ejemplo en el test de `POST /api/plantillas/{id}/asignaciones`).
-- **Decisión nueva:** ninguna (la 121 ya dice que el dato se copia al asignar).
-- **Terminado cuando:** un test de API asigna una plantilla con un bloque y el plan asignado lo trae con los mismos `combinadoConAnterior`; `./mvnw clean test` en verde; se quita de "Sin paso asignado" (ya quitado al planificar) y se marca hecha en `CURRENT_STATE.md`.
-- **Fuera de alcance:** los planes ya asignados con bloques perdidos no se corrigen solos (se pueden volver a unir desde el editor o reasignar).
-- **Siguiente:** T120 (minutos, decisión 150).
+- **Qué hacer:** implementar minutos en las series (decisión 150) en `notacionSeries.ts` (`leerNotacion`, `escribirNotacion`, `describirParte`), `seriesVolumen.ts`, `volumen` de `formatoPlan.ts`, `pdfDia.ts` y el cajón del resultado.
+- **Archivos:** `web/src/paginas/editor/notacionSeries.ts`, `web/src/paginas/editor/seriesVolumen.ts`, `web/src/paginas/plan/formatoPlan.ts`, `web/src/paginas/plan/pdfDia.ts`, el cajón del resultado (en `web/src/paginas/plan/`), y sus tests de Vitest.
+- **Decisión nueva:** ninguna (la 150 ya está aprobada en `DECISIONS.md`).
+- **Terminado cuando:** `Bici 5m` se guarda con 300 s y se ve "5 min"; `1m30s` da 90 s y "1 min 30 s"; un día con 300 s vuelve a texto como `5m`; tests de Vitest y `./mvnw clean verify` en verde; se marca hecha en `CURRENT_STATE.md`.
+- **Fuera de alcance:** `Bloque X3` en la escritura (T121), "3 vueltas" en `RecuadroBloque` (T122).
+- **Siguiente:** T121 (`Bloque X3`, decisión 151).
 
 ## Verificación pendiente
 

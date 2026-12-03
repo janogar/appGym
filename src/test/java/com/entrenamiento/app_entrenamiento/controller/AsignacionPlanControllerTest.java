@@ -94,7 +94,7 @@ class AsignacionPlanControllerTest extends ApiTest {
                         {"tipoCarga": "SIN_CARGA", "segundos": 30},
                         {"tipoCarga": "PORCENTAJE_RM", "porcentaje": 70, "alMaximo": true}
                       ]},
-                      {"ejercicioId": %2$d, "series": []}
+                      {"ejercicioId": %2$d, "combinadoConAnterior": true, "series": []}
                     ]},
                     {"numero": 5, "ejercicios": []}
                   ]},
@@ -161,6 +161,8 @@ class AsignacionPlanControllerTest extends ApiTest {
                 .containsExactly(sentadilla.getId(), prensa.getId());
         assertThat(dia.getEjercicios()).extracting(PlanAsignadoEjercicio::getObservacion)
                 .containsExactly("Bajar lento", null);
+        assertThat(dia.getEjercicios()).extracting(PlanAsignadoEjercicio::isCombinadoConAnterior)
+                .containsExactly(false, true);
 
         List<PlanAsignadoSerie> series = dia.getEjercicios().get(0).getSeries();
         assertThat(series).extracting(PlanAsignadoSerie::getOrden).containsExactly(1, 2, 3, 4);

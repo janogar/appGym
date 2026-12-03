@@ -68,6 +68,7 @@ public class PlanAsignado {
                 for (PlantillaEjercicio ejercicioOrigen : diaOrigen.getEjercicios()) {
                     PlanAsignadoEjercicio delDia = dia.agregarEjercicio(ejercicioOrigen.getEjercicio(),
                             ejercicioOrigen.getOrden(), ejercicioOrigen.getObservacion());
+                    delDia.combinarConAnterior(ejercicioOrigen.isCombinadoConAnterior());
                     for (PlantillaSerie serie : ejercicioOrigen.getSeries()) {
                         delDia.agregarSerie(serie.getOrden(), serie.getTipoCarga(), serie.getRepeticiones(),
                                 serie.getRepeticionesParte2(), serie.getSegundos(), serie.isAlMaximo(),
