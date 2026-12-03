@@ -2,19 +2,9 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T118 — Cierre del paso 13: merge a `main`, deploy y prueba a mano
+## Siguiente tarea: T119 — Asignar una plantilla copia los bloques
 
-El paso 13 (T108–T118, decisiones 145–149) está en `CURRENT_STATE.md`. T108–T117 se hicieron el 2026-12-02.
-
-- **Qué hacer:** pedir permiso al usuario para mergear `desarrollo` a `main` (fast-forward, decisión 130), desplegar en el servidor y recorrer con el usuario a mano en la web de escritorio y en el celular las verificaciones pendientes del paso 13 (T108–T117). Al cerrar T118, mover la lista de tareas del paso 13 de `CURRENT_STATE.md` a `HISTORIAL.md` dejando solo la fila del paso 13 en la hoja de ruta.
-- **Archivos:** ninguno de código; al cerrar, `docs/CURRENT_STATE.md`, `docs/HISTORIAL.md`, `docs/NEXT_ACTION.md` y `docs/SESSION_LOG.md`.
-- **Decisión nueva:** ninguna.
-- **Terminado cuando:** `main` desplegado con el paso 13 y probado a mano con el usuario en el celular y en la web de escritorio (cada punto de T108–T117 verificado o anotado si aparece algo).
-- **Fuera de alcance:** cambios nuevos de código no ligados al cierre o deploy, y la prueba manual completa de toda la app (T107, último paso).
-
-## Después de T118: T119 — Asignar una plantilla copia los bloques
-
-Primera tarea del paso 14. Los pasos 14 a 16 (minutos, bloques con vueltas, plan cerrado por ejercicio y circuitos; T119–T134, decisiones 150–154) se planificaron el 2026-12-03 y están en `CURRENT_STATE.md`.
+Primera tarea del paso 14. El paso 13 se cerró con T118 el 2026-12-03 (`main` en `3e85704`). Los pasos 14 a 16 (minutos, bloques con vueltas, plan cerrado por ejercicio y circuitos; T119–T134, decisiones 150–154) se planificaron el 2026-12-03 y están en `CURRENT_STATE.md`.
 
 - **Qué hacer:** en `PlanAsignado.desde` (`src/main/java/.../model/PlanAsignado.java`), copiar `combinadoConAnterior` de cada `PlantillaEjercicio` al `PlanAsignadoEjercicio` (con `combinarConAnterior`). Hoy un bloque de la plantilla llega suelto al plan del jugador, y los bloques con vueltas (151) y los circuitos (153) dependen de que se copie. Ver si duplicar una semana del plan asignado ya lo copia.
 - **Archivos:** `model/PlanAsignado.java` y un test de API de la asignación (por ejemplo en el test de `POST /api/plantillas/{id}/asignaciones`).
@@ -24,26 +14,6 @@ Primera tarea del paso 14. Los pasos 14 a 16 (minutos, bloques con vueltas, plan
 - **Siguiente:** T120 (minutos, decisión 150).
 
 ## Verificación pendiente
-
-- **Cursor en el primer renglón con error al corregir escritura (T117).** Lo cubren los tests de Vitest en `EditorPlantilla.test.tsx`; no se vio a mano en el navegador ni en el celular que en "Importar escritura", al tocar `"Corregir el texto"` sobre un renglón `⚠`, vuelva al paso de escribir con el foco en el `Textarea` y el cursor al principio del primer renglón con error.
-
-- **"Mi plan" vuelve a la semana y al día (T116).** Lo cubren los tests de Vitest en `rutas.test.tsx`; no se vio a mano en el navegador ni en el celular que abrir un día en `/plan`, ir a otra página y volver desde `"Mi plan"` deje la misma semana y el mismo día (con la posición), ni que cerrar el día y volver no lo abra.
-
-- **Día empezado en el botón del plan (T115).** Lo cubren los tests de Vitest en `rutas.test.tsx` y `JugadorEntrenador.test.tsx`; no se vio a mano en el navegador ni en el celular que un día con algunas series hechas muestre `"<hechas>/<total>"`, sin hechas `"Pendiente"` y con todas `"Completo"`.
-
-- **Día sin nombre sin "·" colgado (T114).** Lo cubren los tests de Vitest y `pdfDia.test.ts`; no se vio a mano en el navegador ni en el celular que un día sin nombre muestre `"mié 2/12"` (sin `" · "`) en el botón del día, el título del día, el cajón de mover día y el PDF.
-
-- **Singular/plural de "rep"/"reps" y "1 serie" en el plan (T113).** Lo cubren los tests de Vitest; no se vio a mano en el navegador ni en el celular que 1 repetición muestre "1 rep", varias "5 reps" / "Hecho: 8 reps" (en `/plan`, `/jugadores/:id/plan` y el PDF) y que marcar 1 sola serie pregunte "¿Marcar hecha 1 serie…".
-
-- **Modo recordado en "+ Ejercicio" (T110).** Lo cubren los tests de Vitest; no se vio a mano en el navegador ni en el celular que cambiar a "Usar los controles", cerrar y volver a abrir "+ Ejercicio" (y recargar) deje los controles, ni volver a "Escribir las series".
-
-- **Enter desde las series a la carga elegida (T112).** Lo cubren los tests de Vitest; no se vio a mano en el navegador ni en el celular que en "+ Ejercicio" (controles), "+ Varias" y editar serie Enter pase directo a "Porcentaje" o "Kilos" y que con "Sin carga" muestre "Listo" y guarde.
-
-- **El "3x280" (T111).** No se reprodujo con tests: Enter en "Series × repeticiones" con lo escrito válido, inválido, sin ejercicio y con el desplegable de "Ejercicio" abierto. Tras T112, ver a mano en el celular que "3x2", Enter y "80" dejen el 80 en "Porcentaje".
-
-- **Orden del buscador (T109).** Lo cubren los tests de Vitest; no se vio a mano con el catálogo real que "sentadilla", "cargada de potencia" y "saltos al cajon" dejen primero el ejercicio de ese nombre en "+ Ejercicio" y que Enter lo elija, ni el orden en los otros buscadores.
-
-- **Login después de "Salir" (T108).** Lo cubren los tests de Vitest; no se vio a mano en el celular que, tras "Salir" desde `/plan?dia=…`, otro usuario entre a su inicio.
 
 - **Vocabulario aprendido (T99).** Se probó a mano sobre una base descartable en la plantilla (`Sentadila 3x5` 3 veces: `?` → `?` destacado → `✓` con `aprendido` y `Cambiar`, `+ Ejercicio` con `arr`, y `"Mi vocabulario"` en `/ejercicios` oculto vacío, con 2 entradas sin recorte y borrado con toast y persistencia tras recargar). No se vio a mano: el plan asignado, la unificación de ejercicios con vocabulario, el borrado de un ejercicio con vocabulario y el celular.
 

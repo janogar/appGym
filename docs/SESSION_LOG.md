@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-03 — Plan de los pasos 14 a 16 y cierre de T118
+
+- **Objetivo:** planificar el pedido nuevo del usuario (minutos en las series, `Bloque X3` con una serie por renglón, plan cerrado por ejercicio y circuitos con cronómetro y "+ Vuelta") en pasos y tareas, y cerrar T118.
+- **Resultado:** decisiones 150–154 en `DECISIONS.md`, pasos 14–16 (T119–T134) en `CURRENT_STATE.md` y el bug de `PlanAsignado.desde` (no copia los bloques) pasado a T119 (`158366b`). T118 hecha según el usuario: `main` en `3e85704` con el paso 13, desplegado y probado; la lista del paso 13 pasó a `HISTORIAL.md` y `NEXT_ACTION.md` quedó en T119.
+- **Verificaciones:** `./mvnw clean test`: 892 tests del backend, todos en verde. Sin cambios de código en la sesión.
+- **Pendientes:** ninguno.
+
 ## 2026-12-02 — T117: "Corregir el texto" pone el cursor en el primer renglón con error
 
 - **Objetivo:** en "Importar escritura" (`EditorPlantilla.tsx`), al tocar `"Corregir el texto"`, volver al paso de escribir con foco en el `Textarea` y el cursor al principio del primer renglón con error.

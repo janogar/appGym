@@ -397,6 +397,64 @@ Definido el 2026-12-02 a partir de lo que reportó el usuario al usar la web; la
 
 Orden sugerido: T101 (rápida, hecha) → T105 (destraba armar planes, hecha) → T102 (hecha) → T103 (hecha) → T104 (hecha) → T106 (hecha).
 
+### Paso 13: tareas
+
+Definido el 2026-12-02 a partir de una prueba de la web que reportó el usuario. Empieza después de T106 (cierre del paso 12). Cada tarea de código es un commit que pasa `./mvnw test` y, como todas tocan la web, `./mvnw verify`. Las decisiones 145–149 se aprobaron ese día y están en `DECISIONS.md`.
+
+#### Problemas reportados (2026-12-02)
+
+1. **Login después de "Salir":** el usuario siguiente entra a la última página del anterior (pasó tres veces). Si es de otro rol, termina en "No tenés permiso para ver esto"; si es otro jugador, en el `?dia=` de otra persona.
+2. **Buscador de ejercicios:** el nombre exacto no sale primero. "sentadilla" deja SENTADILLA 8.ª, y "saltos al cajon" y "cargada de potencia" eligen otro ejercicio (Enter toma el primero).
+3. **Cajón "+ Ejercicio":** vuelve al modo escrito cada vez que se abre.
+4. **Enter en "Series × repeticiones":** pasa al selector "% del RM" y no a "Porcentaje". Una vez no movió el foco y quedó "3x280" (el % se escribió en las series).
+5. **"5 rep" y "8 rep"** en singular, en el cajón y en "Hecho".
+6. **Un día sin nombre** se ve como "mié 2/12 ·", con el punto colgado.
+7. **El día sigue "PENDIENTE"** con 13 de 22 series hechas.
+8. **"Mi plan" desde el menú** abre el plan sin el día abierto; recargar y "atrás" sí lo recuperan.
+9. **"Corregir el texto"** (revisión de "Importar escritura") no deja el cursor en el renglón con error.
+
+#### Lo que se vio en el código
+
+- **1.** `salir` (`web/src/sesion/ProveedorSesion.tsx`) borra el token, pone `sin-sesion` y después navega a `/login`. Entre el `setSesion` y el `navigate`, `RequiereSesion` vuelve a renderizar la ruta abierta sin sesión y hace `<Navigate to="/login" state={{ desde: <ruta actual> }}>`; `Login.tsx` usa ese `desde` al entrar, sin mirar quién entra. Es la causa probable; T108 la confirma con un test.
+- **2.** `filtroEjercicios` (`web/src/busqueda.ts`) solo filtra con `coincide` y deja el orden de las opciones (alfabético, `porNombre`); no hay ranking. "SENTADILLA" queda detrás de "SENTADILLA 4/3/3/2/2…", "SENTADILLA CINTURON RUSO", etc. "saltos" no coincide con "SALTO AL CAJON" (plural) y Enter elige el primero que sí coincide.
+- **3.** `useState(true)` del modo escrito en el cajón de "+ Ejercicio" (`EditorPlantilla.tsx`, `escrito` / "Usar los controles"): no recuerda la elección. La 138 dice que los controles son "alternativa", sin decir qué recuerda.
+- **4.** La cadena de Enter de la 134 es Series → **Carga** (`SegmentedControl`, `enfocarRadio`) → % o kilos: hoy hace lo que dice la decisión, y lo que pide el usuario la cambia. El "3x280" es otro problema: el foco no salió del campo de series. T111 no lo reprodujo con tests (ver su fila).
+- **5.** `' rep'` fijo en `Plan.tsx` (`Planificado`), `formatoPlan.ts` ("Hecho: N rep") y `pdfDia.ts`; `EditorPlantilla.tsx` ya distingue "rep"/"reps". Relacionado: "1 series" en la confirmación de `Plan.tsx` (en "Sin paso asignado").
+- **6.** `{fechaCorta(...)} · {dia.nombre}` sin mirar si hay nombre, en `BotonDia`, el título del día y el título del PDF (`Plan.tsx`).
+- **7.** `BotonDia` tiene solo dos estados (`estaCompleto` ? "Completo" : "Pendiente").
+- **8.** La entrada "Mi plan" de `sesion/menu.ts` va a `/plan` pelado; la 142 guarda la posición en `sessionStorage`, pero `?semana=` y `?dia=` viven solo en la URL, que el menú pierde.
+- **9.** "Corregir el texto" (`EditorPlantilla.tsx`, revisión de "Importar escritura") vuelve al paso de escribir sin poner el cursor en el renglón.
+
+#### Decisiones
+
+Aprobadas el 2026-12-02, en `DECISIONS.md`:
+
+- **145. Orden del buscador de ejercicios.** Amplía la 116. En los buscadores de ejercicios, primero va el nombre igual a lo escrito (normalizado como la 124: sin tildes ni mayúsculas, plural en singular, abreviaturas completas), después los que empiezan con lo escrito y después el resto, cada grupo en orden alfabético. Enter elige el primero. (T109)
+- **146. El cajón "+ Ejercicio" recuerda el modo.** Amplía la 138. El cajón abre en el último modo usado ("Escribir las series" o "Usar los controles"), guardado en el navegador (`localStorage`); la primera vez, escrito. (T110)
+- **147. Enter desde las series va a la carga elegida.** Corrige la 134: el selector de carga sale de la cadena de Enter (se cambia tocándolo). Desde "Series × volumen", Enter va a "Porcentaje" o "Kilos" según la carga elegida, y con "Sin carga" guarda. (T112)
+- **148. Día empezado.** Amplía la 132. El botón de un día con algunas series hechas muestra "13/22" en lugar de "Pendiente"; sin series hechas, "Pendiente"; con todas, "Completo". (T115)
+- **149. "Mi plan" vuelve a la semana y al día.** Amplía la 142. Al entrar a `/plan` sin `?semana=` ni `?dia=` (desde el menú), se recuperan los últimos de esa pestaña (`sessionStorage`, como la posición). Cerrar el día lo borra. (T116)
+
+T108, T111, T113, T114 y T117 son arreglos sin regla nueva.
+
+#### Tareas
+
+| Tarea | Riesgo | Contenido | Terminado cuando | Estado |
+|---|---|---|---|---|
+| T108 | M | Login después de "Salir" (problema 1): reproducir con un test (A sale desde `/plan?dia=…`, entra B de otro rol y otro jugador) y arreglar que `salir` no deje `desde`; el login vuelve a `desde` solo cuando el guardia mandó al login sin que nadie saliera | Tras "Salir", el siguiente entra a su inicio (`/plan`, `/hoy` o `/usuarios`); una sesión vencida sigue volviendo a la ruta pedida; tests de Vitest | Hecho: 2026-12-02. `salir` deja `sin-sesion` con `salio: true` (`contexto.ts`) y `RequiereSesion` manda al login sin `desde` en ese caso; una sesión vencida o una recarga siguen guardando `desde`. 3 tests nuevos en `rutas.test.tsx` (ADMIN y otro jugador tras "Salir" desde `/plan?dia=11`, que fallaban antes del arreglo, y sesión vencida que vuelve a `/usuarios?buscar=ana`). No probado a mano |
+| T109 | M | Orden del buscador (decisión 145) en `filtroEjercicios` (`busqueda.ts`), con la normalización de la 124 (ver si ya está en la web o copiarla de `EjercicioService`) | "sentadilla" deja SENTADILLA primera, "cargada de potencia" deja CARGADA DE POTENCIA primera y "saltos al cajon" el que se llama así, y Enter los elige; tests de Vitest en `busqueda.test.ts` y un test del cajón | Hecho: 2026-12-02. `normalizarNombre` en `busqueda.ts` (copia de `NombresEjercicio.normalizar`) y `filtroEjercicios` ordena por igual / empieza con / resto, alfabético en cada grupo, antes de cortar en 20; también entran los iguales o que empiezan con lo escrito ya normalizado. Con la búsqueda vacía, el orden de siempre. Tests en `busqueda.test.ts` y uno de "+ Ejercicio" en `EditorPlantilla.test.tsx`. Enter elige el primero solo en "+ Ejercicio" (ver "Sin paso asignado"). No probado a mano |
+| T110 | B | El cajón "+ Ejercicio" recuerda el modo (decisión 146) | Elegir "Usar los controles", cerrar y abrir deja los controles, también tras recargar; tests de Vitest | Hecho: 2026-12-02. `FormularioEjercicio` en `EditorPlantilla.tsx` lee y guarda el modo en `localStorage` (`'editor:modo-ejercicio'`, con `try/catch`; escrito por defecto o ante otro valor). 3 tests nuevos en `EditorPlantilla.test.tsx`; limpieza de `localStorage` y ajuste de reaperturas en `EditorPlantilla.test.tsx` y `EditorPlanAsignado.test.tsx`. No probado a mano |
+| T111 | M | Diagnóstico del "3x280": reproducir con un test que Enter en "Series × volumen" no mueva el foco (con lo escrito válido, inválido o con el desplegable del buscador abierto) | Se sabe en qué caso pasa y hay un test que lo reproduce y queda en verde con el arreglo; si no se reproduce, se anota y se cierra sin código | Hecho: 2026-12-02. No se reproduce: 4 tests nuevos en `EditorPlantilla.test.tsx` escriben "3x2", Enter, Enter y "80" con lo escrito válido, inválido o sin ejercicio, y con el desplegable de "Ejercicio" abierto de dos formas; el 80 queda en "Porcentaje". Sin cambios en `EditorPlantilla.tsx`. Causas posibles que jsdom no prueba: Enter con `isComposing` (teclado del celular) o que el navegador no enfoque el radio oculto de "% del RM"; T112 lleva el Enter directo a "Porcentaje". No probado a mano |
+| T112 | B | Enter desde las series va a la carga elegida (decisión 147), en "+ Ejercicio", "+ Varias" y editar serie | Enter en las series lleva a "Porcentaje" o "Kilos", o guarda con "Sin carga"; tests de Vitest ajustados a la cadena nueva | Hecho: 2026-12-02. Se quitó `enfocarRadio` y el `ref`/`onKeyDown` del `SegmentedControl` de carga en `EditorPlantilla.tsx`; `CamposCarga` recibe una única `valorRef` para Porcentaje/Kilos, y Enter desde las series en "+ Ejercicio" (controles), "+ Varias" y editar serie pasa directo a ese campo o guarda con "Sin carga" (`enterKeyHint="done"`). Tests ajustados en `EditorPlantilla.test.tsx` y `EditorPlanAsignado.test.tsx`. No probado a mano |
+| T113 | B | "rep" / "reps" según el número en `Plan.tsx`, `formatoPlan.ts` y `pdfDia.ts`, y "1 serie" en la confirmación del hecho rápido (sale de "Sin paso asignado") | "1 rep", "5 reps", "Hecho: 8 reps", "¿Marcar hecha 1 serie…"; tests de Vitest | Hecho: 2026-12-02. `conUnidadRep` y `volumenConUnidad` en `formatoPlan.ts`, usados en `hecho`, `Planificado` (`Plan.tsx`) y `pdfDia.ts`; confirmación de 1 serie en `Plan.tsx` pasa a "¿Marcar hecha 1 serie…" y botón "Marcar hecha". Tests actualizados y agregados en `pdfDia.test.ts`, `rutas.test.tsx` y `JugadorEntrenador.test.tsx`. No probado a mano |
+| T114 | B | Día sin nombre: sin "·" colgado en el botón del día, el título y el PDF | Un día sin nombre se ve "mié 2/12"; tests de Vitest | Hecho: 2026-12-02. `tituloDia` en `formatoPlan.ts` (omite `" · "` cuando `nombre` falta, es vacío o solo espacios), usado en el título del día, `BotonDia` y el cajón de mover día (`Plan.tsx`) y en `contenidoPdfDia` (`pdfDia.ts`). Tests agregados en `pdfDia.test.ts` y `rutas.test.tsx`. No probado a mano |
+| T115 | B | Día empezado (decisión 148) en `BotonDia` | Un día con 13 de 22 series hechas muestra "13/22"; tests de Vitest | Hecho: 2026-12-02. `estadoDia` en `Plan.tsx` reemplaza a `estaCompleto` en `BotonDia`: devuelve `"Pendiente"` sin series hechas, `"<hechas>/<total>"` con algunas hechas y `"Completo"` con todas hechas. Tests actualizados y agregados en `rutas.test.tsx` y `JugadorEntrenador.test.tsx`. No probado a mano |
+| T116 | M | "Mi plan" vuelve a la semana y al día (decisión 149), en `/plan` | Abrir un día, ir a otra página y volver con "Mi plan" deja el mismo día; cerrar el día y volver no lo abre; tests de Vitest | Hecho: 2026-12-02. En `Plan.tsx` (`!soloLectura`), se guarda semana/día en `sessionStorage` (`plan:${jugadorId}:${plan.id}`) y al entrar a `/plan` sin `?semana=` ni `?dia=` se recupera antes del montaje (para conservar también el scroll) y se sincroniza la URL con `replace: true`; cerrar el día tocándolo borra el día guardado y deja la semana. Tests en `rutas.test.tsx`. No probado a mano |
+| T117 | B | "Corregir el texto" pone el cursor al principio del primer renglón con error (selección en el `Textarea`) | Tras "Corregir el texto", el cursor está en ese renglón; test de Vitest | Hecho: 2026-12-02. En `FormularioImportarEscritura` (`EditorPlantilla.tsx`), `corregir()` calcula el inicio del primer renglón con error en `texto` (`inicioDeLinea`) y al volver a `'escribir'` un `useEffect` enfoca `textoRef` y llama `setSelectionRange(posicion, posicion)`. Tests en `EditorPlantilla.test.tsx`. No probado a mano |
+| T118 | M | Cierre del paso: merge a `main` con permiso, deploy y prueba a mano en el celular y en la web de escritorio de los nueve arreglos; mover esta lista a `HISTORIAL.md` | `main` desplegado con el paso 13 y probado a mano | ✅ Hecho (2026-12-03, según el usuario): `main` en `3e85704` (T108–T117 y el rediseño Volt Kinetic), desplegado y probado a mano |
+
+Orden sugerido: T108 (lleva a otro usuario a datos ajenos; hecha) → T109 (elige mal el ejercicio; hecha) → T111 (hecha) → T112 (hecha) → T110 (hecha) → T113 (hecha) → T114 (hecha) → T115 (hecha) → T116 (hecha) → T117 (hecha) → T118 (hecha).
+
 ## Problemas resueltos
 
 ### Resueltos en el paso 13
