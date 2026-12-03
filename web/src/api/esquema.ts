@@ -634,6 +634,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plantillas/{id}/ejercicios/{ejercicioId}/circuito/deshacer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deshacer un circuito dejando sus ejercicios sueltos
+         * @description Pone combinadoConAnterior y circuito en false y vueltas en null en todo el circuito sin cambiar el orden; idempotente si no es un circuito.
+         */
+        post: operations["deshacerCircuito"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plantillas/{id}/dias/{diaId}/mover": {
         parameters: {
             query?: never;
@@ -1024,6 +1044,26 @@ export interface paths {
          * @description Pone combinadoConAnterior en false en todos los ejercicios del bloque sin cambiar el orden; idempotente si ya está suelto.
          */
         post: operations["deshacerBloque_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jugadores/{jugadorId}/planes/{planId}/ejercicios/{ejercicioId}/circuito/deshacer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deshacer un circuito dejando sus ejercicios sueltos
+         * @description Pone combinadoConAnterior y circuito en false y vueltas en null en todo el circuito sin cambiar el orden; idempotente si no es un circuito.
+         */
+        post: operations["deshacerCircuito_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1472,6 +1512,26 @@ export interface paths {
         patch: operations["cambiarObservacion"];
         trace?: never;
     };
+    "/api/plantillas/{id}/ejercicios/{ejercicioId}/circuito/vueltas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Cambiar las vueltas de un circuito
+         * @description Vale desde cualquier ejercicio del circuito. vueltas >= 1 fija la cantidad; null las deja libres.
+         */
+        patch: operations["cambiarVueltasCircuito"];
+        trace?: never;
+    };
     "/api/plantillas/{id}/dias/{diaId}": {
         parameters: {
             query?: never;
@@ -1539,6 +1599,26 @@ export interface paths {
          * @description Vacía o null la borra.
          */
         patch: operations["cambiarObservacion_1"];
+        trace?: never;
+    };
+    "/api/jugadores/{jugadorId}/planes/{planId}/ejercicios/{ejercicioId}/circuito/vueltas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Cambiar las vueltas de un circuito
+         * @description Vale desde cualquier ejercicio del circuito. vueltas >= 1 fija la cantidad; null las deja libres.
+         */
+        patch: operations["cambiarVueltasCircuito_1"];
         trace?: never;
     };
     "/api/jugadores/{jugadorId}/planes/{planId}/dias/{diaId}": {
@@ -2130,6 +2210,9 @@ export interface components {
             ejercicioVideo?: string;
             observacion?: string;
             combinadoConAnterior?: boolean;
+            circuito?: boolean;
+            /** Format: int32 */
+            vueltas?: number;
             series?: components["schemas"]["PlantillaResponseSerie"][];
         };
         PlantillaResponseSemana: {
@@ -2228,6 +2311,9 @@ export interface components {
             ejercicioVideo?: string;
             observacion?: string;
             combinadoConAnterior?: boolean;
+            circuito?: boolean;
+            /** Format: int32 */
+            vueltas?: number;
             series?: components["schemas"]["PlanAsignadoResponseSerie"][];
         };
         PlanAsignadoResponseEstadoDia: {
@@ -2475,6 +2561,9 @@ export interface components {
             series: components["schemas"]["CrearPlantillaRequestSerie"][];
             combinadoConAnterior?: boolean;
             textoConfirmado?: string;
+            circuito?: boolean;
+            /** Format: int32 */
+            vueltas?: number;
         };
         CrearPlantillaRequestSemana: {
             dias: components["schemas"]["CrearPlantillaRequestDia"][];
@@ -2597,6 +2686,10 @@ export interface components {
         };
         ObservacionEjercicioPlantillaRequest: {
             observacion?: string;
+        };
+        CircuitoVueltasRequest: {
+            /** Format: int32 */
+            vueltas?: number;
         };
         RenombrarDiaPlantillaRequest: {
             nombre?: string;
@@ -5371,6 +5464,56 @@ export interface operations {
             };
         };
     };
+    deshacerCircuito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                ejercicioId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description La plantilla completa, después del cambio */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlantillaResponse"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Plantilla de otro entrenador, o el usuario es ADMIN o JUGADOR */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Plantilla o ejercicio del día inexistente */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     agregarEjercicioAlBloque: {
         parameters: {
             query?: never;
@@ -6848,6 +6991,66 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Jugador de otro entrenador, o el usuario es ADMIN o JUGADOR */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Jugador, plan o ejercicio del día inexistente */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El plan no está activo, o el jugador está desactivado */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    deshacerCircuito_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jugadorId: number;
+                planId: number;
+                ejercicioId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description El plan completo, después del cambio */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlanAsignadoResponse"];
                 };
             };
             /** @description Sin credenciales o credenciales incorrectas */
@@ -8569,6 +8772,69 @@ export interface operations {
             };
         };
     };
+    cambiarVueltasCircuito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                ejercicioId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CircuitoVueltasRequest"];
+            };
+        };
+        responses: {
+            /** @description La plantilla completa, después del cambio */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlantillaResponse"];
+                };
+            };
+            /** @description El ejercicio no pertenece a un circuito o vueltas < 1 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Plantilla de otro entrenador, o el usuario es ADMIN o JUGADOR */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Plantilla o ejercicio del día inexistente */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     quitarDia: {
         parameters: {
             query?: never;
@@ -8891,6 +9157,79 @@ export interface operations {
                 };
             };
             /** @description Cuerpo inválido */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Jugador de otro entrenador, o el usuario es ADMIN o JUGADOR */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Jugador, plan o ejercicio del día inexistente */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El plan no está activo, o el jugador está desactivado */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    cambiarVueltasCircuito_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jugadorId: number;
+                planId: number;
+                ejercicioId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CircuitoVueltasRequest"];
+            };
+        };
+        responses: {
+            /** @description El plan completo, después del cambio */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlanAsignadoResponse"];
+                };
+            };
+            /** @description El ejercicio no pertenece a un circuito o vueltas < 1 */
             400: {
                 headers: {
                     [name: string]: unknown;

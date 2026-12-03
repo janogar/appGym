@@ -38,6 +38,8 @@ import com.entrenamiento.app_entrenamiento.service.mapper.PlantillaMapper;
 @Transactional
 public class PlantillaService {
 
+    static final String UNA_SERIE_CIRCUITO = "Cada ejercicio de un circuito lleva una sola serie.";
+
     private final PlantillaRepository plantillas;
     private final EjercicioRepository ejercicios;
     private final UsuarioRepository usuarios;
@@ -137,16 +139,51 @@ public class PlantillaService {
             List<CrearPlantillaRequest.Ejercicio> ejerciciosRequest,
             Map<Integer, Ejercicio> cargados) {
 
-        int orden = dia.getEjercicios().size() + 1;
+        List<PlantillaEjercicio> existentes = dia.getEjercicios();
+        boolean anteriorEnCircuito = !existentes.isEmpty() && EdicionPlantillaService.esDeCircuito(
+                existentes,
+                existentes.get(existentes.size() - 1),
+                PlantillaEjercicio::isCombinadoConAnterior,
+                PlantillaEjercicio::isCircuito);
+        int ordenValidacion = existentes.size() + 1;
+        for (CrearPlantillaRequest.Ejercicio ejercicioRequest : ejerciciosRequest) {
+            anteriorEnCircuito = validarCircuito(ejercicioRequest, ordenValidacion++, anteriorEnCircuito);
+        }
+
+        int orden = existentes.size() + 1;
         for (CrearPlantillaRequest.Ejercicio ejercicioRequest : ejerciciosRequest) {
             Ejercicio ejercicio = ejercicio(ejercicioRequest.ejercicioId(), cargados);
             PlantillaEjercicio delDia = dia.agregarEjercicio(ejercicio, orden, limpiar(ejercicioRequest.observacion()));
             delDia.combinarConAnterior(combinado(ejercicioRequest, orden));
+            delDia.configurarCircuito(Boolean.TRUE.equals(ejercicioRequest.circuito()), ejercicioRequest.vueltas());
             orden++;
             for (CrearPlantillaRequest.Serie serie : ejercicioRequest.series()) {
                 agregarSerie(delDia, serie, cargados);
             }
         }
+    }
+
+    // Reglas de circuito (decisión 153): vueltas solo en circuito, nunca
+    // combinado con el anterior y como máximo una serie por ejercicio dentro
+    // del circuito. Devuelve si este ejercicio queda dentro de un circuito.
+    static boolean validarCircuito(CrearPlantillaRequest.Ejercicio request, int orden, boolean anteriorEnCircuito) {
+        boolean esCircuito = Boolean.TRUE.equals(request.circuito());
+        Integer vueltas = request.vueltas();
+        if (vueltas != null && !esCircuito) {
+            throw new DatosInvalidosException("Solo un circuito lleva vueltas.");
+        }
+        if (vueltas != null && vueltas < 1) {
+            throw new DatosInvalidosException("Las vueltas del circuito deben ser al menos 1.");
+        }
+        if (esCircuito && Boolean.TRUE.equals(request.combinadoConAnterior())) {
+            throw new DatosInvalidosException(
+                    "El circuito se marca en el primer ejercicio del bloque, no en uno combinado con el anterior.");
+        }
+        boolean enCircuito = esCircuito || (combinado(request, orden) && anteriorEnCircuito);
+        if (enCircuito && request.series().size() > 1) {
+            throw new DatosInvalidosException(UNA_SERIE_CIRCUITO);
+        }
+        return enCircuito;
     }
 
     // El ejercicio va combinado con el anterior si lo pide y no es el primero

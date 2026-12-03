@@ -110,6 +110,7 @@ public class AsignacionPlanService {
                 List<PlanAsignadoEjercicio> copia = dias.get(d).getEjercicios();
                 for (int e = 0; e < origen.size(); e++) {
                     copia.get(e).combinarConAnterior(origen.get(e).isCombinadoConAnterior());
+                    copia.get(e).configurarCircuito(origen.get(e).isCircuito(), origen.get(e).getVueltas());
                 }
             }
         }

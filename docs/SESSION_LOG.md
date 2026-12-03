@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-04 — T128: modelo y API del circuito
+
+- **Objetivo:** aplicar la decisión 153 en el backend: migración V32 (`circuito` y `vueltas`), operaciones para crear, cambiar vueltas y deshacer un circuito en plantilla y plan asignado, copia al asignar/duplicar semana/reemplazar día, DTOs, OpenAPI y tipos de la web.
+- **Resultado:** V32 en `plantilla_ejercicio` y `plan_asignado_ejercicio`, `PlantillaEjercicio`/`PlanAsignadoEjercicio`/`PlanAsignado`, DTOs (`CircuitoVueltasRequest`, `CrearPlantillaRequest.Ejercicio`, `PlantillaResponse.Ejercicio`, `PlanAsignadoResponse.Ejercicio`) y mappers, reglas de 1 serie y preservación de cabeza en `PlantillaService`, `EdicionPlantillaService`, `EdicionPlanAsignadoService` y `AsignacionPlanService`, endpoints `PATCH …/circuito/vueltas` y `POST …/circuito/deshacer` en plantilla y plan asignado, `web/src/api/esquema.ts` y `docs/PROJECT_MAP.md`.
+- **Verificaciones:** `./mvnw clean verify` (con zona `America/Argentina/Buenos_Aires`) en verde: 900 tests de backend (incluyendo `MigracionCircuitosTest`, `OpenApiTest` y tests de API/servicio de T128) y 459 tests de Vitest en 31 archivos (`tsc -b && vite build` sin errores).
+- **Pendientes:** `npm run tipos` completo sobre `web/src/api/esquema.ts` regenera como opcionales campos de `ClipTecnicaResponse`, `ClipEnlaceResponse` y `VocabularioEntrenadorResponse` escritos a mano como obligatorios en T89/T99 (anotado en "Sin paso asignado" de `CURRENT_STATE.md`).
+
 ## 2026-12-03 — T127: cierre del paso 15
 
 - **Objetivo:** verificar el paso 15 (T124–T126), mergear `desarrollo` a `main` con permiso, desplegar y probarlo en el celular sobre producción.

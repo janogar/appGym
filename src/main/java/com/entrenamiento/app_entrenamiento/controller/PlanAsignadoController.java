@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.entrenamiento.app_entrenamiento.dto.AgregarSeriesRequest;
+import com.entrenamiento.app_entrenamiento.dto.CircuitoVueltasRequest;
 import com.entrenamiento.app_entrenamiento.dto.ReemplazarDiaRequest;
 import com.entrenamiento.app_entrenamiento.dto.ReemplazarSeriesRequest;
 import com.entrenamiento.app_entrenamiento.dto.CrearPlantillaRequest;
@@ -412,6 +413,43 @@ public class PlanAsignadoController {
             @PathVariable int planId,
             @PathVariable int ejercicioId) {
         return edicion.sacarDelBloque(principal.usuarioAutenticado(), jugadorId, planId, ejercicioId);
+    }
+
+    @PatchMapping("/planes/{planId}/ejercicios/{ejercicioId}/circuito/vueltas")
+    @Operation(summary = "Cambiar las vueltas de un circuito",
+            description = "Vale desde cualquier ejercicio del circuito. vueltas >= 1 fija la cantidad; null las "
+                    + "deja libres.")
+    @ApiResponse(responseCode = "200", description = COMPLETO)
+    @ApiResponse(responseCode = "400", description = "El ejercicio no pertenece a un circuito o vueltas < 1")
+    @ApiResponse(responseCode = "401", description = SIN_CREDENCIALES)
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Jugador, plan o ejercicio del día inexistente")
+    @ApiResponse(responseCode = "409", description = INACTIVO)
+    public PlanAsignadoResponse cambiarVueltasCircuito(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int jugadorId,
+            @PathVariable int planId,
+            @PathVariable int ejercicioId,
+            @Valid @RequestBody CircuitoVueltasRequest request) {
+        return edicion.cambiarVueltasCircuito(
+                principal.usuarioAutenticado(), jugadorId, planId, ejercicioId, request.vueltas());
+    }
+
+    @PostMapping("/planes/{planId}/ejercicios/{ejercicioId}/circuito/deshacer")
+    @Operation(summary = "Deshacer un circuito dejando sus ejercicios sueltos",
+            description = "Pone combinadoConAnterior y circuito en false y vueltas en null en todo el circuito sin "
+                    + "cambiar el orden; idempotente si no es un circuito.")
+    @ApiResponse(responseCode = "200", description = COMPLETO)
+    @ApiResponse(responseCode = "401", description = SIN_CREDENCIALES)
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Jugador, plan o ejercicio del día inexistente")
+    @ApiResponse(responseCode = "409", description = INACTIVO)
+    public PlanAsignadoResponse deshacerCircuito(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int jugadorId,
+            @PathVariable int planId,
+            @PathVariable int ejercicioId) {
+        return edicion.deshacerCircuito(principal.usuarioAutenticado(), jugadorId, planId, ejercicioId);
     }
 
     @PostMapping("/planes/{planId}/ejercicios/{ejercicioId}/unir")

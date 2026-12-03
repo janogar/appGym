@@ -108,7 +108,7 @@ class OpenApiTest extends ApiTest {
             }
         }
 
-        assertThat(operaciones).isEqualTo(125);
+        assertThat(operaciones).isEqualTo(129);
     }
 
     // Endpoints y schemas del panel del entrenador (T83, decisión 125).
@@ -176,5 +176,30 @@ class OpenApiTest extends ApiTest {
                 .andExpect(jsonPath("$.components.schemas.VocabularioEntrenadorResponse").exists())
                 .andExpect(jsonPath("$.components.schemas.CrearPlantillaRequestEjercicio.properties.textoConfirmado")
                         .exists());
+    }
+
+    // Circuitos en plantillas y planes asignados (T128, decisión 153).
+    @Test
+    void circuitosEstanEnElEsquema() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.paths['/api/plantillas/{id}/ejercicios/{ejercicioId}/circuito/vueltas'].patch")
+                        .exists())
+                .andExpect(jsonPath("$.paths['/api/plantillas/{id}/ejercicios/{ejercicioId}/circuito/deshacer'].post")
+                        .exists())
+                .andExpect(jsonPath(
+                        "$.paths['/api/jugadores/{jugadorId}/planes/{planId}/ejercicios/{ejercicioId}/circuito/vueltas'].patch")
+                        .exists())
+                .andExpect(jsonPath(
+                        "$.paths['/api/jugadores/{jugadorId}/planes/{planId}/ejercicios/{ejercicioId}/circuito/deshacer'].post")
+                        .exists())
+                .andExpect(jsonPath("$.components.schemas.CircuitoVueltasRequest.properties.vueltas").exists())
+                .andExpect(jsonPath("$.components.schemas.CrearPlantillaRequestEjercicio.properties.circuito")
+                        .exists())
+                .andExpect(jsonPath("$.components.schemas.CrearPlantillaRequestEjercicio.properties.vueltas")
+                        .exists())
+                .andExpect(jsonPath("$.components.schemas.PlantillaResponseEjercicio.properties.circuito").exists())
+                .andExpect(jsonPath("$.components.schemas.PlantillaResponseEjercicio.properties.vueltas").exists())
+                .andExpect(jsonPath("$.components.schemas.PlanAsignadoResponseEjercicio.properties.circuito").exists())
+                .andExpect(jsonPath("$.components.schemas.PlanAsignadoResponseEjercicio.properties.vueltas").exists());
     }
 }

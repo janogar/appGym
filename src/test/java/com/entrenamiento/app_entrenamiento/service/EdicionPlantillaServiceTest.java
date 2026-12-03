@@ -495,6 +495,58 @@ class EdicionPlantillaServiceTest {
     }
 
     @Test
+    void circuitoConservaCabezaAlMoverOQuitarYRechazaUnirConMasDeUnaSerie() {
+        // [301(3 series), 302(0 series), 303(0 series)]: poner 302 como circuito con 5 vueltas.
+        PlantillaEjercicio e2 = primerEjercicio().getDia().getEjercicios().get(1);
+        PlantillaEjercicio e3 = primerEjercicio().getDia().getEjercicios().get(2);
+        e2.configurarCircuito(true, 5);
+
+        // No se puede unir un circuito (302) a 301 ni unir 302 si 301 tiene 3 series y fuese circuito.
+        assertThatThrownBy(() -> service.unirEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(1)))
+                .isInstanceOf(DatosInvalidosException.class);
+        // Unir 303 al circuito 302 funciona con <= 1 serie.
+        service.unirEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(2));
+        assertThat(e3.isCombinadoConAnterior()).isTrue();
+        assertThat(e3.isCircuito()).isFalse();
+
+        // Mover 303 a la posición 2 (dentro del circuito [302, 303]) pasa la cabeza del circuito a 303.
+        service.moverEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(2), 2);
+        assertThat(ids(primerEjercicio().getDia().getEjercicios())).containsExactly(301, 303, 302);
+        assertThat(e3.isCircuito()).isTrue();
+        assertThat(e3.getVueltas()).isEqualTo(5);
+        assertThat(e3.isCombinadoConAnterior()).isFalse();
+        assertThat(e2.isCircuito()).isFalse();
+        assertThat(e2.getVueltas()).isNull();
+        assertThat(e2.isCombinadoConAnterior()).isTrue();
+
+        // Quitar 303 (cabeza) transfiere el circuito a 302.
+        service.quitarEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(2));
+        assertThat(ids(primerEjercicio().getDia().getEjercicios())).containsExactly(301, 302);
+        assertThat(e2.isCircuito()).isTrue();
+        assertThat(e2.getVueltas()).isEqualTo(5);
+        assertThat(e2.isCombinadoConAnterior()).isFalse();
+
+        // Agregar >1 serie en circuito o deshacer bloque limpia el circuito.
+        assertThatThrownBy(() -> service.agregarSeries(
+                entrenador, PLANTILLA_ID, EJERCICIOS.get(1), List.of(SIN_CARGA, SIN_CARGA)))
+                .isInstanceOf(DatosInvalidosException.class);
+        assertThatThrownBy(() -> service.reemplazarSeries(
+                entrenador, PLANTILLA_ID, EJERCICIOS.get(1), List.of(SIN_CARGA, SIN_CARGA), null))
+                .isInstanceOf(DatosInvalidosException.class);
+        service.deshacerBloque(entrenador, PLANTILLA_ID, EJERCICIOS.get(1));
+        assertThat(e2.isCircuito()).isFalse();
+        assertThat(e2.getVueltas()).isNull();
+
+        // Unir 302 a 301 cuando 301 es circuito con 3 series falla si se intenta al revés: 302 con 2 series -> 301 circuito.
+        PlantillaEjercicio e1 = primerEjercicio();
+        e1.configurarCircuito(true, 4);
+        e2.agregarSerie(1, TipoCarga.SIN_CARGA, null, null, 30, null, null, null);
+        e2.agregarSerie(2, TipoCarga.SIN_CARGA, null, null, 30, null, null, null);
+        assertThatThrownBy(() -> service.unirEjercicio(entrenador, PLANTILLA_ID, EJERCICIOS.get(1)))
+                .isInstanceOf(DatosInvalidosException.class);
+    }
+
+    @Test
     void agregarUnEjercicioCombinadoLoUneSalvoSiEsElPrimeroDelDia() {
         PlantillaResponse response = service.agregarEjercicio(entrenador, PLANTILLA_ID, DIAS.get(0),
                 new CrearPlantillaRequest.Ejercicio(PRENSA_ID, null, List.of(), true));
@@ -719,6 +771,8 @@ class EdicionPlantillaServiceTest {
                 u -> service.moverBloque(u, id, ejercicio, 1),
                 u -> service.deshacerBloque(u, id, ejercicio),
                 u -> service.sacarDelBloque(u, id, ejercicio),
+                u -> service.cambiarVueltasCircuito(u, id, ejercicio, 4),
+                u -> service.deshacerCircuito(u, id, ejercicio),
                 u -> service.unirEjercicio(u, id, ejercicio + 1),
                 u -> service.separarEjercicio(u, id, ejercicio + 1),
                 u -> service.cambiarObservacion(u, id, ejercicio, "X"),

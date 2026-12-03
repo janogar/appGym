@@ -249,6 +249,7 @@ class PlanAsignadoControllerTest extends ApiTest {
                 conCuerpo(post(base + "/ejercicios/" + partes.e1() + "/bloque/mover"), "{\"posicion\": 2}"),
                 post(base + "/ejercicios/" + partes.e1() + "/bloque/sacar"),
                 post(base + "/ejercicios/" + partes.e1() + "/bloque/deshacer"),
+                post(base + "/ejercicios/" + partes.e1() + "/circuito/deshacer"),
                 conCuerpo(post(base + "/ejercicios/" + partes.e1() + "/mover"), "{\"posicion\": 2}"),
                 conCuerpo(patch(base + "/ejercicios/" + partes.e1()), "{\"observacion\": \"Otra\"}"),
                 conCuerpo(post(base + "/ejercicios/" + partes.e1() + "/series"), sinCarga),
@@ -1136,5 +1137,97 @@ class PlanAsignadoControllerTest extends ApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.semanas[1].dias[0].ejercicios[2].series[0].kilos").value(67.5))
                 .andExpect(jsonPath("$.semanas[1].dias[0].ejercicios[2].series[0].kilosEstimados").value(false));
+    }
+
+    @Test
+    void circuitoEnElPlanAsignadoPermisos409CopiasYVueltas() throws Exception {
+        String base = rutaJugador(jugador) + "/planes/" + plan;
+        String resp = editar(entrenador, conCuerpo(post(base + "/dias/" + ids.d11() + "/ejercicios"),
+                "{\"ejercicioId\": " + sentadilla.getId() + ", \"circuito\": true, \"vueltas\": 5, \"series\": ["
+                        + sinCarga() + "]}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        int c1 = JsonPath.read(resp, "$.semanas[0].dias[0].ejercicios[2].id");
+        String resp2 = editar(entrenador, conCuerpo(post(base + "/ejercicios/" + c1 + "/bloque"),
+                "{\"ejercicioId\": " + prensa.getId() + ", \"series\": [" + sinCarga() + "]}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        int c2 = JsonPath.read(resp2, "$.semanas[0].dias[0].ejercicios[3].id");
+
+        leer(jugador, "/plan")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[2].circuito").value(true))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[2].vueltas").value(5))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[3].combinadoConAnterior").value(true))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[3].circuito").value(false));
+
+        // Cambiar vueltas desde el segundo ejercicio y pasar a libres.
+        editar(entrenador, conCuerpo(patch(base + "/ejercicios/" + c2 + "/circuito/vueltas"), "{\"vueltas\": 3}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[2].vueltas").value(3));
+        editar(entrenador, conCuerpo(patch(base + "/ejercicios/" + c1 + "/circuito/vueltas"), "{}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[2].circuito").value(true))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[2].vueltas", nullValue()));
+
+        // Permisos (401, 403) y 404 para cambiar vueltas y deshacer.
+        for (Usuario ajeno : List.of(admin, jugador, otroEntrenador)) {
+            editar(ajeno, conCuerpo(patch(base + "/ejercicios/" + c1 + "/circuito/vueltas"), "{\"vueltas\": 4}"))
+                    .andExpect(status().isForbidden());
+        }
+        mvc.perform(conCuerpo(patch(base + "/ejercicios/" + c1 + "/circuito/vueltas"), "{\"vueltas\": 4}"))
+                .andExpect(status().isUnauthorized());
+        editar(entrenador, conCuerpo(patch(base + "/ejercicios/999999/circuito/vueltas"), "{\"vueltas\": 4}"))
+                .andExpect(status().isNotFound());
+
+        // 400 si >1 serie o en ejercicio fuera de circuito.
+        editar(entrenador, conCuerpo(post(base + "/ejercicios/" + c1 + "/series"), sinCarga()))
+                .andExpect(status().isBadRequest());
+        editar(entrenador, conCuerpo(patch(base + "/ejercicios/" + ids.e1() + "/circuito/vueltas"), "{\"vueltas\": 4}"))
+                .andExpect(status().isBadRequest());
+
+        // Copiar circuito al duplicar semana (POST .../semanas) y reemplazar día (PUT .../dias/{diaId}/ejercicios).
+        editar(entrenador, conCuerpo(post(base + "/semanas"), """
+                {"dias": [{"numero": 1, "ejercicios": [
+                  {"ejercicioId": %d, "circuito": true, "vueltas": 4, "series": [%s]}
+                ]}]}
+                """.formatted(sentadilla.getId(), sinCarga())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.semanas[3].dias[0].ejercicios[0].circuito").value(true))
+                .andExpect(jsonPath("$.semanas[3].dias[0].ejercicios[0].vueltas").value(4));
+
+        editar(entrenador, conCuerpo(put(base + "/dias/" + ids.d21() + "/ejercicios"), """
+                {"ejercicios": [
+                  {"ejercicioId": %1$d, "circuito": true, "series": [%3$s]},
+                  {"ejercicioId": %2$d, "combinadoConAnterior": true, "series": [%3$s]}
+                ]}
+                """.formatted(sentadilla.getId(), prensa.getId(), sinCarga())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[1].dias[0].ejercicios[0].circuito").value(true))
+                .andExpect(jsonPath("$.semanas[1].dias[0].ejercicios[0].vueltas", nullValue()))
+                .andExpect(jsonPath("$.semanas[1].dias[0].ejercicios[1].combinadoConAnterior").value(true));
+
+        // Deshacer circuito.
+        editar(entrenador, post(base + "/ejercicios/" + c1 + "/circuito/deshacer"))
+                .andExpect(status().isOk());
+        leer(jugador, "/plan")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[2].circuito").value(false))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[3].combinadoConAnterior").value(false));
+
+        // 409 en jugador desactivado y en plan inactivo para cambiar vueltas y deshacer.
+        int cDia2 = JsonPath.read(foto(plan), "$.semanas[1].dias[0].ejercicios[0].id");
+        cambiarActivo("desactivar");
+        editar(entrenador, conCuerpo(patch(base + "/ejercicios/" + cDia2 + "/circuito/vueltas"), "{\"vueltas\": 2}"))
+                .andExpect(status().isConflict());
+        editar(entrenador, post(base + "/ejercicios/" + cDia2 + "/circuito/deshacer"))
+                .andExpect(status().isConflict());
+        cambiarActivo("reactivar");
+
+        asignar(jugador);
+        editar(entrenador, conCuerpo(patch(base + "/ejercicios/" + cDia2 + "/circuito/vueltas"), "{\"vueltas\": 2}"))
+                .andExpect(status().isConflict());
+        editar(entrenador, post(base + "/ejercicios/" + cDia2 + "/circuito/deshacer"))
+                .andExpect(status().isConflict());
     }
 }

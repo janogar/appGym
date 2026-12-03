@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.entrenamiento.app_entrenamiento.dto.AgregarSeriesRequest;
+import com.entrenamiento.app_entrenamiento.dto.CircuitoVueltasRequest;
 import com.entrenamiento.app_entrenamiento.dto.ReemplazarDiaRequest;
 import com.entrenamiento.app_entrenamiento.dto.ReemplazarSeriesRequest;
 import com.entrenamiento.app_entrenamiento.dto.AsignarPlantillaRequest;
@@ -419,6 +420,38 @@ public class PlantillaController {
             @PathVariable int id,
             @PathVariable int ejercicioId) {
         return edicion.sacarDelBloque(principal.usuarioAutenticado(), id, ejercicioId);
+    }
+
+    @PatchMapping("/{id}/ejercicios/{ejercicioId}/circuito/vueltas")
+    @Operation(summary = "Cambiar las vueltas de un circuito",
+            description = "Vale desde cualquier ejercicio del circuito. vueltas >= 1 fija la cantidad; null las "
+                    + "deja libres.")
+    @ApiResponse(responseCode = "200", description = COMPLETA)
+    @ApiResponse(responseCode = "400", description = "El ejercicio no pertenece a un circuito o vueltas < 1")
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Plantilla o ejercicio del día inexistente")
+    public PlantillaResponse cambiarVueltasCircuito(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @PathVariable int ejercicioId,
+            @Valid @RequestBody CircuitoVueltasRequest request) {
+        return edicion.cambiarVueltasCircuito(principal.usuarioAutenticado(), id, ejercicioId, request.vueltas());
+    }
+
+    @PostMapping("/{id}/ejercicios/{ejercicioId}/circuito/deshacer")
+    @Operation(summary = "Deshacer un circuito dejando sus ejercicios sueltos",
+            description = "Pone combinadoConAnterior y circuito en false y vueltas en null en todo el circuito sin "
+                    + "cambiar el orden; idempotente si no es un circuito.")
+    @ApiResponse(responseCode = "200", description = COMPLETA)
+    @ApiResponse(responseCode = "401", description = "Sin credenciales o credenciales incorrectas")
+    @ApiResponse(responseCode = "403", description = PROHIBIDO)
+    @ApiResponse(responseCode = "404", description = "Plantilla o ejercicio del día inexistente")
+    public PlantillaResponse deshacerCircuito(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int id,
+            @PathVariable int ejercicioId) {
+        return edicion.deshacerCircuito(principal.usuarioAutenticado(), id, ejercicioId);
     }
 
     @PostMapping("/{id}/ejercicios/{ejercicioId}/unir")

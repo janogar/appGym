@@ -245,6 +245,8 @@ public final class PlanAsignadoMapper {
                 delDia.getEjercicio().getVideo(),
                 delDia.getObservacion(),
                 delDia.isCombinadoConAnterior(),
+                delDia.isCircuito(),
+                delDia.getVueltas(),
                 delDia.getSeries().stream()
                         .map(serie -> serie(serie, fechaDia, rmPorEjercicio, resultadoPorSerie.get(serie.getId()), hoy))
                         .toList());

@@ -39,19 +39,32 @@ public record CrearPlantillaRequest(
     // del ejercicio anterior del día (decisión 121). En el primero del día se
     // ignora. textoConfirmado es opcional (decisión 140): si el entrenador
     // eligió el ejercicio para un texto distinto, se guarda en su vocabulario.
+    // circuito es opcional (null = false): true marca el inicio de un circuito
+    // (decisión 153), con vueltas (>= 1 o null si son libres).
     public record Ejercicio(
             @NotNull Integer ejercicioId,
             String observacion,
             @NotNull @Valid List<Serie> series,
             Boolean combinadoConAnterior,
-            String textoConfirmado) {
+            String textoConfirmado,
+            Boolean circuito,
+            @Positive Integer vueltas) {
 
         public Ejercicio(Integer ejercicioId, String observacion, List<Serie> series) {
-            this(ejercicioId, observacion, series, null, null);
+            this(ejercicioId, observacion, series, null, null, null, null);
         }
 
         public Ejercicio(Integer ejercicioId, String observacion, List<Serie> series, Boolean combinadoConAnterior) {
-            this(ejercicioId, observacion, series, combinadoConAnterior, null);
+            this(ejercicioId, observacion, series, combinadoConAnterior, null, null, null);
+        }
+
+        public Ejercicio(
+                Integer ejercicioId,
+                String observacion,
+                List<Serie> series,
+                Boolean combinadoConAnterior,
+                String textoConfirmado) {
+            this(ejercicioId, observacion, series, combinadoConAnterior, textoConfirmado, null, null);
         }
     }
 

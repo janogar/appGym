@@ -355,6 +355,47 @@ class AsignacionPlanControllerTest extends ApiTest {
     }
 
     @Test
+    void asignarCopiaCircuitosConVueltasYLibres() throws Exception {
+        String cuerpo = """
+                {"nombre": "Con circuitos", "semanas": [
+                  {"dias": [
+                    {"numero": 1, "ejercicios": [
+                      {"ejercicioId": %1$d, "circuito": true, "vueltas": 5, "series": [
+                        {"tipoCarga": "KILOS_FIJOS", "kilos": 30, "repeticiones": 8}
+                      ]},
+                      {"ejercicioId": %2$d, "combinadoConAnterior": true, "series": [
+                        {"tipoCarga": "SIN_CARGA", "segundos": 40}
+                      ]}
+                    ]},
+                    {"numero": 2, "ejercicios": [
+                      {"ejercicioId": %1$d, "circuito": true, "series": [
+                        {"tipoCarga": "SIN_CARGA", "repeticiones": 10}
+                      ]}
+                    ]}
+                  ]}
+                ]}
+                """.formatted(sentadilla.getId(), prensa.getId());
+        String creada = mvc.perform(post(RUTA).with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        int conCircuitos = JsonPath.read(creada, "$.id");
+
+        asignar(entrenador, conCircuitos, pedido(jugador)).andExpect(status().isCreated());
+        bajarALaBase();
+
+        PlanAsignado plan = activoDe(jugador);
+        List<PlanAsignadoEjercicio> dia1 = plan.getSemanas().get(0).getDias().get(0).getEjercicios();
+        assertThat(dia1).extracting(PlanAsignadoEjercicio::isCircuito).containsExactly(true, false);
+        assertThat(dia1).extracting(PlanAsignadoEjercicio::getVueltas).containsExactly(5, null);
+        assertThat(dia1).extracting(PlanAsignadoEjercicio::isCombinadoConAnterior).containsExactly(false, true);
+
+        PlanAsignadoEjercicio dia2 = plan.getSemanas().get(0).getDias().get(1).getEjercicios().get(0);
+        assertThat(dia2.isCircuito()).isTrue();
+        assertThat(dia2.getVueltas()).isNull();
+    }
+
+    @Test
     void sinCredencialesDa401() throws Exception {
         mvc.perform(post(RUTA + "/" + plantilla + "/asignaciones")
                         .contentType(MediaType.APPLICATION_JSON).content(pedido(jugador)))

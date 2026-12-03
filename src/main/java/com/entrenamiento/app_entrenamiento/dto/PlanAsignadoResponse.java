@@ -18,7 +18,9 @@ import com.entrenamiento.app_entrenamiento.model.TipoCarga;
 // (T32, decisión 36) y su estado previo (T86, decisión 128), ambos null si no
 // tienen, y movidoPorEntrenador: true si lo movió el entrenador y el jugador ya
 // no lo puede mover (decisión 74). combinadoConAnterior es true si el ejercicio
-// va en el mismo bloque que el anterior del día (decisión 121).
+// va en el mismo bloque que el anterior del día (decisión 121). circuito es
+// true en el primer ejercicio de un circuito (decisión 153), con vueltas
+// (null si son libres).
 public record PlanAsignadoResponse(
         int id,
         int jugadorId,
@@ -58,6 +60,8 @@ public record PlanAsignadoResponse(
             String ejercicioVideo,
             String observacion,
             boolean combinadoConAnterior,
+            boolean circuito,
+            Integer vueltas,
             List<Serie> series) {
     }
 

@@ -9,7 +9,9 @@ import com.entrenamiento.app_entrenamiento.model.TipoCarga;
 // de carga son null; ejercicioBaseId solo va en PORCENTAJE_RM. activa es false
 // si su entrenador está dado de baja (decisión 83). combinadoConAnterior es
 // true si el ejercicio va en el mismo bloque que el anterior del día
-// (decisión 121); el primero del día siempre va en false.
+// (decisión 121); el primero del día siempre va en false. circuito es true en
+// el primer ejercicio de un circuito (decisión 153), con vueltas (null si son
+// libres).
 public record PlantillaResponse(
         int id,
         String nombre,
@@ -32,6 +34,8 @@ public record PlantillaResponse(
             String ejercicioVideo,
             String observacion,
             boolean combinadoConAnterior,
+            boolean circuito,
+            Integer vueltas,
             List<Serie> series) {
     }
 

@@ -58,6 +58,8 @@ public final class PlantillaMapper {
                 delDia.getEjercicio().getVideo(),
                 delDia.getObservacion(),
                 delDia.isCombinadoConAnterior(),
+                delDia.isCircuito(),
+                delDia.getVueltas(),
                 delDia.getSeries().stream().map(PlantillaMapper::serie).toList());
     }
 

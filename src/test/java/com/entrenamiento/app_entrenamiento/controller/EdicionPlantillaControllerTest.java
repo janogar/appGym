@@ -176,6 +176,8 @@ class EdicionPlantillaControllerTest extends ApiTest {
                 new Operacion(post(base + "/ejercicios/" + ejercicio + "/bloque/mover"), "{\"posicion\": 2}"),
                 new Operacion(post(base + "/ejercicios/" + ejercicio + "/bloque/deshacer"), null),
                 new Operacion(post(base + "/ejercicios/" + ejercicio + "/bloque/sacar"), null),
+                new Operacion(patch(base + "/ejercicios/" + ejercicio + "/circuito/vueltas"), "{\"vueltas\": 4}"),
+                new Operacion(post(base + "/ejercicios/" + ejercicio + "/circuito/deshacer"), null),
                 new Operacion(post(base + "/ejercicios/" + ejercicios.get(1) + "/unir"), null),
                 new Operacion(post(base + "/ejercicios/" + ejercicios.get(1) + "/separar"), null),
                 new Operacion(post(base + "/ejercicios/" + ejercicios.get(1) + "/reemplazar"),
@@ -552,6 +554,145 @@ class EdicionPlantillaControllerTest extends ApiTest {
     }
 
     @Test
+    void crearCircuitoCambiarVueltasDeshacerYTransferirCabezaEnPlantilla() throws Exception {
+        String serie = "{\"tipoCarga\": \"KILOS_FIJOS\", \"kilos\": 40, \"repeticiones\": 6}";
+        String base = RUTA + "/" + id;
+        // Crear circuito con 4 vueltas y sumar un segundo ejercicio al circuito desde el día.
+        String resp = enviar(post(base + "/dias/" + dias.get(0) + "/ejercicios"), entrenador,
+                "{\"ejercicioId\": " + sentadilla.getId() + ", \"circuito\": true, \"vueltas\": 4, \"series\": ["
+                        + serie + "]}")
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        int c1 = JsonPath.read(resp, "$.semanas[0].dias[0].ejercicios[3].id");
+
+        String resp2 = enviar(post(base + "/dias/" + dias.get(0) + "/ejercicios"), entrenador,
+                "{\"ejercicioId\": " + prensa.getId() + ", \"combinadoConAnterior\": true, \"series\": ["
+                        + SIN_CARGA + "]}")
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        int c2 = JsonPath.read(resp2, "$.semanas[0].dias[0].ejercicios[4].id");
+
+        leerDesdeLaBase()
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[3].circuito").value(true))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[3].vueltas").value(4))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[4].combinadoConAnterior").value(true))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[4].circuito").value(false))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[4].vueltas", nullValue()));
+
+        // Cambiar vueltas desde el segundo ejercicio y pasarlas a libres (null).
+        enviar(patch(base + "/ejercicios/" + c2 + "/circuito/vueltas"), entrenador, "{\"vueltas\": 6}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[3].vueltas").value(6));
+        enviar(patch(base + "/ejercicios/" + c1 + "/circuito/vueltas"), entrenador, "{}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[3].circuito").value(true))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[3].vueltas", nullValue()));
+
+        // Sacar la cabeza del circuito pasa el circuito al segundo ejercicio.
+        enviar(patch(base + "/ejercicios/" + c1 + "/circuito/vueltas"), entrenador, "{\"vueltas\": 5}")
+                .andExpect(status().isOk());
+        enviar(post(base + "/ejercicios/" + c1 + "/bloque/sacar"), entrenador, null)
+                .andExpect(status().isOk());
+        leerDesdeLaBase()
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[3].circuito").value(false))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[3].vueltas", nullValue()))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[4].circuito").value(true))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[4].vueltas").value(5))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[4].combinadoConAnterior").value(false));
+
+        // Volver a unir c1 (ahora c1 es normal y c2 es circuito: mover c1 al bloque de c2 o agregar al circuito).
+        enviar(post(base + "/ejercicios/" + c2 + "/bloque"), entrenador,
+                "{\"ejercicioId\": " + sentadilla.getId() + ", \"series\": [" + SIN_CARGA + "]}")
+                .andExpect(status().isCreated());
+
+        // Deshacer circuito desde el segundo ejercicio deja ambos sueltos y sin marca; repetir es idempotente.
+        enviar(post(base + "/ejercicios/" + c2 + "/circuito/deshacer"), entrenador, null)
+                .andExpect(status().isOk());
+        enviar(post(base + "/ejercicios/" + c2 + "/circuito/deshacer"), entrenador, null)
+                .andExpect(status().isOk());
+        leerDesdeLaBase()
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[4].circuito").value(false))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[4].vueltas", nullValue()))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[5].combinadoConAnterior").value(false));
+    }
+
+    @Test
+    void circuitoCopiaAlDuplicarSemanaYAlReemplazarDiaYValidaReglas400() throws Exception {
+        String base = RUTA + "/" + id;
+        // Duplicar semana (POST .../semanas) con circuito fijo y circuito libre.
+        enviar(post(base + "/semanas"), entrenador, """
+                {"dias": [
+                  {"numero": 1, "ejercicios": [
+                    {"ejercicioId": %1$d, "circuito": true, "vueltas": 5, "series": [%3$s]},
+                    {"ejercicioId": %2$d, "combinadoConAnterior": true, "series": [%3$s]}
+                  ]},
+                  {"numero": 2, "ejercicios": [
+                    {"ejercicioId": %1$d, "circuito": true, "series": [%3$s]}
+                  ]}
+                ]}
+                """.formatted(sentadilla.getId(), prensa.getId(), SIN_CARGA))
+                .andExpect(status().isCreated());
+        leerDesdeLaBase()
+                .andExpect(jsonPath("$.semanas[3].dias[0].ejercicios[0].circuito").value(true))
+                .andExpect(jsonPath("$.semanas[3].dias[0].ejercicios[0].vueltas").value(5))
+                .andExpect(jsonPath("$.semanas[3].dias[0].ejercicios[1].combinadoConAnterior").value(true))
+                .andExpect(jsonPath("$.semanas[3].dias[0].ejercicios[1].circuito").value(false))
+                .andExpect(jsonPath("$.semanas[3].dias[1].ejercicios[0].circuito").value(true))
+                .andExpect(jsonPath("$.semanas[3].dias[1].ejercicios[0].vueltas", nullValue()));
+
+        // Reemplazar día ("Importar escritura") con circuito.
+        enviar(put(base + "/dias/" + dias.get(0) + "/ejercicios"), entrenador, """
+                {"ejercicios": [
+                  {"ejercicioId": %1$d, "circuito": true, "vueltas": 3, "series": [%3$s]},
+                  {"ejercicioId": %2$d, "combinadoConAnterior": true, "series": [%3$s]}
+                ]}
+                """.formatted(sentadilla.getId(), prensa.getId(), SIN_CARGA))
+                .andExpect(status().isOk());
+        String diaJson = leerDesdeLaBase()
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].circuito").value(true))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[0].vueltas").value(3))
+                .andExpect(jsonPath("$.semanas[0].dias[0].ejercicios[1].combinadoConAnterior").value(true))
+                .andReturn().getResponse().getContentAsString();
+        int cabezaId = JsonPath.read(diaJson, "$.semanas[0].dias[0].ejercicios[0].id");
+        int segundoId = JsonPath.read(diaJson, "$.semanas[0].dias[0].ejercicios[1].id");
+
+        // Errores 400: vueltas sin circuito, circuito combinado, vueltas 0, >1 serie al crear/agregar/reemplazar/unir.
+        enviar(post(base + "/dias/" + dias.get(1) + "/ejercicios"), entrenador,
+                "{\"ejercicioId\": " + sentadilla.getId() + ", \"vueltas\": 3, \"series\": [" + SIN_CARGA + "]}")
+                .andExpect(status().isBadRequest());
+        enviar(post(base + "/dias/" + dias.get(1) + "/ejercicios"), entrenador,
+                "{\"ejercicioId\": " + sentadilla.getId() + ", \"circuito\": true, \"combinadoConAnterior\": true, "
+                        + "\"series\": [" + SIN_CARGA + "]}")
+                .andExpect(status().isBadRequest());
+        enviar(post(base + "/dias/" + dias.get(1) + "/ejercicios"), entrenador,
+                "{\"ejercicioId\": " + sentadilla.getId() + ", \"circuito\": true, \"vueltas\": 0, \"series\": ["
+                        + SIN_CARGA + "]}")
+                .andExpect(status().isBadRequest());
+        enviar(post(base + "/dias/" + dias.get(1) + "/ejercicios"), entrenador,
+                "{\"ejercicioId\": " + sentadilla.getId() + ", \"circuito\": true, \"vueltas\": 3, \"series\": ["
+                        + SIN_CARGA + ", " + SIN_CARGA + "]}")
+                .andExpect(status().isBadRequest());
+        enviar(post(base + "/ejercicios/" + cabezaId + "/bloque"), entrenador,
+                "{\"ejercicioId\": " + prensa.getId() + ", \"series\": [" + SIN_CARGA + ", " + SIN_CARGA + "]}")
+                .andExpect(status().isBadRequest());
+        enviar(post(base + "/ejercicios/" + segundoId + "/series"), entrenador, SIN_CARGA)
+                .andExpect(status().isBadRequest());
+        enviar(put(base + "/ejercicios/" + segundoId + "/series"), entrenador, DOS_SIN_CARGA)
+                .andExpect(status().isBadRequest());
+        enviar(patch(base + "/ejercicios/" + cabezaId + "/circuito/vueltas"), entrenador, "{\"vueltas\": 0}")
+                .andExpect(status().isBadRequest());
+
+        // Cambiar vueltas en un ejercicio que no pertenece a un circuito -> 400.
+        enviar(post(base + "/dias/" + dias.get(1) + "/ejercicios"), entrenador,
+                "{\"ejercicioId\": " + prensa.getId() + ", \"series\": [" + SIN_CARGA + "]}")
+                .andExpect(status().isCreated());
+        String dia2Json = leerDesdeLaBase().andReturn().getResponse().getContentAsString();
+        int sueltoId = JsonPath.read(dia2Json, "$.semanas[0].dias[1].ejercicios[0].id");
+        enviar(patch(base + "/ejercicios/" + sueltoId + "/circuito/vueltas"), entrenador, "{\"vueltas\": 3}")
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void cambiarOBorrarLaObservacionDeUnEjercicio() throws Exception {
         enviar(patch(RUTA + "/" + id + "/ejercicios/" + ejercicios.get(1)), entrenador,
                 "{\"observacion\": \" Rodillas afuera \"}")
@@ -848,6 +989,10 @@ class EdicionPlantillaControllerTest extends ApiTest {
             enviar(post(base + "/ejercicios/" + ejercicio + "/bloque/deshacer"), entrenador, null)
                     .andExpect(status().isNotFound());
             enviar(post(base + "/ejercicios/" + ejercicio + "/bloque/sacar"), entrenador, null)
+                    .andExpect(status().isNotFound());
+            enviar(patch(base + "/ejercicios/" + ejercicio + "/circuito/vueltas"), entrenador, "{\"vueltas\": 4}")
+                    .andExpect(status().isNotFound());
+            enviar(post(base + "/ejercicios/" + ejercicio + "/circuito/deshacer"), entrenador, null)
                     .andExpect(status().isNotFound());
         }
         for (int serie : List.of(serieAjena, 999999)) {

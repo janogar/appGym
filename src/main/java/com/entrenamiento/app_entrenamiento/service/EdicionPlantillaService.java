@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.function.Predicate;
 
@@ -155,7 +156,10 @@ public class EdicionPlantillaService {
         if (request == null || request.isEmpty()) {
             throw new DatosInvalidosException("El día necesita al menos un ejercicio.");
         }
+        boolean anteriorEnCircuito = false;
+        int orden = 1;
         for (CrearPlantillaRequest.Ejercicio delDia : request) {
+            anteriorEnCircuito = PlantillaService.validarCircuito(delDia, orden++, anteriorEnCircuito);
             Ejercicio ejercicio = cargar.apply(delDia.ejercicioId());
             for (CrearPlantillaRequest.Serie serie : delDia.series()) {
                 PlantillaService.validar(serie);
@@ -190,6 +194,13 @@ public class EdicionPlantillaService {
         Plantilla plantilla = propia(autenticado, id);
         PlantillaEjercicio referencia = ejercicio(plantilla, ejercicioId);
         PlantillaDia dia = referencia.getDia();
+        if (Boolean.TRUE.equals(request.circuito()) || request.vueltas() != null) {
+            throw new DatosInvalidosException("No se puede iniciar un circuito dentro de un bloque existente.");
+        }
+        if (esDeCircuito(dia.getEjercicios(), referencia, PlantillaEjercicio::isCombinadoConAnterior,
+                PlantillaEjercicio::isCircuito) && request.series().size() > 1) {
+            throw new DatosInvalidosException(PlantillaService.UNA_SERIE_CIRCUITO);
+        }
         Map<Integer, Ejercicio> cargados = new HashMap<>();
         Ejercicio ejercicio = plantillaService.ejercicio(request.ejercicioId(), cargados);
         for (CrearPlantillaRequest.Serie serie : request.series()) {
@@ -218,7 +229,9 @@ public class EdicionPlantillaService {
         PlantillaEjercicio delDia = ejercicio(plantilla, ejercicioId);
         PlantillaDia dia = delDia.getDia();
         quitarEjercicio(dia.getEjercicios(), delDia, PlantillaEjercicio::isCombinadoConAnterior,
-                PlantillaEjercicio::combinarConAnterior, dia::quitarEjercicio);
+                PlantillaEjercicio::isCircuito, PlantillaEjercicio::getVueltas,
+                PlantillaEjercicio::combinarConAnterior, PlantillaEjercicio::configurarCircuito,
+                dia::quitarEjercicio);
         return PlantillaMapper.aResponse(plantilla);
     }
 
@@ -227,7 +240,9 @@ public class EdicionPlantillaService {
         PlantillaEjercicio delDia = ejercicio(plantilla, ejercicioId);
         PlantillaDia dia = delDia.getDia();
         moverEjercicio(dia.getEjercicios(), delDia, posicion, PlantillaEjercicio::isCombinadoConAnterior,
-                PlantillaEjercicio::combinarConAnterior, dia::moverEjercicio);
+                PlantillaEjercicio::isCircuito, PlantillaEjercicio::getVueltas,
+                PlantillaEjercicio::combinarConAnterior, PlantillaEjercicio::configurarCircuito,
+                dia::moverEjercicio);
         return PlantillaMapper.aResponse(plantilla);
     }
 
@@ -246,7 +261,7 @@ public class EdicionPlantillaService {
         Plantilla plantilla = propia(autenticado, id);
         PlantillaEjercicio delDia = ejercicio(plantilla, ejercicioId);
         deshacerBloque(delDia.getDia().getEjercicios(), delDia, PlantillaEjercicio::isCombinadoConAnterior,
-                PlantillaEjercicio::combinarConAnterior);
+                PlantillaEjercicio::combinarConAnterior, PlantillaEjercicio::configurarCircuito);
         return PlantillaMapper.aResponse(plantilla);
     }
 
@@ -256,7 +271,31 @@ public class EdicionPlantillaService {
         PlantillaEjercicio delDia = ejercicio(plantilla, ejercicioId);
         PlantillaDia dia = delDia.getDia();
         sacarDelBloque(dia.getEjercicios(), delDia, PlantillaEjercicio::isCombinadoConAnterior,
-                PlantillaEjercicio::combinarConAnterior, dia::moverEjercicio);
+                PlantillaEjercicio::isCircuito, PlantillaEjercicio::getVueltas,
+                PlantillaEjercicio::combinarConAnterior, PlantillaEjercicio::configurarCircuito,
+                dia::moverEjercicio);
+        return PlantillaMapper.aResponse(plantilla);
+    }
+
+    // Cambia las vueltas de un circuito desde cualquiera de sus ejercicios (decisión 153).
+    public PlantillaResponse cambiarVueltasCircuito(
+            UsuarioAutenticado autenticado, int id, int ejercicioId, Integer vueltas) {
+
+        Plantilla plantilla = propia(autenticado, id);
+        PlantillaEjercicio delDia = ejercicio(plantilla, ejercicioId);
+        cambiarVueltasCircuito(delDia.getDia().getEjercicios(), delDia, vueltas,
+                PlantillaEjercicio::isCombinadoConAnterior, PlantillaEjercicio::isCircuito,
+                PlantillaEjercicio::configurarCircuito);
+        return PlantillaMapper.aResponse(plantilla);
+    }
+
+    // Deja sueltos todos los ejercicios del circuito y quita la marca (idempotente).
+    public PlantillaResponse deshacerCircuito(UsuarioAutenticado autenticado, int id, int ejercicioId) {
+        Plantilla plantilla = propia(autenticado, id);
+        PlantillaEjercicio delDia = ejercicio(plantilla, ejercicioId);
+        deshacerCircuito(delDia.getDia().getEjercicios(), delDia,
+                PlantillaEjercicio::isCombinadoConAnterior, PlantillaEjercicio::isCircuito,
+                PlantillaEjercicio::combinarConAnterior, PlantillaEjercicio::configurarCircuito);
         return PlantillaMapper.aResponse(plantilla);
     }
 
@@ -265,10 +304,9 @@ public class EdicionPlantillaService {
     public PlantillaResponse unirEjercicio(UsuarioAutenticado autenticado, int id, int ejercicioId) {
         Plantilla plantilla = propia(autenticado, id);
         PlantillaEjercicio delDia = ejercicio(plantilla, ejercicioId);
-        if (delDia.getOrden() == 1) {
-            throw new DatosInvalidosException(PRIMERO_SIN_ANTERIOR);
-        }
-        delDia.combinarConAnterior(true);
+        unirEjercicio(delDia.getDia().getEjercicios(), delDia,
+                PlantillaEjercicio::isCombinadoConAnterior, PlantillaEjercicio::isCircuito,
+                e -> e.getSeries().size(), PlantillaEjercicio::combinarConAnterior);
         return PlantillaMapper.aResponse(plantilla);
     }
 
@@ -277,6 +315,11 @@ public class EdicionPlantillaService {
         Plantilla plantilla = propia(autenticado, id);
         ejercicio(plantilla, ejercicioId).combinarConAnterior(false);
         return PlantillaMapper.aResponse(plantilla);
+    }
+
+    @FunctionalInterface
+    interface CircuitoSetter<E> {
+        void aplicar(E ejercicio, boolean circuito, Integer vueltas);
     }
 
     private record Rango(int inicio, int fin) {
@@ -297,6 +340,73 @@ public class EdicionPlantillaService {
 
     static <E> int finDelBloque(List<E> ejercicios, E delDia, Predicate<E> esCombinado) {
         return rangoDelBloque(ejercicios, delDia, esCombinado).fin();
+    }
+
+    static <E> boolean esDeCircuito(
+            List<E> ejercicios, E delDia, Predicate<E> esCombinado, Predicate<E> esCircuito) {
+        Rango rango = rangoDelBloque(ejercicios, delDia, esCombinado);
+        return esCircuito.test(ejercicios.get(rango.inicio()));
+    }
+
+    static <E> void cambiarVueltasCircuito(
+            List<E> ejercicios,
+            E delDia,
+            Integer vueltas,
+            Predicate<E> esCombinado,
+            Predicate<E> esCircuito,
+            CircuitoSetter<E> fijarCircuito) {
+
+        if (vueltas != null && vueltas < 1) {
+            throw new DatosInvalidosException("Las vueltas del circuito deben ser al menos 1.");
+        }
+        Rango rango = rangoDelBloque(ejercicios, delDia, esCombinado);
+        E cabeza = ejercicios.get(rango.inicio());
+        if (!esCircuito.test(cabeza)) {
+            throw new DatosInvalidosException("El ejercicio no pertenece a un circuito.");
+        }
+        fijarCircuito.aplicar(cabeza, true, vueltas);
+    }
+
+    static <E> void deshacerCircuito(
+            List<E> ejercicios,
+            E delDia,
+            Predicate<E> esCombinado,
+            Predicate<E> esCircuito,
+            BiConsumer<E, Boolean> fijarCombinado,
+            CircuitoSetter<E> fijarCircuito) {
+
+        Rango rango = rangoDelBloque(ejercicios, delDia, esCombinado);
+        if (!esCircuito.test(ejercicios.get(rango.inicio()))) {
+            return;
+        }
+        deshacerBloque(ejercicios, delDia, esCombinado, fijarCombinado, fijarCircuito);
+    }
+
+    static <E> void unirEjercicio(
+            List<E> ejercicios,
+            E delDia,
+            Predicate<E> esCombinado,
+            Predicate<E> esCircuito,
+            Function<E, Integer> cantidadSeries,
+            BiConsumer<E, Boolean> fijarCombinado) {
+
+        int idx = ejercicios.indexOf(delDia);
+        if (idx == 0) {
+            throw new DatosInvalidosException(PRIMERO_SIN_ANTERIOR);
+        }
+        if (esCircuito.test(delDia)) {
+            throw new DatosInvalidosException("Un circuito no se puede unir al ejercicio anterior.");
+        }
+        E anterior = ejercicios.get(idx - 1);
+        if (esDeCircuito(ejercicios, anterior, esCombinado, esCircuito)) {
+            Rango rango = rangoDelBloque(ejercicios, delDia, esCombinado);
+            for (int i = idx; i <= rango.fin(); i++) {
+                if (cantidadSeries.apply(ejercicios.get(i)) > 1) {
+                    throw new DatosInvalidosException(PlantillaService.UNA_SERIE_CIRCUITO);
+                }
+            }
+        }
+        fijarCombinado.accept(delDia, true);
     }
 
     static <E> void moverBloque(
@@ -331,11 +441,14 @@ public class EdicionPlantillaService {
             List<E> ejercicios,
             E delDia,
             Predicate<E> esCombinado,
-            BiConsumer<E, Boolean> fijarCombinado) {
+            BiConsumer<E, Boolean> fijarCombinado,
+            CircuitoSetter<E> fijarCircuito) {
 
         Rango rango = rangoDelBloque(ejercicios, delDia, esCombinado);
         for (int i = rango.inicio(); i <= rango.fin(); i++) {
-            fijarCombinado.accept(ejercicios.get(i), false);
+            E actual = ejercicios.get(i);
+            fijarCombinado.accept(actual, false);
+            fijarCircuito.aplicar(actual, false, null);
         }
     }
 
@@ -343,7 +456,10 @@ public class EdicionPlantillaService {
             List<E> ejercicios,
             E delDia,
             Predicate<E> esCombinado,
+            Predicate<E> esCircuito,
+            Function<E, Integer> vueltasDe,
             BiConsumer<E, Boolean> fijarCombinado,
+            CircuitoSetter<E> fijarCircuito,
             BiConsumer<E, Integer> moverAPosicion) {
 
         Rango rango = rangoDelBloque(ejercicios, delDia, esCombinado);
@@ -352,7 +468,13 @@ public class EdicionPlantillaService {
         }
         int idx = ejercicios.indexOf(delDia);
         if (idx == rango.inicio()) {
-            fijarCombinado.accept(ejercicios.get(rango.inicio() + 1), false);
+            E siguiente = ejercicios.get(rango.inicio() + 1);
+            fijarCombinado.accept(siguiente, false);
+            if (esCircuito.test(delDia)) {
+                Integer vueltas = vueltasDe.apply(delDia);
+                fijarCircuito.aplicar(delDia, false, null);
+                fijarCircuito.aplicar(siguiente, true, vueltas);
+            }
         } else if (idx == rango.fin()) {
             fijarCombinado.accept(delDia, false);
         } else {
@@ -366,22 +488,41 @@ public class EdicionPlantillaService {
             E delDia,
             int posicion,
             Predicate<E> esCombinado,
+            Predicate<E> esCircuito,
+            Function<E, Integer> vueltasDe,
             BiConsumer<E, Boolean> fijarCombinado,
+            CircuitoSetter<E> fijarCircuito,
             BiConsumer<E, Integer> moverAPosicion) {
 
         validarPosicion(posicion, ejercicios);
         Rango rango = rangoDelBloque(ejercicios, delDia, esCombinado);
         int idx = ejercicios.indexOf(delDia);
         int destino = posicion - 1;
+        E cabeza = ejercicios.get(rango.inicio());
+        boolean eraCircuito = esCircuito.test(cabeza);
+        Integer vueltas = vueltasDe.apply(cabeza);
         if (destino >= rango.inicio() && destino <= rango.fin()) {
             moverAPosicion.accept(delDia, posicion);
-            fijarCombinado.accept(ejercicios.get(rango.inicio()), false);
+            E nuevaCabeza = ejercicios.get(rango.inicio());
+            fijarCombinado.accept(nuevaCabeza, false);
+            if (eraCircuito) {
+                fijarCircuito.aplicar(nuevaCabeza, true, vueltas);
+            }
             for (int i = rango.inicio() + 1; i <= rango.fin(); i++) {
-                fijarCombinado.accept(ejercicios.get(i), true);
+                E miembro = ejercicios.get(i);
+                fijarCombinado.accept(miembro, true);
+                if (eraCircuito) {
+                    fijarCircuito.aplicar(miembro, false, null);
+                }
             }
         } else {
             if (idx == rango.inicio() && rango.inicio() < rango.fin()) {
-                fijarCombinado.accept(ejercicios.get(rango.inicio() + 1), false);
+                E siguiente = ejercicios.get(rango.inicio() + 1);
+                fijarCombinado.accept(siguiente, false);
+                if (eraCircuito) {
+                    fijarCircuito.aplicar(siguiente, true, vueltas);
+                    fijarCircuito.aplicar(delDia, false, null);
+                }
             }
             fijarCombinado.accept(delDia, false);
             moverAPosicion.accept(delDia, posicion);
@@ -395,12 +536,19 @@ public class EdicionPlantillaService {
             List<E> ejercicios,
             E delDia,
             Predicate<E> esCombinado,
+            Predicate<E> esCircuito,
+            Function<E, Integer> vueltasDe,
             BiConsumer<E, Boolean> fijarCombinado,
+            CircuitoSetter<E> fijarCircuito,
             Consumer<E> quitar) {
 
         int idx = ejercicios.indexOf(delDia);
         if (!esCombinado.test(delDia) && idx + 1 < ejercicios.size()) {
-            fijarCombinado.accept(ejercicios.get(idx + 1), false);
+            E siguiente = ejercicios.get(idx + 1);
+            if (esCombinado.test(siguiente) && esCircuito.test(delDia)) {
+                fijarCircuito.aplicar(siguiente, true, vueltasDe.apply(delDia));
+            }
+            fijarCombinado.accept(siguiente, false);
         }
         quitar.accept(delDia);
         if (!ejercicios.isEmpty()) {
@@ -449,7 +597,12 @@ public class EdicionPlantillaService {
             UsuarioAutenticado autenticado, int id, int ejercicioId, CrearPlantillaRequest.Serie request) {
 
         Plantilla plantilla = propia(autenticado, id);
-        plantillaService.agregarSerie(ejercicio(plantilla, ejercicioId), request, new HashMap<>());
+        PlantillaEjercicio delDia = ejercicio(plantilla, ejercicioId);
+        if (esDeCircuito(delDia.getDia().getEjercicios(), delDia, PlantillaEjercicio::isCombinadoConAnterior,
+                PlantillaEjercicio::isCircuito) && !delDia.getSeries().isEmpty()) {
+            throw new DatosInvalidosException(PlantillaService.UNA_SERIE_CIRCUITO);
+        }
+        plantillaService.agregarSerie(delDia, request, new HashMap<>());
         return guardar(plantilla);
     }
 
@@ -461,6 +614,10 @@ public class EdicionPlantillaService {
         Plantilla plantilla = propia(autenticado, id);
         PlantillaEjercicio delDia = ejercicio(plantilla, ejercicioId);
         validarCantidad(series);
+        if (esDeCircuito(delDia.getDia().getEjercicios(), delDia, PlantillaEjercicio::isCombinadoConAnterior,
+                PlantillaEjercicio::isCircuito) && delDia.getSeries().size() + series.size() > 1) {
+            throw new DatosInvalidosException(PlantillaService.UNA_SERIE_CIRCUITO);
+        }
         Map<Integer, Ejercicio> cargados = new HashMap<>();
         for (CrearPlantillaRequest.Serie serie : series) {
             PlantillaService.validar(serie);
@@ -484,6 +641,10 @@ public class EdicionPlantillaService {
         Plantilla plantilla = propia(autenticado, id);
         PlantillaEjercicio delDia = ejercicio(plantilla, ejercicioId);
         validarCantidad(series);
+        if (esDeCircuito(delDia.getDia().getEjercicios(), delDia, PlantillaEjercicio::isCombinadoConAnterior,
+                PlantillaEjercicio::isCircuito) && series.size() > 1) {
+            throw new DatosInvalidosException(PlantillaService.UNA_SERIE_CIRCUITO);
+        }
         Map<Integer, Ejercicio> cargados = new HashMap<>();
         for (CrearPlantillaRequest.Serie serie : series) {
             PlantillaService.validar(serie);

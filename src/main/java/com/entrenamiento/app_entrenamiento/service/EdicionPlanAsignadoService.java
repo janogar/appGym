@@ -178,6 +178,14 @@ public class EdicionPlanAsignadoService {
         PlanAsignado plan = editable(autenticado, jugadorId, planId);
         PlanAsignadoEjercicio referencia = ejercicio(plan, ejercicioId);
         PlanAsignadoDia dia = referencia.getDia();
+        if (Boolean.TRUE.equals(request.circuito()) || request.vueltas() != null) {
+            throw new DatosInvalidosException("No se puede iniciar un circuito dentro de un bloque existente.");
+        }
+        if (EdicionPlantillaService.esDeCircuito(dia.getEjercicios(), referencia,
+                PlanAsignadoEjercicio::isCombinadoConAnterior, PlanAsignadoEjercicio::isCircuito)
+                && request.series().size() > 1) {
+            throw new DatosInvalidosException(PlantillaService.UNA_SERIE_CIRCUITO);
+        }
         Map<Integer, Ejercicio> cargados = new HashMap<>();
         Ejercicio ejercicio = ejercicio(request.ejercicioId(), cargados);
         for (CrearPlantillaRequest.Serie serie : request.series()) {
@@ -209,8 +217,9 @@ public class EdicionPlanAsignadoService {
         PlanAsignadoEjercicio delDia = ejercicio(plan, ejercicioId);
         PlanAsignadoDia dia = delDia.getDia();
         EdicionPlantillaService.quitarEjercicio(dia.getEjercicios(), delDia,
-                PlanAsignadoEjercicio::isCombinadoConAnterior, PlanAsignadoEjercicio::combinarConAnterior,
-                dia::quitarEjercicio);
+                PlanAsignadoEjercicio::isCombinadoConAnterior, PlanAsignadoEjercicio::isCircuito,
+                PlanAsignadoEjercicio::getVueltas, PlanAsignadoEjercicio::combinarConAnterior,
+                PlanAsignadoEjercicio::configurarCircuito, dia::quitarEjercicio);
         return planService.respuesta(plan);
     }
 
@@ -221,8 +230,9 @@ public class EdicionPlanAsignadoService {
         PlanAsignadoEjercicio delDia = ejercicio(plan, ejercicioId);
         PlanAsignadoDia dia = delDia.getDia();
         EdicionPlantillaService.moverEjercicio(dia.getEjercicios(), delDia, posicion,
-                PlanAsignadoEjercicio::isCombinadoConAnterior, PlanAsignadoEjercicio::combinarConAnterior,
-                dia::moverEjercicio);
+                PlanAsignadoEjercicio::isCombinadoConAnterior, PlanAsignadoEjercicio::isCircuito,
+                PlanAsignadoEjercicio::getVueltas, PlanAsignadoEjercicio::combinarConAnterior,
+                PlanAsignadoEjercicio::configurarCircuito, dia::moverEjercicio);
         return planService.respuesta(plan);
     }
 
@@ -245,7 +255,8 @@ public class EdicionPlanAsignadoService {
         PlanAsignado plan = editable(autenticado, jugadorId, planId);
         PlanAsignadoEjercicio delDia = ejercicio(plan, ejercicioId);
         EdicionPlantillaService.deshacerBloque(delDia.getDia().getEjercicios(), delDia,
-                PlanAsignadoEjercicio::isCombinadoConAnterior, PlanAsignadoEjercicio::combinarConAnterior);
+                PlanAsignadoEjercicio::isCombinadoConAnterior, PlanAsignadoEjercicio::combinarConAnterior,
+                PlanAsignadoEjercicio::configurarCircuito);
         return planService.respuesta(plan);
     }
 
@@ -257,8 +268,33 @@ public class EdicionPlanAsignadoService {
         PlanAsignadoEjercicio delDia = ejercicio(plan, ejercicioId);
         PlanAsignadoDia dia = delDia.getDia();
         EdicionPlantillaService.sacarDelBloque(dia.getEjercicios(), delDia,
-                PlanAsignadoEjercicio::isCombinadoConAnterior, PlanAsignadoEjercicio::combinarConAnterior,
-                dia::moverEjercicio);
+                PlanAsignadoEjercicio::isCombinadoConAnterior, PlanAsignadoEjercicio::isCircuito,
+                PlanAsignadoEjercicio::getVueltas, PlanAsignadoEjercicio::combinarConAnterior,
+                PlanAsignadoEjercicio::configurarCircuito, dia::moverEjercicio);
+        return planService.respuesta(plan);
+    }
+
+    // Cambia las vueltas de un circuito desde cualquiera de sus ejercicios (decisión 153).
+    public PlanAsignadoResponse cambiarVueltasCircuito(
+            UsuarioAutenticado autenticado, int jugadorId, int planId, int ejercicioId, Integer vueltas) {
+
+        PlanAsignado plan = editable(autenticado, jugadorId, planId);
+        PlanAsignadoEjercicio delDia = ejercicio(plan, ejercicioId);
+        EdicionPlantillaService.cambiarVueltasCircuito(delDia.getDia().getEjercicios(), delDia, vueltas,
+                PlanAsignadoEjercicio::isCombinadoConAnterior, PlanAsignadoEjercicio::isCircuito,
+                PlanAsignadoEjercicio::configurarCircuito);
+        return planService.respuesta(plan);
+    }
+
+    // Deja sueltos todos los ejercicios del circuito y quita la marca (idempotente).
+    public PlanAsignadoResponse deshacerCircuito(
+            UsuarioAutenticado autenticado, int jugadorId, int planId, int ejercicioId) {
+
+        PlanAsignado plan = editable(autenticado, jugadorId, planId);
+        PlanAsignadoEjercicio delDia = ejercicio(plan, ejercicioId);
+        EdicionPlantillaService.deshacerCircuito(delDia.getDia().getEjercicios(), delDia,
+                PlanAsignadoEjercicio::isCombinadoConAnterior, PlanAsignadoEjercicio::isCircuito,
+                PlanAsignadoEjercicio::combinarConAnterior, PlanAsignadoEjercicio::configurarCircuito);
         return planService.respuesta(plan);
     }
 
@@ -269,10 +305,9 @@ public class EdicionPlanAsignadoService {
 
         PlanAsignado plan = editable(autenticado, jugadorId, planId);
         PlanAsignadoEjercicio delDia = ejercicio(plan, ejercicioId);
-        if (delDia.getOrden() == 1) {
-            throw new DatosInvalidosException(EdicionPlantillaService.PRIMERO_SIN_ANTERIOR);
-        }
-        delDia.combinarConAnterior(true);
+        EdicionPlantillaService.unirEjercicio(delDia.getDia().getEjercicios(), delDia,
+                PlanAsignadoEjercicio::isCombinadoConAnterior, PlanAsignadoEjercicio::isCircuito,
+                e -> e.getSeries().size(), PlanAsignadoEjercicio::combinarConAnterior);
         return planService.respuesta(plan);
     }
 
@@ -326,7 +361,13 @@ public class EdicionPlanAsignadoService {
             CrearPlantillaRequest.Serie request) {
 
         PlanAsignado plan = editable(autenticado, jugadorId, planId);
-        agregarSerie(ejercicio(plan, ejercicioId), request, new HashMap<>());
+        PlanAsignadoEjercicio delDia = ejercicio(plan, ejercicioId);
+        if (EdicionPlantillaService.esDeCircuito(delDia.getDia().getEjercicios(), delDia,
+                PlanAsignadoEjercicio::isCombinadoConAnterior, PlanAsignadoEjercicio::isCircuito)
+                && !delDia.getSeries().isEmpty()) {
+            throw new DatosInvalidosException(PlantillaService.UNA_SERIE_CIRCUITO);
+        }
+        agregarSerie(delDia, request, new HashMap<>());
         return guardar(plan);
     }
 
@@ -342,6 +383,11 @@ public class EdicionPlanAsignadoService {
         PlanAsignado plan = editable(autenticado, jugadorId, planId);
         PlanAsignadoEjercicio delDia = ejercicio(plan, ejercicioId);
         EdicionPlantillaService.validarCantidad(series);
+        if (EdicionPlantillaService.esDeCircuito(delDia.getDia().getEjercicios(), delDia,
+                PlanAsignadoEjercicio::isCombinadoConAnterior, PlanAsignadoEjercicio::isCircuito)
+                && delDia.getSeries().size() + series.size() > 1) {
+            throw new DatosInvalidosException(PlantillaService.UNA_SERIE_CIRCUITO);
+        }
         Map<Integer, Ejercicio> cargados = new HashMap<>();
         for (CrearPlantillaRequest.Serie serie : series) {
             PlantillaService.validar(serie);
@@ -370,6 +416,11 @@ public class EdicionPlanAsignadoService {
             throw new ConflictoException("El ejercicio tiene series hechas: editalo serie por serie.");
         }
         EdicionPlantillaService.validarCantidad(series);
+        if (EdicionPlantillaService.esDeCircuito(delDia.getDia().getEjercicios(), delDia,
+                PlanAsignadoEjercicio::isCombinadoConAnterior, PlanAsignadoEjercicio::isCircuito)
+                && series.size() > 1) {
+            throw new DatosInvalidosException(PlantillaService.UNA_SERIE_CIRCUITO);
+        }
         Map<Integer, Ejercicio> cargados = new HashMap<>();
         for (CrearPlantillaRequest.Serie serie : series) {
             PlantillaService.validar(serie);
@@ -487,12 +538,24 @@ public class EdicionPlanAsignadoService {
             List<CrearPlantillaRequest.Ejercicio> ejerciciosRequest,
             Map<Integer, Ejercicio> cargados) {
 
-        int orden = dia.getEjercicios().size() + 1;
+        List<PlanAsignadoEjercicio> existentes = dia.getEjercicios();
+        boolean anteriorEnCircuito = !existentes.isEmpty() && EdicionPlantillaService.esDeCircuito(
+                existentes,
+                existentes.get(existentes.size() - 1),
+                PlanAsignadoEjercicio::isCombinadoConAnterior,
+                PlanAsignadoEjercicio::isCircuito);
+        int ordenValidacion = existentes.size() + 1;
+        for (CrearPlantillaRequest.Ejercicio ejercicioRequest : ejerciciosRequest) {
+            anteriorEnCircuito = PlantillaService.validarCircuito(ejercicioRequest, ordenValidacion++, anteriorEnCircuito);
+        }
+
+        int orden = existentes.size() + 1;
         for (CrearPlantillaRequest.Ejercicio ejercicioRequest : ejerciciosRequest) {
             Ejercicio ejercicio = ejercicio(ejercicioRequest.ejercicioId(), cargados);
             PlanAsignadoEjercicio delDia = dia.agregarEjercicio(
                     ejercicio, orden, PlantillaService.limpiar(ejercicioRequest.observacion()));
             delDia.combinarConAnterior(PlantillaService.combinado(ejercicioRequest, orden));
+            delDia.configurarCircuito(Boolean.TRUE.equals(ejercicioRequest.circuito()), ejercicioRequest.vueltas());
             orden++;
             for (CrearPlantillaRequest.Serie serie : ejercicioRequest.series()) {
                 agregarSerie(delDia, serie, cargados);

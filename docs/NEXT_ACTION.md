@@ -2,16 +2,16 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T128 — Modelo y API del circuito
+## Siguiente tarea: T129 — Resultado del circuito
 
-Primera tarea del paso 16 (circuitos). El paso 15 quedó cerrado con T127 el 2026-12-03.
+Segunda tarea del paso 16 (circuitos). T128 quedó hecha el 2026-12-04.
 
-- **Qué hacer:** aplicar la decisión 153 en el backend. Migración V32: `circuito` y `vueltas` (null si son libres) en el primer ejercicio del grupo, en la plantilla y en el plan asignado. Operaciones: crear un circuito (agregar ejercicios en modo circuito), cambiar las vueltas y deshacer el circuito. Copiarlo al asignar una plantilla, al duplicar una semana (decisión 126) y al reemplazar el día ("Importar escritura"). Sumarlo a los DTO, a OpenAPI y a los tipos de la web (`npm run tipos`). Seguir cómo se arman hoy los bloques (`combinadoConAnterior` en `PlantillaEjercicio`, `PlanAsignadoEjercicio`, `EdicionPlantillaService`, `EdicionPlanAsignadoService`, `AsignacionPlanService` y `PlanAsignado.desde`), con las reglas de negocio en `service/`.
-- **Archivos:** `src/main/resources/db/migration/V32__circuitos.sql`, las entidades y servicios de arriba, los DTO y controladores de la plantilla y del plan asignado, sus tests de API, un test de migración (como `MigracionVocabularioEntrenadorTest`), los tipos generados de la web y `docs/PROJECT_MAP.md` (V32 y endpoints).
-- **Decisión nueva:** ninguna (aplica la 153; también la 126 y la 151).
-- **Terminado cuando:** tests de API de crear, cambiar vueltas y deshacer en la plantilla y en el plan asignado, con permisos y el 409 del plan inactivo; tests de que se copia al asignar, al duplicar una semana y al reemplazar el día; la migración probada; `./mvnw clean verify` en verde.
-- **Fuera de alcance:** el resultado del circuito y V33 (T129), la escritura `Circuito X5` (T130), el editor (T131), la vista del jugador con el cronómetro (T132) y la del entrenador y el PDF (T133).
-- **Siguiente:** T129 (resultado del circuito, decisión 154).
+- **Qué hacer:** aplicar la decisión 154 en el backend. Migración V33: tabla `resultado_circuito` (vueltas completadas, duración total y tiempo de cada vuelta) ligada al primer ejercicio del circuito del día en el plan asignado, con `POST`, `PUT` y `DELETE /api/jugadores/{id}/planes/{planId}/ejercicios/{ejercicioId}/circuito` y las reglas del resultado de una serie (decisión 75). Devolverlo embebido en `PlanAsignadoResponse` y hacerlo contar como hecho para el estado del día (decisión 148), el cumplimiento en `ProgresoPlanService` (decisión 76) sin sumar volumen, el panel del entrenador (`PanelEntrenadorService`, decisión 125) y el borrado de cuenta (`BorradoProgramadoService`, decisión 84). Sumarlo a OpenAPI y a los tipos de la web (`web/src/api/esquema.ts`).
+- **Archivos:** `src/main/resources/db/migration/V33__resultado_circuito.sql`, entidad/repositorio/servicio/controlador y DTOs del resultado del circuito, `PlanAsignadoMapper`, `ProgresoPlanService`, `PanelEntrenadorService`, `BorradoProgramadoService`, sus tests de API y de servicio, un test de migración (como `MigracionCircuitosTest`), `OpenApiTest`, `web/src/api/esquema.ts` y `docs/PROJECT_MAP.md`.
+- **Decisión nueva:** ninguna (aplica la 154; también las 75, 76, 84, 125 y 148).
+- **Terminado cuando:** tests de API y servicio cubriendo alta, edición y borrado del resultado del circuito, permisos, 409 de plan inactivo/jugador desactivado, lectura embebida en el plan, estado del día, cumplimiento sin volumen, panel del entrenador y borrado programado; migración V33 probada; `./mvnw clean verify` en verde.
+- **Fuera de alcance:** la escritura `Circuito X5` (T130), el editor (T131), la tarjeta con cronómetro del jugador (T132) y la vista del entrenador y el PDF (T133).
+- **Siguiente:** T130 (escritura `Circuito X5` y `Circuito`, decisión 153).
 
 ## Verificación pendiente
 

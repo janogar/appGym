@@ -765,6 +765,7 @@ class EdicionPlanAsignadoServiceTest {
                 u -> service.moverBloque(u, jugadorId, planId, EJERCICIOS.get(0) + base, 2),
                 u -> service.deshacerBloque(u, jugadorId, planId, EJERCICIOS.get(0) + base),
                 u -> service.sacarDelBloque(u, jugadorId, planId, EJERCICIOS.get(0) + base),
+                u -> service.deshacerCircuito(u, jugadorId, planId, EJERCICIOS.get(0) + base),
                 u -> service.unirEjercicio(u, jugadorId, planId, EJERCICIOS.get(1) + base),
                 u -> service.separarEjercicio(u, jugadorId, planId, EJERCICIOS.get(1) + base),
                 u -> service.cambiarObservacion(u, jugadorId, planId, EJERCICIOS.get(0) + base, "Otra"),
@@ -830,5 +831,33 @@ class EdicionPlanAsignadoServiceTest {
         assertThatThrownBy(() -> service.renombrar(entrenador, JUGADOR_INEXISTENTE_ID, PLAN_ID, "Otro"))
                 .isInstanceOf(RecursoNoEncontradoException.class);
         assertThat(plan.getNombre()).isEqualTo("Pretemporada");
+    }
+
+    @Test
+    void circuitoEnPlanAsignadoCambiaVueltasDeshaceYValidaPermisos409Y404() {
+        PlanAsignadoEjercicio e2 = primerDia().getEjercicios().get(1);
+        e2.configurarCircuito(true, 4);
+
+        PlanAsignadoResponse response = service.cambiarVueltasCircuito(
+                entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(1), null);
+        assertThat(response.semanas().get(0).dias().get(0).ejercicios().get(1).circuito()).isTrue();
+        assertThat(response.semanas().get(0).dias().get(0).ejercicios().get(1).vueltas()).isNull();
+
+        for (UsuarioAutenticado sinPermiso : List.of(admin, jugador, otroEntrenador)) {
+            assertThatThrownBy(() -> service.cambiarVueltasCircuito(
+                    sinPermiso, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(1), 3))
+                    .isInstanceOf(AccesoDenegadoException.class);
+        }
+        assertThatThrownBy(() -> service.cambiarVueltasCircuito(
+                entrenador, JUGADOR_ID, PLAN_INACTIVO_ID, EJERCICIOS.get(1) + 400, 3))
+                .isInstanceOf(ConflictoException.class);
+        assertThatThrownBy(() -> service.cambiarVueltasCircuito(
+                entrenador, JUGADOR_ID, PLAN_ID, 9999, 3))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+
+        PlanAsignadoResponse deshecho = service.deshacerCircuito(
+                entrenador, JUGADOR_ID, PLAN_ID, EJERCICIOS.get(1));
+        assertThat(deshecho.semanas().get(0).dias().get(0).ejercicios().get(1).circuito()).isFalse();
+        assertThat(deshecho.semanas().get(0).dias().get(0).ejercicios().get(1).vueltas()).isNull();
     }
 }

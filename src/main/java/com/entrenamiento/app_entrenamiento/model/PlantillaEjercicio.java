@@ -34,6 +34,12 @@ public class PlantillaEjercicio {
     // (decisión 121, V23). Las reglas las aplica el service.
     private boolean combinadoConAnterior;
 
+    // true si es el primer ejercicio de un circuito (decisión 153, V32);
+    // vueltas es null si son libres.
+    private boolean circuito;
+
+    private Integer vueltas;
+
     @OneToMany(mappedBy = "ejercicioDia", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("orden")
     private List<PlantillaSerie> series = new ArrayList<>();
@@ -74,6 +80,19 @@ public class PlantillaEjercicio {
 
     public void combinarConAnterior(boolean combinado) {
         this.combinadoConAnterior = combinado;
+    }
+
+    public boolean isCircuito() {
+        return circuito;
+    }
+
+    public Integer getVueltas() {
+        return vueltas;
+    }
+
+    public void configurarCircuito(boolean circuito, Integer vueltas) {
+        this.circuito = circuito;
+        this.vueltas = circuito ? vueltas : null;
     }
 
     public List<PlantillaSerie> getSeries() {
