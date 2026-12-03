@@ -12,6 +12,17 @@ El paso 13 (T108–T118, decisiones 145–149) está en `CURRENT_STATE.md`. T108
 - **Terminado cuando:** `main` desplegado con el paso 13 y probado a mano con el usuario en el celular y en la web de escritorio (cada punto de T108–T117 verificado o anotado si aparece algo).
 - **Fuera de alcance:** cambios nuevos de código no ligados al cierre o deploy, y la prueba manual completa de toda la app (T107, último paso).
 
+## Después de T118: T119 — Asignar una plantilla copia los bloques
+
+Primera tarea del paso 14. Los pasos 14 a 16 (minutos, bloques con vueltas, plan cerrado por ejercicio y circuitos; T119–T134, decisiones 150–154) se planificaron el 2026-12-03 y están en `CURRENT_STATE.md`.
+
+- **Qué hacer:** en `PlanAsignado.desde` (`src/main/java/.../model/PlanAsignado.java`), copiar `combinadoConAnterior` de cada `PlantillaEjercicio` al `PlanAsignadoEjercicio` (con `combinarConAnterior`). Hoy un bloque de la plantilla llega suelto al plan del jugador, y los bloques con vueltas (151) y los circuitos (153) dependen de que se copie. Ver si duplicar una semana del plan asignado ya lo copia.
+- **Archivos:** `model/PlanAsignado.java` y un test de API de la asignación (por ejemplo en el test de `POST /api/plantillas/{id}/asignaciones`).
+- **Decisión nueva:** ninguna (la 121 ya dice que el dato se copia al asignar).
+- **Terminado cuando:** un test de API asigna una plantilla con un bloque y el plan asignado lo trae con los mismos `combinadoConAnterior`; `./mvnw clean test` en verde; se quita de "Sin paso asignado" (ya quitado al planificar) y se marca hecha en `CURRENT_STATE.md`.
+- **Fuera de alcance:** los planes ya asignados con bloques perdidos no se corrigen solos (se pueden volver a unir desde el editor o reasignar).
+- **Siguiente:** T120 (minutos, decisión 150).
+
 ## Verificación pendiente
 
 - **Cursor en el primer renglón con error al corregir escritura (T117).** Lo cubren los tests de Vitest en `EditorPlantilla.test.tsx`; no se vio a mano en el navegador ni en el celular que en "Importar escritura", al tocar `"Corregir el texto"` sobre un renglón `⚠`, vuelva al paso de escribir con el foco en el `Textarea` y el cursor al principio del primer renglón con error.

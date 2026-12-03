@@ -51,3 +51,6 @@ web/dist/
 
 # Material de venta (HTML y PDF para preparadores), fuera del repo
 venta/
+
+# Material para entregar (PDFs), fuera del repo
+entregables/

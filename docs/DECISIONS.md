@@ -409,3 +409,51 @@ Acordadas con el usuario el 2026-12-01, antes de implementar, para que quede fij
 147. **Enter desde las series va a la carga elegida.** Corrige la 134: el selector de carga sale de la cadena de Enter y se cambia tocándolo. Desde "Series × volumen", Enter va a "Porcentaje" o "Kilos" según la carga elegida, y con "Sin carga" guarda. Vale en "+ Ejercicio", "+ Varias" y editar serie. Aprobada el 2026-12-02; se aplica en T112.
 148. **Día empezado.** Amplía la 132. En `/plan` y en `/jugadores/:id/plan`, el botón de un día con algunas series hechas muestra cuántas lleva ("13/22") en lugar de "Pendiente"; sin series hechas, "Pendiente"; con todas, "Completo". Aprobada el 2026-12-02; se aplica en T115.
 149. **"Mi plan" vuelve a la semana y al día.** Amplía la 142. Al entrar a `/plan` sin `?semana=` ni `?dia=` (por ejemplo, desde el menú), se recuperan los últimos de esa pestaña, guardados en `sessionStorage` como la posición. Cerrar el día lo borra. Aprobada el 2026-12-02; se aplica en T116.
+
+### Pasos 14 a 16: minutos, bloques con vueltas, plan cerrado y circuitos
+
+Pedidas por el usuario el 2026-12-03 y aprobadas ese día con el plan de los pasos 14 a 16. Si al implementar una tarea hace falta precisar algo (rutas exactas, códigos de error), se precisa en su cierre sin cambiar lo que dicen.
+
+150. **Minutos en las series.** Amplía la 122 y la 138. En la notación escrita y en "Series × volumen", `5m`, `5min` y `1m30s` son tiempo (por ejemplo, `Bici 5m` es 1 serie de 5 minutos). Se guardan en segundos, sin migración. Se muestran "5 min" y "1 min 30 s" (con menos de 60 s, "30 s") en el editor, el plan, el cajón del resultado y el PDF del día. Al pasar un día a texto, los múltiplos de 60 se escriben `5m`. Aprobada el 2026-12-03; se aplica en T120.
+151. **Bloques con vueltas en la escritura.** Amplía la 139. Un renglón `Bloque X3` (también `x3` o `X 3`) abre un bloque de 3 vueltas:
+     - Cada renglón siguiente es **una sola serie** (repeticiones o tiempo, y la carga: `4x20kg`, `10`, `5m`, `max 70%`), y se guarda como 3 series iguales de ese ejercicio.
+     - Más de una serie en un renglón da error ("Dentro de un Bloque X3 va una serie por renglón").
+     - `Bloque` sin X sigue como hoy (cada renglón con todas sus series).
+     - Al pasar el día a texto, un bloque cuyos ejercicios tienen todos N (2 o más) series iguales se escribe `Bloque XN` con una serie por renglón; si no, como hoy.
+     - El dato sigue siendo series sueltas con `combinadoConAnterior` (121), sin migración. El recuadro del bloque en el editor muestra "3 vueltas" cuando el bloque es así.
+
+     Ejemplo:
+
+     ```
+     Bloque X3
+     Sentadilla de arranque 4x20kg
+     Abdominales con disco 10x10kg
+     Activación escapular con mancuernas 6x3kg
+     ```
+
+     Aprobada el 2026-12-03; se aplica en T121 y T122.
+152. **Plan cerrado por ejercicio.** Amplía la 132. En `/plan` y en `/jugadores/:id/plan` (jugador y entrenador):
+     - Cada ejercicio suelto se ve cerrado: nombre, ▶, observación, avisos de RM, un resumen de sus series en la notación de la 138 (`4x50% 3x60% 2x70%`) y su estado ("2/5" o ✓). Tocarlo abre su tabla de series (la de hoy, con "Hecho" y "Ejercicio hecho"); tocarlo de nuevo la cierra.
+     - Un bloque se ve como un recuadro cerrado con sus ejercicios en una línea cada uno (y "3 vueltas" si corresponde, 151). Tocarlo abre una sola tabla con todos sus ejercicios y sus series, ejercicio por ejercicio, con "Hecho" en cada fila y "Bloque terminado".
+     - Los abiertos se recuerdan en la pestaña junto con el día (142, 149).
+     - El PDF del día no cambia.
+
+     Aprobada el 2026-12-03; se aplica en T124–T126.
+153. **Circuitos.** Un circuito es un bloque marcado como circuito, con sus vueltas: un número o "libres". Vale en la plantilla y en el plan asignado (V32: en el primer ejercicio del grupo, `circuito` y `vueltas`, null si son libres).
+     - Cada ejercicio del circuito tiene una sola serie: lo que se hace en una vuelta.
+     - En la escritura (139), `Circuito X5` o `Circuito` (vueltas libres) abre el grupo, con las reglas de renglón de la 151.
+     - En el editor, "+ Circuito" junto a "+ Bloque", y en el recuadro "Cambiar vueltas" y "Deshacer circuito".
+     - Se copia al asignar, al duplicar una semana (126) y con "Importar escritura".
+     - Un día puede tener ejercicios y un circuito, o solo un circuito.
+
+     Aprobada el 2026-12-03; se aplica en T128, T130 y T131.
+154. **Cronómetro y resultado del circuito.** En un día de hoy o pasado de su plan activo, el jugador toca "Empezar" en el circuito:
+     - Un cronómetro sube (mm:ss) y "+ Vuelta", que el jugador toca cada vez que termina una vuelta de todos los ejercicios, suma una ("Vuelta 3 de 5", o "Vuelta 3" con vueltas libres). "Deshacer vuelta" quita la última.
+     - Con vueltas fijas, al completar la última el cronómetro se detiene; con libres, "Terminar".
+     - La app no lleva tiempos de trabajo ni de pausa ni da avisos: solo el tiempo total y las vueltas.
+     - El inicio y las vueltas viven en el navegador (`localStorage`) hasta guardar, para seguir si se bloquea el celular o se recarga; la pantalla queda encendida si el navegador lo permite (Wake Lock).
+     - Al terminar se guarda el resultado (V33, `resultado_circuito`: vueltas, duración total y tiempo de cada vuelta) con `POST`, `PUT` y `DELETE …/planes/{planId}/ejercicios/{ejercicioId}/circuito`, con las reglas del resultado de una serie (75).
+     - Con resultado, las series del circuito cuentan como hechas para el estado del día (148), el cumplimiento (76) y el panel del entrenador (125); no suman volumen.
+     - El jugador y el entrenador ven "5 vueltas en 18:32" con el tiempo de cada vuelta. El PDF del día muestra el circuito con sus vueltas y lugar para anotar.
+
+     Aprobada el 2026-12-03; se aplica en T129, T132 y T133.
