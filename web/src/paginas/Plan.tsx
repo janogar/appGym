@@ -26,6 +26,7 @@ import type { components } from '../api/esquema'
 import { agruparEnBloques } from '../bloques'
 import { IconoDescarga, IconoMover } from '../componentes/Iconos'
 import { fechaEnLaApi, hoyEnLaApi } from '../fechas'
+import { escribirNotacion } from '../notacionSeries'
 import { useSesion } from '../sesion/contexto'
 import { ComentarioDia } from './ComentarioDia'
 import { type ClipAbierto, type ClipTecnica, ModalClip } from './ClipSerie'
@@ -214,6 +215,7 @@ function paraMarcar(ejercicios: Ejercicio[]): Marcado {
 
 function TarjetaEjercicio({
   ejercicio,
+  suelto = false,
   soloLectura,
   marcado,
   clipsPorSerie,
@@ -222,6 +224,7 @@ function TarjetaEjercicio({
   alVerClip,
 }: {
   ejercicio: Ejercicio
+  suelto?: boolean
   soloLectura: boolean
   marcado: MarcadoRapido
   clipsPorSerie: Map<number, ClipTecnica>
@@ -229,7 +232,14 @@ function TarjetaEjercicio({
   alVerVideo: (video: VideoAbierto) => void
   alVerClip: (clip: ClipTecnica, serieNumero: number, ejercicioNombre: string) => void
 }) {
+  const [abierto, setAbierto] = useState(false)
+  const mostrarSeries = !suelto || abierto
   const lasSeries = ordenadas(ejercicio)
+  const resumen = suelto
+    ? escribirNotacion(lasSeries.map((serie) => ({ ...serie, tipoCarga: serie.tipoCarga ?? 'SIN_CARGA' })))
+    : ''
+  const hechas = lasSeries.filter((serie) => serie.hecha).length
+  const completo = lasSeries.length > 0 && hechas === lasSeries.length
   const marcables = marcado.activo ? paraMarcar([ejercicio]) : { lista: [], salteadas: [] }
   const tieneBotonHecho = (serie: Serie) => sePuedeMarcar(serie) || (pendiente(serie) && Boolean(serie.alMaximo))
   const conBotones = marcado.activo && lasSeries.some(tieneBotonHecho)
@@ -252,17 +262,52 @@ function TarjetaEjercicio({
   const nombre = ejercicio.ejercicioNombre ?? ''
   return (
     <Card withBorder padding="sm" className="vk-ejercicio-card">
-      <Group gap="xs" wrap="nowrap">
-        <Title order={3} size="h4">
-          {nombre}
-        </Title>
-        <BotonVideo nombre={nombre} video={ejercicio.ejercicioVideo} alAbrir={alVerVideo} />
-      </Group>
-      {ejercicio.observacion && (
-        <Text size="sm" c="dimmed">
-          {ejercicio.observacion}
-        </Text>
-      )}
+      <div
+        onClick={suelto ? () => setAbierto((actual) => !actual) : undefined}
+        style={suelto ? { cursor: 'pointer' } : undefined}
+      >
+        <Group justify="space-between" wrap="nowrap" gap="xs">
+          <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
+            {suelto ? (
+              <Title order={3} size="h4">
+                <UnstyledButton
+                  aria-expanded={abierto}
+                  fz="inherit"
+                  fw="inherit"
+                  lh="inherit"
+                  style={{ textAlign: 'left' }}
+                >
+                  {nombre}
+                </UnstyledButton>
+              </Title>
+            ) : (
+              <Title order={3} size="h4">
+                {nombre}
+              </Title>
+            )}
+            <BotonVideo nombre={nombre} video={ejercicio.ejercicioVideo} alAbrir={alVerVideo} />
+          </Group>
+          {suelto && lasSeries.length > 0 && (
+            <Badge
+              color={completo ? 'teal' : hechas === 0 ? 'gray' : 'lime'}
+              variant="light"
+              style={{ flexShrink: 0 }}
+            >
+              {completo ? '✓' : `${hechas}/${lasSeries.length}`}
+            </Badge>
+          )}
+        </Group>
+        {suelto && resumen !== '' && (
+          <Text size="sm" c="dimmed" mt={2}>
+            {resumen}
+          </Text>
+        )}
+        {ejercicio.observacion && (
+          <Text size="sm" c="dimmed">
+            {ejercicio.observacion}
+          </Text>
+        )}
+      </div>
       {sinRm.map(([baseId, base]) => (
         <Alert key={baseId} color="yellow" mt="xs" p="xs">
           {soloLectura ? (
@@ -285,107 +330,111 @@ function TarjetaEjercicio({
           )}
         </Alert>
       ))}
-      <Table mt="xs" verticalSpacing={6}>
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>Serie</Table.Th>
-            <Table.Th>Reps</Table.Th>
-            <Table.Th>Carga</Table.Th>
-            {conBotones && (
-              <Table.Th>
-                <VisuallyHidden>Marcar hecha</VisuallyHidden>
-              </Table.Th>
-            )}
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {lasSeries.map((serie, indice) => {
-            const clip = serie.id !== undefined ? clipsPorSerie.get(serie.id) : undefined
-            return (
-              // Tocar la fila abre el cajón del resultado; el botón es el acceso por teclado
-              // y su click también llega a la fila. En lectura no hay cajón.
-              <Table.Tr
-                key={serie.id}
-                className={serie.hecha ? 'vk-serie-hecha' : undefined}
-                onClick={soloLectura ? undefined : () => alElegirSerie(serie, indice + 1)}
-                style={soloLectura ? undefined : { cursor: 'pointer' }}
-              >
-                <Table.Td>
-                  {soloLectura ? (
-                    indice + 1
-                  ) : (
-                    <UnstyledButton aria-label={`Serie ${indice + 1} de ${ejercicio.ejercicioNombre}`}>
-                      {indice + 1}
-                    </UnstyledButton>
-                  )}
-                  {serie.hecha && (
-                    <Text span className="vk-check-pill" ml={6} aria-label="hecha">
-                      ✓
-                    </Text>
-                  )}
-                  {clip !== undefined && (
-                    <Button
-                      variant="light"
-                      size="compact-xs"
-                      ml={6}
-                      onClick={(evento) => {
-                        evento.stopPropagation()
-                        alVerClip(clip, indice + 1, nombre)
-                      }}
-                    >
-                      Clip{clip.comentario != null ? ' · 💬' : ''}
-                    </Button>
-                  )}
-                </Table.Td>
-                <Table.Td>{volumen(serie)}</Table.Td>
-                <Table.Td>
-                  <Carga serie={serie} ejercicio={ejercicio} />
-                  {serie.resultado && (
-                    <Text size="sm" c="dimmed">
-                      {hecho(serie.resultado)}
-                    </Text>
-                  )}
-                </Table.Td>
+      {mostrarSeries && (
+        <>
+          <Table mt="xs" verticalSpacing={6}>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Serie</Table.Th>
+                <Table.Th>Reps</Table.Th>
+                <Table.Th>Carga</Table.Th>
                 {conBotones && (
-                  <Table.Td ta="right">
-                    {tieneBotonHecho(serie) && (
-                      <Button
-                        variant="light"
-                        color="teal"
-                        size="compact-sm"
-                        disabled={marcado.enviando}
-                        aria-label={`Marcar hecha la serie ${indice + 1} de ${nombre}`}
-                        onClick={(evento) => {
-                          evento.stopPropagation()
-                          if (serie.alMaximo) {
-                            alElegirSerie(serie, indice + 1)
-                          } else {
-                            marcado.marcar([{ serie, ejercicioNombre: nombre }])
-                          }
-                        }}
-                      >
-                        Hecho
-                      </Button>
-                    )}
-                  </Table.Td>
+                  <Table.Th>
+                    <VisuallyHidden>Marcar hecha</VisuallyHidden>
+                  </Table.Th>
                 )}
               </Table.Tr>
-            )
-          })}
-        </Table.Tbody>
-      </Table>
-      {marcables.lista.length >= 2 && (
-        <Button
-          variant="light"
-          color="teal"
-          fullWidth
-          size="sm"
-          mt="sm"
-          disabled={marcado.enviando}
-          onClick={() => marcado.confirmar({ titulo: `${nombre} hecho`, ...marcables })}
-        >
-          Ejercicio hecho
-        </Button>
+            </Table.Thead>
+            <Table.Tbody>
+              {lasSeries.map((serie, indice) => {
+                const clip = serie.id !== undefined ? clipsPorSerie.get(serie.id) : undefined
+                return (
+                  // Tocar la fila abre el cajón del resultado; el botón es el acceso por teclado
+                  // y su click también llega a la fila. En lectura no hay cajón.
+                  <Table.Tr
+                    key={serie.id}
+                    className={serie.hecha ? 'vk-serie-hecha' : undefined}
+                    onClick={soloLectura ? undefined : () => alElegirSerie(serie, indice + 1)}
+                    style={soloLectura ? undefined : { cursor: 'pointer' }}
+                  >
+                    <Table.Td>
+                      {soloLectura ? (
+                        indice + 1
+                      ) : (
+                        <UnstyledButton aria-label={`Serie ${indice + 1} de ${ejercicio.ejercicioNombre}`}>
+                          {indice + 1}
+                        </UnstyledButton>
+                      )}
+                      {serie.hecha && (
+                        <Text span className="vk-check-pill" ml={6} aria-label="hecha">
+                          ✓
+                        </Text>
+                      )}
+                      {clip !== undefined && (
+                        <Button
+                          variant="light"
+                          size="compact-xs"
+                          ml={6}
+                          onClick={(evento) => {
+                            evento.stopPropagation()
+                            alVerClip(clip, indice + 1, nombre)
+                          }}
+                        >
+                          Clip{clip.comentario != null ? ' · 💬' : ''}
+                        </Button>
+                      )}
+                    </Table.Td>
+                    <Table.Td>{volumen(serie)}</Table.Td>
+                    <Table.Td>
+                      <Carga serie={serie} ejercicio={ejercicio} />
+                      {serie.resultado && (
+                        <Text size="sm" c="dimmed">
+                          {hecho(serie.resultado)}
+                        </Text>
+                      )}
+                    </Table.Td>
+                    {conBotones && (
+                      <Table.Td ta="right">
+                        {tieneBotonHecho(serie) && (
+                          <Button
+                            variant="light"
+                            color="teal"
+                            size="compact-sm"
+                            disabled={marcado.enviando}
+                            aria-label={`Marcar hecha la serie ${indice + 1} de ${nombre}`}
+                            onClick={(evento) => {
+                              evento.stopPropagation()
+                              if (serie.alMaximo) {
+                                alElegirSerie(serie, indice + 1)
+                              } else {
+                                marcado.marcar([{ serie, ejercicioNombre: nombre }])
+                              }
+                            }}
+                          >
+                            Hecho
+                          </Button>
+                        )}
+                      </Table.Td>
+                    )}
+                  </Table.Tr>
+                )
+              })}
+            </Table.Tbody>
+          </Table>
+          {marcables.lista.length >= 2 && (
+            <Button
+              variant="light"
+              color="teal"
+              fullWidth
+              size="sm"
+              mt="sm"
+              disabled={marcado.enviando}
+              onClick={() => marcado.confirmar({ titulo: `${nombre} hecho`, ...marcables })}
+            >
+              Ejercicio hecho
+            </Button>
+          )}
+        </>
       )}
     </Card>
   )
@@ -568,6 +617,7 @@ function ContenidoDelDia({
               <TarjetaEjercicio
                 key={ejercicio.id}
                 ejercicio={ejercicio}
+                suelto={bloque.length === 1}
                 soloLectura={soloLectura}
                 marcado={marcado}
                 clipsPorSerie={clipsPorSerie}

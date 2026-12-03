@@ -106,6 +106,7 @@ describe('Clips de técnica en el plan', () => {
 
     montarPlan({ usaClips: true })
 
+    await user.click(screen.getByRole('button', { name: 'Sentadilla' }))
     await user.click(screen.getByRole('button', { name: 'Serie 1 de Sentadilla' }))
     expect(await screen.findByRole('button', { name: 'Subir clip (hasta 30 s)' })).toBeInTheDocument()
 
@@ -147,6 +148,7 @@ describe('Clips de técnica en el plan', () => {
 
     montarPlan({ usaClips: false })
 
+    await user.click(screen.getByRole('button', { name: 'Sentadilla' }))
     const botonClip = await screen.findByRole('button', { name: /Clip/ })
     await user.click(botonClip)
 
@@ -199,6 +201,7 @@ describe('Clips de técnica en el plan', () => {
 
     montarPlan({ rol: 'ENTRENADOR', soloLectura: true })
 
+    await user.click(screen.getByRole('button', { name: 'Sentadilla' }))
     await user.click(await screen.findByRole('button', { name: 'Clip' }))
     const campo = await screen.findByLabelText('Comentario del entrenador')
     await user.type(campo, 'Cuidá las rodillas')

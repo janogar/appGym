@@ -224,6 +224,10 @@ function tarjeta(ejercicio: string): HTMLElement {
   return screen.getByRole('heading', { name: ejercicio }).closest('.mantine-Card-root') as HTMLElement
 }
 
+async function abrirEjercicio(ejercicio: string) {
+  await userEvent.click(screen.getByRole('button', { name: ejercicio }))
+}
+
 async function elegirPlan(nombre: RegExp) {
   await userEvent.click(await screen.findByRole('combobox', { name: 'Plan' }))
   await userEvent.click(await screen.findByRole('option', { name: nombre, hidden: true }))
@@ -256,13 +260,15 @@ describe('plan de un jugador para el entrenador', () => {
 
     // La serie hecha con su resultado; la otra, sin.
     const sentadilla = tarjeta('Sentadilla')
+    expect(within(sentadilla).queryByRole('table')).not.toBeInTheDocument()
+    await abrirEjercicio('Sentadilla')
     const filas = within(sentadilla).getAllByRole('row')
     expect(within(filas[1]).getByLabelText('hecha')).toBeInTheDocument()
     expect(within(filas[1]).getByText('Hecho: 80 kg × 5')).toBeInTheDocument()
     expect(within(filas[2]).queryByText(/Hecho/)).not.toBeInTheDocument()
 
     // Tocar una serie no abre el cajón del resultado.
-    expect(within(sentadilla).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(sentadilla).queryByRole('button', { name: /Serie|Hecho|Ejercicio hecho/ })).not.toBeInTheDocument()
     await userEvent.click(filas[2])
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
@@ -305,6 +311,7 @@ describe('plan de un jugador para el entrenador', () => {
     expect(router.state.location.search).toBe('?plan=4')
     await userEvent.click(await screen.findByRole('button', { name: /lun 5\/10 · Básico.*Completo/ }))
     expect(await screen.findByRole('heading', { name: 'lun 5/10 · Básico' })).toBeInTheDocument()
+    await abrirEjercicio('Peso muerto')
     expect(within(tarjeta('Peso muerto')).getByText('Hecho: 65 kg × 5')).toBeInTheDocument()
     expect(router.state.location.search).toBe('?plan=4&dia=401')
     expect(pedidos).toEqual(['5', '4'])
@@ -519,6 +526,7 @@ describe('plan de un jugador para el entrenador', () => {
     const seccion = await screen.findByRole('region', { name: 'Cómo llegó' })
     expect(within(seccion).getByText('Sueño 4/5 · Fatiga 2/5 · Dolor 1/5')).toBeInTheDocument()
     expect(within(seccion).getByText('Editado el 30/11')).toBeInTheDocument()
+    await abrirEjercicio('Sentadilla')
     expect(screen.getByText('Hecho: 80 kg × 5 · RPE 8')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: /jue 3\/12 · Torso/ }))
@@ -582,8 +590,9 @@ describe('plan de un jugador para el entrenador', () => {
 
     await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
     const frontal = tarjeta('Sentadilla frontal')
-    expect(frontal).toHaveTextContent(/60 kg \(75 %, estimado\)/)
     expect(within(frontal).getByText('Kilos estimados: falta su RM de Sentadilla frontal')).toBeInTheDocument()
+    await abrirEjercicio('Sentadilla frontal')
+    expect(frontal).toHaveTextContent(/60 kg \(75 %, estimado\)/)
     expect(within(frontal).queryByRole('link')).not.toBeInTheDocument()
   })
 
@@ -610,7 +619,36 @@ describe('plan de un jugador para el entrenador', () => {
 
     await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
     const sentadilla = tarjeta('Sentadilla')
+    expect(within(sentadilla).getByText('✓')).toBeInTheDocument()
+    await abrirEjercicio('Sentadilla')
     expect(within(sentadilla).getByText('Hecho: 1 rep')).toBeInTheDocument()
     expect(within(sentadilla).getByText('Hecho: 8 reps')).toBeInTheDocument()
+  })
+
+  it('muestra cada ejercicio suelto cerrado con su resumen y estado, y lo abre y cierra al tocarlo', async () => {
+    const { handlers } = conAna()
+    servidor.use(...handlers)
+    renderizar('/jugadores/10/plan?dia=501')
+
+    await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+    const sentadilla = tarjeta('Sentadilla')
+    expect(within(sentadilla).getByText('5x75% 5x80%')).toBeInTheDocument()
+    expect(within(sentadilla).getByText('1/2')).toBeInTheDocument()
+    expect(within(sentadilla).queryByRole('table')).not.toBeInTheDocument()
+
+    const hipThrust = tarjeta('Hip thrust')
+    expect(within(hipThrust).getByText('10x70%')).toBeInTheDocument()
+    expect(within(hipThrust).getByText('0/1')).toBeInTheDocument()
+    expect(within(hipThrust).getByText('Falta su RM de Hip thrust para ver los kilos')).toBeInTheDocument()
+
+    const boton = within(sentadilla).getByRole('button', { name: 'Sentadilla' })
+    expect(boton).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(boton)
+    expect(boton).toHaveAttribute('aria-expanded', 'true')
+    expect(within(sentadilla).getByRole('table')).toBeInTheDocument()
+
+    await userEvent.click(boton)
+    expect(boton).toHaveAttribute('aria-expanded', 'false')
+    expect(within(sentadilla).queryByRole('table')).not.toBeInTheDocument()
   })
 })

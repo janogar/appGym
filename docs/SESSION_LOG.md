@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-03 — T124: ejercicio suelto cerrado en `VistaPlan`
+
+- **Objetivo:** mostrar cada ejercicio suelto cerrado por defecto en `VistaPlan` (`/plan` y `/jugadores/:id/plan`) con su resumen de series y estado, abriendo/cerrando su tabla al tocarlo (decisión 152).
+- **Resultado:** implementado en `web/src/paginas/Plan.tsx` (`TarjetaEjercicio` y `ContenidoDelDia` cuando `bloque.length === 1`), con tests ajustados y nuevos en `web/src/rutas.test.tsx`, `web/src/paginas/JugadorEntrenador.test.tsx` y `web/src/paginas/ClipSerie.test.tsx`.
+- **Verificaciones:** `./mvnw clean verify` en verde (892 tests de backend y 455 tests de Vitest en 31 archivos, `BUILD SUCCESS`). No probado a mano en navegador.
+- **Pendientes:** ninguno.
+
 ## 2026-12-03 — T123: cierre del paso 14
 
 - **Objetivo:** probar a mano el paso 14 (T119–T122), mergear `desarrollo` a `main` con aprobación (decisión 130) para desplegar y cerrar el paso 14 en los documentos.

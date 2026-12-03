@@ -718,10 +718,22 @@ describe('plan del jugador', () => {
     vi.useRealTimers()
   })
 
+  /** La tarjeta de un ejercicio. */
+  function tarjeta(ejercicio: string): HTMLElement {
+    return screen.getByRole('heading', { name: ejercicio }).closest('.mantine-Card-root') as HTMLElement
+  }
+
+  /** Abre un ejercicio suelto si está cerrado. */
+  async function abrirEjercicio(ejercicio: string) {
+    const boton = screen.getByRole('button', { name: ejercicio })
+    if (boton.getAttribute('aria-expanded') === 'false') {
+      await userEvent.click(boton)
+    }
+  }
+
   /** La fila de una serie: la tabla del ejercicio, fila n (1 = la primera serie). */
   function fila(ejercicio: string, n: number): HTMLElement {
-    const tarjeta = screen.getByRole('heading', { name: ejercicio }).closest('.mantine-Card-root') as HTMLElement
-    return within(tarjeta).getAllByRole('row')[n]
+    return within(tarjeta(ejercicio)).getAllByRole('row')[n]
   }
 
   it('al JUGADOR, "/" lo lleva a /plan y el menú tiene "Mi plan" sin "Inicio"', async () => {
@@ -809,6 +821,10 @@ describe('plan del jugador', () => {
     await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
 
     expect(screen.getByText('Bajar controlado')).toBeInTheDocument()
+    await abrirEjercicio('Sentadilla')
+    await abrirEjercicio('Sentadilla búlgara')
+    await abrirEjercicio('Peso muerto')
+    await abrirEjercicio('Plancha')
     // En % con kilos: los kilos, con el % al lado; hecha, con su resultado.
     expect(fila('Sentadilla', 1)).toHaveTextContent('1✓582,5 kg (75 %)Hecho: 80 kg × 5')
     expect(fila('Sentadilla', 2)).toHaveTextContent('25 + 388 kg (80 %)')
@@ -856,9 +872,10 @@ describe('plan del jugador', () => {
     renderizar('/plan?dia=11')
     await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
 
-    expect(fila('Hip thrust', 1)).toHaveTextContent(/^11072,5 %$/)
     expect(screen.getByText('Cargá tu RM de Hip thrust para ver los kilos')).toBeInTheDocument()
     expect(screen.getAllByText(/^Cargá tu RM/)).toHaveLength(1)
+    await abrirEjercicio('Hip thrust')
+    expect(fila('Hip thrust', 1)).toHaveTextContent(/^11072,5 %$/)
   })
 
   it('el aviso sin RM lleva al alta de su RM con el ejercicio elegido', async () => {
@@ -913,9 +930,10 @@ describe('plan del jugador', () => {
     renderizar('/plan?dia=11')
     await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
 
-    expect(fila('Sentadilla frontal', 1)).toHaveTextContent(/60 kg \(75 %, estimado\)/)
     const link = screen.getByRole('link', { name: 'Kilos estimados: cargá tu RM de Sentadilla frontal' })
     expect(link).toHaveAttribute('href', '/rm?cargar=8')
+    await abrirEjercicio('Sentadilla frontal')
+    expect(fila('Sentadilla frontal', 1)).toHaveTextContent(/60 kg \(75 %, estimado\)/)
 
     await userEvent.click(screen.getByRole('button', { name: 'Marcar hecha la serie 1 de Sentadilla frontal' }))
     await waitFor(() => expect(enviados).toEqual([{ serieId: '1151', peso: 60, repeticiones: 5 }]))
@@ -1245,12 +1263,49 @@ describe('plan del jugador', () => {
     expect(screen.queryByRole('button', { name: 'Ver video de Sentadilla búlgara' })).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Ver video de Sentadilla' }))
+    expect(screen.getByRole('button', { name: 'Sentadilla' })).toHaveAttribute('aria-expanded', 'false')
+    expect(within(tarjeta('Sentadilla')).queryByRole('table')).not.toBeInTheDocument()
     const modal = await screen.findByRole('dialog', { name: 'Sentadilla' })
     expect(within(modal).getByTitle('Video de Sentadilla')).toHaveAttribute(
       'src',
       'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=5&end=30',
     )
   })
+  it('cada ejercicio suelto arranca cerrado con su resumen y estado, y se abre y cierra al tocarlo (decisión 152)', async () => {
+    ahora('2026-11-30T15:00:00Z')
+    const conCompleto = structuredClone(PLAN)
+    ;(conCompleto.semanas[1].dias[1].ejercicios[3].series[0] as Record<string, unknown>).hecha = true
+    servidor.use(refreshCon(TOKEN_JUGADOR), http.get('/api/jugadores/7/plan', () => HttpResponse.json(conCompleto)))
+    renderizar('/plan?dia=11')
+    await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ejercicio hecho' })).not.toBeInTheDocument()
+
+    const sentadilla = tarjeta('Sentadilla')
+    expect(within(sentadilla).getByText('5x75% 5+3 80%')).toBeInTheDocument()
+    expect(within(sentadilla).getByText('1/2')).toBeInTheDocument()
+    expect(within(sentadilla).getByText('Bajar controlado')).toBeInTheDocument()
+
+    expect(within(tarjeta('Sentadilla búlgara')).getByText('6x60%')).toBeInTheDocument()
+    expect(within(tarjeta('Sentadilla búlgara')).getByText('0/1')).toBeInTheDocument()
+    expect(within(tarjeta('Hip thrust')).getByText('10x72,5%')).toBeInTheDocument()
+    expect(within(tarjeta('Peso muerto')).getByText('5x60kg')).toBeInTheDocument()
+    expect(within(tarjeta('Peso muerto')).getByText('✓')).toBeInTheDocument()
+    expect(within(tarjeta('Plancha')).getByText('30s')).toBeInTheDocument()
+
+    const boton = within(sentadilla).getByRole('button', { name: 'Sentadilla' })
+    expect(boton).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(boton)
+    expect(boton).toHaveAttribute('aria-expanded', 'true')
+    expect(within(sentadilla).getByRole('table')).toBeInTheDocument()
+    expect(within(sentadilla).getByRole('button', { name: 'Marcar hecha la serie 2 de Sentadilla' })).toBeInTheDocument()
+
+    await userEvent.click(boton)
+    expect(boton).toHaveAttribute('aria-expanded', 'false')
+    expect(within(sentadilla).queryByRole('table')).not.toBeInTheDocument()
+  })
+
   describe('resultado de una serie', () => {
     const RUTA_RESULTADO = '/api/jugadores/7/planes/1/series/:serieId/resultado'
 
@@ -1282,6 +1337,7 @@ describe('plan del jugador', () => {
 
     async function abrirSerie(nombre: string) {
       await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+      await abrirEjercicio(nombre.replace(/^Serie \d+ de /, ''))
       await userEvent.click(screen.getByRole('button', { name: nombre }))
       return screen.findByRole('dialog')
     }
@@ -1472,6 +1528,7 @@ describe('plan del jugador', () => {
       renderizar('/plan?dia=12')
 
       await screen.findByRole('heading', { name: 'mié 2/12 · Torso' })
+      await abrirEjercicio('Press banca')
       await userEvent.click(screen.getByRole('button', { name: 'Serie 1 de Press banca' }))
       const cajon = await screen.findByRole('dialog')
 
@@ -1543,6 +1600,7 @@ describe('plan del jugador', () => {
       renderizar('/plan?dia=11')
 
       await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+      await abrirEjercicio('Sentadilla')
       expect(screen.getByText('Hecho: 1 rep')).toBeInTheDocument()
       expect(screen.getByText('Hecho: 8 reps')).toBeInTheDocument()
 
@@ -1576,6 +1634,7 @@ describe('plan del jugador', () => {
       renderizar('/plan?dia=11')
 
       await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+      await abrirEjercicio('Plancha')
       expect(screen.getByText('5 min')).toBeInTheDocument()
       expect(screen.getByText('1 min 30 s')).toBeInTheDocument()
       expect(screen.getByText('Hecho: 1 min 30 s')).toBeInTheDocument()
@@ -1800,6 +1859,10 @@ describe('plan del jugador', () => {
       )
       renderizar('/plan?dia=11')
       await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+      await abrirEjercicio('Sentadilla')
+      await abrirEjercicio('Hip thrust')
+      await abrirEjercicio('Peso muerto')
+      await abrirEjercicio('Plancha')
 
       // La serie hecha y la de % sin RM no tienen el botón.
       expect(screen.queryByRole('button', { name: 'Marcar hecha la serie 1 de Sentadilla' })).not.toBeInTheDocument()
@@ -1825,6 +1888,39 @@ describe('plan del jugador', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
+    it('al marcar hecha la última serie de un ejercicio suelto, queda abierto y pasa a ✓', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      const { cuerpos, handler } = postContado()
+      const plan = structuredClone(PLAN)
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        http.get('/api/jugadores/7/plan', () => {
+          const actual = structuredClone(plan)
+          if (cuerpos.some((c) => c.serieId === '1102')) {
+            const sentadillaSeries = actual.semanas[1].dias[1].ejercicios[0].series as Record<string, unknown>[]
+            Object.assign(sentadillaSeries[1], {
+              hecha: true,
+              resultado: { id: 50, fecha: '2026-11-30', peso: 88, repeticiones: 5, repeticionesParte2: 3 },
+            })
+          }
+          return HttpResponse.json(actual)
+        }),
+        handler,
+      )
+      renderizar('/plan?dia=11')
+      await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+
+      const sentadilla = tarjeta('Sentadilla')
+      expect(within(sentadilla).getByText('1/2')).toBeInTheDocument()
+      await abrirEjercicio('Sentadilla')
+      await userEvent.click(screen.getByRole('button', { name: 'Marcar hecha la serie 2 de Sentadilla' }))
+
+      await waitFor(() => expect(within(sentadilla).queryByText('1/2')).not.toBeInTheDocument())
+      expect(within(sentadilla).getAllByText('✓')).toHaveLength(3)
+      expect(within(sentadilla).getByRole('button', { name: 'Sentadilla' })).toHaveAttribute('aria-expanded', 'true')
+      expect(within(sentadilla).getByRole('table')).toBeInTheDocument()
+    })
+
     it('un día futuro no tiene botones para marcar, pero sí el PDF', async () => {
       ahora('2026-11-30T15:00:00Z')
       servidor.use(refreshCon(TOKEN_JUGADOR), conPlan)
@@ -1848,6 +1944,7 @@ describe('plan del jugador', () => {
       )
       renderizar('/plan?dia=11')
       await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+      await abrirEjercicio('Sentadilla')
 
       await userEvent.click(screen.getByRole('button', { name: 'Ejercicio hecho' }))
       const confirmacion = await screen.findByRole('dialog', { name: 'Sentadilla hecho' })
@@ -1908,6 +2005,7 @@ describe('plan del jugador', () => {
       renderizar('/plan?dia=11')
       await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
 
+      await abrirEjercicio('Peso muerto')
       await userEvent.click(screen.getByRole('button', { name: 'Marcar hecha la serie 1 de Peso muerto' }))
       expect(await screen.findByText('¡Nuevo RM en Peso muerto: 60 kg!')).toBeInTheDocument()
     })
@@ -1927,6 +2025,7 @@ describe('plan del jugador', () => {
       renderizar('/plan?dia=11')
       await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
 
+      await abrirEjercicio('Peso muerto')
       expect(fila('Peso muerto', 1)).toHaveTextContent(/^1máx\. reps60 kgHecho$/)
       await userEvent.click(screen.getByRole('button', { name: 'Marcar hecha la serie 1 de Peso muerto' }))
       // No manda el POST: abre el cajón del resultado con el peso precargado y repeticiones vacías.
@@ -1972,6 +2071,7 @@ describe('plan del jugador', () => {
       )
       renderizar('/plan?dia=11')
       await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+      await abrirEjercicio('Sentadilla')
 
       await userEvent.click(screen.getByRole('button', { name: 'Ejercicio hecho' }))
       const confirmacionEjercicio = await screen.findByRole('dialog', { name: 'Sentadilla hecho' })
@@ -2299,6 +2399,7 @@ describe('plan del jugador', () => {
       expect(within(seccionEstado()).getByText('Sueño 4/5 · Fatiga 2/5 · Dolor 1/5')).toBeInTheDocument()
       expect(within(seccionEstado()).getByText('Editado el 30/11')).toBeInTheDocument()
       expect(within(seccionEstado()).queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
+      await abrirEjercicio('Sentadilla')
       expect(within(fila('Sentadilla', 1)).getByText('Hecho: 80 kg × 5 · RPE 7')).toBeInTheDocument()
 
       await userEvent.click(screen.getByRole('button', { name: 'Serie 1 de Sentadilla' }))
@@ -2319,6 +2420,7 @@ describe('plan del jugador', () => {
       await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
       expect(screen.queryByRole('region', { name: '¿Cómo llegás hoy?' })).not.toBeInTheDocument()
 
+      await abrirEjercicio('Sentadilla')
       await userEvent.click(screen.getByRole('button', { name: 'Serie 2 de Sentadilla' }))
       const cajon = await screen.findByRole('dialog')
       expect(within(cajon).queryByLabelText(/RPE/)).not.toBeInTheDocument()
@@ -2423,6 +2525,7 @@ describe('plan del jugador', () => {
 
       await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
       await screen.findByRole('region', { name: '¿Cómo llegás hoy?' })
+      await abrirEjercicio('Sentadilla')
       await userEvent.click(screen.getByRole('button', { name: 'Serie 2 de Sentadilla' }))
       const cajon = await screen.findByRole('dialog')
       const campoRpe = within(cajon).getByLabelText('RPE (1 a 10, opcional)')
