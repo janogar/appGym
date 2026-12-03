@@ -2,18 +2,20 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T121 — Bloques con vueltas en la escritura
+## Siguiente tarea: T122 — "3 vueltas" en RecuadroBloque
 
-Tercera tarea del paso 14. T120 quedó hecha el 2026-12-03.
+Cuarta tarea del paso 14. T121 quedó hecha el 2026-12-03.
 
-- **Qué hacer:** implementar `Bloque X3` (decisión 151) en `escrituraDia.ts` (`leerEscritura`, `escribirDia`) y en el cajón "Importar escritura" de `EditorPlantilla.tsx` (revisión, "Así queda", `EJEMPLO_DIA` y "¿Cómo se escribe?").
-- **Archivos:** `web/src/escrituraDia.ts`, `web/src/escrituraDia.test.ts`, `web/src/paginas/EditorPlantilla.tsx`, `web/src/paginas/EditorPlantilla.test.tsx`.
+- **Qué hacer:** mostrar `"N vueltas"` (decisión 151) en el recuadro del bloque del editor (`RecuadroBloque` en `EditorPlantilla.tsx`) cuando todos los ejercicios del bloque tienen N (2 o más) series iguales (reutilizando o compartiendo la lógica de `escrituraDia.ts` si conviene).
+- **Archivos:** `web/src/paginas/RecuadroBloque.tsx`, `web/src/paginas/EditorPlantilla.tsx`, `web/src/paginas/EditorPlantilla.test.tsx`, `web/src/escrituraDia.ts` (solo si se exporta `vueltasDeBloque`).
 - **Decisión nueva:** ninguna (la 151 ya está aprobada en `DECISIONS.md`).
-- **Terminado cuando:** el ejemplo de la decisión 151 arma 3 series por ejercicio en un bloque; `3x5 60%` dentro de `Bloque X3` da el error `"Dentro de un Bloque X3 va una serie por renglón"`; un bloque con N series iguales vuelve a texto como `Bloque XN`; `Bloque` sin X sigue igual; tests de Vitest y `./mvnw clean verify` en verde; se marca hecha en `CURRENT_STATE.md`.
-- **Fuera de alcance:** "3 vueltas" en `RecuadroBloque` en el editor (T122).
-- **Siguiente:** T122 ("3 vueltas" en `RecuadroBloque`).
+- **Terminado cuando:** en el editor (plantilla y plan asignado, y en "Así queda"), un bloque cuyos ejercicios tienen todos N (2 o más) series iguales muestra `"N vueltas"` en el recuadro, y un bloque que no cumple esa condición no lo muestra; tests de Vitest y `./mvnw clean verify` en verde; se marca hecha en `CURRENT_STATE.md`.
+- **Fuera de alcance:** vista del plan del jugador/entrenador (T124–T126, paso 15) y merge/deploy del paso 14 (T123).
+- **Siguiente:** T123 (cierre del paso 14: merge a `main` con permiso, deploy y prueba a mano).
 
 ## Verificación pendiente
+
+- **Bloques con vueltas en la escritura (T121).** No se vio a mano en el cajón "Importar escritura" (`Bloque X3`, badge `"3 vueltas"` en Revisar, "Así queda", guardado, reapertura como `Bloque X3`, error `"Dentro de un Bloque X3 va una serie por renglón"` y `"¿Cómo se escribe?"`).
 
 - **Minutos en las series (T120).** No se vio a mano en el editor (`+ Ejercicio`, `Editar series`, `Importar escritura`), `/plan`, el cajón del resultado ni el PDF del día.
 

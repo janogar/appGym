@@ -1700,7 +1700,8 @@ function ReglasEscritura() {
       </Text>
       <Text size="sm">
         Un renglón <Code>Bloque</Code> abre un bloque: los renglones siguientes entran en él hasta una línea en blanco o
-        el siguiente <Code>Bloque</Code>.
+        el siguiente <Code>Bloque</Code>. Con <Code>Bloque X3</Code>, cada renglón lleva una sola serie (<Code>4x20kg</Code>,{' '}
+        <Code>10</Code>, <Code>5m</Code>) y se repite 3 veces.
       </Text>
     </Stack>
   )
@@ -2076,10 +2077,17 @@ function FormularioImportarEscritura({
                 aria-label={`Renglón ${revisado.renglon.linea + 1}`}
               >
                 <Stack gap={4}>
-                  <Text size="sm" ff="monospace" style={{ overflowWrap: 'anywhere' }}>
-                    {revisado.renglon.combinadoConAnterior ? '↳ ' : ''}
-                    {revisado.renglon.nombre} {revisado.renglon.resto}
-                  </Text>
+                  <Group gap="xs" align="center">
+                    <Text size="sm" ff="monospace" style={{ overflowWrap: 'anywhere' }}>
+                      {revisado.renglon.combinadoConAnterior ? '↳ ' : ''}
+                      {revisado.renglon.nombre} {revisado.renglon.resto}
+                    </Text>
+                    {!revisado.renglon.combinadoConAnterior && revisado.renglon.vueltas !== undefined && (
+                      <Badge size="xs" variant="light">
+                        {revisado.renglon.vueltas === 1 ? '1 vuelta' : `${revisado.renglon.vueltas} vueltas`}
+                      </Badge>
+                    )}
+                  </Group>
                   <MarcaRenglon revisado={revisado} />
                   <ResolverRenglon
                     key={texto}

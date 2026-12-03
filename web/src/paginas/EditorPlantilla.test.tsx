@@ -1969,9 +1969,9 @@ Sentadilla 5x5 75%
 Remo con barra 3x8 40kg
 Plancha 3x30s
 
-Bloque
-Saltos al cajón 4x5
-Abdominales 4x15`
+Bloque X4
+Saltos al cajón 5
+Abdominales 15`
 
   // Todos los del ejemplo menos Abdominales; "Saltos al cajón" se parece a "Salto al cajón".
   function catalogoDelEjemplo() {
@@ -2415,5 +2415,137 @@ describe('minutos en las series (decisión 150)', () => {
         { ejercicioId: 1, combinadoConAnterior: false, series: [{ tipoCarga: 'SIN_CARGA', segundos: 90 }] },
       ],
     })
+  })
+})
+
+describe('bloques con vueltas en la escritura (decisión 151)', () => {
+  const veces = <T,>(n: number, item: T) => Array.from({ length: n }, () => ({ ...item }))
+
+  it('importa el ejemplo de la decisión 151, muestra "3 vueltas", guarda 3 series iguales y vuelve a Bloque X3', async () => {
+    const catalogo = [
+      { id: 21, nombre: 'Sentadilla de arranque', tipo: 'P', activo: true },
+      { id: 22, nombre: 'Abdominales con disco', tipo: 'WU', activo: true },
+      { id: 23, nombre: 'Activación escapular con mancuernas', tipo: 'WU', activo: true },
+    ]
+    const { recibido, handler } = cambio('put', '/dias/1001/ejercicios')
+    servidor.use(
+      sesionDeEntrenador,
+      http.get('/api/ejercicios', () => HttpResponse.json(catalogo)),
+      lectura().handler,
+      handler,
+    )
+    renderizar('/plantillas/10')
+    await screen.findByRole('heading', { name: 'Fuerza A' })
+
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Importar escritura al día 3' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Importar escritura · Día 3' })
+
+    await userEvent.click(within(cajon).getByRole('button', { name: '¿Cómo se escribe?' }))
+    expect(within(cajon).getByRole('note', { name: 'Cómo se escribe' })).toHaveTextContent('Bloque X3')
+
+    const texto = `Bloque X3
+Sentadilla de arranque 4x20kg
+Abdominales con disco 10x10kg
+Activación escapular con mancuernas 6x3kg`
+    const campo = within(cajon).getByRole('textbox', { name: 'Un ejercicio por renglón' })
+    await userEvent.click(campo)
+    await userEvent.paste(texto)
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Revisar' }))
+
+    expect(within(cajon).getByText('3 vueltas')).toBeInTheDocument()
+    expect(within(cajon).getAllByText(/^✓/)).toHaveLength(3)
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
+
+    const asiQueda = within(cajon).getByRole('list', { name: 'Así queda el día' })
+    const bloque = within(asiQueda).getByRole('group', { name: 'Ejercicios combinados' })
+    expect(within(bloque).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Sentadilla de arranque1. 4 reps · 20 kg2. 4 reps · 20 kg3. 4 reps · 20 kg',
+      'Abdominales con disco1. 10 reps · 10 kg2. 10 reps · 10 kg3. 10 reps · 10 kg',
+      'Activación escapular con mancuernas1. 6 reps · 3 kg2. 6 reps · 3 kg3. 6 reps · 3 kg',
+    ])
+
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Confirmar y guardar' }))
+    await waitFor(() => expect(recibido.veces).toBe(1))
+    expect(recibido.cuerpo).toEqual({
+      ejercicios: [
+        {
+          ejercicioId: 21,
+          combinadoConAnterior: false,
+          series: veces(3, { tipoCarga: 'KILOS_FIJOS', repeticiones: 4, kilos: 20 }),
+        },
+        {
+          ejercicioId: 22,
+          combinadoConAnterior: true,
+          series: veces(3, { tipoCarga: 'KILOS_FIJOS', repeticiones: 10, kilos: 10 }),
+        },
+        {
+          ejercicioId: 23,
+          combinadoConAnterior: true,
+          series: veces(3, { tipoCarga: 'KILOS_FIJOS', repeticiones: 6, kilos: 3 }),
+        },
+      ],
+    })
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Importar escritura · Día 3' })).not.toBeInTheDocument(),
+    )
+  })
+
+  it('al abrir "Importar escritura" en un bloque con 3 series iguales por ejercicio lo escribe como Bloque X3', async () => {
+    const conVueltas = plantilla()
+    ;(dias(conVueltas, 0)[1] as { ejercicios: unknown[] }).ejercicios = [
+      {
+        id: 501,
+        orden: 1,
+        ejercicioId: 21,
+        ejercicioNombre: 'Sentadilla de arranque',
+        combinadoConAnterior: false,
+        series: [1, 2, 3].map((orden) => ({ id: 100 + orden, orden, tipoCarga: 'KILOS_FIJOS', repeticiones: 4, kilos: 20 })),
+      },
+      {
+        id: 502,
+        orden: 2,
+        ejercicioId: 22,
+        ejercicioNombre: 'Abdominales con disco',
+        combinadoConAnterior: true,
+        series: [1, 2, 3].map((orden) => ({ id: 200 + orden, orden, tipoCarga: 'KILOS_FIJOS', repeticiones: 10, kilos: 10 })),
+      },
+      {
+        id: 503,
+        orden: 3,
+        ejercicioId: 23,
+        ejercicioNombre: 'Activación escapular con mancuernas',
+        combinadoConAnterior: true,
+        series: [1, 2, 3].map((orden) => ({ id: 300 + orden, orden, tipoCarga: 'KILOS_FIJOS', repeticiones: 6, kilos: 3 })),
+      },
+    ]
+    await abrirCon(conVueltas)
+
+    await userEvent.click(within(dia(1)).getByRole('button', { name: 'Importar escritura al día 1' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Importar escritura · Día 1' })
+    expect(within(cajon).getByRole('textbox', { name: 'Un ejercicio por renglón' })).toHaveValue(`Bloque X3
+Sentadilla de arranque 4x20kg
+Abdominales con disco 10x10kg
+Activación escapular con mancuernas 6x3kg`)
+  })
+
+  it('muestra error si un renglón de Bloque X3 tiene más de una serie y "Corregir el texto" enfoca esa línea', async () => {
+    await abrirEditor('/plantillas/10')
+
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Importar escritura al día 3' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Importar escritura · Día 3' })
+    const texto = 'Bloque X3\nSENTADILLA 3x5 60%'
+    const campo = within(cajon).getByRole('textbox', { name: 'Un ejercicio por renglón' })
+    await userEvent.click(campo)
+    await userEvent.paste(texto)
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Revisar' }))
+
+    expect(within(cajon).getByText('⚠ Dentro de un Bloque X3 va una serie por renglón')).toBeInTheDocument()
+    expect(within(cajon).getByRole('button', { name: 'Guardar' })).toBeDisabled()
+
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Corregir el texto' }))
+    const campoCorregido = within(cajon).getByRole('textbox', { name: 'Un ejercicio por renglón' }) as HTMLTextAreaElement
+    expect(campoCorregido).toHaveFocus()
+    expect(campoCorregido.selectionStart).toBe('Bloque X3\n'.length)
+    expect(campoCorregido.selectionEnd).toBe('Bloque X3\n'.length)
   })
 })

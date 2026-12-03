@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-03 — T121: bloques con vueltas en la escritura
+
+- **Objetivo:** implementar `Bloque XN` (decisión 151) en `escrituraDia.ts` y en el cajón "Importar escritura" de `EditorPlantilla.tsx`.
+- **Resultado:** implementado `Bloque XN` en `web/src/escrituraDia.ts` (`leerEscritura`, `separarRenglon`, `conNombre`, `escribirDia`, `EJEMPLO_DIA`), badge `"N vueltas"` en Revisar y ayuda en `web/src/paginas/EditorPlantilla.tsx`, más tests en `escrituraDia.test.ts` y `EditorPlantilla.test.tsx`.
+- **Verificaciones:** `./mvnw clean verify` en verde: 892 tests de backend y 451 tests de Vitest (31 archivos), `BUILD SUCCESS`.
+- **Pendientes:** prueba manual en navegador (anotada en `NEXT_ACTION.md`).
+
 ## 2026-12-03 — T120: minutos en las series
 
 - **Objetivo:** implementar minutos en las series según la decisión 150 (`5m`, `5min`, `1m30s` guardados en segundos; `"5 min"` y `"1 min 30 s"` en editor, plan, cajón del resultado y PDF; `5m` al pasar un día a texto).
