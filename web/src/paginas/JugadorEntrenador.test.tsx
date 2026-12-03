@@ -651,4 +651,76 @@ describe('plan de un jugador para el entrenador', () => {
     expect(boton).toHaveAttribute('aria-expanded', 'false')
     expect(within(sentadilla).queryByRole('table')).not.toBeInTheDocument()
   })
+
+  it('muestra cada bloque cerrado con sus ejercicios y vueltas, y lo abre en una sola tabla y cierra al tocarlo', async () => {
+    const planConBloque = structuredClone(PLAN_ACTIVO)
+    const ejercicios = planConBloque.semanas[0].dias[0].ejercicios as Record<string, unknown>[]
+    ejercicios[0].observacion = 'Pausa abajo'
+    ejercicios[0].series = [
+      serie(50101, {
+        tipoCarga: 'PORCENTAJE_RM',
+        repeticiones: 5,
+        porcentaje: 75,
+        ejercicioBaseId: 1,
+        ejercicioBaseNombre: 'Sentadilla',
+        kilos: 82.5,
+        hecha: true,
+        resultado: { id: 9, fecha: '2026-11-30', registradoEn: '2026-11-30T14:00:00Z', peso: 80, repeticiones: 5 },
+      }),
+      serie(50102, {
+        tipoCarga: 'PORCENTAJE_RM',
+        repeticiones: 5,
+        porcentaje: 75,
+        ejercicioBaseId: 1,
+        ejercicioBaseNombre: 'Sentadilla',
+        kilos: 82.5,
+      }),
+    ]
+    ejercicios[1].combinadoConAnterior = true
+    ejercicios[1].series = [
+      serie(50111, {
+        tipoCarga: 'PORCENTAJE_RM',
+        repeticiones: 10,
+        porcentaje: 70,
+        ejercicioBaseId: 4,
+        ejercicioBaseNombre: 'Hip thrust',
+        kilos: null,
+      }),
+      serie(50112, {
+        tipoCarga: 'PORCENTAJE_RM',
+        repeticiones: 10,
+        porcentaje: 70,
+        ejercicioBaseId: 4,
+        ejercicioBaseNombre: 'Hip thrust',
+        kilos: null,
+      }),
+    ]
+    const { handlers } = conAna()
+    servidor.use(...handlers)
+    servidor.use(http.get('/api/jugadores/10/planes/5', () => HttpResponse.json(planConBloque)))
+    renderizar('/jugadores/10/plan?dia=501')
+
+    await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+    const bloque = screen.getByRole('group', { name: 'Ejercicios combinados' })
+    expect(within(bloque).getByText('2 vueltas')).toBeInTheDocument()
+    expect(within(bloque).getByText('2x5 75%')).toBeInTheDocument()
+    expect(within(bloque).getByText('1/2')).toBeInTheDocument()
+    expect(within(bloque).getByText('Pausa abajo')).toBeInTheDocument()
+    expect(within(bloque).getByText('2x10 70%')).toBeInTheDocument()
+    expect(within(bloque).getByText('0/2')).toBeInTheDocument()
+    expect(within(bloque).getByText('Falta su RM de Hip thrust para ver los kilos')).toBeInTheDocument()
+    expect(within(bloque).queryByRole('table')).not.toBeInTheDocument()
+
+    const boton = within(bloque).getByRole('button', { name: 'Combinados · 2 ejercicios' })
+    expect(boton).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(boton)
+    expect(boton).toHaveAttribute('aria-expanded', 'true')
+    expect(within(bloque).getAllByRole('table')).toHaveLength(1)
+    expect(within(bloque).getByText('Hecho: 80 kg × 5')).toBeInTheDocument()
+    expect(within(bloque).queryByRole('button', { name: /Hecho|Bloque terminado/ })).not.toBeInTheDocument()
+
+    await userEvent.click(boton)
+    expect(boton).toHaveAttribute('aria-expanded', 'false')
+    expect(within(bloque).queryByRole('table')).not.toBeInTheDocument()
+  })
 })

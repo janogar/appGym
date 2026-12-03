@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-03 — T125: bloque cerrado en una sola tabla en `VistaPlan`
+
+- **Objetivo:** mostrar cada bloque de 2 o más ejercicios cerrado por defecto en `VistaPlan` (`/plan` y `/jugadores/:id/plan`) con sus renglones y `"N vueltas"` si corresponde, abriendo/cerrando una sola tabla con todas sus series y `"Bloque terminado"` al pie (decisiones 151 y 152).
+- **Resultado:** implementado en `web/src/paginas/RecuadroBloque.tsx` y `web/src/paginas/Plan.tsx` (`TarjetaBloque` y extracción de `FilaSerie`/`AvisosRm`), con tests ajustados y nuevos en `web/src/rutas.test.tsx` y `web/src/paginas/JugadorEntrenador.test.tsx`.
+- **Verificaciones:** `./mvnw clean verify` en verde (892 tests de backend y 457 tests de Vitest en 31 archivos, `BUILD SUCCESS`). No probado a mano en navegador.
+- **Pendientes:** ninguno.
+
 ## 2026-12-03 — T124: ejercicio suelto cerrado en `VistaPlan`
 
 - **Objetivo:** mostrar cada ejercicio suelto cerrado por defecto en `VistaPlan` (`/plan` y `/jugadores/:id/plan`) con su resumen de series y estado, abriendo/cerrando su tabla al tocarlo (decisión 152).

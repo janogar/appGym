@@ -2,16 +2,16 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T125 — Bloque cerrado en una sola tabla en `VistaPlan`
+## Siguiente tarea: T126 — Recordar ejercicios y bloques abiertos en `sessionStorage`
 
-Segunda tarea del paso 15 (plan cerrado por ejercicio). T124 quedó hecha el 2026-12-03.
+Tercera tarea del paso 15 (plan cerrado por ejercicio). T125 quedó hecha el 2026-12-03.
 
-- **Qué hacer:** implementar los bloques cerrados en `VistaPlan` (decisión 152): en `web/src/paginas/Plan.tsx` (`ContenidoDelDia`, `BloqueTerminado` y `RecuadroBloque`), cada bloque de 2 o más ejercicios se ve como un recuadro cerrado con el badge `"N vueltas"` si corresponde (decisión 151, usando `vueltasDeBloque`) y un renglón por ejercicio (nombre, ▶, observación, avisos de RM, resumen con `escribirNotacion` y estado `"2/5"` o `✓`); al tocarlo abre una sola tabla con todos sus ejercicios y sus series, ejercicio por ejercicio, con `"Hecho"` en cada fila y `"Bloque terminado"` al pie, y al volver a tocarlo se cierra. Vale tanto para `/plan` como para `/jugadores/:id/plan`, y ajustar/agregar tests en `web/src/rutas.test.tsx` y `web/src/paginas/JugadorEntrenador.test.tsx`.
-- **Archivos:** `web/src/paginas/Plan.tsx`, `web/src/paginas/RecuadroBloque.tsx`, `web/src/escrituraDia.ts`, `web/src/notacionSeries.ts`, `web/src/rutas.test.tsx`, `web/src/paginas/JugadorEntrenador.test.tsx`.
-- **Decisión nueva:** ninguna (aplica la decisión 152).
-- **Terminado cuando:** `./mvnw clean verify` en verde; un bloque se ve cerrado con sus ejercicios en una línea cada uno (y `"N vueltas"` si corresponde) y al tocarlo abre y cierra una sola tabla con todos sus ejercicios y series, `"Hecho"` por fila y `"Bloque terminado"` en `/plan` y en `/jugadores/:id/plan`; tests de Vitest ajustados y nuevos en verde.
-- **Fuera de alcance:** recordar ejercicios y bloques abiertos en `sessionStorage` (`T126`), cierre/deploy del paso 15 (`T127`), tareas del paso 16 (`T128–T134`), cambiar el PDF del día.
-- **Siguiente:** T126 (recordar ejercicios y bloques abiertos en `sessionStorage`).
+- **Qué hacer:** recordar los ejercicios sueltos y los bloques abiertos de `VistaPlan` en `sessionStorage` de la pestaña junto con el día (decisiones 142, 149 y 152): en `web/src/paginas/Plan.tsx`, persistir por ruta/día (tanto en `/plan` como en `/jugadores/:id/plan`) qué ejercicios (`TarjetaEjercicio`) y bloques (`TarjetaBloque`) están abiertos para que al volver con `"Mi plan"` o recargar la página queden abiertos los mismos, y al cerrar el día se olviden; agregar tests en `web/src/rutas.test.tsx` y `web/src/paginas/JugadorEntrenador.test.tsx`.
+- **Archivos:** `web/src/paginas/Plan.tsx`, `web/src/rutas.test.tsx`, `web/src/paginas/JugadorEntrenador.test.tsx`.
+- **Decisión nueva:** ninguna (aplica las decisiones 142, 149 y 152).
+- **Terminado cuando:** `./mvnw clean verify` en verde; volver con `"Mi plan"` o recargar en `/plan` y `/jugadores/:id/plan` deja abiertos los mismos ejercicios y bloques, y cerrar el día los olvida; tests de Vitest nuevos en verde.
+- **Fuera de alcance:** cierre/deploy del paso 15 (`T127`), tareas del paso 16 (`T128–T134`), cambiar el PDF del día.
+- **Siguiente:** T127 (cierre del paso 15: merge a `main` con permiso, deploy y prueba a mano en el celular).
 
 ## Verificación pendiente
 

@@ -1306,6 +1306,93 @@ describe('plan del jugador', () => {
     expect(within(sentadilla).queryByRole('table')).not.toBeInTheDocument()
   })
 
+  it('cada bloque arranca cerrado con sus ejercicios, vueltas, video y avisos, y al tocarlo abre y cierra una sola tabla (decisión 152)', async () => {
+    ahora('2026-11-30T15:00:00Z')
+    const conBloques = structuredClone(PLAN)
+    const ejercicios = conBloques.semanas[1].dias[1].ejercicios as unknown as Record<string, unknown>[]
+    // Bloque 1: Sentadilla (1 vuelta de 2 series distintas) + Hip thrust (con video y sin RM) -> sin badge de vueltas.
+    ejercicios[0].series = [
+      serie(1101, { tipoCarga: 'KILOS_FIJOS', repeticiones: 5, kilos: 80, hecha: true, resultado: { id: 9, fecha: '2026-11-30', registradoEn: '2026-11-30T14:00:00Z', peso: 80, repeticiones: 5 } }),
+      serie(1102, { tipoCarga: 'KILOS_FIJOS', repeticiones: 3, kilos: 90 }),
+    ]
+    ejercicios[2].combinadoConAnterior = true
+    ejercicios[2].ejercicioVideo = 'https://youtu.be/dQw4w9WgXcQ?t=5'
+    // Reordenamos para que queden juntos: Sentadilla + Hip thrust (bloque 1) y Peso muerto + Plancha (bloque 2 de 2 vueltas).
+    const hipThrust = ejercicios[2]
+    const bulgara = ejercicios[1]
+    hipThrust.orden = 2
+    bulgara.orden = 3
+    ejercicios[1] = hipThrust
+    ejercicios[2] = bulgara
+    ejercicios[2].combinadoConAnterior = false
+    ejercicios[3].series = [
+      serie(1131, { tipoCarga: 'KILOS_FIJOS', repeticiones: 5, kilos: 60, hecha: true, resultado: { id: 10, fecha: '2026-11-30', registradoEn: '2026-11-30T14:00:00Z', peso: 60, repeticiones: 5 } }),
+      serie(1132, { tipoCarga: 'KILOS_FIJOS', repeticiones: 5, kilos: 60, hecha: true, resultado: { id: 11, fecha: '2026-11-30', registradoEn: '2026-11-30T14:00:00Z', peso: 60, repeticiones: 5 } }),
+    ]
+    ejercicios[4].combinadoConAnterior = true
+    ejercicios[4].series = [
+      serie(1141, { tipoCarga: 'SIN_CARGA', segundos: 30 }),
+      serie(1142, { tipoCarga: 'SIN_CARGA', segundos: 30 }),
+    ]
+
+    servidor.use(refreshCon(TOKEN_JUGADOR), http.get('/api/jugadores/7/plan', () => HttpResponse.json(conBloques)))
+    renderizar('/plan?dia=11')
+    await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+
+    const bloques = screen.getAllByRole('group', { name: 'Ejercicios combinados' })
+    expect(bloques).toHaveLength(2)
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Bloque terminado' })).not.toBeInTheDocument()
+
+    // Bloque 1: sin badge de vueltas, con resumen, estado, observación, ▶ y aviso de RM.
+    expect(within(bloques[0]).queryByText(/vueltas/)).not.toBeInTheDocument()
+    expect(within(bloques[0]).getByText('5x80kg 3x90kg')).toBeInTheDocument()
+    expect(within(bloques[0]).getByText('1/2')).toBeInTheDocument()
+    expect(within(bloques[0]).getByText('Bajar controlado')).toBeInTheDocument()
+    expect(within(bloques[0]).getByText('10x72,5%')).toBeInTheDocument()
+    expect(within(bloques[0]).getByText('0/1')).toBeInTheDocument()
+    expect(within(bloques[0]).getByText('Cargá tu RM de Hip thrust para ver los kilos')).toBeInTheDocument()
+
+    // Bloque 2: con badge "2 vueltas" y estado ✓ en el primero.
+    expect(within(bloques[1]).getByText('2 vueltas')).toBeInTheDocument()
+    expect(within(bloques[1]).getByText('✓')).toBeInTheDocument()
+    expect(within(bloques[1]).getByText('0/2')).toBeInTheDocument()
+
+    // Tocar ▶ abre el video sin abrir el bloque.
+    const botonBloque1 = within(bloques[0]).getByRole('button', { name: 'Combinados · 2 ejercicios' })
+    expect(botonBloque1).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(within(bloques[0]).getByRole('button', { name: 'Ver video de Hip thrust' }))
+    expect(botonBloque1).toHaveAttribute('aria-expanded', 'false')
+    const modal = await screen.findByRole('dialog', { name: 'Hip thrust' })
+    expect(within(modal).getByTitle('Video de Hip thrust')).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    // Al tocar el bloque 1, abre una sola tabla con todos sus ejercicios y series, "Hecho" por fila y "Bloque terminado".
+    await userEvent.click(within(bloques[0]).getByRole('heading', { name: 'Sentadilla' }))
+    expect(botonBloque1).toHaveAttribute('aria-expanded', 'true')
+    expect(within(bloques[0]).getAllByRole('table')).toHaveLength(1)
+    expect(within(bloques[0]).getByRole('button', { name: 'Marcar hecha la serie 2 de Sentadilla' })).toBeInTheDocument()
+    expect(within(bloques[0]).getByRole('button', { name: 'Serie 1 de Hip thrust' })).toBeInTheDocument()
+    expect(within(bloques[0]).getByRole('button', { name: 'Bloque terminado' })).toBeInTheDocument()
+
+    // El bloque 2 sigue cerrado; al abrirlo, muestra una sola tabla y "Bloque terminado" al pie.
+    const botonBloque2 = within(bloques[1]).getByRole('button', { name: 'Combinados · 2 ejercicios' })
+    expect(botonBloque2).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(botonBloque2)
+    expect(botonBloque2).toHaveAttribute('aria-expanded', 'true')
+    expect(within(bloques[1]).getAllByRole('table')).toHaveLength(1)
+    expect(within(bloques[1]).getByRole('button', { name: 'Marcar hecha la serie 1 de Plancha' })).toBeInTheDocument()
+    expect(within(bloques[1]).getByRole('button', { name: 'Marcar hecha la serie 2 de Plancha' })).toBeInTheDocument()
+    expect(within(bloques[1]).getByRole('button', { name: 'Bloque terminado' })).toBeInTheDocument()
+
+    // Volver a tocar el encabezado del bloque lo cierra.
+    await userEvent.click(botonBloque2)
+    expect(botonBloque2).toHaveAttribute('aria-expanded', 'false')
+    expect(within(bloques[1]).queryByRole('table')).not.toBeInTheDocument()
+    expect(within(bloques[1]).queryByRole('button', { name: 'Bloque terminado' })).not.toBeInTheDocument()
+  })
+
   describe('resultado de una serie', () => {
     const RUTA_RESULTADO = '/api/jugadores/7/planes/1/series/:serieId/resultado'
 
@@ -1984,6 +2071,7 @@ describe('plan del jugador', () => {
       await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
 
       const bloque = screen.getByRole('group', { name: 'Ejercicios combinados' })
+      await userEvent.click(within(bloque).getByRole('button', { name: 'Combinados · 3 ejercicios' }))
       await userEvent.click(within(bloque).getByRole('button', { name: 'Bloque terminado' }))
       const confirmacion = await screen.findByRole('dialog', { name: 'Bloque terminado' })
       expect(within(confirmacion).getByText(/¿Marcar hechas 2 series/)).toBeInTheDocument()
@@ -2081,6 +2169,7 @@ describe('plan del jugador', () => {
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
       const bloque = screen.getByRole('group', { name: 'Ejercicios combinados' })
+      await userEvent.click(within(bloque).getByRole('button', { name: 'Combinados · 3 ejercicios' }))
       await userEvent.click(within(bloque).getByRole('button', { name: 'Bloque terminado' }))
       const confirmacionBloque = await screen.findByRole('dialog', { name: 'Bloque terminado' })
       expect(within(confirmacionBloque).getByText(/¿Marcar hecha 1 serie con lo planificado\?/)).toBeInTheDocument()
@@ -2134,6 +2223,7 @@ describe('plan del jugador', () => {
       await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
 
       const bloque = screen.getByRole('group', { name: 'Ejercicios combinados' })
+      await userEvent.click(within(bloque).getByRole('button', { name: 'Combinados · 2 ejercicios' }))
       await userEvent.click(within(bloque).getByRole('button', { name: 'Bloque terminado' }))
       const confirmacion = await screen.findByRole('dialog', { name: 'Bloque terminado' })
       expect(within(confirmacion).getByText(/¿Marcar hechas 2 series/)).toBeInTheDocument()
@@ -2143,11 +2233,13 @@ describe('plan del jugador', () => {
       // Los pedidos salen bien: no hay error a mitad ni series en % sin RM.
       expect(await screen.findByText('Se marcaron 2 series. Falta cargar: Plancha serie 1 (al máximo)')).toBeInTheDocument()
       expect(cuerpos.map((c) => c.serieId)).toEqual(['1131', '1132'])
-      await waitFor(() => expect(within(fila('Peso muerto', 2)).getByLabelText('hecha')).toBeInTheDocument())
-      expect(within(fila('Peso muerto', 1)).getByLabelText('hecha')).toBeInTheDocument()
+      const filaDe = (ejercicio: string, numero: number) =>
+        within(bloque).getByRole('button', { name: `Serie ${numero} de ${ejercicio}` }).closest('tr') as HTMLElement
+      await waitFor(() => expect(within(filaDe('Peso muerto', 2)).getByLabelText('hecha')).toBeInTheDocument())
+      expect(within(filaDe('Peso muerto', 1)).getByLabelText('hecha')).toBeInTheDocument()
 
       // La serie al máximo sigue pendiente, con su "Hecho" que abre el cajón.
-      expect(within(fila('Plancha', 1)).queryByLabelText('hecha')).not.toBeInTheDocument()
+      expect(within(filaDe('Plancha', 1)).queryByLabelText('hecha')).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Marcar hecha la serie 1 de Plancha' })).toBeInTheDocument()
       // "Bloque terminado" desaparece aunque el bloque no esté completo.
       expect(within(bloque).queryByRole('button', { name: 'Bloque terminado' })).not.toBeInTheDocument()
