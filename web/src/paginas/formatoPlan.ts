@@ -112,3 +112,25 @@ export function hecho(resultado: Resultado): string {
         : `Hecho: ${conUnidadRep(hizo)}`
   return resultado.rpe == null ? base : `${base} · RPE ${resultado.rpe}`
 }
+
+/** "00:00", "01:05" o "18:32" (decisión 154). */
+export function formatoCronometro(segundos: number): string {
+  const total = Math.max(0, Math.floor(segundos))
+  const minutos = Math.floor(total / 60)
+  const resto = total % 60
+  return `${String(minutos).padStart(2, '0')}:${String(resto).padStart(2, '0')}`
+}
+
+/** "5 vueltas en 18:32" o "1 vuelta en 01:05" (decisión 154). */
+export function resumenCircuito(vueltas: number, duracionSegundos: number): string {
+  return `${vueltas} ${vueltas === 1 ? 'vuelta' : 'vueltas'} en ${formatoCronometro(duracionSegundos)}`
+}
+
+/** Parsea "mm:ss" a segundos, o devuelve null si el formato no es válido. */
+export function parsearCronometro(texto: string): number | null {
+  const match = /^(\d+):([0-5]\d)$/.exec(texto.trim())
+  if (match === null) {
+    return null
+  }
+  return Number(match[1]) * 60 + Number(match[2])
+}

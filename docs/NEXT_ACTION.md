@@ -2,16 +2,16 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T132 — Jugador: tarjeta del circuito en `/plan`
+## Siguiente tarea: T133 — Entrenador y PDF: circuito en `/jugadores/:id/plan` y `pdfDia.ts`
 
-Quinta tarea del paso 16 (circuitos). T131 quedó hecha el 2026-12-04.
+Sexta tarea del paso 16 (circuitos). T132 quedó hecha el 2026-12-04.
 
-- **Qué hacer:** aplicar la parte del jugador de la decisión 154 en `/plan`: mostrar la tarjeta del circuito (incluso en un día con solo un circuito), botón `"Empezar"` en días de hoy o pasados del plan activo, cronómetro que sube (`mm:ss`), `"+ Vuelta"` (`"Vuelta 3 de 5"` o `"Vuelta 3"` si son libres), `"Deshacer vuelta"` y `"Terminar"` (o detención automática al completar la última vuelta fija), persistencia en `localStorage` mientras corre, Wake Lock para mantener la pantalla encendida si el navegador lo permite, y guardado/edición/borrado del resultado con `POST`/`PUT`/`DELETE …/planes/{planId}/ejercicios/{ejercicioId}/circuito` (con las reglas de 7 días de la decisión 75).
-- **Archivos:** `web/src/paginas/Plan.tsx`, `web/src/paginas/RecuadroBloque.tsx`, `web/src/paginas/formatoPlan.ts` (si hace falta formato) y `web/src/rutas.test.tsx`.
+- **Qué hacer:** aplicar la parte del entrenador y del PDF de la decisión 154: mostrar en `/jugadores/:id/plan` (vista de solo lectura) la tarjeta del circuito con su resultado (`"5 vueltas en 18:32"` y el tiempo de cada vuelta, sin botones de acción del jugador), y mostrar el circuito en el PDF del día (`web/src/pdfDia.ts`) con sus vueltas (fijas o libres) y lugar para anotar.
+- **Archivos:** `web/src/paginas/Plan.tsx` (si hace falta ajustar solo lectura), `web/src/paginas/JugadorEntrenador.test.tsx`, `web/src/pdfDia.ts`, `web/src/pdfDia.test.ts` y `web/src/paginas/formatoPlan.ts` (si hace falta).
 - **Decisión nueva:** ninguna (aplica la 154).
-- **Terminado cuando:** tests de Vitest con `vi.useFakeTimers` cubriendo el circuito en `/plan` (vueltas fijas con fin automático y vueltas libres con `"Terminar"`, `"+ Vuelta"`, `"Deshacer vuelta"`, `localStorage`, Wake Lock, ver/editar/borrar resultado, y día con solo un circuito); `./mvnw clean verify` en verde.
-- **Fuera de alcance:** vista del entrenador en `/jugadores/:id/plan` y PDF en `pdfDia.ts` (T133).
-- **Siguiente:** T133 (entrenador y PDF: `"5 vueltas en 18:32"` con tiempos por vuelta en `/jugadores/:id/plan`, y circuito en `pdfDia.ts`; decisión 154).
+- **Terminado cuando:** tests de Vitest en `JugadorEntrenador.test.tsx` (circuito en lectura con resultado `"5 vueltas en 18:32"` y tiempos por vuelta, y sin resultado sin controles de edición) y en `pdfDia.test.ts` (circuito con vueltas fijas/libres y lugar para anotar); `./mvnw clean verify` en verde.
+- **Fuera de alcance:** merge a `main`, deploy y prueba manual en el celular (T134).
+- **Siguiente:** T134 (cierre del paso 16: merge a `main` con permiso, deploy con V32 y V33, y prueba a mano en el celular, también con la pantalla bloqueada durante el cronómetro).
 
 ## Verificación pendiente
 

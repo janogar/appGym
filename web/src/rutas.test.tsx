@@ -2710,6 +2710,416 @@ describe('plan del jugador', () => {
       expect(within(seccionEstado()).getByText('Vas a poder cargar cómo llegás ese día')).toBeInTheDocument()
     })
   })
+
+  describe('circuito en /plan (decisión 154)', () => {
+    const RUTA_CIRCUITO = '/api/jugadores/7/planes/1/ejercicios/:ejercicioId/circuito'
+    const wakeLockOriginal = Object.getOwnPropertyDescriptor(navigator, 'wakeLock')
+
+    function ahoraConCronometro(instante: string) {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+      vi.setSystemTime(new Date(instante))
+    }
+
+    function planConCircuito({
+      vueltas = 3,
+      soloUnEjercicio = false,
+      resultadoCircuito = null,
+      activo = true,
+      conDiaFuturo = false,
+    }: {
+      vueltas?: number | null
+      soloUnEjercicio?: boolean
+      resultadoCircuito?: Record<string, unknown> | null
+      activo?: boolean
+      conDiaFuturo?: boolean
+    } = {}) {
+      const hecha = resultadoCircuito !== null
+      const ejercicios = [
+        {
+          id: 500,
+          orden: 1,
+          ejercicioId: 10,
+          ejercicioNombre: 'Burpees',
+          combinadoConAnterior: false,
+          circuito: true,
+          vueltas,
+          resultadoCircuito,
+          series: [serie(5001, { tipoCarga: 'SIN_CARGA', repeticiones: 10, hecha })],
+        },
+        ...(soloUnEjercicio
+          ? []
+          : [
+              {
+                id: 501,
+                orden: 2,
+                ejercicioId: 11,
+                ejercicioNombre: 'Kettlebell swing',
+                combinadoConAnterior: true,
+                circuito: false,
+                vueltas: null,
+                resultadoCircuito: null,
+                series: [serie(5011, { tipoCarga: 'KILOS_FIJOS', repeticiones: 15, kilos: 16, hecha })],
+              },
+            ]),
+      ]
+      const dias = [
+        {
+          id: 11,
+          numero: 1,
+          nombre: 'Metabólico',
+          fechaOriginal: '2026-11-30',
+          fechaActual: '2026-11-30',
+          movidoPorEntrenador: false,
+          ejercicios,
+        },
+        ...(conDiaFuturo
+          ? [
+              {
+                id: 12,
+                numero: 2,
+                nombre: 'Futuro',
+                fechaOriginal: '2026-12-02',
+                fechaActual: '2026-12-02',
+                movidoPorEntrenador: false,
+                ejercicios: [
+                  {
+                    id: 600,
+                    orden: 1,
+                    ejercicioId: 10,
+                    ejercicioNombre: 'Burpees',
+                    combinadoConAnterior: false,
+                    circuito: true,
+                    vueltas: 2,
+                    resultadoCircuito: null,
+                    series: [serie(6001, { tipoCarga: 'SIN_CARGA', repeticiones: 10, hecha: false })],
+                  },
+                ],
+              },
+            ]
+          : []),
+      ]
+      return {
+        id: 1,
+        jugadorId: 7,
+        nombre: 'Acondicionamiento',
+        fechaInicio: '2026-11-30',
+        activo,
+        semanas: [{ id: 1, numero: 1, dias }],
+      }
+    }
+
+    afterEach(() => {
+      cleanup()
+      if (vi.isFakeTimers()) {
+        vi.advanceTimersByTime(50)
+        vi.useRealTimers()
+      }
+      localStorage.clear()
+      if (wakeLockOriginal !== undefined) {
+        Object.defineProperty(navigator, 'wakeLock', wakeLockOriginal)
+      } else {
+        delete (navigator as { wakeLock?: unknown }).wakeLock
+      }
+    })
+
+    it('en un día con solo un circuito y vueltas fijas, cronometra, deshace vuelta, usa Wake Lock, detiene al completar y guarda', async () => {
+      ahoraConCronometro('2026-11-30T15:00:00Z')
+      const liberarWakeLock = vi.fn().mockResolvedValue(undefined)
+      const pedirWakeLock = vi.fn().mockResolvedValue({ release: liberarWakeLock })
+      Object.defineProperty(navigator, 'wakeLock', {
+        configurable: true,
+        value: { request: pedirWakeLock },
+      })
+
+      let resultadoActual: Record<string, unknown> | null = null
+      const cuerpos: unknown[] = []
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        http.get('/api/jugadores/7/plan', () =>
+          HttpResponse.json(planConCircuito({ vueltas: 3, resultadoCircuito: resultadoActual, conDiaFuturo: true })),
+        ),
+        http.post(RUTA_CIRCUITO, async ({ request, params }) => {
+          const body = (await request.json()) as Record<string, unknown>
+          cuerpos.push({ ejercicioId: params.ejercicioId, ...body })
+          resultadoActual = {
+            id: 90,
+            fecha: '2026-11-30',
+            registradoEn: '2026-11-30T15:03:25Z',
+            ...body,
+          }
+          return HttpResponse.json({ ejercicioDiaId: 500, ...resultadoActual }, { status: 201 })
+        }),
+      )
+
+      renderizar('/plan?dia=11')
+
+      expect(await screen.findByText('Circuito · 2 ejercicios')).toBeInTheDocument()
+      expect(screen.getByText('3 vueltas')).toBeInTheDocument()
+      expect(screen.queryByText('Este día no tiene ejercicios.')).not.toBeInTheDocument()
+      expect(screen.getByText('Burpees')).toBeInTheDocument()
+      expect(screen.getByText('Kettlebell swing')).toBeInTheDocument()
+      expect(screen.getByRole('group', { name: 'Circuito' })).toHaveTextContent('15 reps · 16 kg')
+
+      await userEvent.click(screen.getByRole('button', { name: 'Empezar' }))
+      expect(pedirWakeLock).toHaveBeenCalledWith('screen')
+      expect(screen.getByRole('timer', { name: 'Cronómetro' })).toHaveTextContent('00:00')
+      expect(screen.getByText('0 de 3 vueltas')).toBeInTheDocument()
+
+      act(() => {
+        vi.advanceTimersByTime(65_000)
+      })
+      expect(screen.getByRole('timer', { name: 'Cronómetro' })).toHaveTextContent('01:05')
+
+      await userEvent.click(screen.getByRole('button', { name: '+ Vuelta' }))
+      expect(screen.getByText('Vuelta 1 de 3')).toBeInTheDocument()
+      expect(screen.getByText('Vuelta 1: 01:05')).toBeInTheDocument()
+
+      act(() => {
+        vi.advanceTimersByTime(70_000)
+      })
+      await userEvent.click(screen.getByRole('button', { name: '+ Vuelta' }))
+      expect(screen.getByText('Vuelta 2 de 3')).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Deshacer vuelta' }))
+      expect(screen.getByText('Vuelta 1 de 3')).toBeInTheDocument()
+      expect(screen.queryByText(/Vuelta 2:/)).not.toBeInTheDocument()
+
+      act(() => {
+        vi.advanceTimersByTime(10_000)
+      })
+      await userEvent.click(screen.getByRole('button', { name: '+ Vuelta' }))
+      expect(screen.getByText('Vuelta 2 de 3')).toBeInTheDocument()
+      expect(screen.getByText('Vuelta 2: 01:20')).toBeInTheDocument()
+
+      act(() => {
+        vi.advanceTimersByTime(60_000)
+      })
+      await userEvent.click(screen.getByRole('button', { name: '+ Vuelta' }))
+
+      expect(await screen.findByText('3 vueltas en 03:25')).toBeInTheDocument()
+      expect(screen.getByText('Vuelta 1: 01:05')).toBeInTheDocument()
+      expect(screen.getByText('Vuelta 2: 01:20')).toBeInTheDocument()
+      expect(screen.getByText('Vuelta 3: 01:00')).toBeInTheDocument()
+      expect(cuerpos).toEqual([
+        { ejercicioId: '500', vueltasCompletadas: 3, duracionSegundos: 205, tiemposVueltas: [65, 80, 60] },
+      ])
+      expect(liberarWakeLock).toHaveBeenCalled()
+      expect(localStorage.getItem('circuito:7:1:500')).toBeNull()
+      expect(within(screen.getByRole('button', { name: /lun 30\/11 · Metabólico/ })).getByText('Completo')).toBeInTheDocument()
+
+      // En un día futuro no se puede empezar el circuito.
+      await userEvent.click(screen.getByRole('button', { name: /mié 2\/12 · Futuro/ }))
+      expect(await screen.findByText('Circuito · 1 ejercicio')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Empezar' })).not.toBeInTheDocument()
+    })
+
+    it('en vueltas libres con 1 ejercicio, "Terminar" detiene el cronómetro y guarda el resultado', async () => {
+      ahoraConCronometro('2026-11-30T15:00:00Z')
+      let resultadoActual: Record<string, unknown> | null = null
+      const cuerpos: unknown[] = []
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        http.get('/api/jugadores/7/plan', () =>
+          HttpResponse.json(
+            planConCircuito({ vueltas: null, soloUnEjercicio: true, resultadoCircuito: resultadoActual }),
+          ),
+        ),
+        http.post(RUTA_CIRCUITO, async ({ request }) => {
+          const body = (await request.json()) as Record<string, unknown>
+          cuerpos.push(body)
+          resultadoActual = { id: 91, fecha: '2026-11-30', registradoEn: '2026-11-30T15:01:20Z', ...body }
+          return HttpResponse.json({ ejercicioDiaId: 500, ...resultadoActual }, { status: 201 })
+        }),
+      )
+
+      renderizar('/plan?dia=11')
+
+      expect(await screen.findByText('Circuito · 1 ejercicio')).toBeInTheDocument()
+      expect(screen.getByText('Vueltas libres')).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Empezar' }))
+      expect(screen.getByText('0 vueltas')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Terminar' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Deshacer vuelta' })).toBeDisabled()
+
+      act(() => {
+        vi.advanceTimersByTime(30_000)
+      })
+      await userEvent.click(screen.getByRole('button', { name: '+ Vuelta' }))
+      expect(screen.getByText('Vuelta 1')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Terminar' })).toBeEnabled()
+
+      act(() => {
+        vi.advanceTimersByTime(45_000)
+      })
+      await userEvent.click(screen.getByRole('button', { name: '+ Vuelta' }))
+      expect(screen.getByText('Vuelta 2')).toBeInTheDocument()
+
+      act(() => {
+        vi.advanceTimersByTime(5_000)
+      })
+      await userEvent.click(screen.getByRole('button', { name: 'Terminar' }))
+
+      expect(await screen.findByText('2 vueltas en 01:20')).toBeInTheDocument()
+      expect(screen.getByText('Vuelta 1: 00:30')).toBeInTheDocument()
+      expect(screen.getByText('Vuelta 2: 00:45')).toBeInTheDocument()
+      expect(cuerpos).toEqual([{ vueltasCompletadas: 2, duracionSegundos: 80, tiemposVueltas: [30, 45] }])
+    })
+
+    it('conserva el cronómetro en localStorage tras recargar y permite reintentar si falla el guardado', async () => {
+      ahoraConCronometro('2026-11-30T15:00:00Z')
+      let resultadoActual: Record<string, unknown> | null = null
+      let fallarPost = true
+      const cuerpos: unknown[] = []
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        http.get('/api/jugadores/7/plan', () =>
+          HttpResponse.json(planConCircuito({ vueltas: 2, resultadoCircuito: resultadoActual })),
+        ),
+        http.post(RUTA_CIRCUITO, async ({ request }) => {
+          if (fallarPost) {
+            return HttpResponse.json({ title: 'Error', status: 500, detail: 'Error temporal al guardar' }, { status: 500 })
+          }
+          const body = (await request.json()) as Record<string, unknown>
+          cuerpos.push(body)
+          resultadoActual = { id: 92, fecha: '2026-11-30', registradoEn: '2026-11-30T15:01:20Z', ...body }
+          return HttpResponse.json({ ejercicioDiaId: 500, ...resultadoActual }, { status: 201 })
+        }),
+      )
+
+      renderizar('/plan?dia=11')
+
+      await screen.findByRole('button', { name: 'Empezar' })
+      await userEvent.click(screen.getByRole('button', { name: 'Empezar' }))
+      act(() => {
+        vi.advanceTimersByTime(40_000)
+      })
+      await userEvent.click(screen.getByRole('button', { name: '+ Vuelta' }))
+      expect(localStorage.getItem('circuito:7:1:500')).not.toBeNull()
+
+      // Simula recargar la página 25 segundos después.
+      cleanup()
+      act(() => {
+        vi.advanceTimersByTime(25_000)
+      })
+      renderizar('/plan?dia=11')
+
+      expect(await screen.findByRole('timer', { name: 'Cronómetro' })).toHaveTextContent('01:05')
+      expect(screen.getByText('Vuelta 1 de 2')).toBeInTheDocument()
+      expect(screen.getByText('Vuelta 1: 00:40')).toBeInTheDocument()
+
+      act(() => {
+        vi.advanceTimersByTime(15_000)
+      })
+      await userEvent.click(screen.getByRole('button', { name: '+ Vuelta' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Error temporal al guardar')
+      expect(localStorage.getItem('circuito:7:1:500')).not.toBeNull()
+      const circuito = screen.getByRole('group', { name: 'Circuito' })
+      expect(within(circuito).getByRole('button', { name: 'Guardar' })).toBeInTheDocument()
+
+      fallarPost = false
+      await userEvent.click(within(circuito).getByRole('button', { name: 'Guardar' }))
+
+      expect(await screen.findByText('2 vueltas en 01:20')).toBeInTheDocument()
+      expect(localStorage.getItem('circuito:7:1:500')).toBeNull()
+      expect(cuerpos).toEqual([{ vueltasCompletadas: 2, duracionSegundos: 80, tiemposVueltas: [40, 40] }])
+    })
+
+    it('muestra, edita y borra un resultado guardado y bloquea edición pasados 7 días', async () => {
+      ahoraConCronometro('2026-11-30T15:00:00Z')
+      let resultadoActual: Record<string, unknown> | null = {
+        id: 95,
+        fecha: '2026-11-30',
+        registradoEn: '2026-11-30T14:00:00Z',
+        vueltasCompletadas: 5,
+        duracionSegundos: 1112,
+        tiemposVueltas: [220, 225, 222, 223, 222],
+      }
+      const editados: unknown[] = []
+      let borrados = 0
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        http.get('/api/jugadores/7/plan', () =>
+          HttpResponse.json(planConCircuito({ vueltas: 5, resultadoCircuito: resultadoActual })),
+        ),
+        http.put(RUTA_CIRCUITO, async ({ request }) => {
+          const body = (await request.json()) as Record<string, unknown>
+          editados.push(body)
+          resultadoActual = { id: 95, fecha: '2026-11-30', registradoEn: '2026-11-30T14:00:00Z', ...body }
+          return HttpResponse.json({ ejercicioDiaId: 500, ...resultadoActual })
+        }),
+        http.delete(RUTA_CIRCUITO, () => {
+          borrados++
+          resultadoActual = null
+          return new HttpResponse(null, { status: 204 })
+        }),
+      )
+
+      renderizar('/plan?dia=11')
+
+      expect(await screen.findByText('5 vueltas en 18:32')).toBeInTheDocument()
+      expect(screen.getByText('Vuelta 1: 03:40')).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Editar' }))
+      const campoVueltas = screen.getByLabelText('Vueltas')
+      const campoDuracion = screen.getByLabelText('Duración (mm:ss)')
+      await userEvent.clear(campoVueltas)
+      await userEvent.type(campoVueltas, '0')
+      await userEvent.clear(campoDuracion)
+      await userEvent.type(campoDuracion, 'abc')
+      await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+      expect(screen.getByText('Ingresá una cantidad de vueltas mayor o igual a 1')).toBeInTheDocument()
+      expect(screen.getByText('Ingresá la duración en formato mm:ss')).toBeInTheDocument()
+      expect(editados).toHaveLength(0)
+
+      await userEvent.clear(campoVueltas)
+      await userEvent.type(campoVueltas, '6')
+      await userEvent.clear(campoDuracion)
+      await userEvent.type(campoDuracion, '20:00')
+      await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+      expect(await screen.findByText('6 vueltas en 20:00')).toBeInTheDocument()
+      expect(editados).toEqual([{ vueltasCompletadas: 6, duracionSegundos: 1200, tiemposVueltas: [] }])
+
+      await userEvent.click(screen.getByRole('button', { name: 'Borrar' }))
+      expect(screen.getByText('¿Borrar el resultado del circuito?')).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Sí, borrar' }))
+
+      expect(await screen.findByRole('button', { name: 'Empezar' })).toBeInTheDocument()
+      expect(borrados).toBe(1)
+
+      // Pasados 7 días desde registradoEn (cargado el 30/11, hoy 8/12): no permite editar ni borrar.
+      cleanup()
+      vi.setSystemTime(new Date('2026-12-08T15:00:00Z'))
+      resultadoActual = {
+        id: 95,
+        fecha: '2026-11-30',
+        registradoEn: '2026-11-30T14:00:00Z',
+        vueltasCompletadas: 5,
+        duracionSegundos: 1112,
+        tiemposVueltas: [220, 225, 222, 223, 222],
+      }
+      renderizar('/plan?dia=11')
+
+      expect(await screen.findByText('5 vueltas en 18:32')).toBeInTheDocument()
+      expect(screen.getByText('Ya no se puede editar: pasaron 7 días')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Borrar' })).not.toBeInTheDocument()
+
+      // En un plan inactivo tampoco aparece "Empezar".
+      cleanup()
+      servidor.use(
+        http.get('/api/jugadores/7/plan', () =>
+          HttpResponse.json(planConCircuito({ vueltas: 3, resultadoCircuito: null, activo: false })),
+        ),
+      )
+      renderizar('/plan?dia=11')
+      expect(await screen.findByText('Circuito · 2 ejercicios')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Empezar' })).not.toBeInTheDocument()
+    })
+  })
 })
 
 describe('RM del jugador', () => {

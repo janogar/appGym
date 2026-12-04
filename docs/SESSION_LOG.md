@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-04 — T132: tarjeta del circuito en `/plan`
+
+- **Objetivo:** aplicar la parte del jugador de la decisión 154 en `/plan` (tarjeta del circuito, cronómetro `mm:ss`, `+ Vuelta`, `Deshacer vuelta`, `Terminar` o fin automático, `localStorage`, Wake Lock, y alta/edición/borrado del resultado con la regla de 7 días de la decisión 75).
+- **Resultado:** `formatoCronometro`, `resumenCircuito` y `parsearCronometro` en `web/src/paginas/formatoPlan.ts`; `TarjetaCircuito`, persistencia en `localStorage`, `useWakeLock`, `POST`/`PUT`/`DELETE …/circuito`, generalización de `sePuedeEditar`/`sePuedeMover` e integración en `ContenidoDelDia` en `web/src/paginas/Plan.tsx`; y 4 tests con `vi.useFakeTimers` en `web/src/rutas.test.tsx`.
+- **Verificaciones:** `./mvnw clean verify` (zona `America/Argentina/Buenos_Aires`) en verde: 927 tests de backend y 475 tests de Vitest en 31 archivos (`BUILD SUCCESS`).
+- **Pendientes:** ninguno (el comportamiento real de Wake Lock y el cronómetro en el celular se prueban a mano en el cierre del paso 16 en T134).
+
 ## 2026-12-04 — T131: circuitos en el editor
 
 - **Objetivo:** aplicar la parte del editor de la decisión 153 en plantilla y plan asignado: botón `"+ Circuito"`, recuadro del circuito, `"+ Ejercicio al circuito"`, `"Cambiar vueltas"` y `"Deshacer circuito"`.

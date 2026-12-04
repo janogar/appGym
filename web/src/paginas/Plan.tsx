@@ -11,13 +11,14 @@ import {
   Stack,
   Table,
   Text,
+  TextInput,
   Title,
   UnstyledButton,
   VisuallyHidden,
 } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
-import { useQuery } from '@tanstack/react-query'
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { type FormEvent, useEffect, useLayoutEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router'
 
 import { cliente, pedir } from '../api/cliente'
@@ -32,7 +33,18 @@ import { useSesion } from '../sesion/contexto'
 import { ComentarioDia } from './ComentarioDia'
 import { type ClipAbierto, type ClipTecnica, ModalClip } from './ClipSerie'
 import { EstadoDia } from './EstadoDia'
-import { fechaCorta, hecho, nombreDelBase, numero, tituloDia, volumen, volumenConUnidad } from './formatoPlan'
+import {
+  fechaCorta,
+  formatoCronometro,
+  hecho,
+  nombreDelBase,
+  numero,
+  parsearCronometro,
+  resumenCircuito,
+  tituloDia,
+  volumen,
+  volumenConUnidad,
+} from './formatoPlan'
 import {
   faltaCargar,
   type Marcado,
@@ -53,8 +65,10 @@ type Semana = components['schemas']['PlanAsignadoResponseSemana']
 type Dia = components['schemas']['PlanAsignadoResponseDia']
 type Ejercicio = components['schemas']['PlanAsignadoResponseEjercicio']
 type Serie = components['schemas']['PlanAsignadoResponseSerie']
-type Resultado = components['schemas']['PlanAsignadoResponseResultado']
+type ResultadoCircuitoRequest = components['schemas']['ResultadoCircuitoRequest']
 type Comentario = components['schemas']['PlanAsignadoResponseComentario']
+
+const ERROR_INESPERADO = 'Ocurrió un error inesperado. Probá de nuevo en un rato.'
 
 /** "2026-11-30" + 7 → "2026-12-07". */
 function sumarDias(fecha: string, dias: number): string {
@@ -68,7 +82,7 @@ const DIAS_DE_EDICION = 7
  * Hasta 7 días después de la fecha de la carga en la zona de la API, como la
  * API (decisión 32); la API sigue siendo la que decide.
  */
-function sePuedeEditar(resultado: Resultado, hoy: string): boolean {
+function sePuedeEditar(resultado: { registradoEn?: string | null }, hoy: string): boolean {
   if (resultado.registradoEn == null) {
     return true
   }
@@ -134,7 +148,12 @@ function estadoDia(dia: Dia): string {
  * series hechas (decisiones 74 y 98); la API sigue siendo la que decide.
  */
 function sePuedeMover(dia: Dia, hoy: string): boolean {
-  return !dia.movidoPorEntrenador && (dia.fechaActual ?? '') >= hoy && !series(dia).some((serie) => serie.hecha)
+  return (
+    !dia.movidoPorEntrenador &&
+    (dia.fechaActual ?? '') >= hoy &&
+    !series(dia).some((serie) => serie.hecha) &&
+    !(dia.ejercicios ?? []).some((ejercicio) => ejercicio.resultadoCircuito != null)
+  )
 }
 
 function Carga({ serie, ejercicio }: { serie: Serie; ejercicio: Ejercicio }) {
@@ -651,6 +670,538 @@ function BloqueTerminado({ bloque, marcado }: { bloque: Ejercicio[]; marcado: Ma
   )
 }
 
+interface EstadoCronometro {
+  inicioMs: number
+  vueltasMs: number[]
+  finMs: number | null
+}
+
+function leerCronometro(clave: string): EstadoCronometro | null {
+  try {
+    const bruto = localStorage.getItem(clave)
+    if (bruto === null) {
+      return null
+    }
+    const leido = JSON.parse(bruto) as unknown
+    if (typeof leido !== 'object' || leido === null) {
+      return null
+    }
+    const { inicioMs, vueltasMs, finMs } = leido as Record<string, unknown>
+    if (
+      typeof inicioMs !== 'number' ||
+      !Number.isFinite(inicioMs) ||
+      !Array.isArray(vueltasMs) ||
+      !vueltasMs.every((v) => typeof v === 'number' && Number.isFinite(v)) ||
+      (finMs !== null && (typeof finMs !== 'number' || !Number.isFinite(finMs)))
+    ) {
+      return null
+    }
+    return { inicioMs, vueltasMs, finMs }
+  } catch {
+    return null
+  }
+}
+
+function guardarCronometro(clave: string, estado: EstadoCronometro) {
+  try {
+    localStorage.setItem(clave, JSON.stringify(estado))
+  } catch {
+    // Sin localStorage no se guarda.
+  }
+}
+
+function borrarCronometro(clave: string) {
+  try {
+    localStorage.removeItem(clave)
+  } catch {
+    // Sin localStorage no hay nada que borrar.
+  }
+}
+
+function tiemposDeVueltas(inicioMs: number, vueltasMs: number[]): number[] {
+  const tiempos: number[] = []
+  let previo = 0
+  for (const ms of vueltasMs) {
+    const acumulado = Math.max(previo, Math.floor((ms - inicioMs) / 1000))
+    tiempos.push(acumulado - previo)
+    previo = acumulado
+  }
+  return tiempos
+}
+
+function cuerpoDesdeCronometro(estado: EstadoCronometro): ResultadoCircuitoRequest {
+  const fin = estado.finMs ?? Date.now()
+  return {
+    vueltasCompletadas: estado.vueltasMs.length,
+    duracionSegundos: Math.max(0, Math.floor((fin - estado.inicioMs) / 1000)),
+    tiemposVueltas: tiemposDeVueltas(estado.inicioMs, estado.vueltasMs),
+  }
+}
+
+/** Mantiene la pantalla encendida mientras el cronómetro corre si el navegador lo soporta (decisión 154). */
+function useWakeLock(activo: boolean) {
+  useEffect(() => {
+    if (!activo || typeof navigator === 'undefined' || navigator.wakeLock == null) {
+      return
+    }
+    let cancelado = false
+    let candado: WakeLockSentinel | null = null
+
+    function pedirCandado() {
+      if (cancelado || navigator.wakeLock == null) {
+        return
+      }
+      navigator.wakeLock
+        .request('screen')
+        .then((obtenido) => {
+          if (cancelado) {
+            void Promise.resolve(obtenido.release()).catch(() => {})
+            return
+          }
+          candado = obtenido
+          obtenido.addEventListener?.('release', () => {
+            candado = null
+          })
+        })
+        .catch(() => {})
+    }
+
+    function alCambiarVisibilidad() {
+      if (document.visibilityState === 'visible' && candado === null) {
+        pedirCandado()
+      }
+    }
+
+    pedirCandado()
+    document.addEventListener('visibilitychange', alCambiarVisibilidad)
+
+    return () => {
+      cancelado = true
+      document.removeEventListener('visibilitychange', alCambiarVisibilidad)
+      if (candado !== null) {
+        const aLiberar = candado
+        candado = null
+        void Promise.resolve(aLiberar.release()).catch(() => {})
+      }
+    }
+  }, [activo])
+}
+
+type ModoCircuito = 'ver' | 'editar' | 'confirmar-borrado'
+
+function TarjetaCircuito({
+  bloque,
+  jugadorId,
+  planId,
+  hoy,
+  esFuturo,
+  planActivo,
+  soloLectura,
+  alVerVideo,
+}: {
+  bloque: Ejercicio[]
+  jugadorId: number
+  planId: number
+  hoy: string
+  esFuturo: boolean
+  planActivo: boolean
+  soloLectura: boolean
+  alVerVideo: (video: VideoAbierto) => void
+}) {
+  const primero = bloque[0]
+  const ejercicioId = primero.id ?? 0
+  const vueltasObjetivo = primero.vueltas ?? null
+  const resultado = primero.resultadoCircuito ?? null
+  const clave = `circuito:${jugadorId}:${planId}:${ejercicioId}`
+  const puedeActuar = !soloLectura && planActivo && !esFuturo
+  const editable = resultado !== null && !soloLectura && planActivo && sePuedeEditar(resultado, hoy)
+
+  const [cronometro, setCronometro] = useState<EstadoCronometro | null>(() =>
+    resultado === null && !soloLectura ? leerCronometro(clave) : null,
+  )
+  const [ahoraMs, setAhoraMs] = useState(() => Date.now())
+  const [modo, setModo] = useState<ModoCircuito>('ver')
+  const [error, setError] = useState<string | null>(null)
+  const [vueltasTexto, setVueltasTexto] = useState('')
+  const [duracionTexto, setDuracionTexto] = useState('')
+  const [erroresEdicion, setErroresEdicion] = useState<{ vueltas?: string; duracion?: string }>({})
+
+  const queryClient = useQueryClient()
+  const ruta = '/api/jugadores/{jugadorId}/planes/{planId}/ejercicios/{ejercicioId}/circuito' as const
+  const params = { path: { jugadorId, planId, ejercicioId } }
+
+  function volverAPedirElPlan() {
+    return queryClient.invalidateQueries({ queryKey: ['plan', jugadorId] })
+  }
+
+  function alFallar(e: Error) {
+    setError(e instanceof ErrorApi ? e.detalle : ERROR_INESPERADO)
+    if (e instanceof ErrorApi && e.status === 409) {
+      void volverAPedirElPlan()
+    }
+  }
+
+  const registrar = useMutation({
+    mutationFn: (body: ResultadoCircuitoRequest) => pedir(cliente.POST(ruta, { params, body })),
+    onMutate: () => setError(null),
+    onSuccess: async () => {
+      borrarCronometro(clave)
+      setCronometro(null)
+      await volverAPedirElPlan()
+    },
+    onError: alFallar,
+  })
+
+  const editar = useMutation({
+    mutationFn: (body: ResultadoCircuitoRequest) => pedir(cliente.PUT(ruta, { params, body })),
+    onMutate: () => setError(null),
+    onSuccess: async () => {
+      await volverAPedirElPlan()
+      setModo('ver')
+    },
+    onError: alFallar,
+  })
+
+  const borrar = useMutation({
+    mutationFn: () => cliente.DELETE(ruta, { params }),
+    onMutate: () => setError(null),
+    onSuccess: async () => {
+      await volverAPedirElPlan()
+      setModo('ver')
+    },
+    onError: alFallar,
+  })
+
+  const corriendo = resultado === null && cronometro !== null && cronometro.finMs === null
+  useWakeLock(corriendo)
+
+  useEffect(() => {
+    if (!corriendo) {
+      return
+    }
+    setAhoraMs(Date.now())
+    const id = window.setInterval(() => setAhoraMs(Date.now()), 1000)
+    return () => window.clearInterval(id)
+  }, [corriendo])
+
+  useEffect(() => {
+    if (resultado !== null) {
+      borrarCronometro(clave)
+      setCronometro(null)
+    }
+  }, [resultado, clave])
+
+  function empezar() {
+    const ahora = Date.now()
+    const estado: EstadoCronometro = { inicioMs: ahora, vueltasMs: [], finMs: null }
+    setAhoraMs(ahora)
+    setError(null)
+    guardarCronometro(clave, estado)
+    setCronometro(estado)
+  }
+
+  function sumarVuelta() {
+    if (cronometro === null || cronometro.finMs !== null) {
+      return
+    }
+    const ahora = Date.now()
+    const nuevasVueltas = [...cronometro.vueltasMs, ahora]
+    setError(null)
+    setAhoraMs(ahora)
+    if (vueltasObjetivo !== null && nuevasVueltas.length >= vueltasObjetivo) {
+      const detenido: EstadoCronometro = { ...cronometro, vueltasMs: nuevasVueltas, finMs: ahora }
+      guardarCronometro(clave, detenido)
+      setCronometro(detenido)
+      registrar.mutate(cuerpoDesdeCronometro(detenido))
+      return
+    }
+    const actualizado: EstadoCronometro = { ...cronometro, vueltasMs: nuevasVueltas }
+    guardarCronometro(clave, actualizado)
+    setCronometro(actualizado)
+  }
+
+  function deshacerVuelta() {
+    if (cronometro === null || cronometro.finMs !== null || cronometro.vueltasMs.length === 0) {
+      return
+    }
+    const actualizado: EstadoCronometro = { ...cronometro, vueltasMs: cronometro.vueltasMs.slice(0, -1) }
+    guardarCronometro(clave, actualizado)
+    setCronometro(actualizado)
+  }
+
+  function terminar() {
+    if (cronometro === null || cronometro.finMs !== null || cronometro.vueltasMs.length === 0) {
+      return
+    }
+    const ahora = Date.now()
+    const detenido: EstadoCronometro = { ...cronometro, finMs: ahora }
+    setAhoraMs(ahora)
+    setError(null)
+    guardarCronometro(clave, detenido)
+    setCronometro(detenido)
+    registrar.mutate(cuerpoDesdeCronometro(detenido))
+  }
+
+  function cancelarCronometro() {
+    borrarCronometro(clave)
+    setCronometro(null)
+    setError(null)
+  }
+
+  function reintentarGuardar() {
+    if (cronometro === null || cronometro.finMs === null || cronometro.vueltasMs.length === 0) {
+      return
+    }
+    registrar.mutate(cuerpoDesdeCronometro(cronometro))
+  }
+
+  function abrirEdicion() {
+    if (resultado === null) {
+      return
+    }
+    setVueltasTexto(String(resultado.vueltasCompletadas ?? ''))
+    setDuracionTexto(formatoCronometro(resultado.duracionSegundos ?? 0))
+    setErroresEdicion({})
+    setError(null)
+    setModo('editar')
+  }
+
+  function guardarEdicion(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault()
+    if (resultado === null) {
+      return
+    }
+    const nuevosErrores: { vueltas?: string; duracion?: string } = {}
+    const vueltasLimpias = vueltasTexto.trim()
+    const vueltasNumero = /^\d+$/.test(vueltasLimpias) ? Number(vueltasLimpias) : NaN
+    if (!Number.isInteger(vueltasNumero) || vueltasNumero < 1) {
+      nuevosErrores.vueltas = 'Ingresá una cantidad de vueltas mayor o igual a 1'
+    }
+    const duracionSegundos = parsearCronometro(duracionTexto)
+    if (duracionSegundos === null) {
+      nuevosErrores.duracion = 'Ingresá la duración en formato mm:ss'
+    }
+    setErroresEdicion(nuevosErrores)
+    if (Object.keys(nuevosErrores).length > 0 || duracionSegundos === null) {
+      return
+    }
+    const tiempos =
+      vueltasNumero === resultado.vueltasCompletadas && duracionSegundos === resultado.duracionSegundos
+        ? (resultado.tiemposVueltas ?? [])
+        : []
+    editar.mutate({
+      vueltasCompletadas: vueltasNumero,
+      duracionSegundos,
+      tiemposVueltas: tiempos,
+    })
+  }
+
+  const { sinRm, estimados } = avisosRmDe(bloque)
+  const finReferencia = cronometro?.finMs ?? ahoraMs
+  const segundosTranscurridos =
+    cronometro !== null ? Math.max(0, Math.floor((finReferencia - cronometro.inicioMs) / 1000)) : 0
+  const vueltasHechas = cronometro?.vueltasMs.length ?? 0
+  const tiemposParciales = cronometro !== null ? tiemposDeVueltas(cronometro.inicioMs, cronometro.vueltasMs) : []
+  const textoContador =
+    vueltasObjetivo !== null
+      ? vueltasHechas === 0
+        ? `0 de ${vueltasObjetivo} ${vueltasObjetivo === 1 ? 'vuelta' : 'vueltas'}`
+        : `Vuelta ${vueltasHechas} de ${vueltasObjetivo}`
+      : vueltasHechas === 0
+        ? '0 vueltas'
+        : `Vuelta ${vueltasHechas}`
+
+  return (
+    <RecuadroBloque
+      cantidad={bloque.length}
+      circuito
+      vueltas={vueltasObjetivo}
+      acciones={
+        resultado !== null ? (
+          <Badge color="teal" variant="light" style={{ flexShrink: 0 }}>
+            ✓
+          </Badge>
+        ) : undefined
+      }
+    >
+      <Card withBorder padding="sm" className="vk-ejercicio-card">
+        <Stack gap="sm">
+          {bloque.map((ejercicio) => {
+            const lasSeries = ordenadas(ejercicio)
+            const nombre = ejercicio.ejercicioNombre ?? ''
+            return (
+              <div key={ejercicio.id}>
+                <Group justify="space-between" wrap="wrap" gap="xs">
+                  <Group gap="xs" wrap="wrap" style={{ minWidth: 0 }}>
+                    <Title order={3} size="h4">
+                      {nombre}
+                    </Title>
+                    <BotonVideo nombre={nombre} video={ejercicio.ejercicioVideo} alAbrir={alVerVideo} />
+                  </Group>
+                  {lasSeries.length > 0 && (
+                    <Text size="sm" c="dimmed">
+                      {lasSeries.map((serie, idx) => (
+                        <span key={serie.id ?? idx}>
+                          {idx > 0 && ' · '}
+                          <Planificado serie={serie} ejercicio={ejercicio} />
+                        </span>
+                      ))}
+                    </Text>
+                  )}
+                </Group>
+                {ejercicio.observacion && (
+                  <Text size="sm" c="dimmed">
+                    {ejercicio.observacion}
+                  </Text>
+                )}
+              </div>
+            )
+          })}
+          <AvisosRm sinRm={sinRm} estimados={estimados} soloLectura={soloLectura} />
+          {error !== null && (
+            <Alert color="red" role="alert">
+              {error}
+            </Alert>
+          )}
+          {resultado !== null ? (
+            editable && modo === 'editar' ? (
+              <form onSubmit={guardarEdicion} noValidate>
+                <Stack gap="sm">
+                  <TextInput
+                    label="Vueltas"
+                    inputMode="numeric"
+                    value={vueltasTexto}
+                    error={erroresEdicion.vueltas}
+                    onChange={(evento) => setVueltasTexto(evento.currentTarget.value)}
+                  />
+                  <TextInput
+                    label="Duración (mm:ss)"
+                    value={duracionTexto}
+                    error={erroresEdicion.duracion}
+                    onChange={(evento) => setDuracionTexto(evento.currentTarget.value)}
+                  />
+                  <Group grow>
+                    <Button variant="default" onClick={() => setModo('ver')} disabled={editar.isPending}>
+                      Cancelar
+                    </Button>
+                    <Button type="submit" loading={editar.isPending}>
+                      Guardar cambios
+                    </Button>
+                  </Group>
+                </Stack>
+              </form>
+            ) : (
+              <Stack gap="xs">
+                <Text fw={600}>
+                  {resumenCircuito(resultado.vueltasCompletadas ?? 0, resultado.duracionSegundos ?? 0)}
+                </Text>
+                {(resultado.tiemposVueltas ?? []).length > 0 && (
+                  <Group gap="xs" wrap="wrap">
+                    {(resultado.tiemposVueltas ?? []).map((seg, i) => (
+                      <Text key={i} size="sm" c="dimmed">
+                        Vuelta {i + 1}: {formatoCronometro(seg)}
+                      </Text>
+                    ))}
+                  </Group>
+                )}
+                {!soloLectura && planActivo && (
+                  !editable ? (
+                    <Text size="sm" c="dimmed">
+                      Ya no se puede editar: pasaron 7 días
+                    </Text>
+                  ) : modo === 'confirmar-borrado' ? (
+                    <>
+                      <Text size="sm">¿Borrar el resultado del circuito?</Text>
+                      <Group grow>
+                        <Button variant="default" onClick={() => setModo('ver')} disabled={borrar.isPending}>
+                          Cancelar
+                        </Button>
+                        <Button color="red" loading={borrar.isPending} onClick={() => borrar.mutate()}>
+                          Sí, borrar
+                        </Button>
+                      </Group>
+                    </>
+                  ) : (
+                    <Group grow>
+                      <Button variant="default" onClick={() => setModo('confirmar-borrado')}>
+                        Borrar
+                      </Button>
+                      <Button onClick={abrirEdicion}>Editar</Button>
+                    </Group>
+                  )
+                )}
+              </Stack>
+            )
+          ) : cronometro !== null ? (
+            <Stack gap="xs">
+              <Group justify="space-between" align="baseline" wrap="wrap">
+                <Text
+                  role="timer"
+                  aria-label="Cronómetro"
+                  size="xl"
+                  fw={700}
+                  style={{ fontVariantNumeric: 'tabular-nums' }}
+                >
+                  {formatoCronometro(segundosTranscurridos)}
+                </Text>
+                <Text fw={600}>{textoContador}</Text>
+              </Group>
+              {tiemposParciales.length > 0 && (
+                <Group gap="xs" wrap="wrap">
+                  {tiemposParciales.map((seg, i) => (
+                    <Text key={i} size="sm" c="dimmed">
+                      Vuelta {i + 1}: {formatoCronometro(seg)}
+                    </Text>
+                  ))}
+                </Group>
+              )}
+              {cronometro.finMs === null ? (
+                <>
+                  <Button fullWidth onClick={sumarVuelta} disabled={registrar.isPending}>
+                    + Vuelta
+                  </Button>
+                  <Group grow>
+                    <Button
+                      variant="default"
+                      onClick={deshacerVuelta}
+                      disabled={vueltasHechas === 0 || registrar.isPending}
+                    >
+                      Deshacer vuelta
+                    </Button>
+                    {vueltasObjetivo === null && (
+                      <Button color="teal" onClick={terminar} disabled={vueltasHechas === 0 || registrar.isPending}>
+                        Terminar
+                      </Button>
+                    )}
+                  </Group>
+                  <Button variant="subtle" size="xs" onClick={cancelarCronometro} disabled={registrar.isPending}>
+                    Cancelar
+                  </Button>
+                </>
+              ) : (
+                <Group grow>
+                  <Button variant="default" onClick={cancelarCronometro} disabled={registrar.isPending}>
+                    Descartar
+                  </Button>
+                  <Button loading={registrar.isPending} onClick={reintentarGuardar}>
+                    Guardar
+                  </Button>
+                </Group>
+              )}
+            </Stack>
+          ) : (
+            puedeActuar && (
+              <Button fullWidth onClick={empezar}>
+                Empezar
+              </Button>
+            )
+          )}
+        </Stack>
+      </Card>
+    </RecuadroBloque>
+  )
+}
+
 /** El comentario del jugador, sin editar: lo que ve el entrenador. */
 function ComentarioDelJugador({ comentario, editadoEl }: { comentario: Comentario | null; editadoEl: string | null }) {
   return (
@@ -712,6 +1263,7 @@ function ContenidoDelDia({
   hoy,
   jugadorId,
   planId,
+  planActivo,
   claveAbiertos,
   usaRpe,
   soloLectura,
@@ -727,6 +1279,7 @@ function ContenidoDelDia({
   hoy: string
   jugadorId: number
   planId: number
+  planActivo: boolean
   claveAbiertos: string | undefined
   usaRpe: boolean
   soloLectura: boolean
@@ -818,7 +1371,19 @@ function ContenidoDelDia({
         <Text>Este día no tiene ejercicios.</Text>
       ) : (
         bloques.map((bloque) =>
-          bloque.length === 1 ? (
+          bloque[0].circuito ? (
+            <TarjetaCircuito
+              key={bloque[0].id}
+              bloque={bloque}
+              jugadorId={jugadorId}
+              planId={planId}
+              hoy={hoy}
+              esFuturo={esFuturo}
+              planActivo={planActivo}
+              soloLectura={soloLectura}
+              alVerVideo={alVerVideo}
+            />
+          ) : bloque.length === 1 ? (
             <TarjetaEjercicio
               key={bloque[0].id}
               ejercicio={bloque[0]}
@@ -1241,6 +1806,7 @@ export function VistaPlan({
           hoy={hoy}
           jugadorId={jugadorId}
           planId={plan.id ?? 0}
+          planActivo={plan.activo ?? true}
           claveAbiertos={claveDiaAbiertos}
           usaRpe={usaRpe}
           soloLectura={soloLectura}
