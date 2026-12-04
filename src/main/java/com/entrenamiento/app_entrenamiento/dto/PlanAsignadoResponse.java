@@ -20,7 +20,8 @@ import com.entrenamiento.app_entrenamiento.model.TipoCarga;
 // no lo puede mover (decisión 74). combinadoConAnterior es true si el ejercicio
 // va en el mismo bloque que el anterior del día (decisión 121). circuito es
 // true en el primer ejercicio de un circuito (decisión 153), con vueltas
-// (null si son libres).
+// (null si son libres) y su resultadoCircuito (null si no está registrado,
+// decisión 154).
 public record PlanAsignadoResponse(
         int id,
         int jugadorId,
@@ -62,7 +63,17 @@ public record PlanAsignadoResponse(
             boolean combinadoConAnterior,
             boolean circuito,
             Integer vueltas,
+            ResultadoCircuito resultadoCircuito,
             List<Serie> series) {
+    }
+
+    public record ResultadoCircuito(
+            int id,
+            LocalDate fecha,
+            Instant registradoEn,
+            int vueltasCompletadas,
+            int duracionSegundos,
+            List<Integer> tiemposVueltas) {
     }
 
     public record Serie(

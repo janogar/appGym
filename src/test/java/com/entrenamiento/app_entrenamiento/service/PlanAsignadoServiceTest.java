@@ -32,6 +32,7 @@ import com.entrenamiento.app_entrenamiento.model.EstadoDia;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignado;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoEjercicio;
 import com.entrenamiento.app_entrenamiento.model.RegistroRM;
+import com.entrenamiento.app_entrenamiento.model.ResultadoCircuito;
 import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.TipoCarga;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
@@ -39,6 +40,7 @@ import com.entrenamiento.app_entrenamiento.repository.ComentarioDiaRepository;
 import com.entrenamiento.app_entrenamiento.repository.EstadoDiaRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
+import com.entrenamiento.app_entrenamiento.repository.ResultadoCircuitoRepository;
 import com.entrenamiento.app_entrenamiento.repository.ResultadoSeriePlanRepository;
 import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
 import com.entrenamiento.app_entrenamiento.service.excepcion.AccesoDenegadoException;
@@ -67,6 +69,9 @@ class PlanAsignadoServiceTest {
     private ResultadoSeriePlanRepository resultados;
 
     @Mock
+    private ResultadoCircuitoRepository resultadosCircuito;
+
+    @Mock
     private ComentarioDiaRepository comentarios;
 
     @Mock
@@ -86,7 +91,8 @@ class PlanAsignadoServiceTest {
 
     @BeforeEach
     void preparar() {
-        service = new PlanAsignadoService(planes, registrosRM, resultados, comentarios, estados, acceso, RELOJ);
+        service = new PlanAsignadoService(
+                planes, registrosRM, resultados, resultadosCircuito, comentarios, estados, acceso, RELOJ);
         sentadilla = new Ejercicio(10, "Sentadilla", "P");
         plan = plan(PLAN_ID, JUGADOR_ID, true, "2026-12-01T10:00:00Z");
         inactivo = plan(PLAN_INACTIVO_ID, JUGADOR_ID, false, "2026-11-01T10:00:00Z");
@@ -198,13 +204,36 @@ class PlanAsignadoServiceTest {
         assertThat(respuesta.semanas().get(1).dias().get(0).estado()).isNull();
     }
 
+    // T129: el primer ejercicio del circuito lleva su resultadoCircuito.
+    @Test
+    void cadaCircuitoLlevaSuResultado() {
+        PlanAsignadoEjercicio cabeza = plan.getSemanas().get(0).getDias().get(0).getEjercicios().get(0);
+        cabeza.configurarCircuito(true, 4);
+        ReflectionTestUtils.setField(cabeza, "id", 901);
+        ResultadoCircuito rc = new ResultadoCircuito(
+                cabeza, plan.getJugador(), LocalDate.of(2026, 12, 8), Instant.parse("2026-12-08T15:00:00Z"));
+        ReflectionTestUtils.setField(rc, "id", 33);
+        rc.cargar(4, 720, List.of(170, 180, 185, 185));
+        when(resultadosCircuito.findByPlanId(PLAN_ID)).thenReturn(List.of(rc));
+
+        PlanAsignadoResponse respuesta = service.activo(jugador, JUGADOR_ID);
+
+        PlanAsignadoResponse.Ejercicio ejercicio = respuesta.semanas().get(0).dias().get(0).ejercicios().get(0);
+        assertThat(ejercicio.resultadoCircuito()).isEqualTo(new PlanAsignadoResponse.ResultadoCircuito(
+                33, LocalDate.of(2026, 12, 8), Instant.parse("2026-12-08T15:00:00Z"),
+                4, 720, List.of(170, 180, 185, 185)));
+        assertThat(ejercicio.series().get(0).hecha()).isTrue();
+        assertThat(respuesta.semanas().get(1).dias().get(0).ejercicios().get(0).resultadoCircuito()).isNull();
+    }
+
     // "Hoy" sale del Clock: a las 23:30 del 8/12 en Buenos Aires, en UTC ya es
     // el 9. El día del 8/12 es hoy y usa el RM actual (120: 90 kg); con UTC
     // sería pasado y usaría el de 100 (75 kg).
     @Test
     void hoySaleDelRelojConfigurado() {
         Clock tarde = Clock.fixed(Instant.parse("2026-12-09T02:30:00Z"), ZONA);
-        service = new PlanAsignadoService(planes, registrosRM, resultados, comentarios, estados, acceso, tarde);
+        service = new PlanAsignadoService(
+                planes, registrosRM, resultados, resultadosCircuito, comentarios, estados, acceso, tarde);
 
         PlanAsignadoResponse respuesta = service.activo(jugador, JUGADOR_ID);
 

@@ -40,6 +40,7 @@ import com.entrenamiento.app_entrenamiento.repository.ComentarioDiaRepository;
 import com.entrenamiento.app_entrenamiento.repository.EstadoDiaRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
+import com.entrenamiento.app_entrenamiento.repository.ResultadoCircuitoRepository;
 import com.entrenamiento.app_entrenamiento.repository.ResultadoSeriePlanRepository;
 import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
 import com.entrenamiento.app_entrenamiento.service.excepcion.AccesoDenegadoException;
@@ -90,8 +91,8 @@ class EstadoDiaServiceTest {
     void preparar() {
         service = new EstadoDiaService(
                 new PlanAsignadoService(planes, mock(RegistroRMRepository.class),
-                        mock(ResultadoSeriePlanRepository.class), mock(ComentarioDiaRepository.class), estados, acceso,
-                        RELOJ),
+                        mock(ResultadoSeriePlanRepository.class), mock(ResultadoCircuitoRepository.class),
+                        mock(ComentarioDiaRepository.class), estados, acceso, RELOJ),
                 acceso, estados, RELOJ);
         plan = plan(PLAN_ID, JUGADOR_ID, true, true, 0);
         PlanAsignado inactivo = plan(PLAN_INACTIVO_ID, JUGADOR_ID, false, true, 100);

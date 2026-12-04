@@ -18,6 +18,7 @@ import com.entrenamiento.app_entrenamiento.model.PlanAsignadoDia;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoEjercicio;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoSerie;
 import com.entrenamiento.app_entrenamiento.model.RegistroRM;
+import com.entrenamiento.app_entrenamiento.model.ResultadoCircuito;
 import com.entrenamiento.app_entrenamiento.model.ResultadoSeriePlan;
 import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.TipoCarga;
@@ -103,6 +104,7 @@ class PlanAsignadoMapperTest {
                 List.of(),
                 List.of(),
                 List.of(),
+                List.of(),
                 HOY);
         PlanAsignadoResponse.Serie mapeada = response.semanas().get(0).dias().get(0).ejercicios().get(0).series().get(0);
         assertThat(mapeada.alMaximo()).isTrue();
@@ -184,7 +186,7 @@ class PlanAsignadoMapperTest {
                 rm(2, prensa, 120, LocalDate.of(2026, 12, 10)));
 
         PlanAsignadoResponse respuesta =
-                PlanAsignadoMapper.aResponse(plan, registros, List.of(), List.of(), List.of(), HOY);
+                PlanAsignadoMapper.aResponse(plan, registros, List.of(), List.of(), List.of(), List.of(), HOY);
 
         assertThat(respuesta.id()).isEqualTo(5);
         assertThat(respuesta.jugadorId()).isEqualTo(20);
@@ -233,7 +235,7 @@ class PlanAsignadoMapperTest {
         ReflectionTestUtils.setField(estado, "id", 3);
 
         PlanAsignadoResponse respuesta = PlanAsignadoMapper.aResponse(
-                plan, List.of(), List.of(resultado), List.of(), List.of(estado), HOY);
+                plan, List.of(), List.of(resultado), List.of(), List.of(), List.of(estado), HOY);
 
         PlanAsignadoResponse.Dia diaResp = respuesta.semanas().get(0).dias().get(0);
         assertThat(diaResp.estado()).isEqualTo(
@@ -270,7 +272,7 @@ class PlanAsignadoMapperTest {
         // Sentadilla RM = 100 -> frontal estimado = 80 -> 75 % = 60.0 kg (estimado).
         // Búlgara apunta a frontal (sin RM propio) -> no recursa -> null, kilosEstimados = false.
         PlanAsignadoResponse sinPropio = PlanAsignadoMapper.aResponse(
-                plan, List.of(rm(1, sentadilla, 100, HOY)), List.of(), List.of(), List.of(), HOY);
+                plan, List.of(rm(1, sentadilla, 100, HOY)), List.of(), List.of(), List.of(), List.of(), HOY);
         List<PlanAsignadoResponse.Ejercicio> ejercicios = sinPropio.semanas().get(0).dias().get(0).ejercicios();
         PlanAsignadoResponse.Serie serieFrontal = ejercicios.get(1).series().get(0);
         assertThat(serieFrontal.kilos()).isEqualTo(60.0);
@@ -283,10 +285,57 @@ class PlanAsignadoMapperTest {
         PlanAsignadoResponse conPropio = PlanAsignadoMapper.aResponse(
                 plan,
                 List.of(rm(1, sentadilla, 100, HOY), rm(2, frontal, 90, HOY)),
-                List.of(), List.of(), List.of(), HOY);
+                List.of(), List.of(), List.of(), List.of(), HOY);
         PlanAsignadoResponse.Serie serieFrontalConPropio = conPropio.semanas().get(0).dias().get(0).ejercicios()
                 .get(1).series().get(0);
         assertThat(serieFrontalConPropio.kilos()).isEqualTo(67.5);
         assertThat(serieFrontalConPropio.kilosEstimados()).isFalse();
+    }
+
+    // Circuito hecho (decisión 154)
+
+    @Test
+    void unCircuitoConResultadoMarcaTodasSusSeriesHechasYNoLasDeFuera() {
+        Usuario jugador = new Usuario("J", "j@test", "hash", Rol.JUGADOR, true);
+        PlanAsignadoDia dia = delDia.getDia();
+        PlanAsignado plan = dia.getSemana().getPlan();
+        ReflectionTestUtils.setField(plan, "jugador", jugador);
+
+        delDia.configurarCircuito(true, 4);
+        ReflectionTestUtils.setField(delDia, "id", 10);
+        delDia.agregarSerie(1, TipoCarga.SIN_CARGA, 10, null, null, null, null, null);
+
+        PlanAsignadoEjercicio segundo = dia.agregarEjercicio(prensa, 2, null);
+        segundo.combinarConAnterior(true);
+        ReflectionTestUtils.setField(segundo, "id", 11);
+        segundo.agregarSerie(1, TipoCarga.KILOS_FIJOS, 8, null, null, null, 60.0, null);
+
+        PlanAsignadoEjercicio suelto = dia.agregarEjercicio(sentadilla, 3, null);
+        ReflectionTestUtils.setField(suelto, "id", 12);
+        suelto.agregarSerie(1, TipoCarga.SIN_CARGA, 5, null, null, null, null, null);
+
+        PlanAsignadoEjercicio otroCircuito = dia.agregarEjercicio(prensa, 4, null);
+        otroCircuito.configurarCircuito(true, null);
+        ReflectionTestUtils.setField(otroCircuito, "id", 13);
+        otroCircuito.agregarSerie(1, TipoCarga.SIN_CARGA, 10, null, null, null, null, null);
+
+        Instant cargado = Instant.parse("2026-12-15T16:00:00Z");
+        ResultadoCircuito rc = new ResultadoCircuito(delDia, jugador, HOY, cargado);
+        ReflectionTestUtils.setField(rc, "id", 88);
+        rc.cargar(4, 900, List.of(220, 225, 225, 230));
+
+        PlanAsignadoResponse respuesta = PlanAsignadoMapper.aResponse(
+                plan, List.of(), List.of(), List.of(rc), List.of(), List.of(), HOY);
+
+        List<PlanAsignadoResponse.Ejercicio> ejercicios = respuesta.semanas().get(0).dias().get(0).ejercicios();
+        assertThat(ejercicios.get(0).resultadoCircuito()).isEqualTo(
+                new PlanAsignadoResponse.ResultadoCircuito(88, HOY, cargado, 4, 900, List.of(220, 225, 225, 230)));
+        assertThat(ejercicios.get(0).series().get(0).hecha()).isTrue();
+        assertThat(ejercicios.get(0).series().get(0).resultado()).isNull();
+        assertThat(ejercicios.get(1).resultadoCircuito()).isNull();
+        assertThat(ejercicios.get(1).series().get(0).hecha()).isTrue();
+        assertThat(ejercicios.get(2).series().get(0).hecha()).isFalse();
+        assertThat(ejercicios.get(3).resultadoCircuito()).isNull();
+        assertThat(ejercicios.get(3).series().get(0).hecha()).isFalse();
     }
 }

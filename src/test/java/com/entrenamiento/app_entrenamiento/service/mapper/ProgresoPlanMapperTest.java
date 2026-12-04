@@ -14,9 +14,11 @@ import com.entrenamiento.app_entrenamiento.dto.HistorialEjercicioPlanResponse;
 import com.entrenamiento.app_entrenamiento.dto.ProgresoPlanResponse;
 import com.entrenamiento.app_entrenamiento.model.Ejercicio;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignado;
+import com.entrenamiento.app_entrenamiento.model.PlanAsignadoDia;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoEjercicio;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoSemana;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoSerie;
+import com.entrenamiento.app_entrenamiento.model.ResultadoCircuito;
 import com.entrenamiento.app_entrenamiento.model.ResultadoSeriePlan;
 import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.TipoCarga;
@@ -85,7 +87,7 @@ class ProgresoPlanMapperTest {
         ProgresoPlanResponse progreso = ProgresoPlanMapper.aProgreso(plan, List.of(
                 resultado(domingoKilos, DOMINGO, 50, 5),
                 resultado(domingoSinCarga, DOMINGO, 10, 3),
-                resultado(lunesHecha, LUNES, 80, 3)), HOY);
+                resultado(lunesHecha, LUNES, 80, 3)), List.of(), HOY);
 
         assertThat(progreso.semanas()).extracting(ProgresoPlanResponse.Semana::inicio)
                 .containsExactly(LocalDate.of(2026, 12, 7), LUNES);
@@ -100,7 +102,7 @@ class ProgresoPlanMapperTest {
         ProgresoPlanResponse progreso = ProgresoPlanMapper.aProgreso(plan, List.of(
                 resultado(domingoKilos, DOMINGO, 50, 5),
                 resultado(domingoSinCarga, DOMINGO, 10, 3),
-                resultado(lunesHecha, LUNES, 80, 3)), HOY);
+                resultado(lunesHecha, LUNES, 80, 3)), List.of(), HOY);
 
         assertThat(progreso.planId()).isEqualTo(5);
         assertThat(progreso.seriesPlanificadas()).isEqualTo(4);
@@ -118,7 +120,7 @@ class ProgresoPlanMapperTest {
 
     @Test
     void unaSemanaSinResultadosTieneVolumen0() {
-        ProgresoPlanResponse progreso = ProgresoPlanMapper.aProgreso(plan, List.of(), HOY);
+        ProgresoPlanResponse progreso = ProgresoPlanMapper.aProgreso(plan, List.of(), List.of(), HOY);
 
         assertThat(progreso.seriesHechas()).isZero();
         assertThat(progreso.porcentaje()).isEqualTo(0.0);
@@ -127,7 +129,7 @@ class ProgresoPlanMapperTest {
 
     @Test
     void antesDelPrimerDiaNoHaySeriesPlanificadasYElPorcentajeEsNull() {
-        ProgresoPlanResponse progreso = ProgresoPlanMapper.aProgreso(plan, List.of(), DOMINGO.minusDays(1));
+        ProgresoPlanResponse progreso = ProgresoPlanMapper.aProgreso(plan, List.of(), List.of(), DOMINGO.minusDays(1));
 
         assertThat(progreso.seriesPlanificadas()).isZero();
         assertThat(progreso.porcentaje()).isNull();
@@ -138,10 +140,37 @@ class ProgresoPlanMapperTest {
     void unDiaMovidoCuentaEnLaSemanaDeSuFechaActual() {
         futura.getEjercicioDia().getDia().mover(DOMINGO, true);
 
-        ProgresoPlanResponse progreso = ProgresoPlanMapper.aProgreso(plan, List.of(), HOY);
+        ProgresoPlanResponse progreso = ProgresoPlanMapper.aProgreso(plan, List.of(), List.of(), HOY);
 
         assertThat(progreso.seriesPlanificadas()).isEqualTo(5);
         assertThat(progreso.semanas().get(0).seriesPlanificadas()).isEqualTo(3);
+    }
+
+    @Test
+    void unCircuitoConResultadoCuentaEnCumplimientoSinSumarVolumen() {
+        PlanAsignadoDia martes = plan.getSemanas().get(1).agregarDia(2, null, HOY);
+        PlanAsignadoEjercicio c1 = martes.agregarEjercicio(sentadilla, 1, null);
+        c1.configurarCircuito(true, 4);
+        ReflectionTestUtils.setField(c1, "id", 301);
+        c1.agregarSerie(1, TipoCarga.KILOS_FIJOS, 10, null, null, null, 40.0, null);
+        PlanAsignadoEjercicio c2 = martes.agregarEjercicio(sentadilla, 2, null);
+        c2.combinarConAnterior(true);
+        ReflectionTestUtils.setField(c2, "id", 302);
+        c2.agregarSerie(1, TipoCarga.KILOS_FIJOS, 10, null, null, null, 50.0, null);
+
+        ResultadoCircuito rc = new ResultadoCircuito(c1, jugador, HOY, Instant.now());
+        rc.cargar(4, 720, List.of(180, 180, 180, 180));
+
+        ProgresoPlanResponse conCircuito = ProgresoPlanMapper.aProgreso(plan, List.of(), List.of(rc), HOY);
+        assertThat(conCircuito.seriesPlanificadas()).isEqualTo(6);
+        assertThat(conCircuito.seriesHechas()).isEqualTo(2);
+        assertThat(conCircuito.semanas().get(1).seriesPlanificadas()).isEqualTo(4);
+        assertThat(conCircuito.semanas().get(1).seriesHechas()).isEqualTo(2);
+        assertThat(conCircuito.semanas().get(1).porcentaje()).isEqualTo(50.0);
+        assertThat(conCircuito.semanas().get(1).volumen()).isEqualTo(0.0);
+
+        ProgresoPlanResponse sinCircuito = ProgresoPlanMapper.aProgreso(plan, List.of(), List.of(), HOY);
+        assertThat(sinCircuito.seriesHechas()).isZero();
     }
 
     // Historial de un ejercicio

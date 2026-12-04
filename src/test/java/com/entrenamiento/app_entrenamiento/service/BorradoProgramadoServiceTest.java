@@ -38,6 +38,7 @@ import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlantillaRepository;
 import com.entrenamiento.app_entrenamiento.repository.RefreshTokenRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
+import com.entrenamiento.app_entrenamiento.repository.ResultadoCircuitoRepository;
 import com.entrenamiento.app_entrenamiento.repository.ResultadoSeriePlanRepository;
 import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
 
@@ -59,6 +60,7 @@ class BorradoProgramadoServiceTest {
     @Mock private UsuarioRepository usuarioRepository;
     @Mock private PlanAsignadoRepository planAsignadoRepository;
     @Mock private ResultadoSeriePlanRepository resultadoSeriePlanRepository;
+    @Mock private ResultadoCircuitoRepository resultadoCircuitoRepository;
     @Mock private RegistroRMRepository registroRMRepository;
     @Mock private RefreshTokenRepository refreshTokenRepository;
     @Mock private CodigoInvitacionRepository codigoInvitacionRepository;
@@ -83,7 +85,7 @@ class BorradoProgramadoServiceTest {
     @BeforeEach
     void preparar() {
         service = new BorradoProgramadoService(usuarioRepository, planAsignadoRepository,
-                resultadoSeriePlanRepository, registroRMRepository, refreshTokenRepository,
+                resultadoSeriePlanRepository, resultadoCircuitoRepository, registroRMRepository, refreshTokenRepository,
                 codigoInvitacionRepository, plantillaRepository, eventoAuditoriaRepository, auditoriaService,
                 clipTecnicaService, transactionManager,
                 Clock.fixed(AHORA, ZoneId.of("America/Argentina/Buenos_Aires")));
@@ -133,9 +135,10 @@ class BorradoProgramadoServiceTest {
 
         service.ejecutar();
 
-        InOrder orden = inOrder(resultadoSeriePlanRepository, planAsignadoRepository, usuarioRepository,
-                auditoriaService);
+        InOrder orden = inOrder(resultadoSeriePlanRepository, resultadoCircuitoRepository, planAsignadoRepository,
+                usuarioRepository, auditoriaService);
         orden.verify(resultadoSeriePlanRepository).borrarDelJugador(JUGADOR_ID);
+        orden.verify(resultadoCircuitoRepository).borrarDelJugador(JUGADOR_ID);
         orden.verify(planAsignadoRepository).deleteAll(planes);
         orden.verify(usuarioRepository).deleteById(JUGADOR_ID);
         orden.verify(auditoriaService).registrar(TipoEventoAuditoria.BORRADO_CUENTA, null, null, "Rol: JUGADOR");
@@ -165,6 +168,7 @@ class BorradoProgramadoServiceTest {
         assertThat(reasignacion.getDetalle()).isEqualTo("De entrenador 2 a entrenador 3");
         verificarBorrada(ENTRENADOR_ID, Rol.ENTRENADOR);
         verify(resultadoSeriePlanRepository, never()).borrarDelJugador(anyInt());
+        verify(resultadoCircuitoRepository, never()).borrarDelJugador(anyInt());
         verify(registroRMRepository, never()).borrarDelJugador(anyInt());
     }
 

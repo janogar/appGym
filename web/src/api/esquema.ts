@@ -1070,6 +1070,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jugadores/{jugadorId}/planes/{planId}/ejercicios/{ejercicioId}/circuito": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Editar el resultado de un circuito
+         * @description Hasta 7 días después de la carga; reemplaza vueltas, duración y tiempos por vuelta.
+         */
+        put: operations["editarResultadoCircuito"];
+        /**
+         * Registrar el resultado de un circuito
+         * @description Ligado al primer ejercicio del circuito, solo en un día de hoy o pasado (según su fechaActual). vueltasCompletadas (>= 1) y duracionSegundos (>= 0) son obligatorios; tiemposVueltas es opcional (si se envía con elementos, debe coincidir con vueltasCompletadas).
+         */
+        post: operations["registrarResultadoCircuito"];
+        /**
+         * Borrar el resultado de un circuito
+         * @description Hasta 7 días después de la carga.
+         */
+        delete: operations["borrarResultadoCircuito"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jugadores/{jugadorId}/planes/{planId}/dias/{diaId}/mover": {
         parameters: {
             query?: never;
@@ -2314,6 +2342,7 @@ export interface components {
             circuito?: boolean;
             /** Format: int32 */
             vueltas?: number;
+            resultadoCircuito?: components["schemas"]["PlanAsignadoResponseResultadoCircuito"];
             series?: components["schemas"]["PlanAsignadoResponseSerie"][];
         };
         PlanAsignadoResponseEstadoDia: {
@@ -2350,6 +2379,19 @@ export interface components {
             /** Format: int32 */
             rpe?: number;
         };
+        PlanAsignadoResponseResultadoCircuito: {
+            /** Format: int32 */
+            id?: number;
+            /** Format: date */
+            fecha?: string;
+            /** Format: date-time */
+            registradoEn?: string;
+            /** Format: int32 */
+            vueltasCompletadas?: number;
+            /** Format: int32 */
+            duracionSegundos?: number;
+            tiemposVueltas?: number[];
+        };
         PlanAsignadoResponseSemana: {
             /** Format: int32 */
             id?: number;
@@ -2381,6 +2423,28 @@ export interface components {
             kilosEstimados?: boolean;
             hecha?: boolean;
             resultado?: components["schemas"]["PlanAsignadoResponseResultado"];
+        };
+        ResultadoCircuitoRequest: {
+            /** Format: int32 */
+            vueltasCompletadas: number;
+            /** Format: int32 */
+            duracionSegundos: number;
+            tiemposVueltas?: number[];
+        };
+        ResultadoCircuitoResponse: {
+            /** Format: int32 */
+            id?: number;
+            /** Format: int32 */
+            ejercicioDiaId?: number;
+            /** Format: date */
+            fecha?: string;
+            /** Format: date-time */
+            registradoEn?: string;
+            /** Format: int32 */
+            vueltasCompletadas?: number;
+            /** Format: int32 */
+            duracionSegundos?: number;
+            tiemposVueltas?: number[];
         };
         ResultadoPlanRequest: {
             /** Format: double */
@@ -10138,6 +10202,219 @@ export interface operations {
                 };
             };
             /** @description Jugador, plan o semana inexistente */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El plan no está activo, o el jugador está desactivado */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    editarResultadoCircuito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jugadorId: number;
+                planId: number;
+                ejercicioId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResultadoCircuitoRequest"];
+            };
+        };
+        responses: {
+            /** @description El resultado del circuito editado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultadoCircuitoResponse"];
+                };
+            };
+            /** @description Datos inválidos, ejercicio que no es inicio de circuito o pasaron más de 7 días desde la carga */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El usuario no es el propio jugador (su entrenador, el ADMIN u otro jugador) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Jugador, plan o ejercicio inexistente, o ejercicio de otro plan, o el circuito no tiene resultado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El plan no está activo, o el jugador está desactivado */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    registrarResultadoCircuito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jugadorId: number;
+                planId: number;
+                ejercicioId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResultadoCircuitoRequest"];
+            };
+        };
+        responses: {
+            /** @description El resultado del circuito registrado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResultadoCircuitoResponse"];
+                };
+            };
+            /** @description Datos inválidos, ejercicio que no es inicio de circuito o día futuro */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El usuario no es el propio jugador (su entrenador, el ADMIN u otro jugador) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Jugador, plan o ejercicio inexistente, o ejercicio de otro plan */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El circuito ya tiene un resultado, El plan no está activo, o el jugador está desactivado */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    borrarResultadoCircuito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jugadorId: number;
+                planId: number;
+                ejercicioId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado del circuito borrado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ejercicio que no es inicio de circuito o pasaron más de 7 días desde la carga */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El usuario no es el propio jugador (su entrenador, el ADMIN u otro jugador) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Jugador, plan o ejercicio inexistente, o ejercicio de otro plan, o el circuito no tiene resultado */
             404: {
                 headers: {
                     [name: string]: unknown;

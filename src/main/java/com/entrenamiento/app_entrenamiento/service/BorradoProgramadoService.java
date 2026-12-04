@@ -22,6 +22,7 @@ import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlantillaRepository;
 import com.entrenamiento.app_entrenamiento.repository.RefreshTokenRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
+import com.entrenamiento.app_entrenamiento.repository.ResultadoCircuitoRepository;
 import com.entrenamiento.app_entrenamiento.repository.ResultadoSeriePlanRepository;
 import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
 
@@ -44,6 +45,7 @@ public class BorradoProgramadoService {
     private final UsuarioRepository usuarioRepository;
     private final PlanAsignadoRepository planAsignadoRepository;
     private final ResultadoSeriePlanRepository resultadoSeriePlanRepository;
+    private final ResultadoCircuitoRepository resultadoCircuitoRepository;
     private final RegistroRMRepository registroRMRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final CodigoInvitacionRepository codigoInvitacionRepository;
@@ -58,6 +60,7 @@ public class BorradoProgramadoService {
             UsuarioRepository usuarioRepository,
             PlanAsignadoRepository planAsignadoRepository,
             ResultadoSeriePlanRepository resultadoSeriePlanRepository,
+            ResultadoCircuitoRepository resultadoCircuitoRepository,
             RegistroRMRepository registroRMRepository,
             RefreshTokenRepository refreshTokenRepository,
             CodigoInvitacionRepository codigoInvitacionRepository,
@@ -70,6 +73,7 @@ public class BorradoProgramadoService {
         this.usuarioRepository = usuarioRepository;
         this.planAsignadoRepository = planAsignadoRepository;
         this.resultadoSeriePlanRepository = resultadoSeriePlanRepository;
+        this.resultadoCircuitoRepository = resultadoCircuitoRepository;
         this.registroRMRepository = registroRMRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.codigoInvitacionRepository = codigoInvitacionRepository;
@@ -122,6 +126,7 @@ public class BorradoProgramadoService {
     private void borrarDatosDelJugador(int jugadorId) {
         clipTecnicaService.borrarDelJugador(jugadorId);
         resultadoSeriePlanRepository.borrarDelJugador(jugadorId);
+        resultadoCircuitoRepository.borrarDelJugador(jugadorId);
         planAsignadoRepository.deleteAll(planAsignadoRepository.findByJugadorIdOrderByAsignadoEnDescIdDesc(jugadorId));
         registroRMRepository.borrarDelJugador(jugadorId);
         codigoInvitacionRepository.borrarUsadoPor(jugadorId);

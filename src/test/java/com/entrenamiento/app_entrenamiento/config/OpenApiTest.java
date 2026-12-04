@@ -108,7 +108,7 @@ class OpenApiTest extends ApiTest {
             }
         }
 
-        assertThat(operaciones).isEqualTo(129);
+        assertThat(operaciones).isEqualTo(132);
     }
 
     // Endpoints y schemas del panel del entrenador (T83, decisión 125).
@@ -201,5 +201,25 @@ class OpenApiTest extends ApiTest {
                 .andExpect(jsonPath("$.components.schemas.PlantillaResponseEjercicio.properties.vueltas").exists())
                 .andExpect(jsonPath("$.components.schemas.PlanAsignadoResponseEjercicio.properties.circuito").exists())
                 .andExpect(jsonPath("$.components.schemas.PlanAsignadoResponseEjercicio.properties.vueltas").exists());
+    }
+
+    // Resultado del circuito (T129, decisión 154).
+    @Test
+    void resultadoDelCircuitoEstaEnElEsquema() throws Exception {
+        String ruta = "/api/jugadores/{jugadorId}/planes/{planId}/ejercicios/{ejercicioId}/circuito";
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.paths['" + ruta + "'].post").exists())
+                .andExpect(jsonPath("$.paths['" + ruta + "'].put").exists())
+                .andExpect(jsonPath("$.paths['" + ruta + "'].delete").exists())
+                .andExpect(jsonPath("$.components.schemas.ResultadoCircuitoRequest.properties.vueltasCompletadas")
+                        .exists())
+                .andExpect(jsonPath("$.components.schemas.ResultadoCircuitoRequest.properties.duracionSegundos")
+                        .exists())
+                .andExpect(jsonPath("$.components.schemas.ResultadoCircuitoRequest.properties.tiemposVueltas")
+                        .exists())
+                .andExpect(jsonPath("$.components.schemas.ResultadoCircuitoResponse").exists())
+                .andExpect(jsonPath("$.components.schemas.PlanAsignadoResponseResultadoCircuito").exists())
+                .andExpect(jsonPath("$.components.schemas.PlanAsignadoResponseEjercicio.properties.resultadoCircuito")
+                        .exists());
     }
 }

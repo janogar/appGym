@@ -14,6 +14,7 @@ import com.entrenamiento.app_entrenamiento.repository.ComentarioDiaRepository;
 import com.entrenamiento.app_entrenamiento.repository.EstadoDiaRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
+import com.entrenamiento.app_entrenamiento.repository.ResultadoCircuitoRepository;
 import com.entrenamiento.app_entrenamiento.repository.ResultadoSeriePlanRepository;
 import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
 import com.entrenamiento.app_entrenamiento.service.excepcion.RecursoNoEncontradoException;
@@ -31,6 +32,7 @@ public class PlanAsignadoService {
     private final PlanAsignadoRepository planes;
     private final RegistroRMRepository registrosRM;
     private final ResultadoSeriePlanRepository resultados;
+    private final ResultadoCircuitoRepository resultadosCircuito;
     private final ComentarioDiaRepository comentarios;
     private final EstadoDiaRepository estados;
     private final AccesoJugadorService acceso;
@@ -40,6 +42,7 @@ public class PlanAsignadoService {
             PlanAsignadoRepository planes,
             RegistroRMRepository registrosRM,
             ResultadoSeriePlanRepository resultados,
+            ResultadoCircuitoRepository resultadosCircuito,
             ComentarioDiaRepository comentarios,
             EstadoDiaRepository estados,
             AccesoJugadorService acceso,
@@ -48,6 +51,7 @@ public class PlanAsignadoService {
         this.planes = planes;
         this.registrosRM = registrosRM;
         this.resultados = resultados;
+        this.resultadosCircuito = resultadosCircuito;
         this.comentarios = comentarios;
         this.estados = estados;
         this.acceso = acceso;
@@ -92,6 +96,7 @@ public class PlanAsignadoService {
                 plan,
                 registrosRM.findByJugadorId(plan.getJugador().getId()),
                 resultados.findByPlanId(plan.getId()),
+                resultadosCircuito.findByPlanId(plan.getId()),
                 comentarios.findByPlanId(plan.getId()),
                 estados.findByPlanId(plan.getId()),
                 LocalDate.now(clock));

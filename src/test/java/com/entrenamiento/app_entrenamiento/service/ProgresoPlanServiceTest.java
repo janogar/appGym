@@ -29,7 +29,9 @@ import com.entrenamiento.app_entrenamiento.dto.HistorialEjercicioPlanResponse;
 import com.entrenamiento.app_entrenamiento.dto.ProgresoPlanResponse;
 import com.entrenamiento.app_entrenamiento.model.Ejercicio;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignado;
+import com.entrenamiento.app_entrenamiento.model.PlanAsignadoEjercicio;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoSerie;
+import com.entrenamiento.app_entrenamiento.model.ResultadoCircuito;
 import com.entrenamiento.app_entrenamiento.model.ResultadoSeriePlan;
 import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.TipoCarga;
@@ -39,6 +41,7 @@ import com.entrenamiento.app_entrenamiento.repository.EjercicioRepository;
 import com.entrenamiento.app_entrenamiento.repository.EstadoDiaRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
+import com.entrenamiento.app_entrenamiento.repository.ResultadoCircuitoRepository;
 import com.entrenamiento.app_entrenamiento.repository.ResultadoSeriePlanRepository;
 import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
 import com.entrenamiento.app_entrenamiento.service.excepcion.AccesoDenegadoException;
@@ -70,6 +73,9 @@ class ProgresoPlanServiceTest {
     private ResultadoSeriePlanRepository resultados;
 
     @Mock
+    private ResultadoCircuitoRepository resultadosCircuito;
+
+    @Mock
     private EjercicioRepository ejercicios;
 
     @Mock
@@ -87,9 +93,9 @@ class ProgresoPlanServiceTest {
     @BeforeEach
     void preparar() {
         service = new ProgresoPlanService(
-                new PlanAsignadoService(planes, registrosRM, resultados, mock(ComentarioDiaRepository.class),
-                        mock(EstadoDiaRepository.class), acceso, RELOJ),
-                acceso, resultados, ejercicios, RELOJ);
+                new PlanAsignadoService(planes, registrosRM, resultados, resultadosCircuito,
+                        mock(ComentarioDiaRepository.class), mock(EstadoDiaRepository.class), acceso, RELOJ),
+                acceso, resultados, resultadosCircuito, ejercicios, RELOJ);
         sentadilla = new Ejercicio(10, "Sentadilla", "P");
         PlanAsignado plan = plan(PLAN_ID, JUGADOR_ID);
         PlanAsignado ajeno = plan(PLAN_AJENO_ID, 21);
@@ -138,6 +144,23 @@ class ProgresoPlanServiceTest {
         assertThat(progreso.seriesPlanificadas()).isEqualTo(1);
         assertThat(progreso.seriesHechas()).isEqualTo(1);
         assertThat(progreso.semanas()).extracting(ProgresoPlanResponse.Semana::volumen).containsExactly(250.0);
+    }
+
+    @Test
+    void elProgresoDelPlanIncluyeCircuitosSinSumarVolumen() {
+        PlanAsignadoEjercicio ejercicioHoy = deHoy.getEjercicioDia();
+        ejercicioHoy.configurarCircuito(true, 3);
+        ReflectionTestUtils.setField(ejercicioHoy, "id", 88);
+        ResultadoCircuito rc = new ResultadoCircuito(ejercicioHoy, null, HOY, RELOJ.instant());
+        rc.cargar(3, 500, List.of(160, 170, 170));
+        when(resultadosCircuito.findByPlanId(PLAN_ID)).thenReturn(List.of(rc));
+
+        ProgresoPlanResponse progreso = service.delPlan(jugador, JUGADOR_ID, PLAN_ID);
+
+        assertThat(progreso.seriesPlanificadas()).isEqualTo(1);
+        assertThat(progreso.seriesHechas()).isEqualTo(1);
+        assertThat(progreso.porcentaje()).isEqualTo(100.0);
+        assertThat(progreso.semanas()).extracting(ProgresoPlanResponse.Semana::volumen).containsExactly(0.0);
     }
 
     @Test

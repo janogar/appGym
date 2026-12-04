@@ -231,6 +231,65 @@ class PanelEntrenadorControllerTest extends ApiTest {
     }
 
     @Test
+    void unCircuitoConResultadoCuentaComoEntrenadoHoyYEnElCumplimientoSemanal() throws Exception {
+        int numeroHoy = hoy.getDayOfWeek().getValue();
+        String serie = "{\"tipoCarga\": \"SIN_CARGA\", \"segundos\": 30}";
+        String plantillaBody = "{\"nombre\": \"Circuito panel\", \"semanas\": [{\"dias\": [{"
+                + "\"numero\": " + numeroHoy + ", \"ejercicios\": ["
+                + "{\"ejercicioId\": " + sentadilla.getId()
+                + ", \"circuito\": true, \"vueltas\": 3, \"series\": [" + serie + "]}, "
+                + "{\"ejercicioId\": " + sentadilla.getId()
+                + ", \"combinadoConAnterior\": true, \"series\": [" + serie + "]}"
+                + "]}]}]}";
+        String plantillaJson = mvc.perform(post("/api/plantillas").with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON).content(plantillaBody))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        int plantillaId = JsonPath.read(plantillaJson, "$.id");
+        String asignadoJson = mvc.perform(post("/api/plantillas/" + plantillaId + "/asignaciones")
+                        .with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"jugadorIds\": [" + jugadorC.getId() + "], \"fechaInicio\": \"" + lunes + "\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        int planC = JsonPath.read(asignadoJson, "$[0].id");
+        bajarALaBase();
+
+        // Antes de registrar el circuito: tiene día hoy, no entrenó, 0/2 = 0 %.
+        pedirPanel(entrenador)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.jugadores[2].id").value(jugadorC.getId()))
+                .andExpect(jsonPath("$.jugadores[2].tieneDiaHoy").value(true))
+                .andExpect(jsonPath("$.jugadores[2].entrenoHoy").value(false))
+                .andExpect(jsonPath("$.jugadores[2].seriesPlanificadasSemana").value(2))
+                .andExpect(jsonPath("$.jugadores[2].seriesHechasSemana").value(0))
+                .andExpect(jsonPath("$.jugadores[2].cumplimientoSemana").value(0.0))
+                .andExpect(jsonPath("$.jugadores[2].cumplimientoBajo").value(true));
+
+        int circuitoId = JsonPath.read(leerPlan(jugadorC, planC), "$.semanas[0].dias[0].ejercicios[0].id");
+        mvc.perform(post("/api/jugadores/" + jugadorC.getId() + "/planes/" + planC + "/ejercicios/"
+                        + circuitoId + "/circuito")
+                        .with(conCredenciales(jugadorC))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"vueltasCompletadas\": 3, \"duracionSegundos\": 540}"))
+                .andExpect(status().isCreated());
+        bajarALaBase();
+
+        // Con el circuito hecho: entrenó hoy y cuenta ambas series (2/2 = 100 %).
+        pedirPanel(entrenador)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.jugadores[2].id").value(jugadorC.getId()))
+                .andExpect(jsonPath("$.jugadores[2].tieneDiaHoy").value(true))
+                .andExpect(jsonPath("$.jugadores[2].entrenoHoy").value(true))
+                .andExpect(jsonPath("$.jugadores[2].diasPlanificadosSemana").value(1))
+                .andExpect(jsonPath("$.jugadores[2].diasEntrenadosSemana").value(1))
+                .andExpect(jsonPath("$.jugadores[2].seriesPlanificadasSemana").value(2))
+                .andExpect(jsonPath("$.jugadores[2].seriesHechasSemana").value(2))
+                .andExpect(jsonPath("$.jugadores[2].cumplimientoSemana").value(100.0))
+                .andExpect(jsonPath("$.jugadores[2].cumplimientoBajo").value(false));
+    }
+
+    @Test
     void otroRolRecibe403YSinCredenciales401() throws Exception {
         pedirPanel(jugadorA)
                 .andExpect(status().isForbidden())

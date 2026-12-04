@@ -48,6 +48,7 @@ import com.entrenamiento.app_entrenamiento.repository.ComentarioDiaRepository;
 import com.entrenamiento.app_entrenamiento.repository.EstadoDiaRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
+import com.entrenamiento.app_entrenamiento.repository.ResultadoCircuitoRepository;
 import com.entrenamiento.app_entrenamiento.repository.ResultadoSeriePlanRepository;
 import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
 import com.entrenamiento.app_entrenamiento.service.excepcion.AccesoDenegadoException;
@@ -106,8 +107,8 @@ class ResultadoPlanServiceTest {
     @BeforeEach
     void preparar() {
         service = new ResultadoPlanService(
-                new PlanAsignadoService(planes, registrosRM, resultados, mock(ComentarioDiaRepository.class),
-                        mock(EstadoDiaRepository.class), acceso, RELOJ),
+                new PlanAsignadoService(planes, registrosRM, resultados, mock(ResultadoCircuitoRepository.class),
+                        mock(ComentarioDiaRepository.class), mock(EstadoDiaRepository.class), acceso, RELOJ),
                 acceso, resultados, registrosRM, auditoria, RELOJ);
         sentadilla = new Ejercicio(10, "Sentadilla", "P");
         plan = plan(PLAN_ID, JUGADOR_ID, true, 0);

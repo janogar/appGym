@@ -12,6 +12,7 @@ import com.entrenamiento.app_entrenamiento.dto.EstadoDiaResponse;
 import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoListaResponse;
 import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoResponse;
 import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoResumenResponse;
+import com.entrenamiento.app_entrenamiento.dto.ResultadoCircuitoResponse;
 import com.entrenamiento.app_entrenamiento.dto.ResultadoPlanResponse;
 import com.entrenamiento.app_entrenamiento.model.ComentarioDia;
 import com.entrenamiento.app_entrenamiento.model.Ejercicio;
@@ -22,6 +23,7 @@ import com.entrenamiento.app_entrenamiento.model.PlanAsignadoEjercicio;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoSemana;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoSerie;
 import com.entrenamiento.app_entrenamiento.model.RegistroRM;
+import com.entrenamiento.app_entrenamiento.model.ResultadoCircuito;
 import com.entrenamiento.app_entrenamiento.model.ResultadoSeriePlan;
 import com.entrenamiento.app_entrenamiento.model.TipoCarga;
 import com.entrenamiento.app_entrenamiento.util.CalculadoraEntrenamiento;
@@ -60,12 +62,14 @@ public final class PlanAsignadoMapper {
 
     // Plan completo con los kilos de cada serie y su resultado. registros son
     // los RM del jugador; resultados, los de las series del plan (T30);
-    // comentarios, los de sus días (T32); estados, los de sus días (T86);
-    // hoy sale del Clock de app.zona-horaria.
+    // resultadosCircuito, los de los circuitos del plan (T129); comentarios,
+    // los de sus días (T32); estados, los de sus días (T86); hoy sale del
+    // Clock de app.zona-horaria.
     public static PlanAsignadoResponse aResponse(
             PlanAsignado plan,
             List<RegistroRM> registros,
             List<ResultadoSeriePlan> resultados,
+            List<ResultadoCircuito> resultadosCircuito,
             List<ComentarioDia> comentarios,
             List<EstadoDia> estados,
             LocalDate hoy) {
@@ -78,6 +82,10 @@ public final class PlanAsignadoMapper {
         Map<Integer, ResultadoSeriePlan> resultadoPorSerie = new HashMap<>();
         for (ResultadoSeriePlan resultado : resultados) {
             resultadoPorSerie.put(resultado.getSerie().getId(), resultado);
+        }
+        Map<Integer, ResultadoCircuito> resultadoPorCircuito = new HashMap<>();
+        for (ResultadoCircuito resultado : resultadosCircuito) {
+            resultadoPorCircuito.put(resultado.getEjercicioDia().getId(), resultado);
         }
         Map<Integer, ComentarioDia> comentarioPorDia = new HashMap<>();
         for (ComentarioDia comentario : comentarios) {
@@ -97,7 +105,8 @@ public final class PlanAsignadoMapper {
                 plan.getAsignadoEn(),
                 plan.getSemanas().stream()
                         .map(semana -> semana(
-                                semana, rmPorEjercicio, resultadoPorSerie, comentarioPorDia, estadoPorDia, hoy))
+                                semana, rmPorEjercicio, resultadoPorSerie, resultadoPorCircuito,
+                                comentarioPorDia, estadoPorDia, hoy))
                         .toList());
     }
 
@@ -116,6 +125,18 @@ public final class PlanAsignadoMapper {
                 resultado.getAlturaSaltoCm(),
                 resultado.getRpe(),
                 rmActualizado);
+    }
+
+    // Resultado de un circuito (T129, decisión 154).
+    public static ResultadoCircuitoResponse aResultadoCircuito(ResultadoCircuito resultado) {
+        return new ResultadoCircuitoResponse(
+                resultado.getId(),
+                resultado.getEjercicioDia().getId(),
+                resultado.getFecha(),
+                resultado.getRegistradoEn(),
+                resultado.getVueltasCompletadas(),
+                resultado.getDuracionSegundos(),
+                resultado.getTiemposVueltas());
     }
 
     // Comentario de un día (T32).
@@ -176,6 +197,7 @@ public final class PlanAsignadoMapper {
             PlanAsignadoSemana semana,
             Map<Integer, List<RegistroRM>> rmPorEjercicio,
             Map<Integer, ResultadoSeriePlan> resultadoPorSerie,
+            Map<Integer, ResultadoCircuito> resultadoPorCircuito,
             Map<Integer, ComentarioDia> comentarioPorDia,
             Map<Integer, EstadoDia> estadoPorDia,
             LocalDate hoy) {
@@ -188,6 +210,7 @@ public final class PlanAsignadoMapper {
                                 dia,
                                 rmPorEjercicio,
                                 resultadoPorSerie,
+                                resultadoPorCircuito,
                                 comentarioPorDia.get(dia.getId()),
                                 estadoPorDia.get(dia.getId()),
                                 hoy))
@@ -198,9 +221,21 @@ public final class PlanAsignadoMapper {
             PlanAsignadoDia dia,
             Map<Integer, List<RegistroRM>> rmPorEjercicio,
             Map<Integer, ResultadoSeriePlan> resultadoPorSerie,
+            Map<Integer, ResultadoCircuito> resultadoPorCircuito,
             ComentarioDia comentario,
             EstadoDia estado,
             LocalDate hoy) {
+
+        List<PlanAsignadoResponse.Ejercicio> ejercicios = new ArrayList<>(dia.getEjercicios().size());
+        boolean enCircuitoHecho = false;
+        for (PlanAsignadoEjercicio delDia : dia.getEjercicios()) {
+            if (!delDia.isCombinadoConAnterior()) {
+                enCircuitoHecho = delDia.isCircuito() && resultadoPorCircuito.containsKey(delDia.getId());
+            }
+            ResultadoCircuito rc = delDia.isCircuito() ? resultadoPorCircuito.get(delDia.getId()) : null;
+            ejercicios.add(ejercicio(
+                    delDia, dia.getFechaActual(), rmPorEjercicio, resultadoPorSerie, rc, enCircuitoHecho, hoy));
+        }
 
         return new PlanAsignadoResponse.Dia(
                 dia.getId(),
@@ -209,9 +244,7 @@ public final class PlanAsignadoMapper {
                 dia.getFechaOriginal(),
                 dia.getFechaActual(),
                 dia.isMovidoPorEntrenador(),
-                dia.getEjercicios().stream()
-                        .map(delDia -> ejercicio(delDia, dia.getFechaActual(), rmPorEjercicio, resultadoPorSerie, hoy))
-                        .toList(),
+                ejercicios,
                 comentario == null
                         ? null
                         : new PlanAsignadoResponse.Comentario(
@@ -235,6 +268,8 @@ public final class PlanAsignadoMapper {
             LocalDate fechaDia,
             Map<Integer, List<RegistroRM>> rmPorEjercicio,
             Map<Integer, ResultadoSeriePlan> resultadoPorSerie,
+            ResultadoCircuito resultadoCircuito,
+            boolean enCircuitoHecho,
             LocalDate hoy) {
 
         return new PlanAsignadoResponse.Ejercicio(
@@ -247,8 +282,11 @@ public final class PlanAsignadoMapper {
                 delDia.isCombinadoConAnterior(),
                 delDia.isCircuito(),
                 delDia.getVueltas(),
+                resultadoCircuito == null ? null : resultadoCircuito(resultadoCircuito),
                 delDia.getSeries().stream()
-                        .map(serie -> serie(serie, fechaDia, rmPorEjercicio, resultadoPorSerie.get(serie.getId()), hoy))
+                        .map(serie -> serie(
+                                serie, fechaDia, rmPorEjercicio, resultadoPorSerie.get(serie.getId()),
+                                enCircuitoHecho, hoy))
                         .toList());
     }
 
@@ -257,6 +295,7 @@ public final class PlanAsignadoMapper {
             LocalDate fechaDia,
             Map<Integer, List<RegistroRM>> rmPorEjercicio,
             ResultadoSeriePlan resultado,
+            boolean enCircuitoHecho,
             LocalDate hoy) {
 
         Double kilos;
@@ -293,7 +332,7 @@ public final class PlanAsignadoMapper {
                 serie.getEjercicioBase() == null ? null : serie.getEjercicioBase().getNombre(),
                 kilos,
                 kilosEstimados,
-                resultado != null,
+                resultado != null || enCircuitoHecho,
                 resultado == null ? null : resultado(resultado));
     }
 
@@ -308,5 +347,15 @@ public final class PlanAsignadoMapper {
                 resultado.getDuracionSegundos(),
                 resultado.getAlturaSaltoCm(),
                 resultado.getRpe());
+    }
+
+    private static PlanAsignadoResponse.ResultadoCircuito resultadoCircuito(ResultadoCircuito resultado) {
+        return new PlanAsignadoResponse.ResultadoCircuito(
+                resultado.getId(),
+                resultado.getFecha(),
+                resultado.getRegistradoEn(),
+                resultado.getVueltasCompletadas(),
+                resultado.getDuracionSegundos(),
+                resultado.getTiemposVueltas());
     }
 }

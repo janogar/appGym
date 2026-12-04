@@ -174,6 +174,50 @@ class ProgresoPlanControllerTest extends ApiTest {
                 .andExpect(jsonPath("$.seriesHechas").value(3));
     }
 
+    @Test
+    void unCircuitoConResultadoCuentaEnCumplimientoSinSumarVolumen() throws Exception {
+        String serieKilos = "{\"tipoCarga\": \"KILOS_FIJOS\", \"kilos\": 80, \"repeticiones\": 10}";
+        String cuerpo = "{\"nombre\": \"Circuito\", \"semanas\": [{\"dias\": [{\"numero\": 1, \"ejercicios\": ["
+                + "{\"ejercicioId\": " + sentadilla.getId()
+                + ", \"circuito\": true, \"vueltas\": 4, \"series\": [" + serieKilos + "]}, "
+                + "{\"ejercicioId\": " + sentadilla.getId()
+                + ", \"combinadoConAnterior\": true, \"series\": [" + serieKilos + "]}"
+                + "]}]}]}";
+        String plantillaCircuito = mvc.perform(post("/api/plantillas").with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        int plantillaCircuitoId = JsonPath.read(plantillaCircuito, "$.id");
+        String asignado = mvc.perform(post("/api/plantillas/" + plantillaCircuitoId + "/asignaciones")
+                        .with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"jugadorIds\": [" + jugador.getId() + "], \"fechaInicio\": \"" + hoy + "\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        int planCircuito = JsonPath.read(asignado, "$[0].id");
+        bajarALaBase();
+
+        String planJson = leer(jugador, ruta("/planes/" + planCircuito))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        int ejercicioCabezaId = JsonPath.read(planJson, "$.semanas[0].dias[0].ejercicios[0].id");
+
+        mvc.perform(post(ruta("/planes/" + planCircuito + "/ejercicios/" + ejercicioCabezaId + "/circuito"))
+                        .with(conCredenciales(jugador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"vueltasCompletadas\": 4, \"duracionSegundos\": 720, "
+                                + "\"tiemposVueltas\": [180, 180, 180, 180]}"))
+                .andExpect(status().isCreated());
+        bajarALaBase();
+
+        leer(jugador, ruta("/planes/" + planCircuito + "/progreso"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.seriesPlanificadas").value(2))
+                .andExpect(jsonPath("$.seriesHechas").value(2))
+                .andExpect(jsonPath("$.porcentaje").value(100.0))
+                .andExpect(jsonPath("$.semanas[0].volumen").value(0.0));
+    }
+
     // Historial de un ejercicio
 
     @Test

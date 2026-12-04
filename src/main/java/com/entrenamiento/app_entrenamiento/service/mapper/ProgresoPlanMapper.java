@@ -14,7 +14,9 @@ import com.entrenamiento.app_entrenamiento.dto.ProgresoPlanResponse;
 import com.entrenamiento.app_entrenamiento.model.Ejercicio;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignado;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoDia;
+import com.entrenamiento.app_entrenamiento.model.PlanAsignadoEjercicio;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoSerie;
+import com.entrenamiento.app_entrenamiento.model.ResultadoCircuito;
 import com.entrenamiento.app_entrenamiento.model.ResultadoSeriePlan;
 import com.entrenamiento.app_entrenamiento.model.TipoCarga;
 
@@ -25,27 +27,43 @@ public final class ProgresoPlanMapper {
     private ProgresoPlanMapper() {
     }
 
-    // resultados son los de las series del plan; hoy sale del Clock de
-    // app.zona-horaria.
-    // - Cumplimiento (33, 34): series de los días con fechaActual hasta hoy,
-    //   también las SIN_CARGA; hechas, las que tienen resultado. Cada día
-    //   cuenta en la semana ISO de su fechaActual.
-    // - Volumen (34): peso × repeticiones de cada resultado en la semana ISO
-    //   de su fecha, sin las series SIN_CARGA.
-    public static ProgresoPlanResponse aProgreso(PlanAsignado plan, List<ResultadoSeriePlan> resultados, LocalDate hoy) {
+    // resultados son los de las series del plan y resultadosCircuito los de sus
+    // circuitos (T129, decisión 154); hoy sale del Clock de app.zona-horaria.
+    // - Cumplimiento (33, 34, 154): series de los días con fechaActual hasta hoy,
+    //   también las SIN_CARGA; hechas, las que tienen resultado o pertenecen a
+    //   un circuito con resultado. Cada día cuenta en la semana ISO de su
+    //   fechaActual.
+    // - Volumen (34, 154): peso × repeticiones de cada resultado de serie en la
+    //   semana ISO de su fecha, sin las series SIN_CARGA y sin circuitos.
+    public static ProgresoPlanResponse aProgreso(
+            PlanAsignado plan,
+            List<ResultadoSeriePlan> resultados,
+            List<ResultadoCircuito> resultadosCircuito,
+            LocalDate hoy) {
+
         Set<Integer> hechas = new HashSet<>();
         for (ResultadoSeriePlan resultado : resultados) {
             hechas.add(resultado.getSerie().getId());
+        }
+        Set<Integer> circuitosHechos = new HashSet<>();
+        for (ResultadoCircuito resultado : resultadosCircuito) {
+            circuitosHechos.add(resultado.getEjercicioDia().getId());
         }
 
         Map<LocalDate, Semana> semanas = new TreeMap<>();
         Semana total = new Semana();
         for (PlanAsignadoDia dia : diasHasta(plan, hoy)) {
             Semana semana = semanas.computeIfAbsent(lunes(dia.getFechaActual()), lunes -> new Semana());
-            for (PlanAsignadoSerie serie : series(dia)) {
-                boolean hecha = hechas.contains(serie.getId());
-                semana.contar(hecha);
-                total.contar(hecha);
+            boolean enCircuitoHecho = false;
+            for (PlanAsignadoEjercicio ejercicio : dia.getEjercicios()) {
+                if (!ejercicio.isCombinadoConAnterior()) {
+                    enCircuitoHecho = ejercicio.isCircuito() && circuitosHechos.contains(ejercicio.getId());
+                }
+                for (PlanAsignadoSerie serie : ejercicio.getSeries()) {
+                    boolean hecha = enCircuitoHecho || hechas.contains(serie.getId());
+                    semana.contar(hecha);
+                    total.contar(hecha);
+                }
             }
         }
         for (ResultadoSeriePlan resultado : resultados) {
@@ -105,12 +123,6 @@ public final class ProgresoPlanMapper {
         return plan.getSemanas().stream()
                 .flatMap(semana -> semana.getDias().stream())
                 .filter(dia -> !dia.getFechaActual().isAfter(hoy))
-                .toList();
-    }
-
-    private static List<PlanAsignadoSerie> series(PlanAsignadoDia dia) {
-        return dia.getEjercicios().stream()
-                .flatMap(ejercicio -> ejercicio.getSeries().stream())
                 .toList();
     }
 

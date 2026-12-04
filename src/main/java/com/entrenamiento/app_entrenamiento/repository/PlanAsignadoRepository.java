@@ -32,14 +32,31 @@ public interface PlanAsignadoRepository extends JpaRepository<PlanAsignado, Inte
     List<PlanAsignado> findActivosPorJugadores(@Param("jugadorIds") List<Integer> jugadorIds);
 
     // Días del plan activo con fechaActual en [desde, hasta], con sus series
-    // planificadas (incluidas SIN_CARGA, decisión 76) y las hechas.
+    // planificadas (incluidas SIN_CARGA, decisión 76) y las hechas (incluyendo
+    // series de circuitos con resultado, decisión 154).
     @Query("""
             SELECT new com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository$ResumenDiaSemana(
                     p.jugador.id,
                     d.id,
                     d.fechaActual,
                     COUNT(DISTINCT s.id),
-                    COUNT(DISTINCT r.id))
+                    COUNT(DISTINCT CASE
+                            WHEN r.id IS NOT NULL OR EXISTS (
+                                SELECT 1 FROM ResultadoCircuito rc
+                                WHERE rc.ejercicioDia.dia = d
+                                  AND rc.ejercicioDia.circuito = true
+                                  AND rc.ejercicioDia.orden <= e.orden
+                                  AND NOT EXISTS (
+                                      SELECT 1 FROM PlanAsignadoEjercicio m
+                                      WHERE m.dia = d
+                                        AND m.orden > rc.ejercicioDia.orden
+                                        AND m.orden <= e.orden
+                                        AND m.combinadoConAnterior = false
+                                  )
+                            )
+                            THEN s.id
+                            ELSE NULL
+                    END))
             FROM PlanAsignadoDia d
             JOIN d.semana sem
             JOIN sem.plan p

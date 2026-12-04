@@ -36,6 +36,7 @@ import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlantillaRepository;
 import com.entrenamiento.app_entrenamiento.repository.RefreshTokenRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
+import com.entrenamiento.app_entrenamiento.repository.ResultadoCircuitoRepository;
 import com.entrenamiento.app_entrenamiento.repository.ResultadoSeriePlanRepository;
 import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
 import com.entrenamiento.app_entrenamiento.support.ApiTest;
@@ -56,6 +57,7 @@ class BorradoProgramadoIntegracionTest extends ApiTest {
     @Autowired UsuarioRepository usuarios;
     @Autowired PlanAsignadoRepository planes;
     @Autowired ResultadoSeriePlanRepository resultados;
+    @Autowired ResultadoCircuitoRepository resultadosCircuito;
     @Autowired RegistroRMRepository registrosRM;
     @Autowired RefreshTokenRepository refreshTokens;
     @Autowired CodigoInvitacionRepository codigos;
@@ -81,9 +83,9 @@ class BorradoProgramadoIntegracionTest extends ApiTest {
     @BeforeEach
     void preparar() {
         ahora = Instant.now();
-        service = new BorradoProgramadoService(usuarios, planes, resultados, registrosRM, refreshTokens, codigos,
-                plantillas, eventos, auditoriaService, clipTecnicaService, transactionManager,
-                Clock.fixed(ahora, ZoneId.of("America/Argentina/Buenos_Aires")));
+        service = new BorradoProgramadoService(usuarios, planes, resultados, resultadosCircuito, registrosRM,
+                refreshTokens, codigos, plantillas, eventos, auditoriaService, clipTecnicaService,
+                transactionManager, Clock.fixed(ahora, ZoneId.of("America/Argentina/Buenos_Aires")));
         admin = usuarios.save(new Usuario("Admin", "admin-borrado@test", "x", Rol.ADMIN, true));
         entrenadorBorrado = datos.entrenador();
         entrenadorBorrado.setApellido("Pérez");
@@ -186,6 +188,23 @@ class BorradoProgramadoIntegracionTest extends ApiTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"peso\": 100, \"repeticiones\": 5}"))
                 .andExpect(status().isCreated());
+        String conCircuito = mvc.perform(post(base + "/dias/" + diaId + "/ejercicios")
+                        .with(conCredenciales(entrenadorActivo))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ejercicioId\": " + sentadilla.getId()
+                                + ", \"circuito\": true, \"vueltas\": 3, "
+                                + "\"series\": [{\"tipoCarga\": \"SIN_CARGA\", \"segundos\": 30}]}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        int circuitoId = JsonPath.read(conCircuito, "$.semanas[0].dias[0].ejercicios[1].id");
+        String respCircuito = mvc.perform(post(base + "/ejercicios/" + circuitoId + "/circuito")
+                        .with(conCredenciales(jugadorBorrado))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"vueltasCompletadas\": 3, \"duracionSegundos\": 330, "
+                                + "\"tiemposVueltas\": [100, 110, 120]}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        int resultadoCircuitoId = JsonPath.read(respCircuito, "$.id");
         mvc.perform(post(base + "/dias/" + diaId + "/comentario").with(conCredenciales(jugadorBorrado))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"texto\": \"Bien\"}"))
@@ -246,6 +265,10 @@ class BorradoProgramadoIntegracionTest extends ApiTest {
         assertThat(existe("comentario_dia", comentarioId)).isFalse();
         assertThat(contar("SELECT count(*) FROM resultado_serie_plan WHERE jugador_id = ?", jugadorBorrado.getId()))
                 .isZero();
+        assertThat(contar("SELECT count(*) FROM resultado_circuito WHERE jugador_id = ?", jugadorBorrado.getId()))
+                .isZero();
+        assertThat(contar("SELECT count(*) FROM resultado_circuito_vuelta WHERE resultado_circuito_id = ?",
+                resultadoCircuitoId)).isZero();
         assertThat(contar("SELECT count(*) FROM registrorm WHERE jugador_id = ?", jugadorBorrado.getId())).isZero();
         assertThat(contar("SELECT count(*) FROM registro_peso_corporal WHERE jugador_id = ?", jugadorBorrado.getId()))
                 .isZero();
