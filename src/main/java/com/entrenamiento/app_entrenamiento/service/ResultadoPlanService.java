@@ -32,10 +32,10 @@ import com.entrenamiento.app_entrenamiento.service.mapper.RegistroRMMapper;
 // - Alta: no en un día futuro (fecha actual del día después de hoy, 400); una
 //   serie ya registrada da 409, también si la frena el UNIQUE de la base.
 // - Edición y borrado: hasta 7 días después de la carga (32); después, 400.
-// - RM (68): sube solo con 1 repetición (sin parte 2) y un peso que supera el
-//   RM vigente del ejercicio de la serie; el RM nuevo lleva fecha de hoy y
-//   queda como ALTA_RM en la auditoría. Nunca baja: borrar o editar un
-//   resultado no toca el RM.
+// - RM (68, 155): sube solo con 1 repetición (sin parte 2), un peso que
+//   supera el RM vigente del ejercicio de la serie y si el ejercicio no tiene
+//   rmBase configurado; el RM nuevo lleva fecha de hoy y queda como ALTA_RM en
+//   la auditoría. Nunca baja: borrar o editar un resultado no toca el RM.
 @Service
 @Transactional
 public class ResultadoPlanService {
@@ -144,15 +144,19 @@ public class ResultadoPlanService {
                 rpe);
     }
 
-    // Decisión 68: 1 repetición, sin parte 2, y más peso que el RM vigente (o
-    // sin RM). El alta queda en la auditoría.
+    // Decisiones 68 y 155: 1 repetición, sin parte 2, más peso que el RM
+    // vigente (o sin RM) y solo en ejercicios con RM propio (sin rmBase).
+    // El alta queda en la auditoría.
     private boolean subirRM(
             UsuarioAutenticado autenticado, PlanAsignado plan, ResultadoSeriePlan resultado, LocalDate hoy) {
 
+        Ejercicio ejercicio = resultado.getEjercicio();
+        if (ejercicio.getRmBase() != null) {
+            return false;
+        }
         Integer parte2 = resultado.getRepeticionesParte2();
         boolean unaRepeticion = resultado.getRepeticiones() == 1 && (parte2 == null || parte2 == 0);
         double peso = resultado.getPeso();
-        Ejercicio ejercicio = resultado.getEjercicio();
         int jugadorId = plan.getJugador().getId();
         if (!unaRepeticion || peso <= 0 || peso <= rmVigente(jugadorId, ejercicio.getId())) {
             return false;

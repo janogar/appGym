@@ -457,3 +457,12 @@ Pedidas por el usuario el 2026-12-03 y aprobadas ese día con el plan de los pas
      - El jugador y el entrenador ven "5 vueltas en 18:32" con el tiempo de cada vuelta. El PDF del día muestra el circuito con sus vueltas y lugar para anotar.
 
      Aprobada el 2026-12-03; se aplica en T129, T132 y T133.
+
+### Unificación de RM por familias de ejercicios
+
+155. **Unificación de RM por familias de ejercicios.** Amplía las decisiones 68, 75, 99 y 137. Se preconfigura el catálogo inicial con 10 ejercicios principales con RM propio (`ARRANQUE`, `ENVION`, `CARGADA`, `2T`, `FUERZA C/IMPULSO`, `FUERZA ESTRICTA`, `SENTADILLA`, `SENTADILLA X DELANTE`, `PESO MUERTO`, `BANCO PLANO`), 66 variantes ligadas a su principal mediante `rm_base_id` (detalladas en `docs/ACUERDOS.md` y aplicadas por migración y carga inicial) y 3 RM estimados por defecto (`CARGADA` = 100 % de `ENVION`, `2T` = 100 % de `ENVION`, `SENTADILLA X DELANTE` = 85 % de `SENTADILLA`).
+     - **Limpieza del catálogo inicial:** la migración borra 5 duplicados literales y 10 renglones con series o notas pegadas de `ejercicios.csv` solo si son iniciales y no están en uso (como V24); si están en uso en una base existente, les asigna su `rm_base_id`. Los ambiguos (`TIRONES CAB ALTOS`, `SALIDAS CABALLETES BAJOS`) quedan sin `rmBase`.
+     - **1RM automático (68, 75):** registrar 1 repetición en un ejercicio que tiene `rmBase` configurado no crea ni sube ningún `RegistroRM` automático (evita que tirones >100 % o singles de variantes ensucien `/rm` o alteren el RM principal).
+     - **Alta manual en `/rm` (99):** el selector de ejercicios oculta los que tienen `rmBase`, salvo cuando se abre con `?cargar=<id>` apuntando explícitamente a ese ejercicio.
+
+     Aprobada el 2026-12-04; queda acordada para implementarse en un paso propio después del paso 16 (circuitos).

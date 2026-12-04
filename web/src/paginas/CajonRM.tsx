@@ -58,13 +58,15 @@ function validar(ejercicioId: string | null | undefined, peso: string, fecha: st
   return errores
 }
 
-/** El ejercicio con un Select con búsqueda entre los activos del catálogo (decisión 80). */
+/** El ejercicio con un Select con búsqueda entre los activos del catálogo sin rmBase (decisión 80 y 155). */
 function SelectorEjercicio({
   valor,
+  incluirId,
   error,
   alCambiar,
 }: {
   valor: string | null
+  incluirId: string | null
   error: string | undefined
   alCambiar: (valor: string | null) => void
 }) {
@@ -82,7 +84,10 @@ function SelectorEjercicio({
       filter={filtroEjercicios}
       limit={LIMITE_EJERCICIOS}
       renderOption={opcionConTipo}
-      data={(ejercicios.data ?? []).map(opcionEjercicio).sort(porNombre)}
+      data={(ejercicios.data ?? [])
+        .filter((e) => e.rmBaseId == null || (incluirId !== null && String(e.id) === incluirId))
+        .map(opcionEjercicio)
+        .sort(porNombre)}
       value={valor}
       onChange={alCambiar}
       error={error ?? (ejercicios.isError ? 'No se pudo cargar el catálogo de ejercicios' : undefined)}
@@ -123,7 +128,12 @@ function Formulario({
     <form onSubmit={enviar} noValidate>
       <Stack gap="sm">
         {editando === null ? (
-          <SelectorEjercicio valor={ejercicioId} error={errores.ejercicio} alCambiar={setEjercicioId} />
+          <SelectorEjercicio
+            valor={ejercicioId}
+            incluirId={accion.tipo === 'alta' ? accion.ejercicioId : null}
+            error={errores.ejercicio}
+            alCambiar={setEjercicioId}
+          />
         ) : (
           <Text fw={600}>{editando.ejercicioNombre}</Text>
         )}

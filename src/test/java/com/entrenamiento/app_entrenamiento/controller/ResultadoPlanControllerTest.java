@@ -516,4 +516,39 @@ class ResultadoPlanControllerTest extends ApiTest {
                 .andExpect(jsonPath("$.semanas[1].dias[0].ejercicios[0].series[0].resultado.rpe").value(7));
         assertThat(desdeLaBase(deHoy).getRpe()).isEqualTo(7);
     }
+
+    @Test
+    void unaRepeticionEnVarianteConRmBaseNoCreaNiSubeRm() throws Exception {
+        Ejercicio variante = new Ejercicio("Variante T155 " + deHoy, "P");
+        variante.setRmBase(sentadilla);
+        em.persist(variante);
+        em.flush();
+
+        String cuerpoPlantilla = "{\"nombre\": \"Variante\", \"semanas\": [{\"dias\": [{\"numero\": 1, "
+                + "\"ejercicios\": [{\"ejercicioId\": " + variante.getId()
+                + ", \"series\": [{\"tipoCarga\": \"KILOS_FIJOS\", \"kilos\": 90, \"repeticiones\": 1}]}]}]}]}";
+        int plantillaVariante = JsonPath.read(mvc.perform(post("/api/plantillas").with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON).content(cuerpoPlantilla))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        int planVariante = JsonPath.read(mvc.perform(post("/api/plantillas/" + plantillaVariante + "/asignaciones")
+                        .with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"jugadorIds\": [" + jugador.getId() + "], \"fechaInicio\": \"" + hoy + "\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$[0].id");
+        int serieVariante = JsonPath.read(
+                leer(admin, "/planes/" + planVariante).andExpect(status().isOk())
+                        .andReturn().getResponse().getContentAsString(),
+                "$.semanas[0].dias[0].ejercicios[0].series[0].id");
+
+        como(jugador, conCuerpo(post(ruta(jugador.getId(), planVariante, serieVariante)), cuerpo(150, 1)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.rmActualizado").value(false));
+
+        bajarALaBase();
+        assertThat(registrosRM.findByJugadorIdAndEjercicioId(jugador.getId(), variante.getId())).isEmpty();
+        assertThat(registrosRM.findByJugadorIdAndEjercicioId(jugador.getId(), sentadilla.getId())).isEmpty();
+        assertThat(altasRM()).isEmpty();
+    }
 }

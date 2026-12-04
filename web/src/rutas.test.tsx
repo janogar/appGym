@@ -2916,6 +2916,33 @@ describe('RM del jugador', () => {
     ])
     expect(await opcionesAlBuscar(combobox, '')).toHaveLength(20)
   })
+
+  it('oculta variantes con rmBaseId en el selector manual, salvo al llegar con ?cargar=<id>', async () => {
+    const catalogoConVariantes = [
+      { id: 1, nombre: 'Arranque', tipo: 'P', activo: true },
+      { id: 2, nombre: 'Arranque colgado', tipo: 'P', activo: true, rmBaseId: 1, rmBaseNombre: 'Arranque' },
+      { id: 3, nombre: 'Tirón de arranque', tipo: 'P', activo: true, rmBaseId: 1, rmBaseNombre: 'Arranque' },
+    ]
+    servidor.use(
+      refreshCon(TOKEN_JUGADOR),
+      rmsContados().handler,
+      http.get('/api/ejercicios', () => HttpResponse.json(catalogoConVariantes)),
+    )
+
+    renderizar('/rm')
+    await userEvent.click(await screen.findByRole('button', { name: 'Cargar RM' }))
+    const cajonManual = await screen.findByRole('dialog', { name: 'Cargar RM' })
+    const comboboxManual = within(cajonManual).getByRole('combobox', { name: /Ejercicio/ })
+    await waitFor(() => expect(comboboxManual).toHaveAttribute('placeholder', 'Buscá un ejercicio'))
+    expect(await opcionesAlBuscar(comboboxManual, '')).toEqual(['Arranque P'])
+    cleanup()
+
+    renderizar('/rm?cargar=2')
+    const cajonLink = await screen.findByRole('dialog', { name: 'Cargar RM' })
+    const comboboxLink = within(cajonLink).getByRole('combobox', { name: /Ejercicio/ })
+    await waitFor(() => expect(comboboxLink).toHaveValue('Arranque colgado'))
+    expect(await opcionesAlBuscar(comboboxLink, '')).toEqual(['Arranque P', 'Arranque colgado P'])
+  })
 })
 
 describe('progreso del jugador', () => {

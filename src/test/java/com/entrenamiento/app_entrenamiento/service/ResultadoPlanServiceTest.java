@@ -294,6 +294,21 @@ class ResultadoPlanServiceTest {
         verify(auditoria, never()).registrar(any(), any(), anyInt(), anyString());
     }
 
+    @Test
+    void unaRepeticionEnEjercicioConRmBaseNoCreaNiSubeRm() {
+        sentadilla.setRmBase(new Ejercicio(1, "Sentadilla principal", "P"));
+
+        assertThat(service.registrar(jugador, JUGADOR_ID, PLAN_ID, SERIE_HOY, pedido(150, 1)).rmActualizado())
+                .isFalse();
+
+        guardado(SERIE_PASADA, "2026-12-01T11:00:00Z");
+        assertThat(service.editar(jugador, JUGADOR_ID, PLAN_ID, SERIE_PASADA, pedido(160, 1)).rmActualizado())
+                .isFalse();
+
+        verify(registrosRM, never()).save(any());
+        verify(auditoria, never()).registrar(any(), any(), anyInt(), anyString());
+    }
+
     // Edición y borrado: hasta 7 días después de la carga (decisión 32)
 
     @Test
