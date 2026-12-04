@@ -2747,3 +2747,277 @@ Circuito
 Salto al cajón 8`)
   })
 })
+
+describe('circuitos en el editor (decisión 153)', () => {
+  it('"+ Circuito" crea circuitos con vueltas fijas y libres, valida 1 serie, agrega al circuito y muestra su recuadro', async () => {
+    const estado = plantilla()
+    let proximoId = 6000
+    const ordenados = (
+      lista: NonNullable<NonNullable<NonNullable<typeof estado.semanas>[0]['dias']>[0]['ejercicios']>,
+    ) => lista.map((e, i) => ({ ...e, orden: i + 1 }))
+    const nombres: Record<number, string> = { 1: 'SENTADILLA', 2: 'Press de banca', 3: 'Salto al cajón' }
+
+    const elegir = async (cajon: HTMLElement, nombre: string) => {
+      const combo = within(cajon).getByRole('combobox', { name: 'Ejercicio' })
+      await userEvent.click(combo)
+      await userEvent.type(combo, `${nombre}{Enter}`)
+    }
+    const menuDeBoton = async (boton: HTMLElement) => {
+      await userEvent.click(boton)
+      const menu = await waitFor(() => {
+        const id = boton.getAttribute('aria-controls')
+        const el = id ? document.getElementById(id) : null
+        expect(el).not.toBeNull()
+        return el!
+      })
+      return menu
+    }
+
+    const recibidos: { ruta: string; cuerpo: unknown }[] = []
+    servidor.use(
+      sesionDeEntrenador,
+      catalogo,
+      http.get('/api/plantillas/10', () => HttpResponse.json(estado)),
+      http.post('/api/plantillas/10/dias/1001/ejercicios', async ({ request }) => {
+        const cuerpo = (await request.json()) as {
+          ejercicioId: number
+          combinadoConAnterior?: boolean
+          circuito?: boolean
+          vueltas?: number
+          series: { tipoCarga: 'PORCENTAJE_RM' | 'KILOS_FIJOS' | 'SIN_CARGA'; repeticiones?: number; segundos?: number; kilos?: number }[]
+        }
+        recibidos.push({ ruta: 'agregarEjercicio', cuerpo })
+        const dia3 = dias(estado, 0)[0]
+        const nuevo = {
+          id: ++proximoId,
+          orden: (dia3.ejercicios?.length ?? 0) + 1,
+          ejercicioId: cuerpo.ejercicioId,
+          ejercicioNombre: nombres[cuerpo.ejercicioId],
+          combinadoConAnterior: (dia3.ejercicios?.length ?? 0) > 0 && Boolean(cuerpo.combinadoConAnterior),
+          circuito: Boolean(cuerpo.circuito),
+          vueltas: cuerpo.vueltas,
+          series: cuerpo.series.map((s, i) => ({ id: proximoId * 10 + i, orden: i + 1, ...s })),
+        }
+        dia3.ejercicios = ordenados([...(dia3.ejercicios ?? []), nuevo])
+        return HttpResponse.json(estado, { status: 201 })
+      }),
+      http.post('/api/plantillas/10/ejercicios/:ejId/bloque', async ({ params, request }) => {
+        const refId = Number(params.ejId)
+        const cuerpo = (await request.json()) as {
+          ejercicioId: number
+          series: { tipoCarga: 'PORCENTAJE_RM' | 'KILOS_FIJOS' | 'SIN_CARGA'; repeticiones?: number; kilos?: number }[]
+        }
+        recibidos.push({ ruta: `alBloque:${refId}`, cuerpo })
+        const lista = [...(dias(estado, 0)[0].ejercicios ?? [])]
+        const idx = lista.findIndex((e) => e.id === refId)
+        let fin = idx
+        while (fin + 1 < lista.length && lista[fin + 1].combinadoConAnterior) fin++
+        const nuevo = {
+          id: ++proximoId,
+          orden: fin + 2,
+          ejercicioId: cuerpo.ejercicioId,
+          ejercicioNombre: nombres[cuerpo.ejercicioId],
+          combinadoConAnterior: true,
+          circuito: false,
+          series: cuerpo.series.map((s, i) => ({ id: proximoId * 10 + i, orden: i + 1, ...s })),
+        }
+        lista.splice(fin + 1, 0, nuevo)
+        dias(estado, 0)[0].ejercicios = ordenados(lista)
+        return HttpResponse.json(estado, { status: 201 })
+      }),
+    )
+
+    renderizar('/plantillas/10')
+    await screen.findByRole('heading', { name: 'Fuerza A' })
+
+    // 1. "+ Circuito" con vueltas fijas: valida vueltas y 1 sola serie por ejercicio (escrito y controles).
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Agregar un circuito al día 3' }))
+    let cajon = await screen.findByRole('dialog', { name: 'Nuevo circuito' })
+    await elegir(cajon, 'SENTADILLA')
+    await userEvent.type(within(cajon).getByLabelText(/^Series/), '3x5 60%')
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Terminar circuito' }))
+    expect(within(cajon).getByText('Ingresá un número entero mayor que 0')).toBeInTheDocument()
+    expect(within(cajon).getByText('Cada ejercicio de un circuito lleva una sola serie')).toBeInTheDocument()
+    expect(recibidos).toHaveLength(0)
+
+    await userEvent.type(within(cajon).getByLabelText(/Cantidad de vueltas/), '5')
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Usar los controles' }))
+    expect(within(cajon).queryByLabelText(/Series ×/)).not.toBeInTheDocument()
+    await userEvent.type(within(cajon).getByLabelText(/Repeticiones/), '8')
+    await userEvent.click(within(cajon).getByRole('radio', { name: 'Kilos fijos' }))
+    await userEvent.type(within(cajon).getByRole('textbox', { name: /Kilos/ }), '20')
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Agregar y seguir' }))
+
+    expect(await within(cajon).findByText('Ejercicios en el circuito: 1 · 5 vueltas')).toBeInTheDocument()
+    expect(within(cajon).queryByLabelText(/Cantidad de vueltas/)).not.toBeInTheDocument()
+    expect(recibidos[0]).toEqual({
+      ruta: 'agregarEjercicio',
+      cuerpo: {
+        ejercicioId: 1,
+        combinadoConAnterior: false,
+        circuito: true,
+        vueltas: 5,
+        series: [{ tipoCarga: 'KILOS_FIJOS', repeticiones: 8, kilos: 20 }],
+      },
+    })
+
+    await elegir(cajon, 'Press de banca')
+    await userEvent.type(within(cajon).getByLabelText(/Repeticiones/), '10')
+    await userEvent.click(within(cajon).getByRole('radio', { name: 'Sin carga' }))
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Terminar circuito' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nuevo circuito' })).not.toBeInTheDocument())
+    expect(recibidos[1]).toEqual({
+      ruta: 'agregarEjercicio',
+      cuerpo: {
+        ejercicioId: 2,
+        combinadoConAnterior: true,
+        series: [{ tipoCarga: 'SIN_CARGA', repeticiones: 10 }],
+      },
+    })
+
+    const circuitos = () => within(dia(3)).getAllByRole('group', { name: 'Circuito' })
+    expect(circuitos()).toHaveLength(1)
+    expect(within(circuitos()[0]).getByText('Circuito · 2 ejercicios')).toBeInTheDocument()
+    expect(within(circuitos()[0]).getByText('5 vueltas')).toBeInTheDocument()
+    // Dentro de un circuito no hay "+ Serie" ni "+ Varias", y "Editar series" valida 1 sola serie.
+    expect(within(circuitos()[0]).queryByRole('button', { name: /\+ Serie/i })).not.toBeInTheDocument()
+    expect(within(circuitos()[0]).queryByRole('button', { name: /\+ Varias/i })).not.toBeInTheDocument()
+    await userEvent.click(within(circuitos()[0]).getByRole('button', { name: 'Editar las series de Press de banca' }))
+    const cajonEditar = await screen.findByRole('dialog', { name: 'Series de Press de banca' })
+    await userEvent.clear(within(cajonEditar).getByLabelText(/^Series/))
+    await userEvent.type(within(cajonEditar).getByLabelText(/^Series/), '2x10{Enter}')
+    expect(within(cajonEditar).getByText('Cada ejercicio de un circuito lleva una sola serie')).toBeInTheDocument()
+    await userEvent.click(within(cajonEditar).getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Series de Press de banca' })).not.toBeInTheDocument())
+
+    // 2. "+ Circuito" con vueltas libres y 1 ejercicio (modo escrito).
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Agregar un circuito al día 3' }))
+    cajon = await screen.findByRole('dialog', { name: 'Nuevo circuito' })
+    await userEvent.click(within(cajon).getByRole('radio', { name: 'Vueltas libres' }))
+    expect(within(cajon).queryByLabelText(/Cantidad de vueltas/)).not.toBeInTheDocument()
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Escribir las series' }))
+    await elegir(cajon, 'Salto al cajón')
+    await userEvent.type(within(cajon).getByLabelText(/^Series/), '30s')
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Terminar circuito' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nuevo circuito' })).not.toBeInTheDocument())
+
+    expect(recibidos[2]).toEqual({
+      ruta: 'agregarEjercicio',
+      cuerpo: {
+        ejercicioId: 3,
+        combinadoConAnterior: false,
+        circuito: true,
+        series: [{ tipoCarga: 'SIN_CARGA', segundos: 30 }],
+      },
+    })
+    expect(circuitos()).toHaveLength(2)
+    expect(within(circuitos()[1]).getByText('Circuito · 1 ejercicio')).toBeInTheDocument()
+    expect(within(circuitos()[1]).getByText('Vueltas libres')).toBeInTheDocument()
+
+    // Un circuito de 1 ejercicio no ofrece "Unir con el de arriba".
+    const menuSalto = await menuDeBoton(within(circuitos()[1]).getByRole('button', { name: 'Acciones de Salto al cajón' }))
+    expect(within(menuSalto).queryByRole('menuitem', { name: 'Unir con el de arriba', hidden: true })).not.toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+
+    // 3. "+ Ejercicio al circuito" valida 1 serie y agrega al circuito existente.
+    await userEvent.click(within(circuitos()[1]).getByRole('button', { name: '+ Ejercicio al circuito' }))
+    const cajonAlCircuito = await screen.findByRole('dialog', { name: 'Agregar ejercicio al circuito' })
+    await elegir(cajonAlCircuito, 'Press de banca')
+    await userEvent.type(within(cajonAlCircuito).getByLabelText(/^Series/), '2x8')
+    await userEvent.click(within(cajonAlCircuito).getByRole('button', { name: 'Agregar' }))
+    expect(within(cajonAlCircuito).getByText('Cada ejercicio de un circuito lleva una sola serie')).toBeInTheDocument()
+    await userEvent.clear(within(cajonAlCircuito).getByLabelText(/^Series/))
+    await userEvent.type(within(cajonAlCircuito).getByLabelText(/^Series/), '8x15kg')
+    await userEvent.click(within(cajonAlCircuito).getByRole('button', { name: 'Agregar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Agregar ejercicio al circuito' })).not.toBeInTheDocument())
+    expect(within(circuitos()[1]).getByText('Circuito · 2 ejercicios')).toBeInTheDocument()
+    expect(recibidos[3]).toEqual({
+      ruta: 'alBloque:6003',
+      cuerpo: { ejercicioId: 2, series: [{ tipoCarga: 'KILOS_FIJOS', repeticiones: 8, kilos: 15 }] },
+    })
+  }, 15000)
+
+  it('"Cambiar vueltas" y "Deshacer circuito" en el menú del bloque actualizan y desarman el circuito', async () => {
+    const estado = plantilla()
+    dias(estado, 0)[1].ejercicios = [
+      {
+        id: 501,
+        orden: 1,
+        ejercicioId: 1,
+        ejercicioNombre: 'SENTADILLA',
+        combinadoConAnterior: false,
+        circuito: true,
+        vueltas: 5,
+        series: [{ id: 101, orden: 1, tipoCarga: 'KILOS_FIJOS', repeticiones: 8, kilos: 40 }],
+      },
+      {
+        id: 502,
+        orden: 2,
+        ejercicioId: 2,
+        ejercicioNombre: 'Press de banca',
+        combinadoConAnterior: true,
+        series: [{ id: 201, orden: 1, tipoCarga: 'SIN_CARGA', repeticiones: 10 }],
+      },
+    ]
+
+    const vueltasEnviadas: unknown[] = []
+    let deshechos = 0
+    servidor.use(
+      sesionDeEntrenador,
+      catalogo,
+      http.get('/api/plantillas/10', () => HttpResponse.json(estado)),
+      http.patch('/api/plantillas/10/ejercicios/501/circuito/vueltas', async ({ request }) => {
+        const cuerpo = (await request.json()) as { vueltas?: number }
+        vueltasEnviadas.push(cuerpo)
+        dias(estado, 0)[1].ejercicios![0].vueltas = cuerpo.vueltas
+        return HttpResponse.json(estado)
+      }),
+      http.post('/api/plantillas/10/ejercicios/501/circuito/deshacer', () => {
+        deshechos++
+        for (const e of dias(estado, 0)[1].ejercicios!) {
+          e.combinadoConAnterior = false
+          e.circuito = false
+          e.vueltas = undefined
+        }
+        return HttpResponse.json(estado)
+      }),
+    )
+
+    renderizar('/plantillas/10')
+    await screen.findByRole('heading', { name: 'Fuerza A' })
+
+    const recuadro = () => within(dia(1)).getByRole('group', { name: 'Circuito' })
+    expect(within(recuadro()).getByText('5 vueltas')).toBeInTheDocument()
+
+    // Pasar de 5 vueltas a vueltas libres.
+    await userEvent.click(within(recuadro()).getByRole('button', { name: 'Acciones del bloque' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Cambiar vueltas', hidden: true }))
+    let modal = await screen.findByRole('dialog', { name: 'Cambiar vueltas' })
+    expect(within(modal).getByLabelText(/Cantidad de vueltas/)).toHaveValue('5')
+    await userEvent.click(within(modal).getByRole('radio', { name: 'Vueltas libres' }))
+    await userEvent.click(within(modal).getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Cambiar vueltas' })).not.toBeInTheDocument())
+    expect(vueltasEnviadas[0]).toEqual({})
+    expect(within(recuadro()).getByText('Vueltas libres')).toBeInTheDocument()
+
+    // Volver de vueltas libres a 4 vueltas.
+    await userEvent.click(within(recuadro()).getByRole('button', { name: 'Acciones del bloque' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Cambiar vueltas', hidden: true }))
+    modal = await screen.findByRole('dialog', { name: 'Cambiar vueltas' })
+    expect(within(modal).getByRole('radio', { name: 'Vueltas libres' })).toBeChecked()
+    await userEvent.click(within(modal).getByRole('radio', { name: 'Vueltas fijas' }))
+    await userEvent.type(within(modal).getByLabelText(/Cantidad de vueltas/), '4')
+    await userEvent.click(within(modal).getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Cambiar vueltas' })).not.toBeInTheDocument())
+    expect(vueltasEnviadas[1]).toEqual({ vueltas: 4 })
+    expect(within(recuadro()).getByText('4 vueltas')).toBeInTheDocument()
+
+    // Deshacer circuito sin confirmación.
+    await userEvent.click(within(recuadro()).getByRole('button', { name: 'Acciones del bloque' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Deshacer circuito', hidden: true }))
+    await waitFor(() => expect(within(dia(1)).queryByRole('group', { name: 'Circuito' })).not.toBeInTheDocument())
+    expect(deshechos).toBe(1)
+    expect(within(dia(1)).getByRole('listitem', { name: 'SENTADILLA' })).toBeInTheDocument()
+    expect(within(dia(1)).getByRole('listitem', { name: 'Press de banca' })).toBeInTheDocument()
+  })
+})

@@ -266,6 +266,23 @@ export function EditorPlanAsignado() {
           }),
         ),
       ),
+    cambiarVueltasCircuito: (ejercicioId, vueltas) =>
+      guardar(() =>
+        pedir(
+          cliente.PATCH('/api/jugadores/{jugadorId}/planes/{planId}/ejercicios/{ejercicioId}/circuito/vueltas', {
+            params: { path: { ...path, ejercicioId } },
+            body: vueltas === null ? {} : { vueltas },
+          }),
+        ),
+      ),
+    deshacerCircuito: (ejercicioId) =>
+      guardar(() =>
+        pedir(
+          cliente.POST('/api/jugadores/{jugadorId}/planes/{planId}/ejercicios/{ejercicioId}/circuito/deshacer', {
+            params: { path: { ...path, ejercicioId } },
+          }),
+        ),
+      ),
     unirConElDeArriba: (ejercicioId) =>
       guardar(() =>
         pedir(

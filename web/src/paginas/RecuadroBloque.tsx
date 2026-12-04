@@ -8,6 +8,7 @@ import type { ReactNode } from 'react'
 export function RecuadroBloque({
   cantidad,
   siempre = false,
+  circuito = false,
   vueltas,
   abierto,
   alAlternar,
@@ -18,7 +19,9 @@ export function RecuadroBloque({
   cantidad: number
   /** Envuelve también cuando hay un único ejercicio (vista del plan). */
   siempre?: boolean
-  /** Cantidad de vueltas si todos los ejercicios tienen N (2 o más) series iguales (decisión 151). */
+  /** Es un circuito (decisión 153): se envuelve incluso con un ejercicio y muestra sus vueltas. */
+  circuito?: boolean
+  /** Vueltas del circuito (null = libres) o de un bloque con N (2+) series iguales (decisión 151). */
   vueltas?: number | null
   /** Si el bloque es colapsable en el plan, si está abierto (decisión 152). */
   abierto?: boolean
@@ -30,18 +33,27 @@ export function RecuadroBloque({
   pie?: ReactNode
   children: ReactNode
 }) {
-  if (cantidad < 2 && !siempre) {
+  if (cantidad < 2 && !siempre && !circuito) {
     return children
   }
   const combinado = cantidad >= 2
-  const titulo = combinado ? `Combinados · ${cantidad} ejercicios` : 'Individual'
+  const titulo = circuito
+    ? `Circuito · ${cantidad} ${cantidad === 1 ? 'ejercicio' : 'ejercicios'}`
+    : combinado
+      ? `Combinados · ${cantidad} ejercicios`
+      : 'Individual'
+  const etiqueta = circuito ? 'Circuito' : combinado ? 'Ejercicios combinados' : 'Ejercicio individual'
+  const textoVueltas = circuito
+    ? vueltas != null
+      ? vueltas === 1
+        ? '1 vuelta'
+        : `${vueltas} vueltas`
+      : 'Vueltas libres'
+    : combinado && vueltas != null && vueltas >= 2
+      ? `${vueltas} vueltas`
+      : null
   return (
-    <Box
-      role="group"
-      aria-label={combinado ? 'Ejercicios combinados' : 'Ejercicio individual'}
-      p="xs"
-      className="vk-bloque"
-    >
+    <Box role="group" aria-label={etiqueta} p="xs" className="vk-bloque">
       <Group
         justify="space-between"
         wrap="nowrap"
@@ -52,7 +64,7 @@ export function RecuadroBloque({
       >
         <Group gap="xs" align="center" wrap="wrap">
           <Text size="xs" fw={800} tt="uppercase" className="vk-bloque-titulo">
-            {combinado && alAlternar !== undefined ? (
+            {(circuito || combinado) && alAlternar !== undefined ? (
               <UnstyledButton
                 aria-expanded={abierto}
                 fz="inherit"
@@ -68,9 +80,9 @@ export function RecuadroBloque({
               titulo
             )}
           </Text>
-          {combinado && vueltas != null && vueltas >= 2 && (
+          {textoVueltas !== null && (
             <Badge size="xs" variant="light">
-              {vueltas} vueltas
+              {textoVueltas}
             </Badge>
           )}
         </Group>

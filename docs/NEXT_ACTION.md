@@ -2,16 +2,16 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T131 — Editor: "+ Circuito", recuadro, "Cambiar vueltas" y "Deshacer circuito"
+## Siguiente tarea: T132 — Jugador: tarjeta del circuito en `/plan`
 
-Cuarta tarea del paso 16 (circuitos). T130 quedó hecha el 2026-12-04.
+Quinta tarea del paso 16 (circuitos). T131 quedó hecha el 2026-12-04.
 
-- **Qué hacer:** aplicar la parte del editor de la decisión 153 en plantilla y plan asignado: agregar botón "+ Circuito" junto a "+ Bloque" (con elección de vueltas fijas o libres y una sola serie por ejercicio), mostrar el recuadro del circuito ("Circuito · 5 vueltas" o "Vueltas libres"), y sumar en el menú del bloque las acciones "Cambiar vueltas" (`PATCH …/circuito/vueltas`) y "Deshacer circuito" (`POST …/circuito/deshacer`), usando las rutas ya creadas en T128.
-- **Archivos:** `web/src/paginas/RecuadroBloque.tsx`, `web/src/paginas/EditorPlantilla.tsx`, `web/src/paginas/EditorPlantilla.test.tsx`, `web/src/paginas/EditorPlanAsignado.tsx` y `web/src/paginas/EditorPlanAsignado.test.tsx`.
-- **Decisión nueva:** ninguna (aplica la 153).
-- **Terminado cuando:** tests de Vitest en `EditorPlantilla.test.tsx` y `EditorPlanAsignado.test.tsx` cubriendo "+ Circuito" (vueltas fijas y libres, una serie por ejercicio, agregar ejercicio al circuito), recuadro con vueltas, "Cambiar vueltas" y "Deshacer circuito" en plantilla y plan asignado; `./mvnw clean verify` en verde.
-- **Fuera de alcance:** tarjeta con cronómetro del jugador en `/plan` (T132), vista del entrenador y PDF (T133).
-- **Siguiente:** T132 (jugador: tarjeta del circuito en `/plan` con cronómetro, "+ Vuelta", "Deshacer vuelta", "Terminar", `localStorage`, Wake Lock y resultado; decisión 154).
+- **Qué hacer:** aplicar la parte del jugador de la decisión 154 en `/plan`: mostrar la tarjeta del circuito (incluso en un día con solo un circuito), botón `"Empezar"` en días de hoy o pasados del plan activo, cronómetro que sube (`mm:ss`), `"+ Vuelta"` (`"Vuelta 3 de 5"` o `"Vuelta 3"` si son libres), `"Deshacer vuelta"` y `"Terminar"` (o detención automática al completar la última vuelta fija), persistencia en `localStorage` mientras corre, Wake Lock para mantener la pantalla encendida si el navegador lo permite, y guardado/edición/borrado del resultado con `POST`/`PUT`/`DELETE …/planes/{planId}/ejercicios/{ejercicioId}/circuito` (con las reglas de 7 días de la decisión 75).
+- **Archivos:** `web/src/paginas/Plan.tsx`, `web/src/paginas/RecuadroBloque.tsx`, `web/src/paginas/formatoPlan.ts` (si hace falta formato) y `web/src/rutas.test.tsx`.
+- **Decisión nueva:** ninguna (aplica la 154).
+- **Terminado cuando:** tests de Vitest con `vi.useFakeTimers` cubriendo el circuito en `/plan` (vueltas fijas con fin automático y vueltas libres con `"Terminar"`, `"+ Vuelta"`, `"Deshacer vuelta"`, `localStorage`, Wake Lock, ver/editar/borrar resultado, y día con solo un circuito); `./mvnw clean verify` en verde.
+- **Fuera de alcance:** vista del entrenador en `/jugadores/:id/plan` y PDF en `pdfDia.ts` (T133).
+- **Siguiente:** T133 (entrenador y PDF: `"5 vueltas en 18:32"` con tiempos por vuelta en `/jugadores/:id/plan`, y circuito en `pdfDia.ts`; decisión 154).
 
 ## Verificación pendiente
 

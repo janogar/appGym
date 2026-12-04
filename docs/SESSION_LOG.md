@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-04 — T131: circuitos en el editor
+
+- **Objetivo:** aplicar la parte del editor de la decisión 153 en plantilla y plan asignado: botón `"+ Circuito"`, recuadro del circuito, `"+ Ejercicio al circuito"`, `"Cambiar vueltas"` y `"Deshacer circuito"`.
+- **Resultado:** soporte de `circuito` en `RecuadroBloque.tsx` (reutilizado también en `DiaAsiQueda`), `"+ Circuito"` con elección de vueltas fijas o libres y una sola serie por ejercicio (`CamposSerie` en controles, validación de 1 serie en notación escrita y `"Editar series"`), `"+ Ejercicio al circuito"`, `"Cambiar vueltas"` (`PATCH …/circuito/vueltas`), `"Deshacer circuito"` (`POST …/circuito/deshacer`) en `EditorPlantilla.tsx` y `EditorPlanAsignado.tsx`, y tests en `EditorPlantilla.test.tsx` y `EditorPlanAsignado.test.tsx`.
+- **Verificaciones:** `./mvnw clean verify` (zona `America/Argentina/Buenos_Aires`) en verde: 927 tests de backend y 471 tests de Vitest en 31 archivos (`BUILD SUCCESS`).
+- **Pendientes:** `copiaDeSemana` en `EditorPlantilla.tsx` no copia `circuito` ni `vueltas` al duplicar una semana (anotado en "Sin paso asignado" de `CURRENT_STATE.md`).
+
 ## 2026-12-04 — T130: escritura `Circuito X5` y `Circuito`
 
 - **Objetivo:** aplicar la parte de escritura de la decisión 153 (junto con 139 y 151): reconocer `Circuito X5` y `Circuito` (vueltas libres) en `web/src/escrituraDia.ts`, validar una sola serie por ejercicio, volver un día con circuitos a texto e integrarlo en el cajón `"Importar escritura"` (plantilla y plan asignado).

@@ -2,7 +2,6 @@ import {
   ActionIcon,
   Alert,
   Badge,
-  Box,
   Button,
   Card,
   Code,
@@ -164,6 +163,9 @@ export interface Operaciones {
   moverBloque: (ejercicioId: number, posicion: number) => Promise<boolean>
   deshacerBloque: (ejercicioId: number) => Promise<boolean>
   sacarDelBloque: (ejercicioId: number) => Promise<boolean>
+  /** Cambia las vueltas de un circuito (`null` las deja libres) o lo deshace (decisión 153). */
+  cambiarVueltasCircuito: (ejercicioId: number, vueltas: number | null) => Promise<boolean>
+  deshacerCircuito: (ejercicioId: number) => Promise<boolean>
   /**
    * Une un ejercicio suelto con lo de arriba (decisión 143): con un suelto forma un bloque
    * nuevo; con un bloque, entra al final de ese bloque.
@@ -1041,12 +1043,16 @@ function CamposSerie({
   valores,
   errores,
   opciones,
+  inputRef,
+  autoFocus = true,
   alCambiar,
   alGuardar,
 }: {
   valores: ValoresSerie
   errores: ErroresSerie
   opciones: Opcion[]
+  inputRef?: RefObject<HTMLInputElement | null>
+  autoFocus?: boolean
   alCambiar: (valores: ValoresSerie) => void
   alGuardar: () => void
 }) {
@@ -1061,9 +1067,10 @@ function CamposSerie({
       {valores.volumen === 'reps' && (
         <Group grow align="flex-start">
           <TextInput
+            ref={inputRef}
             label="Repeticiones"
             required
-            data-autofocus
+            data-autofocus={autoFocus || undefined}
             inputMode="numeric"
             enterKeyHint={teclaEnterSeries}
             value={valores.repeticiones}
@@ -1082,9 +1089,10 @@ function CamposSerie({
       )}
       {valores.volumen === 'tiempo' && (
         <TextInput
+          ref={inputRef}
           label="Segundos"
           required
-          data-autofocus
+          data-autofocus={autoFocus || undefined}
           inputMode="numeric"
           enterKeyHint={teclaEnterSeries}
           value={valores.segundos}
@@ -1196,7 +1204,54 @@ function Botones({ enviando, boton, alCerrar }: { enviando: boolean; boton: stri
   )
 }
 
-type ModoAgregarEjercicio = 'ejercicio' | 'bloque' | 'alBloque'
+type ModoAgregarEjercicio = 'ejercicio' | 'bloque' | 'alBloque' | 'circuito' | 'alCircuito'
+
+type TipoVueltas = 'fijas' | 'libres'
+
+/** Selector de vueltas para "+ Circuito" y "Cambiar vueltas" (decisión 153). */
+function ElegirVueltas({
+  tipo,
+  vueltas,
+  error,
+  autoFocus,
+  alCambiarTipo,
+  alCambiarVueltas,
+}: {
+  tipo: TipoVueltas
+  vueltas: string
+  error?: string
+  autoFocus?: boolean
+  alCambiarTipo: (tipo: TipoVueltas) => void
+  alCambiarVueltas: (vueltas: string) => void
+}) {
+  return (
+    <>
+      <SegmentedControl
+        aria-label="Vueltas"
+        fullWidth
+        value={tipo}
+        onChange={(elegido) => alCambiarTipo(elegido as TipoVueltas)}
+        data={[
+          { value: 'fijas', label: 'Vueltas fijas' },
+          { value: 'libres', label: 'Vueltas libres' },
+        ]}
+      />
+      {tipo === 'fijas' && (
+        <TextInput
+          label="Cantidad de vueltas"
+          required
+          inputMode="numeric"
+          placeholder="3"
+          autoComplete="off"
+          data-autofocus={autoFocus || undefined}
+          value={vueltas}
+          error={error}
+          onChange={(evento) => alCambiarVueltas(evento.currentTarget.value)}
+        />
+      )}
+    </>
+  )
+}
 
 type RmBaseDefault = { id: number; nombre: string }
 
@@ -1218,7 +1273,7 @@ function guardarModoEscrito(escrito: boolean) {
   }
 }
 
-/** "+ Ejercicio", "+ Bloque" o "+ Ejercicio al bloque": ejercicio, observación y series en un POST. */
+/** "+ Ejercicio", "+ Bloque", "+ Circuito" o agregar a uno existente: ejercicio, observación y series en un POST. */
 function FormularioEjercicio({
   opciones,
   vocabulario,
@@ -1247,15 +1302,19 @@ function FormularioEjercicio({
     setEscrito(nuevo)
     guardarModoEscrito(nuevo)
   }
+  const [tipoVueltas, setTipoVueltas] = useState<TipoVueltas>('fijas')
+  const [vueltasTexto, setVueltasTexto] = useState('')
   const [linea, setLinea] = useState('')
   const [seriesVolumen, setSeriesVolumen] = useState('')
   const [cantidadSeries, setCantidadSeries] = useState('')
   const [valores, setValores] = useState(SERIE_NUEVA)
-  const [errores, setErrores] = useState<ErroresVarias & { ejercicio?: string }>({})
+  const [errores, setErrores] = useState<ErroresVarias & { ejercicio?: string; vueltas?: string }>({})
   const [enviando, setEnviando] = useState<'cerrar' | 'seguir' | null>(null)
   const [ciclo, setCiclo] = useState(0)
   const [agregadosEnBloque, setAgregadosEnBloque] = useState(0)
 
+  const enGrupo = modo === 'bloque' || modo === 'circuito'
+  const enCircuito = modo === 'circuito' || modo === 'alCircuito'
   const rmBaseElegido = ejercicioId !== null ? rmBasePorEjercicio.get(Number(ejercicioId)) : undefined
 
   function elegirEjercicio(nuevoId: string | null, buscado = '') {
@@ -1288,6 +1347,9 @@ function FormularioEjercicio({
     linea.trim() === '' &&
     seriesVolumen.trim() === '' &&
     cantidadSeries.trim() === '' &&
+    valores.repeticiones.trim() === '' &&
+    valores.parte2.trim() === '' &&
+    valores.segundos.trim() === '' &&
     valores.porcentaje.trim() === '' &&
     valores.kilos.trim() === '' &&
     valores.baseId === null
@@ -1296,11 +1358,19 @@ function FormularioEjercicio({
     if (enviando !== null) {
       return
     }
-    if (modo === 'bloque' && !seguir && agregadosEnBloque >= 1 && formularioVacio) {
+    if (enGrupo && !seguir && agregadosEnBloque >= 1 && formularioVacio) {
       alCerrar()
       return
     }
     const id = ejercicioId === null ? null : Number(ejercicioId)
+    let vueltas: number | null = null
+    let errorVueltas: string | undefined
+    if (modo === 'circuito' && agregadosEnBloque === 0 && tipoVueltas === 'fijas') {
+      vueltas = entero(vueltasTexto)
+      if (vueltas === null) {
+        errorVueltas = ENTERO_INVALIDO
+      }
+    }
     let series: NuevaSerie[] | null
     let encontrados: ErroresVarias
     let observacionEscrita: string | undefined
@@ -1309,6 +1379,9 @@ function FormularioEjercicio({
       if ('error' in leida) {
         series = null
         encontrados = { seriesVolumen: leida.error }
+      } else if (enCircuito && leida.series.length > 1) {
+        series = null
+        encontrados = { seriesVolumen: 'Cada ejercicio de un circuito lleva una sola serie' }
       } else {
         series = leida.series
         encontrados = {}
@@ -1320,6 +1393,13 @@ function FormularioEjercicio({
           }
         }
       }
+    } else if (enCircuito) {
+      encontrados = validarSerie(valores)
+      if (Object.keys(encontrados).length > 0) {
+        series = null
+      } else {
+        series = [aSerie(valores, id, rmBaseElegido !== undefined)]
+      }
     } else {
       ;({ series, errores: encontrados } = seriesIguales(
         seriesVolumen,
@@ -1329,8 +1409,12 @@ function FormularioEjercicio({
         rmBaseElegido !== undefined,
       ))
     }
-    setErrores(id === null ? { ...encontrados, ejercicio: 'Elegí un ejercicio' } : encontrados)
-    if (id === null || series === null) {
+    setErrores({
+      ...encontrados,
+      ...(id === null ? { ejercicio: 'Elegí un ejercicio' } : {}),
+      ...(errorVueltas !== undefined ? { vueltas: errorVueltas } : {}),
+    })
+    if (id === null || series === null || errorVueltas !== undefined) {
       return
     }
     const cuerpo: NuevoEjercicio = { ejercicioId: id, series }
@@ -1338,8 +1422,14 @@ function FormularioEjercicio({
     if (textoObservacion !== '') {
       cuerpo.observacion = textoObservacion
     }
-    if (modo === 'bloque') {
+    if (enGrupo) {
       cuerpo.combinadoConAnterior = agregadosEnBloque > 0
+    }
+    if (modo === 'circuito' && agregadosEnBloque === 0) {
+      cuerpo.circuito = true
+      if (vueltas !== null) {
+        cuerpo.vueltas = vueltas
+      }
     }
     if (textoBuscado !== '') {
       cuerpo.textoConfirmado = textoBuscado
@@ -1352,7 +1442,7 @@ function FormularioEjercicio({
         void queryClient.invalidateQueries({ queryKey: ['vocabulario'] })
       }
       if (seguir) {
-        if (modo === 'bloque') {
+        if (enGrupo) {
           setAgregadosEnBloque((n) => n + 1)
         }
         setEjercicioId(null)
@@ -1383,6 +1473,35 @@ function FormularioEjercicio({
           <Text size="sm" c="dimmed">
             Ejercicios en el bloque: {agregadosEnBloque}
           </Text>
+        )}
+        {modo === 'circuito' && (
+          <>
+            {agregadosEnBloque === 0 && (
+              <ElegirVueltas
+                tipo={tipoVueltas}
+                vueltas={vueltasTexto}
+                error={errores.vueltas}
+                alCambiarTipo={(nuevo) => {
+                  setTipoVueltas(nuevo)
+                  setErrores((actual) => ({ ...actual, vueltas: undefined }))
+                }}
+                alCambiarVueltas={(texto) => {
+                  setVueltasTexto(texto)
+                  setErrores((actual) => ({ ...actual, vueltas: undefined }))
+                }}
+              />
+            )}
+            <Text size="sm" c="dimmed">
+              Ejercicios en el circuito: {agregadosEnBloque}
+              {agregadosEnBloque > 0
+                ? ` · ${
+                    tipoVueltas === 'libres'
+                      ? 'vueltas libres'
+                      : `${vueltasTexto} ${Number(vueltasTexto) === 1 ? 'vuelta' : 'vueltas'}`
+                  }`
+                : ''}
+            </Text>
+          </>
         )}
         <SelectorEjercicio
           key={ciclo}
@@ -1421,25 +1540,39 @@ function FormularioEjercicio({
           </>
         ) : (
           <>
-            <CamposSeriesVolumen
-              texto={seriesVolumen}
-              cantidad={cantidadSeries}
-              valores={valores}
-              error={errores.seriesVolumen}
-              inputRef={seriesRef}
-              alCambiarTexto={setSeriesVolumen}
-              alCambiarCantidad={setCantidadSeries}
-              alCambiarValores={setValores}
-              alSiguiente={() => (valores.carga === 'SIN_CARGA' ? void guardar(false) : valorCargaRef.current?.focus())}
-            />
-            <CamposCarga
-              valores={valores}
-              errores={errores}
-              opciones={conOpcionSiFalta(opciones, rmBaseElegido?.id, rmBaseElegido?.nombre)}
-              valorRef={valorCargaRef}
-              alCambiar={setValores}
-              alGuardar={() => void guardar(false)}
-            />
+            {enCircuito ? (
+              <CamposSerie
+                valores={valores}
+                errores={errores}
+                opciones={conOpcionSiFalta(opciones, rmBaseElegido?.id, rmBaseElegido?.nombre)}
+                inputRef={seriesRef}
+                autoFocus={false}
+                alCambiar={setValores}
+                alGuardar={() => void guardar(false)}
+              />
+            ) : (
+              <>
+                <CamposSeriesVolumen
+                  texto={seriesVolumen}
+                  cantidad={cantidadSeries}
+                  valores={valores}
+                  error={errores.seriesVolumen}
+                  inputRef={seriesRef}
+                  alCambiarTexto={setSeriesVolumen}
+                  alCambiarCantidad={setCantidadSeries}
+                  alCambiarValores={setValores}
+                  alSiguiente={() => (valores.carga === 'SIN_CARGA' ? void guardar(false) : valorCargaRef.current?.focus())}
+                />
+                <CamposCarga
+                  valores={valores}
+                  errores={errores}
+                  opciones={conOpcionSiFalta(opciones, rmBaseElegido?.id, rmBaseElegido?.nombre)}
+                  valorRef={valorCargaRef}
+                  alCambiar={setValores}
+                  alGuardar={() => void guardar(false)}
+                />
+              </>
+            )}
             <Anchor component="button" type="button" size="sm" ta="left" onClick={() => cambiarModoEscrito(true)}>
               Escribir las series
             </Anchor>
@@ -1458,7 +1591,7 @@ function FormularioEjercicio({
             Cancelar
           </Button>
           <Button type="submit" loading={enviando === 'cerrar'} disabled={enviando === 'seguir'}>
-            {modo === 'bloque' ? 'Terminar bloque' : 'Agregar'}
+            {modo === 'bloque' ? 'Terminar bloque' : modo === 'circuito' ? 'Terminar circuito' : 'Agregar'}
           </Button>
         </Group>
       </Stack>
@@ -1557,11 +1690,13 @@ function FormularioVarias({
  */
 function FormularioEditarSeries({
   ejercicio,
+  enCircuito = false,
   rmBase,
   operaciones,
   alCerrar,
 }: {
   ejercicio: EjercicioEditable
+  enCircuito?: boolean
   rmBase?: RmBaseDefault
   operaciones: Operaciones
   alCerrar: () => void
@@ -1582,6 +1717,10 @@ function FormularioEditarSeries({
     const leida = leerLinea(linea)
     if ('error' in leida) {
       setError(leida.error)
+      return
+    }
+    if (enCircuito && leida.series.length > 1) {
+      setError('Cada ejercicio de un circuito lleva una sola serie')
       return
     }
     setError(undefined)
@@ -1617,6 +1756,71 @@ function FormularioEditarSeries({
             Alguna serie en % toma el RM de otro ejercicio. Al guardar, todas toman el RM base del catálogo.
           </Alert>
         )}
+        <Botones enviando={enviando} boton="Guardar" alCerrar={alCerrar} />
+      </Stack>
+    </form>
+  )
+}
+
+/** "Cambiar vueltas" de un circuito existente (decisión 153). */
+function FormularioCambiarVueltas({
+  ejercicio,
+  operaciones,
+  alCerrar,
+}: {
+  ejercicio: EjercicioEditable
+  operaciones: Operaciones
+  alCerrar: () => void
+}) {
+  const [tipo, setTipo] = useState<TipoVueltas>(ejercicio.vueltas != null ? 'fijas' : 'libres')
+  const [vueltasTexto, setVueltasTexto] = useState(ejercicio.vueltas != null ? String(ejercicio.vueltas) : '')
+  const [error, setError] = useState<string>()
+  const [enviando, setEnviando] = useState(false)
+
+  async function guardar() {
+    if (enviando) {
+      return
+    }
+    let vueltas: number | null = null
+    if (tipo === 'fijas') {
+      vueltas = entero(vueltasTexto)
+      if (vueltas === null) {
+        setError(ENTERO_INVALIDO)
+        return
+      }
+    }
+    setError(undefined)
+    setEnviando(true)
+    const guardado = await operaciones.cambiarVueltasCircuito(ejercicio.id, vueltas)
+    setEnviando(false)
+    if (guardado) {
+      alCerrar()
+    }
+  }
+
+  return (
+    <form
+      onSubmit={(evento) => {
+        evento.preventDefault()
+        void guardar()
+      }}
+      noValidate
+    >
+      <Stack gap="sm">
+        <ElegirVueltas
+          tipo={tipo}
+          vueltas={vueltasTexto}
+          error={error}
+          autoFocus
+          alCambiarTipo={(nuevo) => {
+            setTipo(nuevo)
+            setError(undefined)
+          }}
+          alCambiarVueltas={(texto) => {
+            setVueltasTexto(texto)
+            setError(undefined)
+          }}
+        />
         <Botones enviando={enviando} boton="Guardar" alCerrar={alCerrar} />
       </Stack>
     </form>
@@ -1914,24 +2118,14 @@ function DiaAsiQueda({ revisados }: { revisados: RenglonRevisado[] }) {
   return (
     <Stack gap="md" role="list" aria-label="Así queda el día">
       {agruparEnBloques(ejercicios).map((bloque) => {
-        if (bloque[0].circuito) {
-          const vueltas = bloque[0].vueltas
-          return (
-            <Box key={bloque[0].id} role="group" aria-label="Circuito" p="xs" className="vk-bloque">
-              <Group gap="xs" align="center" wrap="wrap" mb={6}>
-                <Text size="xs" fw={800} tt="uppercase" className="vk-bloque-titulo">
-                  Circuito · {bloque.length} {bloque.length === 1 ? 'ejercicio' : 'ejercicios'}
-                </Text>
-                <Badge size="xs" variant="light">
-                  {vueltas != null ? (vueltas === 1 ? '1 vuelta' : `${vueltas} vueltas`) : 'Vueltas libres'}
-                </Badge>
-              </Group>
-              <Stack gap="sm">{tarjetas(bloque)}</Stack>
-            </Box>
-          )
-        }
+        const esCircuito = Boolean(bloque[0].circuito)
         return (
-          <RecuadroBloque key={bloque[0].id} cantidad={bloque.length} vueltas={vueltasDeBloque(bloque)}>
+          <RecuadroBloque
+            key={bloque[0].id}
+            cantidad={bloque.length}
+            circuito={esCircuito}
+            vueltas={esCircuito ? bloque[0].vueltas : vueltasDeBloque(bloque)}
+          >
             {tarjetas(bloque)}
           </RecuadroBloque>
         )
@@ -2532,6 +2726,7 @@ function TarjetaEjercicio({
   destinoSubir,
   destinoBajar,
   enBloque,
+  enCircuito = false,
   puedeUnir,
   desactivado,
   soloLectura,
@@ -2547,6 +2742,7 @@ function TarjetaEjercicio({
   destinoSubir: number | null
   destinoBajar: number | null
   enBloque: boolean
+  enCircuito?: boolean
   /** Suelto y con algo arriba en el día: puede unirse (decisión 143). */
   puedeUnir: boolean
   desactivado: boolean
@@ -2674,21 +2870,36 @@ function TarjetaEjercicio({
       </Stack>
       {!soloLectura && (
       <Group gap="xs">
-        <Button
-          variant="subtle"
-          size="compact-sm"
-          aria-label={`Agregar una serie a ${nombre}`}
-          onClick={() =>
-            ultima === undefined
-              ? alAbrirVarias()
-              : void operaciones.agregarSerie(ejercicio.id, camposDeSerie(ultima, ejercicio.ejercicioId))
-          }
-        >
-          + Serie
-        </Button>
-        <Button variant="subtle" size="compact-sm" aria-label={`Agregar varias series a ${nombre}`} onClick={alAbrirVarias}>
-          + Varias
-        </Button>
+        {!enCircuito ? (
+          <>
+            <Button
+              variant="subtle"
+              size="compact-sm"
+              aria-label={`Agregar una serie a ${nombre}`}
+              onClick={() =>
+                ultima === undefined
+                  ? alAbrirVarias()
+                  : void operaciones.agregarSerie(ejercicio.id, camposDeSerie(ultima, ejercicio.ejercicioId))
+              }
+            >
+              + Serie
+            </Button>
+            <Button variant="subtle" size="compact-sm" aria-label={`Agregar varias series a ${nombre}`} onClick={alAbrirVarias}>
+              + Varias
+            </Button>
+          </>
+        ) : (
+          series.length === 0 && (
+            <Button
+              variant="subtle"
+              size="compact-sm"
+              aria-label={`Agregar una serie a ${nombre}`}
+              onClick={() => alAbrirSerie(null)}
+            >
+              + Serie
+            </Button>
+          )
+        )}
         {/* Con series hechas, la API lo rechaza: se edita serie por serie (decisión 138). */}
         <Button
           variant="subtle"
@@ -2713,6 +2924,9 @@ function TarjetaDia({
   alAgregarEjercicio,
   alAgregarBloque,
   alAgregarAlBloque,
+  alAgregarCircuito,
+  alAgregarAlCircuito,
+  alCambiarVueltas,
   alAbrirSerie,
   alAbrirVarias,
   alEditarSeries,
@@ -2729,6 +2943,9 @@ function TarjetaDia({
   alAgregarEjercicio: () => void
   alAgregarBloque: () => void
   alAgregarAlBloque: (ejercicioId: number) => void
+  alAgregarCircuito: () => void
+  alAgregarAlCircuito: (ejercicioId: number) => void
+  alCambiarVueltas: (ejercicioId: number) => void
   alAbrirSerie: (ejercicioId: number, serieId: number | null) => void
   alAbrirVarias: (ejercicioId: number) => void
   alEditarSeries: (ejercicioId: number) => void
@@ -2825,32 +3042,45 @@ function TarjetaDia({
         {ejercicios.length > 0 && (
           <Stack gap="md" role="list" aria-label={`Ejercicios del día ${dia.numero}`}>
             {bloques.map((bloque, indiceBloque) => {
+              const esCircuito = Boolean(bloque[0].circuito)
               const enBloque = bloque.length >= 2
               const primeroId = bloque[0].id
               return (
                 <RecuadroBloque
                   key={primeroId}
                   cantidad={bloque.length}
-                  vueltas={vueltasDeBloque(bloque)}
+                  circuito={esCircuito}
+                  vueltas={esCircuito ? bloque[0].vueltas : vueltasDeBloque(bloque)}
                   acciones={
-                    !soloLectura && enBloque ? (
+                    !soloLectura && (enBloque || esCircuito) ? (
                       <MenuAcciones etiqueta="Acciones del bloque">
                         <SubirBajar
                           posicion={indiceBloque + 1}
                           total={bloques.length}
                           alMover={(a) => void operaciones.moverBloque(primeroId, a)}
                         />
-                        <Menu.Item onClick={() => void operaciones.deshacerBloque(primeroId)}>
-                          Deshacer bloque
-                        </Menu.Item>
+                        {esCircuito ? (
+                          <>
+                            <Menu.Item onClick={() => alCambiarVueltas(primeroId)}>Cambiar vueltas</Menu.Item>
+                            <Menu.Item onClick={() => void operaciones.deshacerCircuito(primeroId)}>
+                              Deshacer circuito
+                            </Menu.Item>
+                          </>
+                        ) : (
+                          <Menu.Item onClick={() => void operaciones.deshacerBloque(primeroId)}>Deshacer bloque</Menu.Item>
+                        )}
                       </MenuAcciones>
                     ) : undefined
                   }
                   pie={
-                    !soloLectura && enBloque ? (
+                    !soloLectura && (enBloque || esCircuito) ? (
                       <Group>
-                        <Button variant="subtle" size="compact-sm" onClick={() => alAgregarAlBloque(primeroId)}>
-                          + Ejercicio al bloque
+                        <Button
+                          variant="subtle"
+                          size="compact-sm"
+                          onClick={() => (esCircuito ? alAgregarAlCircuito(primeroId) : alAgregarAlBloque(primeroId))}
+                        >
+                          {esCircuito ? '+ Ejercicio al circuito' : '+ Ejercicio al bloque'}
                         </Button>
                       </Group>
                     ) : undefined
@@ -2865,7 +3095,8 @@ function TarjetaDia({
                         destinoSubir={subir}
                         destinoBajar={bajar}
                         enBloque={enBloque}
-                        puedeUnir={!enBloque && indiceBloque > 0}
+                        enCircuito={esCircuito}
+                        puedeUnir={!enBloque && !esCircuito && indiceBloque > 0}
                         desactivado={activos !== null && !activos.has(ejercicio.ejercicioId)}
                         soloLectura={soloLectura}
                         operaciones={operaciones}
@@ -2890,6 +3121,9 @@ function TarjetaDia({
             </Button>
             <Button variant="light" size="compact-sm" aria-label={`Agregar un bloque al día ${dia.numero}`} onClick={alAgregarBloque}>
               + Bloque
+            </Button>
+            <Button variant="light" size="compact-sm" aria-label={`Agregar un circuito al día ${dia.numero}`} onClick={alAgregarCircuito}>
+              + Circuito
             </Button>
           </Group>
         )}
@@ -2974,8 +3208,14 @@ export function Editor({
     enabled: !soloLectura,
   })
   const [agregando, setAgregando] = useState<
-    { tipo: 'ejercicio'; diaId: number } | { tipo: 'bloque'; diaId: number } | { tipo: 'alBloque'; ejercicioId: number } | null
+    | { tipo: 'ejercicio'; diaId: number }
+    | { tipo: 'bloque'; diaId: number }
+    | { tipo: 'alBloque'; ejercicioId: number }
+    | { tipo: 'circuito'; diaId: number }
+    | { tipo: 'alCircuito'; ejercicioId: number }
+    | null
   >(null)
+  const [cambiandoVueltas, setCambiandoVueltas] = useState<number | null>(null)
   const [serieAbierta, setSerieAbierta] = useState<{ ejercicioId: number; serieId: number | null } | null>(null)
   const [variasEn, setVariasEn] = useState<number | null>(null)
   const [editandoSeriesEn, setEditandoSeriesEn] = useState<number | null>(null)
@@ -3063,6 +3303,16 @@ export function Editor({
   const numeroSerie = serieElegida === null ? 0 : (ejercicioDeLaSerie?.series.indexOf(serieElegida) ?? 0) + 1
   const ejercicioDeVarias = todosLosEjercicios.find((e) => e.id === variasEn)
   const ejercicioConSeriesAEditar = todosLosEjercicios.find((e) => e.id === editandoSeriesEn)
+  const enCircuitoEditarSeries =
+    editandoSeriesEn !== null &&
+    semanas.some((s) =>
+      s.dias.some((d) =>
+        agruparEnBloques(d.ejercicios).some(
+          (bloque) => Boolean(bloque[0].circuito) && bloque.some((e) => e.id === editandoSeriesEn),
+        ),
+      ),
+    )
+  const ejercicioCambiandoVueltas = todosLosEjercicios.find((e) => e.id === cambiandoVueltas)
   const ejercicioAReemplazar = todosLosEjercicios.find((e) => e.id === reemplazandoEn)
 
   const diaACambiar = semana?.dias.find((d) => d.id === cambiandoDia && d.fechaActual === undefined)
@@ -3122,6 +3372,9 @@ export function Editor({
                 alAgregarEjercicio={() => setAgregando({ tipo: 'ejercicio', diaId: dia.id })}
                 alAgregarBloque={() => setAgregando({ tipo: 'bloque', diaId: dia.id })}
                 alAgregarAlBloque={(ejercicioId) => setAgregando({ tipo: 'alBloque', ejercicioId })}
+                alAgregarCircuito={() => setAgregando({ tipo: 'circuito', diaId: dia.id })}
+                alAgregarAlCircuito={(ejercicioId) => setAgregando({ tipo: 'alCircuito', ejercicioId })}
+                alCambiarVueltas={setCambiandoVueltas}
                 alAbrirSerie={(ejercicioId, serieId) => setSerieAbierta({ ejercicioId, serieId })}
                 alAbrirVarias={setVariasEn}
                 alEditarSeries={setEditandoSeriesEn}
@@ -3164,7 +3417,11 @@ export function Editor({
             ? 'Nuevo bloque'
             : agregando?.tipo === 'alBloque'
               ? 'Agregar ejercicio al bloque'
-              : 'Agregar ejercicio'
+              : agregando?.tipo === 'circuito'
+                ? 'Nuevo circuito'
+                : agregando?.tipo === 'alCircuito'
+                  ? 'Agregar ejercicio al circuito'
+                  : 'Agregar ejercicio'
         }
       >
         {agregando !== null && (
@@ -3175,7 +3432,7 @@ export function Editor({
             rmBasePorEjercicio={rmBasePorEjercicio}
             modo={agregando.tipo}
             alEnviar={(ejercicio) =>
-              agregando.tipo === 'alBloque'
+              agregando.tipo === 'alBloque' || agregando.tipo === 'alCircuito'
                 ? operaciones.agregarEjercicioAlBloque(agregando.ejercicioId, ejercicio)
                 : operaciones.agregarEjercicio(agregando.diaId, ejercicio)
             }
@@ -3239,6 +3496,7 @@ export function Editor({
           <FormularioEditarSeries
             key={ejercicioConSeriesAEditar.id}
             ejercicio={ejercicioConSeriesAEditar}
+            enCircuito={enCircuitoEditarSeries}
             rmBase={rmBasePorEjercicio.get(ejercicioConSeriesAEditar.ejercicioId)}
             operaciones={operaciones}
             alCerrar={() => setEditandoSeriesEn(null)}
@@ -3329,6 +3587,23 @@ export function Editor({
             </Group>
           )}
         </Stack>
+      </Modal>
+
+      <Modal
+        opened={ejercicioCambiandoVueltas !== undefined}
+        onClose={() => setCambiandoVueltas(null)}
+        title="Cambiar vueltas"
+        size="sm"
+        centered
+      >
+        {ejercicioCambiandoVueltas !== undefined && (
+          <FormularioCambiarVueltas
+            key={ejercicioCambiandoVueltas.id}
+            ejercicio={ejercicioCambiandoVueltas}
+            operaciones={operaciones}
+            alCerrar={() => setCambiandoVueltas(null)}
+          />
+        )}
       </Modal>
 
       <Modal
@@ -3706,6 +3981,23 @@ function EdicionPlantilla() {
       guardar(() =>
         pedir(
           cliente.POST('/api/plantillas/{id}/ejercicios/{ejercicioId}/bloque/sacar', {
+            params: { path: { id, ejercicioId } },
+          }),
+        ),
+      ),
+    cambiarVueltasCircuito: (ejercicioId, vueltas) =>
+      guardar(() =>
+        pedir(
+          cliente.PATCH('/api/plantillas/{id}/ejercicios/{ejercicioId}/circuito/vueltas', {
+            params: { path: { id, ejercicioId } },
+            body: vueltas === null ? {} : { vueltas },
+          }),
+        ),
+      ),
+    deshacerCircuito: (ejercicioId) =>
+      guardar(() =>
+        pedir(
+          cliente.POST('/api/plantillas/{id}/ejercicios/{ejercicioId}/circuito/deshacer', {
             params: { path: { id, ejercicioId } },
           }),
         ),
