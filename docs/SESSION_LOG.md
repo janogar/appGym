@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-04 — T129: resultado del circuito
+
+- **Objetivo:** aplicar la decisión 154 en el backend: migración V33 (`resultado_circuito` y `resultado_circuito_vuelta`), endpoints `POST`/`PUT`/`DELETE …/ejercicios/{ejercicioId}/circuito`, lectura embebida en el plan, estado del día, cumplimiento sin volumen, panel del entrenador, borrado programado, OpenAPI y tipos de la web.
+- **Resultado:** V33, entidad `ResultadoCircuito`, `ResultadoCircuitoRepository`, DTOs, `ResultadoCircuitoService`, `ResultadoCircuitoController`, embebido en `PlanAsignadoResponse`/`PlanAsignadoMapper` marcando `hecha` en todas las series del circuito, cumplimiento sin volumen en `ProgresoPlanService`/`ProgresoPlanMapper`, conteo en `PlanAsignadoRepository.resumenDiasSemana` (`PanelEntrenadorService`), borrado en `BorradoProgramadoService`, `OpenApiTest` (132 operaciones), `web/src/api/esquema.ts` y `docs/PROJECT_MAP.md` (`f27f40e`).
+- **Verificaciones:** `./mvnw clean verify` (zona `America/Argentina/Buenos_Aires`) en verde: 920 tests de backend y 459 tests de Vitest en 31 archivos (`tsc -b && vite build` sin errores).
+- **Pendientes:** `MovimientoDiaService` y `EdicionPlanAsignadoService` (`reemplazarDia`, `reemplazarEjercicio`) todavía no consultan `ResultadoCircuitoRepository` (anotado en "Sin paso asignado" de `CURRENT_STATE.md`).
+
 ## 2026-12-04 — T128: modelo y API del circuito
 
 - **Objetivo:** aplicar la decisión 153 en el backend: migración V32 (`circuito` y `vueltas`), operaciones para crear, cambiar vueltas y deshacer un circuito en plantilla y plan asignado, copia al asignar/duplicar semana/reemplazar día, DTOs, OpenAPI y tipos de la web.
