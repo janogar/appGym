@@ -121,6 +121,14 @@ export function formatoCronometro(segundos: number): string {
   return `${String(minutos).padStart(2, '0')}:${String(resto).padStart(2, '0')}`
 }
 
+/** "1 vuelta", "5 vueltas" o "Vueltas libres" (decisión 154). */
+export function etiquetaVueltasCircuito(vueltas: number | null | undefined): string {
+  if (vueltas == null) {
+    return 'Vueltas libres'
+  }
+  return vueltas === 1 ? '1 vuelta' : `${vueltas} vueltas`
+}
+
 /** "5 vueltas en 18:32" o "1 vuelta en 01:05" (decisión 154). */
 export function resumenCircuito(vueltas: number, duracionSegundos: number): string {
   return `${vueltas} ${vueltas === 1 ? 'vuelta' : 'vueltas'} en ${formatoCronometro(duracionSegundos)}`

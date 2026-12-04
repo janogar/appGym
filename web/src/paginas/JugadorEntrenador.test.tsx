@@ -787,4 +787,76 @@ describe('plan de un jugador para el entrenador', () => {
     expect(screen.getByRole('button', { name: 'Peso muerto' })).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
+
+  it('muestra un circuito en lectura con resultado "5 vueltas en 18:32" y tiempos por vuelta, sin botones de edición', async () => {
+    const planConCircuito = structuredClone(PLAN_ACTIVO)
+    planConCircuito.semanas[0].dias[0].ejercicios = [
+      {
+        id: 5030,
+        orden: 1,
+        ejercicioId: 12,
+        ejercicioNombre: 'Burpees',
+        circuito: true,
+        vueltas: 5,
+        resultadoCircuito: {
+          id: 95,
+          fecha: '2026-11-30',
+          registradoEn: '2026-11-30T14:00:00Z',
+          vueltasCompletadas: 5,
+          duracionSegundos: 1112,
+          tiemposVueltas: [220, 225, 222, 223, 222],
+        },
+        series: [serie(50301, { tipoCarga: 'SIN_CARGA', repeticiones: 10, hecha: true })],
+      },
+      {
+        id: 5031,
+        orden: 2,
+        ejercicioId: 13,
+        ejercicioNombre: 'Kettlebell swing',
+        combinadoConAnterior: true,
+        series: [serie(50311, { tipoCarga: 'KILOS_FIJOS', repeticiones: 15, kilos: 16, hecha: true })],
+      },
+    ] as never
+    const { handlers } = conAna()
+    servidor.use(http.get('/api/jugadores/10/planes/5', () => HttpResponse.json(planConCircuito)), ...handlers)
+    renderizar('/jugadores/10/plan?dia=501')
+
+    const circuito = await screen.findByRole('group', { name: 'Circuito' })
+    expect(within(circuito).getByText('Circuito · 2 ejercicios')).toBeInTheDocument()
+    expect(within(circuito).getByText('5 vueltas')).toBeInTheDocument()
+    expect(within(circuito).getByText('✓')).toBeInTheDocument()
+    expect(within(circuito).getByText('Burpees')).toBeInTheDocument()
+    expect(within(circuito).getByText('Kettlebell swing')).toBeInTheDocument()
+    expect(within(circuito).getByText('5 vueltas en 18:32')).toBeInTheDocument()
+    expect(within(circuito).getByText('Vuelta 1: 03:40')).toBeInTheDocument()
+    expect(within(circuito).getByText('Vuelta 2: 03:45')).toBeInTheDocument()
+    expect(within(circuito).getByText('Vuelta 5: 03:42')).toBeInTheDocument()
+    expect(within(circuito).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('muestra un circuito sin resultado en lectura sin "Empezar" ni controles de edición', async () => {
+    const planSinResultado = structuredClone(PLAN_ACTIVO)
+    planSinResultado.semanas[0].dias[0].ejercicios = [
+      {
+        id: 5030,
+        orden: 1,
+        ejercicioId: 12,
+        ejercicioNombre: 'Burpees',
+        circuito: true,
+        vueltas: null,
+        resultadoCircuito: null,
+        series: [serie(50301, { tipoCarga: 'SIN_CARGA', repeticiones: 10 })],
+      },
+    ] as never
+    const { handlers } = conAna()
+    servidor.use(http.get('/api/jugadores/10/planes/5', () => HttpResponse.json(planSinResultado)), ...handlers)
+    renderizar('/jugadores/10/plan?dia=501')
+
+    const circuito = await screen.findByRole('group', { name: 'Circuito' })
+    expect(within(circuito).getByText('Circuito · 1 ejercicio')).toBeInTheDocument()
+    expect(within(circuito).getByText('Vueltas libres')).toBeInTheDocument()
+    expect(within(circuito).getByText('Burpees')).toBeInTheDocument()
+    expect(within(circuito).queryByRole('timer')).not.toBeInTheDocument()
+    expect(within(circuito).queryByRole('button')).not.toBeInTheDocument()
+  })
 })

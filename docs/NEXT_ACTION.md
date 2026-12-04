@@ -2,16 +2,16 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T133 — Entrenador y PDF: circuito en `/jugadores/:id/plan` y `pdfDia.ts`
+## Siguiente tarea: T134 — Cierre del paso 16: merge a `main`, deploy y prueba a mano en el celular
 
-Sexta tarea del paso 16 (circuitos). T132 quedó hecha el 2026-12-04.
+Séptima y última tarea del paso 16 (circuitos). T133 quedó hecha el 2026-12-04.
 
-- **Qué hacer:** aplicar la parte del entrenador y del PDF de la decisión 154: mostrar en `/jugadores/:id/plan` (vista de solo lectura) la tarjeta del circuito con su resultado (`"5 vueltas en 18:32"` y el tiempo de cada vuelta, sin botones de acción del jugador), y mostrar el circuito en el PDF del día (`web/src/pdfDia.ts`) con sus vueltas (fijas o libres) y lugar para anotar.
-- **Archivos:** `web/src/paginas/Plan.tsx` (si hace falta ajustar solo lectura), `web/src/paginas/JugadorEntrenador.test.tsx`, `web/src/pdfDia.ts`, `web/src/pdfDia.test.ts` y `web/src/paginas/formatoPlan.ts` (si hace falta).
-- **Decisión nueva:** ninguna (aplica la 154).
-- **Terminado cuando:** tests de Vitest en `JugadorEntrenador.test.tsx` (circuito en lectura con resultado `"5 vueltas en 18:32"` y tiempos por vuelta, y sin resultado sin controles de edición) y en `pdfDia.test.ts` (circuito con vueltas fijas/libres y lugar para anotar); `./mvnw clean verify` en verde.
-- **Fuera de alcance:** merge a `main`, deploy y prueba manual en el celular (T134).
-- **Siguiente:** T134 (cierre del paso 16: merge a `main` con permiso, deploy con V32 y V33, y prueba a mano en el celular, también con la pantalla bloqueada durante el cronómetro).
+- **Qué hacer:** pedir permiso para hacer merge de `desarrollo` a `main` por fast-forward (decisión 130) y pushear `main` para desplegar en producción (con migraciones V32 y V33). Después, guiar la prueba a mano en el celular sobre producción (`https://erreme.tail7a67d4.ts.net`): crear circuitos (vueltas fijas y libres) en editor e "Importar escritura" (`Circuito X5` / `Circuito`), usar el cronómetro en `/plan` (también bloqueando la pantalla durante el cronómetro para verificar `localStorage` y Wake Lock), editar/borrar resultado, verlo en `/jugadores/:id/plan` (solo lectura) y descargar el PDF del día.
+- **Archivos:** ninguno de código; `docs/CURRENT_STATE.md`, `docs/HISTORIAL.md`, `docs/NEXT_ACTION.md` y `docs/SESSION_LOG.md` al cerrar el paso 16.
+- **Decisión nueva:** ninguna (aplica 130, 153 y 154).
+- **Terminado cuando:** `main` desplegado con V32 y V33 y el paso 16 probado a mano en el celular con el usuario (incluida pantalla bloqueada durante el cronómetro).
+- **Fuera de alcance:** empezar la unificación de RM por familias de ejercicios (decisión 155, paso siguiente después de cerrar el paso 16).
+- **Siguiente:** paso siguiente de `docs/ACUERDOS.md` (unificación de RM por familias de ejercicios, decisión 155) y luego T107 (prueba manual completa de toda la app).
 
 ## Verificación pendiente
 

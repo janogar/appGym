@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-04 — T133: entrenador y PDF para circuitos
+
+- **Objetivo:** aplicar la parte del entrenador y del PDF de la decisión 154: mostrar en `/jugadores/:id/plan` (solo lectura) el circuito con `"5 vueltas en 18:32"` y tiempos por vuelta sin controles de edición/acción, y mostrar el circuito en el PDF del día (`web/src/pdfDia.ts`) con sus vueltas (fijas o libres) y lugar para anotar.
+- **Resultado:** `etiquetaVueltasCircuito` en `web/src/paginas/formatoPlan.ts`; resguardo `!soloLectura` en la limpieza de `localStorage` en `TarjetaCircuito` de `web/src/paginas/Plan.tsx`; soporte de circuitos (`circuitoPdf` con vueltas fijas, vueltas libres y resultado cargado) en `web/src/pdfDia.ts`; y tests nuevos en `web/src/paginas/JugadorEntrenador.test.tsx` (2 tests) y `web/src/pdfDia.test.ts` (3 tests).
+- **Verificaciones:** `./mvnw clean verify` (zona `America/Argentina/Buenos_Aires`) en verde (`BUILD SUCCESS`): 927 tests de backend y 480 tests de Vitest en 31 archivos (en una primera corrida hubo 1 timeout aislado en `Ejercicios.test.tsx` bajo carga paralela; corrió aparte 35/35 en verde y luego pasó la corrida completa).
+- **Pendientes:** ninguno (la verificación manual del circuito en lectura y el PDF descargado se suma al cierre del paso 16 en T134).
+
 ## 2026-12-04 — T132: tarjeta del circuito en `/plan`
 
 - **Objetivo:** aplicar la parte del jugador de la decisión 154 en `/plan` (tarjeta del circuito, cronómetro `mm:ss`, `+ Vuelta`, `Deshacer vuelta`, `Terminar` o fin automático, `localStorage`, Wake Lock, y alta/edición/borrado del resultado con la regla de 7 días de la decisión 75).

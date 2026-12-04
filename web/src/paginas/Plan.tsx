@@ -885,11 +885,11 @@ function TarjetaCircuito({
   }, [corriendo])
 
   useEffect(() => {
-    if (resultado !== null) {
+    if (!soloLectura && resultado !== null) {
       borrarCronometro(clave)
       setCronometro(null)
     }
-  }, [resultado, clave])
+  }, [soloLectura, resultado, clave])
 
   function empezar() {
     const ahora = Date.now()
