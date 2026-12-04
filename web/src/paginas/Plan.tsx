@@ -216,7 +216,7 @@ function ordenadas(ejercicio: Ejercicio): Serie[] {
   return [...(ejercicio.series ?? [])].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
 }
 
-/** Las series marcables y las pendientes que quedan sin marcar (% sin RM o al máximo), en orden. */
+/** Las series marcables (las al máximo, con 0 reps) y las pendientes en % sin RM que quedan sin marcar, en orden. */
 function paraMarcar(ejercicios: Ejercicio[]): Marcado {
   const lista: SerieAMarcar[] = []
   const salteadas: SerieSalteada[] = []
@@ -226,7 +226,7 @@ function paraMarcar(ejercicios: Ejercicio[]): Marcado {
       if (sePuedeMarcar(serie)) {
         lista.push({ serie, ejercicioNombre })
       } else if (pendiente(serie)) {
-        salteadas.push({ ejercicioNombre, numero: indice + 1, motivo: serie.alMaximo ? 'al máximo' : '% sin RM' })
+        salteadas.push({ ejercicioNombre, numero: indice + 1, motivo: '% sin RM' })
       }
     })
   }
@@ -1618,7 +1618,9 @@ export function VistaPlan({
   const [moviendo, setMoviendo] = useState(false)
   const [videoAbierto, setVideoAbierto] = useState<VideoAbierto | null>(null)
   const [clipAbierto, setClipAbierto] = useState<ClipAbierto | null>(null)
+  // El pedido queda guardado al cerrar, así la confirmación no muestra "undefined" mientras se va.
   const [aConfirmar, setAConfirmar] = useState<PedidoDeVarias | null>(null)
+  const [confirmando, setConfirmando] = useState(false)
   usePosicionGuardada()
   const marcarHecho = useMarcarHecho(jugadorId, plan.id ?? 0)
   const clipsQuery = useQuery({
@@ -1750,7 +1752,10 @@ export function VistaPlan({
       (diaVisible.fechaActual ?? '') <= hoy,
     enviando: marcarHecho.isPending,
     marcar: (lista) => marcarHecho.mutate({ lista, salteadas: [] }),
-    confirmar: setAConfirmar,
+    confirmar: (pedido) => {
+      setAConfirmar(pedido)
+      setConfirmando(true)
+    },
   }
 
   // Después de mover se queda en el mismo día (está en ?dia=), que se reordena en su semana por la fecha nueva.
@@ -1823,23 +1828,28 @@ export function VistaPlan({
         />
       )}
       <Confirmacion
-        abierto={aConfirmar !== null}
+        abierto={confirmando}
         titulo={aConfirmar?.titulo ?? ''}
         boton={aConfirmar?.lista.length === 1 ? 'Marcar hecha' : 'Marcar hechas'}
         enviando={marcarHecho.isPending}
         alConfirmar={() => {
           if (aConfirmar !== null) {
-            marcarHecho.mutate(aConfirmar, { onSettled: () => setAConfirmar(null) })
+            marcarHecho.mutate(aConfirmar, { onSettled: () => setConfirmando(false) })
           }
         }}
-        alCerrar={() => setAConfirmar(null)}
+        alCerrar={() => setConfirmando(false)}
       >
         <Text>
           {aConfirmar?.lista.length === 1
             ? '¿Marcar hecha 1 serie con lo planificado?'
-            : `¿Marcar hechas ${aConfirmar?.lista.length} series con lo planificado?`}{' '}
+            : `¿Marcar hechas ${aConfirmar?.lista.length ?? 0} series con lo planificado?`}{' '}
           Si algo cambió, cargalo desde la serie.
         </Text>
+        {aConfirmar !== null && aConfirmar.lista.some(({ serie }) => serie.alMaximo) && (
+          <Text size="sm" c="dimmed">
+            Las series al máximo quedan con 0 reps: cargá las que hiciste desde cada serie.
+          </Text>
+        )}
         {aConfirmar !== null && aConfirmar.salteadas.length > 0 && (
           <Text size="sm" c="dimmed">
             {faltaCargar(aConfirmar.salteadas)}

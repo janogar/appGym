@@ -13,14 +13,12 @@ type ResultadoRequest = components['schemas']['ResultadoPlanRequest']
 const KILOS = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 })
 
 /**
- * El resultado igual a lo planificado, o null si la carga no se conoce (en % sin RM) o la
- * serie es al máximo (decisión 136): esa serie se carga desde el cajón. Una serie por tiempo
- * manda repeticiones: 0, así no sube el RM (decisión 68), como el cajón.
+ * El resultado igual a lo planificado, o null si la carga no se conoce (en % sin RM). Una
+ * serie por tiempo manda repeticiones: 0, así no sube el RM (decisión 68), como el cajón. Una
+ * serie al máximo no tiene repeticiones planificadas: va con 0 y la carga planificada, y el
+ * jugador corrige las que quiera desde el cajón (decisión 156).
  */
 export function cuerpoPlanificado(serie: Serie): ResultadoRequest | null {
-  if (serie.alMaximo) {
-    return null
-  }
   let peso: number
   if (serie.tipoCarga === 'SIN_CARGA') {
     peso = 0
@@ -31,6 +29,9 @@ export function cuerpoPlanificado(serie: Serie): ResultadoRequest | null {
   }
   if (serie.segundos != null) {
     return { peso, repeticiones: 0, duracionSegundos: serie.segundos }
+  }
+  if (serie.alMaximo) {
+    return { peso, repeticiones: 0 }
   }
   return {
     peso,
@@ -55,15 +56,15 @@ export interface SerieAMarcar {
   ejercicioNombre: string
 }
 
-/** Una pendiente que "Ejercicio hecho" o "Bloque terminado" no marca (decisiones 136 y 144). */
+/** Una pendiente que "Ejercicio hecho" o "Bloque terminado" no marca: en % sin RM (decisiones 144 y 156). */
 export interface SerieSalteada {
   ejercicioNombre: string
   /** El número de la serie en su ejercicio, como en la tabla. */
   numero: number
-  motivo: 'al máximo' | '% sin RM'
+  motivo: '% sin RM'
 }
 
-/** "Falta cargar: Hip thrust serie 1 (% sin RM), Plancha serie 1 (al máximo)" (decisión 144). */
+/** "Falta cargar: Hip thrust serie 1 (% sin RM), Sentadilla serie 2 (% sin RM)" (decisión 144). */
 export function faltaCargar(salteadas: SerieSalteada[]): string {
   const series = salteadas.map(({ ejercicioNombre, numero, motivo }) => `${ejercicioNombre} serie ${numero} (${motivo})`)
   return `Falta cargar: ${series.join(', ')}`

@@ -2203,7 +2203,9 @@ describe('plan del jugador', () => {
       await waitFor(() => expect(cuerpos).toEqual([{ serieId: '1131', peso: 60, repeticiones: 9 }]))
     })
 
-    it('"Ejercicio hecho" y "Bloque terminado" saltean las series al máximo y las en % sin RM, y las nombran', async () => {
+    // Decisión 156: las series al máximo se marcan con 0 reps y la carga planificada; solo se
+    // saltean las en % sin RM.
+    it('"Ejercicio hecho" y "Bloque terminado" marcan las series al máximo con 0 reps y saltean las en % sin RM', async () => {
       ahora('2026-11-30T15:00:00Z')
       const { cuerpos, handler } = postContado()
       servidor.use(
@@ -2237,8 +2239,11 @@ describe('plan del jugador', () => {
 
       await userEvent.click(screen.getByRole('button', { name: 'Ejercicio hecho' }))
       const confirmacionEjercicio = await screen.findByRole('dialog', { name: 'Sentadilla hecho' })
-      expect(within(confirmacionEjercicio).getByText(/¿Marcar hechas 2 series con lo planificado\?/)).toBeInTheDocument()
-      expect(within(confirmacionEjercicio).getByText('Falta cargar: Sentadilla serie 3 (al máximo)')).toBeInTheDocument()
+      expect(within(confirmacionEjercicio).getByText(/¿Marcar hechas 3 series con lo planificado\?/)).toBeInTheDocument()
+      expect(
+        within(confirmacionEjercicio).getByText('Las series al máximo quedan con 0 reps: cargá las que hiciste desde cada serie.'),
+      ).toBeInTheDocument()
+      expect(within(confirmacionEjercicio).queryByText(/Falta cargar/)).not.toBeInTheDocument()
       await userEvent.click(within(confirmacionEjercicio).getByRole('button', { name: 'Cancelar' }))
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
@@ -2246,24 +2251,22 @@ describe('plan del jugador', () => {
       await userEvent.click(within(bloque).getByRole('button', { name: 'Combinados · 3 ejercicios' }))
       await userEvent.click(within(bloque).getByRole('button', { name: 'Bloque terminado' }))
       const confirmacionBloque = await screen.findByRole('dialog', { name: 'Bloque terminado' })
-      expect(within(confirmacionBloque).getByText(/¿Marcar hecha 1 serie con lo planificado\?/)).toBeInTheDocument()
-      expect(
-        within(confirmacionBloque).getByText('Falta cargar: Hip thrust serie 1 (% sin RM), Plancha serie 1 (al máximo)'),
-      ).toBeInTheDocument()
-      await userEvent.click(within(confirmacionBloque).getByRole('button', { name: 'Marcar hecha' }))
+      expect(within(confirmacionBloque).getByText(/¿Marcar hechas 2 series con lo planificado\?/)).toBeInTheDocument()
+      expect(within(confirmacionBloque).getByText('Falta cargar: Hip thrust serie 1 (% sin RM)')).toBeInTheDocument()
+      await userEvent.click(within(confirmacionBloque).getByRole('button', { name: 'Marcar hechas' }))
 
-      await waitFor(() => expect(cuerpos).toEqual([{ serieId: '1131', peso: 60, repeticiones: 5 }]))
-      // Con una sola marcada igual hay aviso final, porque nombra las salteadas.
-      expect(
-        await screen.findByText('Se marcó 1 serie. Falta cargar: Hip thrust serie 1 (% sin RM), Plancha serie 1 (al máximo)'),
-      ).toBeInTheDocument()
+      await waitFor(() =>
+        expect(cuerpos).toEqual([
+          { serieId: '1131', peso: 60, repeticiones: 5 },
+          { serieId: '1141', peso: 0, repeticiones: 0 },
+        ]),
+      )
+      expect(await screen.findByText('Se marcaron 2 series. Falta cargar: Hip thrust serie 1 (% sin RM)')).toBeInTheDocument()
     })
 
-    // T102: el caso que reportó el usuario el 2026-12-02. "Bloque terminado" no marcó todo el
-    // bloque porque una serie era al máximo, que se saltea a propósito (decisión 136). Documenta
-    // lo que queda a la vista después de confirmar; no es un error del pedido. Desde T103 el
-    // aviso final nombra la serie salteada (decisión 144).
-    it('tras "Bloque terminado", la serie al máximo queda pendiente, el botón se va y el aviso final la nombra', async () => {
+    // T102 (2026-12-02) y el reporte del 2026-12-04: "Bloque terminado" dejaba sin marcar las
+    // series al máximo. Desde la decisión 156 las marca con 0 reps y el bloque queda completo.
+    it('tras "Bloque terminado", la serie al máximo queda hecha con 0 reps y se puede corregir desde el cajón', async () => {
       ahora('2026-11-30T15:00:00Z')
       const { cuerpos, handler } = postContado()
       const plan = structuredClone(PLAN)
@@ -2279,14 +2282,23 @@ describe('plan del jugador', () => {
       ]
       servidor.use(
         refreshCon(TOKEN_JUGADOR),
-        // Como la API: las series con un POST vuelven hechas.
+        // Como la API: las series con un POST vuelven hechas, con lo que se mandó.
         http.get('/api/jugadores/7/plan', () => {
           const actual = structuredClone(plan)
           const delDia = actual.semanas[1].dias[1].ejercicios as unknown as { series: Record<string, unknown>[] }[]
           for (const serie of delDia.flatMap((ejercicio) => ejercicio.series)) {
             const cuerpo = cuerpos.find((c) => c.serieId === String(serie.id))
             if (cuerpo !== undefined) {
-              Object.assign(serie, { hecha: true, resultado: { id: 50, fecha: '2026-11-30', peso: 60, repeticiones: 5 } })
+              Object.assign(serie, {
+                hecha: true,
+                resultado: {
+                  id: 50,
+                  fecha: '2026-11-30',
+                  registradoEn: '2026-11-30T15:00:00Z',
+                  peso: cuerpo.peso,
+                  repeticiones: cuerpo.repeticiones,
+                },
+              })
             }
           }
           return HttpResponse.json(actual)
@@ -2300,23 +2312,64 @@ describe('plan del jugador', () => {
       await userEvent.click(within(bloque).getByRole('button', { name: 'Combinados · 2 ejercicios' }))
       await userEvent.click(within(bloque).getByRole('button', { name: 'Bloque terminado' }))
       const confirmacion = await screen.findByRole('dialog', { name: 'Bloque terminado' })
-      expect(within(confirmacion).getByText(/¿Marcar hechas 2 series/)).toBeInTheDocument()
-      expect(within(confirmacion).getByText('Falta cargar: Plancha serie 1 (al máximo)')).toBeInTheDocument()
+      expect(within(confirmacion).getByText(/¿Marcar hechas 3 series/)).toBeInTheDocument()
+      expect(within(confirmacion).queryByText(/Falta cargar/)).not.toBeInTheDocument()
       await userEvent.click(within(confirmacion).getByRole('button', { name: 'Marcar hechas' }))
 
-      // Los pedidos salen bien: no hay error a mitad ni series en % sin RM.
-      expect(await screen.findByText('Se marcaron 2 series. Falta cargar: Plancha serie 1 (al máximo)')).toBeInTheDocument()
-      expect(cuerpos.map((c) => c.serieId)).toEqual(['1131', '1132'])
+      expect(await screen.findByText('Se marcaron 3 series')).toBeInTheDocument()
+      expect(cuerpos.map((c) => c.serieId)).toEqual(['1131', '1132', '1141'])
+      expect(cuerpos[2]).toEqual({ serieId: '1141', peso: 0, repeticiones: 0 })
       const filaDe = (ejercicio: string, numero: number) =>
         within(bloque).getByRole('button', { name: `Serie ${numero} de ${ejercicio}` }).closest('tr') as HTMLElement
-      await waitFor(() => expect(within(filaDe('Peso muerto', 2)).getByLabelText('hecha')).toBeInTheDocument())
+      await waitFor(() => expect(within(filaDe('Plancha', 1)).getByLabelText('hecha')).toBeInTheDocument())
       expect(within(filaDe('Peso muerto', 1)).getByLabelText('hecha')).toBeInTheDocument()
-
-      // La serie al máximo sigue pendiente, con su "Hecho" que abre el cajón.
-      expect(within(filaDe('Plancha', 1)).queryByLabelText('hecha')).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Marcar hecha la serie 1 de Plancha' })).toBeInTheDocument()
-      // "Bloque terminado" desaparece aunque el bloque no esté completo.
+      expect(within(filaDe('Peso muerto', 2)).getByLabelText('hecha')).toBeInTheDocument()
+      // Ya no queda nada pendiente en el bloque.
       expect(within(bloque).queryByRole('button', { name: 'Bloque terminado' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Marcar hecha la serie 1 de Plancha' })).not.toBeInTheDocument()
+
+      // La serie al máximo se corrige desde el cajón, como cualquier resultado.
+      await userEvent.click(within(bloque).getByRole('button', { name: 'Serie 1 de Plancha' }))
+      const cajon = await screen.findByRole('dialog', { name: 'Plancha · Serie 1' })
+      expect(within(cajon).getByRole('button', { name: 'Editar' })).toBeInTheDocument()
+    })
+
+    it('un ejercicio con todas las series al máximo tiene "Ejercicio hecho" y las marca con 0 reps y su carga', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      const { cuerpos, handler } = postContado()
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        planCon((ejercicios) => {
+          ejercicios[3].series = [1, 2, 3].map((orden) => ({
+            id: 1130 + orden,
+            orden,
+            tipoCarga: 'KILOS_FIJOS',
+            alMaximo: true,
+            kilos: 20,
+            hecha: false,
+            resultado: null,
+          }))
+        }),
+        handler,
+      )
+      renderizar('/plan?dia=11')
+      await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+      await abrirEjercicio('Peso muerto')
+
+      await userEvent.click(screen.getByRole('button', { name: 'Ejercicio hecho' }))
+      const confirmacion = await screen.findByRole('dialog', { name: 'Peso muerto hecho' })
+      expect(within(confirmacion).getByText(/¿Marcar hechas 3 series con lo planificado\?/)).toBeInTheDocument()
+      await userEvent.click(within(confirmacion).getByRole('button', { name: 'Marcar hechas' }))
+
+      await waitFor(() =>
+        expect(cuerpos).toEqual([
+          { serieId: '1131', peso: 20, repeticiones: 0 },
+          { serieId: '1132', peso: 20, repeticiones: 0 },
+          { serieId: '1133', peso: 20, repeticiones: 0 },
+        ]),
+      )
+      // Mientras la confirmación se cierra no muestra "undefined".
+      expect(screen.queryByText(/undefined/)).not.toBeInTheDocument()
     })
   })
 
