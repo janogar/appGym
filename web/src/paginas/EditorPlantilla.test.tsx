@@ -2620,3 +2620,130 @@ Activación escapular con mancuernas 6x3kg`)
     expect(within(recuadros[2]).queryByText(/vueltas/i)).not.toBeInTheDocument()
   })
 })
+
+describe('circuitos en la escritura (decisión 153)', () => {
+  it('importa Circuito X5 y Circuito (vueltas libres), muestra sus reglas, previsualiza y envía circuito/vueltas', async () => {
+    const { recibido, handler } = cambio('put', '/dias/1001/ejercicios')
+    await abrirEditor('/plantillas/10', handler)
+
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Importar escritura al día 3' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Importar escritura · Día 3' })
+
+    await userEvent.click(within(cajon).getByRole('button', { name: '¿Cómo se escribe?' }))
+    const reglas = within(cajon).getByRole('note', { name: 'Cómo se escribe' })
+    expect(reglas).toHaveTextContent('Circuito X5')
+    expect(reglas).toHaveTextContent('Circuito (vueltas libres)')
+
+    const texto = `Circuito X5
+SENTADILLA 4x20kg
+Press de banca 10
+
+Circuito
+Salto al cajón 8`
+    const campo = within(cajon).getByRole('textbox', { name: 'Un ejercicio por renglón' })
+    await userEvent.click(campo)
+    await userEvent.paste(texto)
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Revisar' }))
+
+    expect(within(cajon).getByText('Circuito · 5 vueltas')).toBeInTheDocument()
+    expect(within(cajon).getByText('Circuito · vueltas libres')).toBeInTheDocument()
+    expect(within(cajon).getAllByText(/^✓/)).toHaveLength(3)
+
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
+    const asiQueda = within(cajon).getByRole('list', { name: 'Así queda el día' })
+    const grupos = within(asiQueda).getAllByRole('group', { name: 'Circuito' })
+    expect(grupos).toHaveLength(2)
+    expect(within(grupos[0]).getByText('Circuito · 2 ejercicios')).toBeInTheDocument()
+    expect(within(grupos[0]).getByText('5 vueltas')).toBeInTheDocument()
+    expect(within(grupos[0]).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'SENTADILLA1. 4 reps · 20 kg',
+      'Press de banca1. 10 reps · sin carga',
+    ])
+    expect(within(grupos[1]).getByText('Circuito · 1 ejercicio')).toBeInTheDocument()
+    expect(within(grupos[1]).getByText('Vueltas libres')).toBeInTheDocument()
+
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Confirmar y guardar' }))
+    await waitFor(() => expect(recibido.veces).toBe(1))
+    expect(recibido.cuerpo).toEqual({
+      ejercicios: [
+        {
+          ejercicioId: 1,
+          combinadoConAnterior: false,
+          circuito: true,
+          vueltas: 5,
+          series: [{ tipoCarga: 'KILOS_FIJOS', repeticiones: 4, kilos: 20 }],
+        },
+        {
+          ejercicioId: 2,
+          combinadoConAnterior: true,
+          series: [{ tipoCarga: 'SIN_CARGA', repeticiones: 10 }],
+        },
+        {
+          ejercicioId: 3,
+          combinadoConAnterior: false,
+          circuito: true,
+          series: [{ tipoCarga: 'SIN_CARGA', repeticiones: 8 }],
+        },
+      ],
+    })
+  })
+
+  it('valida una serie por ejercicio dentro de Circuito X5 y Circuito', async () => {
+    await abrirEditor('/plantillas/10')
+
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Importar escritura al día 3' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Importar escritura · Día 3' })
+    const campo = within(cajon).getByRole('textbox', { name: 'Un ejercicio por renglón' })
+    await userEvent.click(campo)
+    await userEvent.paste('Circuito X5\nSENTADILLA 3x5 60%\n\nCircuito\nPress de banca 2x10')
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Revisar' }))
+
+    expect(within(cajon).getByText('⚠ Dentro de un Circuito X5 va una serie por renglón')).toBeInTheDocument()
+    expect(within(cajon).getByText('⚠ Dentro de un Circuito va una serie por renglón')).toBeInTheDocument()
+    expect(within(cajon).getByRole('button', { name: 'Guardar' })).toBeDisabled()
+  })
+
+  it('al abrir "Importar escritura" en un día con circuitos los vuelve a escribir como Circuito X5 y Circuito', async () => {
+    const conCircuitos = plantilla()
+    ;(dias(conCircuitos, 0)[1] as { ejercicios: unknown[] }).ejercicios = [
+      {
+        id: 501,
+        orden: 1,
+        ejercicioId: 1,
+        ejercicioNombre: 'SENTADILLA',
+        combinadoConAnterior: false,
+        circuito: true,
+        vueltas: 5,
+        series: [{ id: 101, orden: 1, tipoCarga: 'KILOS_FIJOS', repeticiones: 4, kilos: 20 }],
+      },
+      {
+        id: 502,
+        orden: 2,
+        ejercicioId: 2,
+        ejercicioNombre: 'Press de banca',
+        combinadoConAnterior: true,
+        series: [{ id: 201, orden: 1, tipoCarga: 'SIN_CARGA', repeticiones: 10 }],
+      },
+      {
+        id: 503,
+        orden: 3,
+        ejercicioId: 3,
+        ejercicioNombre: 'Salto al cajón',
+        combinadoConAnterior: false,
+        circuito: true,
+        vueltas: null,
+        series: [{ id: 301, orden: 1, tipoCarga: 'SIN_CARGA', repeticiones: 8 }],
+      },
+    ]
+    await abrirCon(conCircuitos)
+
+    await userEvent.click(within(dia(1)).getByRole('button', { name: 'Importar escritura al día 1' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Importar escritura · Día 1' })
+    expect(within(cajon).getByRole('textbox', { name: 'Un ejercicio por renglón' })).toHaveValue(`Circuito X5
+SENTADILLA 4x20kg
+Press de banca 10
+
+Circuito
+Salto al cajón 8`)
+  })
+})

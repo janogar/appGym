@@ -151,6 +151,64 @@ Abdominales 4x15`
     ])
     expect(cantidadDeSeries(mixto)).toEqual([3, 3, 3, 4])
   })
+
+  it('lee Circuito X5 (y variantes x5 / X 5 / ×5) con una serie por ejercicio y vueltas fijas', () => {
+    for (const encabezado of ['Circuito X5', 'Circuito x5', 'Circuito X 5', 'CIRCUITO x 5', 'circuito ×5']) {
+      const texto = `${encabezado}
+Press 2 manos 10
+Remo 10 "pausa"
+Bici 5m
+Plancha 1m30s
+Clean pull max 70%`
+      const renglones = leerEscritura(texto)
+      expect(renglones.map((r) => [r.nombre, r.combinadoConAnterior, r.circuito, r.vueltas])).toEqual([
+        ['Press 2 manos', false, true, 5],
+        ['Remo', true, true, 5],
+        ['Bici', true, true, 5],
+        ['Plancha', true, true, 5],
+        ['Clean pull', true, true, 5],
+      ])
+      expect(renglones.map((r) => ('notacion' in r.lectura ? seriesDeNotacion(r.lectura.notacion) : []))).toEqual([
+        [{ repeticiones: 10 }],
+        [{ repeticiones: 10 }],
+        [{ segundos: 300 }],
+        [{ segundos: 90 }],
+        [{ alMaximo: true, porcentaje: 70 }],
+      ])
+      expect('notacion' in renglones[1].lectura && renglones[1].lectura.notacion.observacion).toBe('pausa')
+    }
+  })
+
+  it('lee Circuito sin número como vueltas libres y también acepta un único ejercicio', () => {
+    const texto = `Circuito
+Burpees 12
+Plancha 45s
+
+Circuito X3
+Saltos al cajón 8`
+    const renglones = leerEscritura(texto)
+    expect(renglones.map((r) => [r.nombre, r.combinadoConAnterior, r.circuito, r.vueltas])).toEqual([
+      ['Burpees', false, true, null],
+      ['Plancha', true, true, null],
+      ['Saltos al cajón', false, true, 3],
+    ])
+    expect(cantidadDeSeries(texto)).toEqual([1, 1, 1])
+  })
+
+  it('da error si un ejercicio del circuito tiene más de una serie, falta el % o Circuito X0', () => {
+    expect(leerEscritura('Circuito X5\nSentadilla 3x5 60%\nRemo 4x50% 3x60%').map((r) => r.lectura)).toEqual([
+      { error: 'Dentro de un Circuito X5 va una serie por renglón' },
+      { error: 'Dentro de un Circuito X5 va una serie por renglón' },
+    ])
+    expect(leerEscritura('Circuito\nPlancha 3x30s\nSentadilla 3x2 80').map((r) => r.lectura)).toEqual([
+      { error: 'Dentro de un Circuito va una serie por renglón' },
+      { error: '“3x2 80” sin %: ¿falta el %?' },
+    ])
+    expect(leerEscritura('Circuito X0\nSentadilla 4x20kg').map((r) => r.lectura)).toEqual([
+      { error: 'Las vueltas de un Circuito X deben ser al menos 1' },
+      { notacion: { partes: [{ cantidad: 1, serie: { repeticiones: 4, kilos: 20 } }] } },
+    ])
+  })
 })
 
 describe('separarRenglon', () => {
@@ -177,8 +235,10 @@ describe('conNombre', () => {
     expect(conNombre('Sentadila 5x5 75%\nRemo 3x8', 0, 'Sentadilla')).toBe('Sentadilla 5x5 75%\nRemo 3x8')
   })
 
-  it('conserva las repeticiones sueltas al cambiar el nombre con número dentro de Bloque X3', () => {
+  it('conserva las repeticiones sueltas al cambiar el nombre con número dentro de Bloque X3 y Circuito', () => {
     expect(conNombre('Bloque X3\nPress 2 mano 10', 1, 'Press 2 manos')).toBe('Bloque X3\nPress 2 manos 10')
+    expect(conNombre('Circuito X5\nPress 2 mano 10', 1, 'Press 2 manos')).toBe('Circuito X5\nPress 2 manos 10')
+    expect(conNombre('Circuito\nPress 2 mano 10', 1, 'Press 2 manos')).toBe('Circuito\nPress 2 manos 10')
   })
 })
 
@@ -260,5 +320,52 @@ describe('escribirDia', () => {
 
   it('un día vacío queda vacío', () => {
     expect(escribirDia([])).toBe('')
+  })
+
+  it('escribe Circuito X5, Circuito (vueltas libres) y circuito de 1 ejercicio y vuelve a leerlos igual', () => {
+    const texto = escribirDia([
+      { ejercicioNombre: 'Arranque', series: [serie(50), serie(50)] },
+      {
+        ejercicioNombre: 'Burpees',
+        circuito: true,
+        vueltas: 5,
+        series: [{ tipoCarga: 'SIN_CARGA', repeticiones: 10 }],
+      },
+      {
+        ejercicioNombre: 'Remo',
+        combinadoConAnterior: true,
+        observacion: 'fuerte',
+        series: [{ tipoCarga: 'KILOS_FIJOS', repeticiones: 8, kilos: 40 }],
+      },
+      {
+        ejercicioNombre: 'Bici',
+        circuito: true,
+        vueltas: null,
+        series: [{ tipoCarga: 'SIN_CARGA', segundos: 300 }],
+      },
+      {
+        ejercicioNombre: 'Plancha',
+        combinadoConAnterior: true,
+        series: [{ tipoCarga: 'SIN_CARGA', segundos: 45 }],
+      },
+      {
+        ejercicioNombre: 'Saltos',
+        circuito: true,
+        vueltas: 3,
+        series: [{ tipoCarga: 'SIN_CARGA', repeticiones: 6 }],
+      },
+    ])
+    expect(texto).toBe(
+      'Arranque 2x5 50%\n\nCircuito X5\nBurpees 10\nRemo 8x40kg "fuerte"\n\nCircuito\nBici 5m\nPlancha 45s\n\nCircuito X3\nSaltos 6',
+    )
+    expect(leerEscritura(texto).map((r) => [r.nombre, r.combinadoConAnterior, r.circuito, r.vueltas])).toEqual([
+      ['Arranque', false, undefined, undefined],
+      ['Burpees', false, true, 5],
+      ['Remo', true, true, 5],
+      ['Bici', false, true, null],
+      ['Plancha', true, true, null],
+      ['Saltos', false, true, 3],
+    ])
+    expect(cantidadDeSeries(texto)).toEqual([2, 1, 1, 1, 1, 1])
   })
 })

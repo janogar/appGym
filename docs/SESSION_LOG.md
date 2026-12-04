@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-04 — T130: escritura `Circuito X5` y `Circuito`
+
+- **Objetivo:** aplicar la parte de escritura de la decisión 153 (junto con 139 y 151): reconocer `Circuito X5` y `Circuito` (vueltas libres) en `web/src/escrituraDia.ts`, validar una sola serie por ejercicio, volver un día con circuitos a texto e integrarlo en el cajón `"Importar escritura"` (plantilla y plan asignado).
+- **Resultado:** soporte en `web/src/escrituraDia.ts` (`Circuito XN`, `Circuito`, validación de 1 serie por renglón y `vueltas >= 1`, `escribirDia` con circuito de 1 o más ejercicios), mapeo de `circuito` y `vueltas` en `EditorPlantilla.tsx` y `EditorPlanAsignado.tsx`, reglas `"¿Cómo se escribe?"`, badges y vista `"Así queda"` en el cajón, y tests en `escrituraDia.test.ts`, `EditorPlantilla.test.tsx` y `EditorPlanAsignado.test.tsx`.
+- **Verificaciones:** `./mvnw clean verify` (zona `America/Argentina/Buenos_Aires`) en verde: 927 tests de backend y 468 tests de Vitest en 31 archivos (`BUILD SUCCESS`).
+- **Pendientes:** ninguno (se prueba a mano en producción con el cierre del paso 16 en T134).
+
 ## 2026-12-04 — T129: resultado del circuito
 
 - **Objetivo:** aplicar la decisión 154 en el backend: migración V33 (`resultado_circuito` y `resultado_circuito_vuelta`), endpoints `POST`/`PUT`/`DELETE …/ejercicios/{ejercicioId}/circuito`, lectura embebida en el plan, estado del día, cumplimiento sin volumen, panel del entrenador, borrado programado, OpenAPI y tipos de la web.

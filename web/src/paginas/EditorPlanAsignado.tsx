@@ -38,6 +38,8 @@ function aSemanas(plan: PlanAsignado): SemanaEditable[] {
           ejercicioVideo: ejercicio.ejercicioVideo,
           observacion: ejercicio.observacion,
           combinadoConAnterior: ejercicio.combinadoConAnterior ?? false,
+          circuito: ejercicio.circuito ?? false,
+          vueltas: ejercicio.vueltas ?? null,
           series: [...(ejercicio.series ?? [])]
             .sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
             .map((serie) => ({

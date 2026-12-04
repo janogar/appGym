@@ -1069,4 +1069,54 @@ describe('"Importar escritura" en el plan asignado (decisión 139)', () => {
       ],
     })
   })
+
+  it('importa y vuelve a texto un circuito en el plan asignado', async () => {
+    const conCircuito = plan()
+    diaDe(conCircuito, 3).ejercicios = [
+      {
+        id: 5020,
+        orden: 1,
+        ejercicioId: 3,
+        ejercicioNombre: 'Press banca',
+        combinadoConAnterior: false,
+        circuito: true,
+        vueltas: 4,
+        series: [{ id: 50201, orden: 1, tipoCarga: 'KILOS_FIJOS', repeticiones: 8, kilos: 40, hecha: false }],
+      },
+    ]
+    const { recibido, handler } = cambio('put', '/dias/502/ejercicios', conCircuito)
+    servidor.use(...conAna({ inicial: conCircuito }).handlers, handler)
+    renderizar('/jugadores/10/planes/5/editar')
+    await screen.findByRole('heading', { name: 'Fuerza 2' })
+
+    await userEvent.click(within(dia(3)).getByRole('button', { name: 'Importar escritura al día 3' }))
+    const cajon = await screen.findByRole('dialog', { name: 'Importar escritura · Día 3' })
+    const campo = within(cajon).getByRole('textbox', { name: 'Un ejercicio por renglón' })
+    expect(campo).toHaveValue('Circuito X4\nPress banca 8x40kg')
+
+    await userEvent.clear(campo)
+    await userEvent.click(campo)
+    await userEvent.paste('Circuito\nSentadilla 10\nPress banca 8x40kg')
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Revisar' }))
+    expect(within(cajon).getByText('Circuito · vueltas libres')).toBeInTheDocument()
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Guardar' }))
+    await userEvent.click(within(cajon).getByRole('button', { name: 'Confirmar y guardar' }))
+
+    await waitFor(() => expect(recibido.veces).toBe(1))
+    expect(recibido.cuerpo).toEqual({
+      ejercicios: [
+        {
+          ejercicioId: 1,
+          combinadoConAnterior: false,
+          circuito: true,
+          series: [{ tipoCarga: 'SIN_CARGA', repeticiones: 10 }],
+        },
+        {
+          ejercicioId: 3,
+          combinadoConAnterior: true,
+          series: [{ tipoCarga: 'KILOS_FIJOS', repeticiones: 8, kilos: 40 }],
+        },
+      ],
+    })
+  })
 })

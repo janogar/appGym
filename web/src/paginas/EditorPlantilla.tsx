@@ -2,6 +2,7 @@ import {
   ActionIcon,
   Alert,
   Badge,
+  Box,
   Button,
   Card,
   Code,
@@ -107,6 +108,9 @@ export interface EjercicioEditable {
   observacion?: string | null
   /** Va en el mismo bloque que el ejercicio anterior del día (decisión 121). */
   combinadoConAnterior?: boolean
+  /** Inicio de un circuito (decisión 153); `vueltas` es null si son libres. */
+  circuito?: boolean
+  vueltas?: number | null
   series: SerieEditable[]
 }
 
@@ -1664,7 +1668,7 @@ function ejerciciosDeEscritura(
 ): NuevoEjercicio[] {
   return revisados.flatMap((revisado) => {
     const ejercicio = resuelto(revisado)
-    const { linea, nombre, lectura, combinadoConAnterior } = revisado.renglon
+    const { linea, nombre, lectura, combinadoConAnterior, circuito, vueltas } = revisado.renglon
     if (ejercicio === null || 'error' in lectura) {
       return []
     }
@@ -1672,6 +1676,12 @@ function ejerciciosDeEscritura(
       ejercicioId: ejercicio.id,
       series: seriesDeNotacion(lectura.notacion).map(nuevaDeNotada),
       combinadoConAnterior,
+    }
+    if (circuito && !combinadoConAnterior) {
+      nuevo.circuito = true
+      if (vueltas != null) {
+        nuevo.vueltas = vueltas
+      }
     }
     if (lectura.notacion.observacion !== undefined && lectura.notacion.observacion !== '') {
       nuevo.observacion = lectura.notacion.observacion
@@ -1702,6 +1712,10 @@ function ReglasEscritura() {
         Un renglón <Code>Bloque</Code> abre un bloque: los renglones siguientes entran en él hasta una línea en blanco o
         el siguiente <Code>Bloque</Code>. Con <Code>Bloque X3</Code>, cada renglón lleva una sola serie (<Code>4x20kg</Code>,{' '}
         <Code>10</Code>, <Code>5m</Code>) y se repite 3 veces.
+      </Text>
+      <Text size="sm">
+        Un renglón <Code>Circuito X5</Code> (5 vueltas) o <Code>Circuito</Code> (vueltas libres) abre un circuito,
+        también con una sola serie por renglón.
       </Text>
     </Stack>
   )
@@ -1861,11 +1875,11 @@ function MarcaRenglon({ revisado }: { revisado: RenglonRevisado }) {
   }
 }
 
-/** El día como quedaría, con el aspecto del editor: bloques en recuadros y cada serie. */
+/** El día como quedaría, con el aspecto del editor: bloques y circuitos en recuadros y cada serie. */
 function DiaAsiQueda({ revisados }: { revisados: RenglonRevisado[] }) {
   const ejercicios: EjercicioEditable[] = revisados.flatMap((revisado, i) => {
     const ejercicio = resuelto(revisado)
-    const { lectura, combinadoConAnterior } = revisado.renglon
+    const { lectura, combinadoConAnterior, circuito, vueltas } = revisado.renglon
     if (ejercicio === null || 'error' in lectura) {
       return []
     }
@@ -1876,31 +1890,52 @@ function DiaAsiQueda({ revisados }: { revisados: RenglonRevisado[] }) {
         ejercicioNombre: ejercicio.nombre,
         observacion: lectura.notacion.observacion,
         combinadoConAnterior,
+        ...(circuito && !combinadoConAnterior ? { circuito: true, vueltas: vueltas ?? null } : {}),
         series: seriesDeNotacion(lectura.notacion).map((serie, j) => ({ id: j, ...nuevaDeNotada(serie) })),
       },
     ]
   })
+  const tarjetas = (bloque: EjercicioEditable[]) =>
+    bloque.map((ejercicio) => (
+      <Card key={ejercicio.id} withBorder padding="xs" role="listitem" aria-label={ejercicio.ejercicioNombre}>
+        <Text fw={500}>{ejercicio.ejercicioNombre}</Text>
+        {ejercicio.observacion != null && ejercicio.observacion !== '' && (
+          <Text size="sm" c="dimmed">
+            {ejercicio.observacion}
+          </Text>
+        )}
+        {ejercicio.series.map((serie, j) => (
+          <Text key={serie.id} size="sm">
+            {j + 1}. {textoSerie(serie, ejercicio)}
+          </Text>
+        ))}
+      </Card>
+    ))
   return (
     <Stack gap="md" role="list" aria-label="Así queda el día">
-      {agruparEnBloques(ejercicios).map((bloque) => (
-        <RecuadroBloque key={bloque[0].id} cantidad={bloque.length} vueltas={vueltasDeBloque(bloque)}>
-          {bloque.map((ejercicio) => (
-            <Card key={ejercicio.id} withBorder padding="xs" role="listitem" aria-label={ejercicio.ejercicioNombre}>
-              <Text fw={500}>{ejercicio.ejercicioNombre}</Text>
-              {ejercicio.observacion != null && ejercicio.observacion !== '' && (
-                <Text size="sm" c="dimmed">
-                  {ejercicio.observacion}
+      {agruparEnBloques(ejercicios).map((bloque) => {
+        if (bloque[0].circuito) {
+          const vueltas = bloque[0].vueltas
+          return (
+            <Box key={bloque[0].id} role="group" aria-label="Circuito" p="xs" className="vk-bloque">
+              <Group gap="xs" align="center" wrap="wrap" mb={6}>
+                <Text size="xs" fw={800} tt="uppercase" className="vk-bloque-titulo">
+                  Circuito · {bloque.length} {bloque.length === 1 ? 'ejercicio' : 'ejercicios'}
                 </Text>
-              )}
-              {ejercicio.series.map((serie, j) => (
-                <Text key={serie.id} size="sm">
-                  {j + 1}. {textoSerie(serie, ejercicio)}
-                </Text>
-              ))}
-            </Card>
-          ))}
-        </RecuadroBloque>
-      ))}
+                <Badge size="xs" variant="light">
+                  {vueltas != null ? (vueltas === 1 ? '1 vuelta' : `${vueltas} vueltas`) : 'Vueltas libres'}
+                </Badge>
+              </Group>
+              <Stack gap="sm">{tarjetas(bloque)}</Stack>
+            </Box>
+          )
+        }
+        return (
+          <RecuadroBloque key={bloque[0].id} cantidad={bloque.length} vueltas={vueltasDeBloque(bloque)}>
+            {tarjetas(bloque)}
+          </RecuadroBloque>
+        )
+      })}
     </Stack>
   )
 }
@@ -2082,11 +2117,18 @@ function FormularioImportarEscritura({
                       {revisado.renglon.combinadoConAnterior ? '↳ ' : ''}
                       {revisado.renglon.nombre} {revisado.renglon.resto}
                     </Text>
-                    {!revisado.renglon.combinadoConAnterior && revisado.renglon.vueltas !== undefined && (
-                      <Badge size="xs" variant="light">
-                        {revisado.renglon.vueltas === 1 ? '1 vuelta' : `${revisado.renglon.vueltas} vueltas`}
-                      </Badge>
-                    )}
+                    {!revisado.renglon.combinadoConAnterior &&
+                      (revisado.renglon.circuito || revisado.renglon.vueltas != null) && (
+                        <Badge size="xs" variant="light">
+                          {revisado.renglon.circuito
+                            ? revisado.renglon.vueltas != null
+                              ? `Circuito · ${revisado.renglon.vueltas === 1 ? '1 vuelta' : `${revisado.renglon.vueltas} vueltas`}`
+                              : 'Circuito · vueltas libres'
+                            : revisado.renglon.vueltas === 1
+                              ? '1 vuelta'
+                              : `${revisado.renglon.vueltas} vueltas`}
+                        </Badge>
+                      )}
                   </Group>
                   <MarcaRenglon revisado={revisado} />
                   <ResolverRenglon
@@ -3344,6 +3386,8 @@ function aSemanas(plantilla: Plantilla): SemanaEditable[] {
           ejercicioVideo: ejercicio.ejercicioVideo,
           observacion: ejercicio.observacion,
           combinadoConAnterior: ejercicio.combinadoConAnterior ?? false,
+          circuito: ejercicio.circuito ?? false,
+          vueltas: ejercicio.vueltas ?? null,
           series: [...(ejercicio.series ?? [])]
             .sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
             .map((serie) => ({ ...serie, id: serie.id ?? 0, tipoCarga: serie.tipoCarga ?? 'SIN_CARGA' })),

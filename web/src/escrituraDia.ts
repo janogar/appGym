@@ -1,7 +1,8 @@
-// "Importar escritura" de un día (decisiones 139 y 151): un ejercicio por renglón, con su nombre y
-// sus series en la notación de la 138. Un renglón "Bloque" abre un bloque; "Bloque X3" abre uno
-// de 3 vueltas con una sola serie por renglón. Los siguientes entran en él hasta una línea en
-// blanco o el siguiente "Bloque". Fuera de un bloque, las líneas en blanco no cuentan.
+// "Importar escritura" de un día (decisiones 139, 151 y 153): un ejercicio por renglón, con su
+// nombre y sus series en la notación de la 138. Un renglón "Bloque" abre un bloque; "Bloque X3"
+// abre uno de 3 vueltas con una sola serie por renglón; "Circuito X5" o "Circuito" (vueltas
+// libres) abren un circuito con una sola serie por renglón. Los siguientes entran en él hasta una
+// línea en blanco o el siguiente encabezado. Fuera de un bloque, las líneas en blanco no cuentan.
 
 import { agruparEnBloques } from './bloques'
 import { normalizar } from './busqueda'
@@ -30,46 +31,55 @@ export interface RenglonEscrito {
   resto: string
   /** Va en el mismo bloque que el renglón anterior. */
   combinadoConAnterior: boolean
-  /** Vueltas del bloque cuando se escribió con `Bloque XN`. */
-  vueltas?: number
+  /** Vueltas del bloque (`Bloque XN`) o del circuito (`Circuito XN`, o `null` si son libres). */
+  vueltas?: number | null
+  /** Pertenece a un circuito (`Circuito` o `Circuito XN`, decisión 153). */
+  circuito?: boolean
   lectura: { notacion: Notacion } | { error: string }
 }
 
-const ENCABEZADO_BLOQUE = /^bloque(?:\s+[x×]\s*(\d+))?$/
-// Una sola serie escrita con repeticiones sin "1x" dentro de Bloque XN: 10, 10 "pausa", 10 20kg, 5 75%.
+const ENCABEZADO_BLOQUE = /^(bloque|circuito)(?:\s+[x×]\s*(\d+))?$/
+// Una sola serie escrita con repeticiones sin "1x" dentro de Bloque XN o Circuito: 10, 10 "pausa", 10 20kg, 5 75%.
 const REPES_SOLAS = /^\d+(?:\s+\d+(?:[.,]\d+)?\s*(?:%|kg))?(?:\s*["“].*)?$/i
 const COMILLAS = /["“]/
 // El primer número o "max" de un renglón, donde suelen empezar las series.
 const PRIMER_NUMERO = /^(?:\d|max)/i
 
-type EncabezadoBloque = { vueltas?: number } | { error: string }
+type EncabezadoBloque = { circuito: boolean; vueltas?: number | null } | { error: string }
 
 function leerEncabezadoBloque(linea: string): EncabezadoBloque | null {
   const match = ENCABEZADO_BLOQUE.exec(normalizar(linea.trim()))
   if (match === null) {
     return null
   }
-  if (match[1] === undefined) {
-    return {}
+  const circuito = match[1] === 'circuito'
+  if (match[2] === undefined) {
+    return circuito ? { circuito: true, vueltas: null } : { circuito: false }
   }
-  const vueltas = Number(match[1])
+  const vueltas = Number(match[2])
+  if (circuito) {
+    if (vueltas < 1) {
+      return { error: 'Las vueltas de un Circuito X deben ser al menos 1' }
+    }
+    return { circuito: true, vueltas }
+  }
   if (vueltas < 1 || vueltas > SERIES_MAXIMAS) {
     return { error: `Las vueltas de un Bloque X van de 1 a ${SERIES_MAXIMAS}` }
   }
-  return { vueltas }
+  return { circuito: false, vueltas }
 }
 
-function leerCorte(texto: string, conVueltas: boolean) {
+function leerCorte(texto: string, conUnaSerie: boolean) {
   const leido = leerNotacion(texto)
   if ('valor' in leido) {
     return leido
   }
-  if (conVueltas && REPES_SOLAS.test(texto)) {
-    const conUnaSerie = leerNotacion(`1x${texto}`)
-    if ('valor' in conUnaSerie) {
-      return conUnaSerie
+  if (conUnaSerie && REPES_SOLAS.test(texto)) {
+    const conUna = leerNotacion(`1x${texto}`)
+    if ('valor' in conUna) {
+      return conUna
     }
-    return { error: conUnaSerie.error.replace('“1x', '“') }
+    return { error: conUna.error.replace('“1x', '“') }
   }
   return leido
 }
@@ -81,7 +91,8 @@ function leerCorte(texto: string, conVueltas: boolean) {
  */
 export function separarRenglon(
   linea: string,
-  vueltas?: number,
+  vueltas?: number | null,
+  circuito = false,
 ): Omit<RenglonEscrito, 'linea' | 'combinadoConAnterior'> {
   const texto = linea.trim()
   const comillas = texto.search(COMILLAS)
@@ -93,31 +104,33 @@ export function separarRenglon(
       cortes.push(i)
     }
   }
-  const conVueltas = vueltas !== undefined
+  const conUnaSerie = circuito || vueltas != null
   for (const corte of cortes) {
     const resto = texto.slice(corte)
-    const leido = leerCorte(resto, conVueltas)
+    const leido = leerCorte(resto, conUnaSerie)
     if ('valor' in leido) {
-      if (conVueltas) {
+      if (conUnaSerie) {
         const total = leido.valor.partes.reduce((suma, parte) => suma + parte.cantidad, 0)
         if (total !== 1) {
+          const encabezado = circuito ? (vueltas != null ? `Circuito X${vueltas}` : 'Circuito') : `Bloque X${vueltas}`
           return {
             nombre: texto.slice(0, corte).trim(),
             resto,
-            lectura: { error: `Dentro de un Bloque X${vueltas} va una serie por renglón` },
+            lectura: { error: `Dentro de un ${encabezado} va una serie por renglón` },
           }
         }
+        const cantidad = circuito ? 1 : vueltas!
         return {
           nombre: texto.slice(0, corte).trim(),
           resto,
           lectura: {
-            notacion: { ...leido.valor, partes: [{ cantidad: vueltas, serie: leido.valor.partes[0].serie }] },
+            notacion: { ...leido.valor, partes: [{ cantidad, serie: leido.valor.partes[0].serie }] },
           },
         }
       }
       return { nombre: texto.slice(0, corte).trim(), resto, lectura: { notacion: leido.valor } }
     }
-    if (conVueltas && leido.error.includes('sin %')) {
+    if (conUnaSerie && leido.error.includes('sin %')) {
       break
     }
   }
@@ -125,7 +138,7 @@ export function separarRenglon(
   if (enNumero === undefined) {
     return { nombre: texto, resto: '', lectura: { error: 'Faltan las series, por ejemplo 3x5 75%' } }
   }
-  const leido = leerCorte(texto.slice(enNumero), conVueltas)
+  const leido = leerCorte(texto.slice(enNumero), conUnaSerie)
   return {
     nombre: texto.slice(0, enNumero).trim(),
     resto: texto.slice(enNumero),
@@ -133,16 +146,18 @@ export function separarRenglon(
   }
 }
 
-/** Los renglones de ejercicio del texto, en orden, con su bloque. */
+/** Los renglones de ejercicio del texto, en orden, con su bloque o circuito. */
 export function leerEscritura(texto: string): RenglonEscrito[] {
   const renglones: RenglonEscrito[] = []
   let enBloque = false
-  // Si el próximo renglón del bloque es el primero (no va combinado con el anterior).
+  // Si el próximo renglón del grupo es el primero (no va combinado con el anterior).
   let primeroDelBloque = false
-  let vueltasBloque: number | undefined = undefined
+  let enCircuito = false
+  let vueltasBloque: number | null | undefined = undefined
   texto.split('\n').forEach((linea, indice) => {
     if (linea.trim() === '') {
       enBloque = false
+      enCircuito = false
       vueltasBloque = undefined
       return
     }
@@ -157,19 +172,22 @@ export function leerEscritura(texto: string): RenglonEscrito[] {
           lectura: { error: encabezado.error },
         })
         enBloque = false
+        enCircuito = false
         vueltasBloque = undefined
         return
       }
       enBloque = true
       primeroDelBloque = true
+      enCircuito = encabezado.circuito
       vueltasBloque = encabezado.vueltas
       return
     }
     renglones.push({
       linea: indice,
       combinadoConAnterior: enBloque && !primeroDelBloque,
+      ...(enCircuito ? { circuito: true } : {}),
       ...(vueltasBloque !== undefined ? { vueltas: vueltasBloque } : {}),
-      ...separarRenglon(linea, vueltasBloque),
+      ...separarRenglon(linea, vueltasBloque, enCircuito),
     })
     primeroDelBloque = false
   })
@@ -191,6 +209,8 @@ export interface EjercicioParaEscribir {
   ejercicioNombre: string
   observacion?: string | null
   combinadoConAnterior?: boolean
+  circuito?: boolean
+  vueltas?: number | null
   series: SerieParaEscribir[]
 }
 
@@ -227,28 +247,35 @@ function renglonDe(ejercicio: EjercicioParaEscribir, unaSerie = false): string {
 
 /**
  * El día pasado a texto: cada ejercicio en su renglón (nombre, series y observación entre
- * comillas) y cada bloque con su renglón "Bloque" (o "Bloque XN" si tienen N series iguales),
- * entre líneas en blanco.
+ * comillas) y cada bloque o circuito con su encabezado (`Bloque`, `Bloque XN`, `Circuito` o
+ * `Circuito XN`), entre líneas en blanco.
  */
 export function escribirDia(ejercicios: EjercicioParaEscribir[]): string {
   const lineas: string[] = []
-  let anteriorEnBloque = false
+  let anteriorEnGrupo = false
   for (const bloque of agruparEnBloques(ejercicios)) {
-    const enBloque = bloque.length >= 2
-    if (lineas.length > 0 && (enBloque || anteriorEnBloque)) {
+    const esCircuito = Boolean(bloque[0].circuito)
+    const enGrupo = esCircuito || bloque.length >= 2
+    if (lineas.length > 0 && (enGrupo || anteriorEnGrupo)) {
       lineas.push('')
     }
-    const vueltas = vueltasDeBloque(bloque)
-    if (vueltas !== null) {
-      lineas.push(`Bloque X${vueltas}`)
-      lineas.push(...bloque.map((ejercicio) => renglonDe(ejercicio, true)))
+    if (esCircuito) {
+      const vueltas = bloque[0].vueltas
+      lineas.push(vueltas != null ? `Circuito X${vueltas}` : 'Circuito')
+      lineas.push(...bloque.map((ejercicio) => renglonDe(ejercicio, ejercicio.series.length === 1)))
     } else {
-      if (enBloque) {
-        lineas.push('Bloque')
+      const vueltas = vueltasDeBloque(bloque)
+      if (vueltas !== null) {
+        lineas.push(`Bloque X${vueltas}`)
+        lineas.push(...bloque.map((ejercicio) => renglonDe(ejercicio, true)))
+      } else {
+        if (enGrupo) {
+          lineas.push('Bloque')
+        }
+        lineas.push(...bloque.map((ejercicio) => renglonDe(ejercicio)))
       }
-      lineas.push(...bloque.map((ejercicio) => renglonDe(ejercicio)))
     }
-    anteriorEnBloque = enBloque
+    anteriorEnGrupo = enGrupo
   }
   return lineas.join('\n')
 }

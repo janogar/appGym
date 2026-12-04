@@ -2,16 +2,16 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T130 — Escritura `Circuito X5` y `Circuito`
+## Siguiente tarea: T131 — Editor: "+ Circuito", recuadro, "Cambiar vueltas" y "Deshacer circuito"
 
-Tercera tarea del paso 16 (circuitos). T129 quedó hecha el 2026-12-04 (`f27f40e`).
+Cuarta tarea del paso 16 (circuitos). T130 quedó hecha el 2026-12-04.
 
-- **Qué hacer:** aplicar la parte de escritura de la decisión 153 (con las reglas de renglón de la 151 y 139): reconocer `Circuito X5` (también `x5` o `X 5`) y `Circuito` (vueltas libres) en `web/src/escrituraDia.ts` al importar un día y al pasar un día a texto, validando que cada ejercicio del circuito tenga una sola serie, y enviarlo/mostrarlo en el cajón "Importar escritura" de `web/src/paginas/EditorPlantilla.tsx` (plantilla y plan asignado).
-- **Archivos:** `web/src/escrituraDia.ts`, `web/src/escrituraDia.test.ts`, `web/src/paginas/EditorPlantilla.tsx`, `web/src/paginas/EditorPlantilla.test.tsx`, `web/src/paginas/EditorPlanAsignado.tsx` y `web/src/paginas/EditorPlanAsignado.test.tsx` (si corresponde).
-- **Decisión nueva:** ninguna (aplica la 153; también las 139 y 151).
-- **Terminado cuando:** tests de Vitest en `escrituraDia.test.ts` y tests del cajón "Importar escritura" cubriendo `Circuito X5`, `Circuito` (vueltas libres), validación de 1 serie por ejercicio, texto de ayuda `"¿Cómo se escribe?"` y vuelta de día a texto; `./mvnw clean verify` (o `npm test` y `npm run build` en `web/`) en verde.
-- **Fuera de alcance:** botones "+ Circuito" y recuadro en el editor (T131), tarjeta con cronómetro del jugador (T132), vista del entrenador y PDF (T133).
-- **Siguiente:** T131 (editor: "+ Circuito", recuadro con vueltas, "Cambiar vueltas" y "Deshacer circuito", decisión 153).
+- **Qué hacer:** aplicar la parte del editor de la decisión 153 en plantilla y plan asignado: agregar botón "+ Circuito" junto a "+ Bloque" (con elección de vueltas fijas o libres y una sola serie por ejercicio), mostrar el recuadro del circuito ("Circuito · 5 vueltas" o "Vueltas libres"), y sumar en el menú del bloque las acciones "Cambiar vueltas" (`PATCH …/circuito/vueltas`) y "Deshacer circuito" (`POST …/circuito/deshacer`), usando las rutas ya creadas en T128.
+- **Archivos:** `web/src/paginas/RecuadroBloque.tsx`, `web/src/paginas/EditorPlantilla.tsx`, `web/src/paginas/EditorPlantilla.test.tsx`, `web/src/paginas/EditorPlanAsignado.tsx` y `web/src/paginas/EditorPlanAsignado.test.tsx`.
+- **Decisión nueva:** ninguna (aplica la 153).
+- **Terminado cuando:** tests de Vitest en `EditorPlantilla.test.tsx` y `EditorPlanAsignado.test.tsx` cubriendo "+ Circuito" (vueltas fijas y libres, una serie por ejercicio, agregar ejercicio al circuito), recuadro con vueltas, "Cambiar vueltas" y "Deshacer circuito" en plantilla y plan asignado; `./mvnw clean verify` en verde.
+- **Fuera de alcance:** tarjeta con cronómetro del jugador en `/plan` (T132), vista del entrenador y PDF (T133).
+- **Siguiente:** T132 (jugador: tarjeta del circuito en `/plan` con cronómetro, "+ Vuelta", "Deshacer vuelta", "Terminar", `localStorage`, Wake Lock y resultado; decisión 154).
 
 ## Verificación pendiente
 
