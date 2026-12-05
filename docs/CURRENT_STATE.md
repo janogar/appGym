@@ -34,6 +34,9 @@ Antes era la sección 7 de `ARQUITECTURA.md` (hoy `DECISIONS.md`). Los números 
 | 14 | Minutos en las series (`Bici 5m`) y bloques con vueltas en la escritura (`Bloque X3`, una serie por renglón); arreglo de los bloques que se pierden al asignar una plantilla | ✅ Hecho (T119–T123; decisiones 150 y 151) |
 | 15 | Plan cerrado por ejercicio: cada ejercicio se abre al tocarlo, y un bloque abre una sola tabla con todos sus ejercicios | ✅ Hecho (T124–T127; decisión 152) |
 | 16 | Circuitos: grupo con vueltas fijas o libres, cronómetro que sube y "+ Vuelta"; un día con plan y circuito o solo circuito | 🔄 En curso (sigue T134; T128–T134; decisiones 153 y 154) |
+| 17 | RM con gráfico de evolución por ejercicio y selector de rango (3 meses, 1 año, todo), para el jugador y en lectura para el entrenador | ⏳ Planificado (T135–T138; decisión 157 propuesta) |
+| 18 | "Mis videos": los clips de técnica de los últimos 90 días en un solo lugar, también los de planes viejos, sin que se pierdan al quitar la serie | ⏳ Planificado (T139–T142; decisión 158 propuesta) |
+| 19 | Avisos push al celular del entrenador (PWA con service worker): RM nuevo, día terminado, clip subido y comentario, con tabla de eventos | ⏳ Planificado (T143–T148; decisión 159 propuesta) |
 | Último | Prueba manual de toda la app con el usuario, después del último paso de la hoja de ruta (sigue siendo el último aunque se sumen pasos; pedida el 2026-12-02) | ⏳ Pendiente (T107) |
 
 ## Pasos 14 a 16: pedido del usuario (2026-12-03)
@@ -89,6 +92,85 @@ T119 es un arreglo sin regla nueva.
 | T134 | M | Cierre del paso 16: merge a `main` con permiso, deploy (V32 y V33) y prueba a mano en el celular, también con la pantalla bloqueada durante el cronómetro | `main` desplegado con el paso 16 y probado a mano | Pendiente |
 
 Orden sugerido: T128 → T129 → T130 → T131 → T132 → T133 → T134.
+
+## Pasos 17 a 19: pedido del usuario (2026-12-05)
+
+Planificados el 2026-12-05 a partir de un pedido del usuario. Empiezan después de cerrar el paso 16 (T134). Cada tarea de código es un commit que pasa `./mvnw test` y, si toca la web, `./mvnw verify` (decisiones 43 y 89). **Las decisiones 157–159 son propuestas: no están en `DECISIONS.md` ni se implementan hasta que el usuario las apruebe** (en la conversación o con `/acordar`), junto con las preguntas abiertas de cada paso.
+
+### Pedido
+
+1. **RM visible con gráfico de progreso:** un historial de RM con fecha (una fila nueva cada vez que cambia, sin pisar la anterior) y un gráfico de la evolución de cada ejercicio (por ejemplo, la sentadilla a lo largo de tres años), con un selector de rango (3 meses, 1 año, todo).
+2. **Avisos push para el entrenador:** la web como PWA, el entrenador acepta los avisos, y cuando un jugador carga un RM nuevo, termina de entrenar, sube un video o deja un comentario, el servidor le manda un push al celular. Se arma con una tabla de eventos.
+3. **Videos viejos:** que el jugador pueda ver sus videos viejos, de hasta 3 meses, y después se borren.
+
+### Lo que se vio en el código
+
+- **El historial de RM ya existe.** `registro_rm` guarda una fila por alta (manual con `POST …/rm` o automática con una serie de 1 repetición, decisiones 68 y 155) y no pisa las anteriores; `PUT …/rm/{rmId}` corrige una fila (decisión 79) y `DELETE` la borra, las dos auditadas. `GET /api/jugadores/{id}/rm` (`RMEjercicioResponse`) ya devuelve, por ejercicio, el vigente y el historial completo, y lo leen el jugador, su entrenador y el ADMIN (decisión 41). **El paso 17 es casi todo web: no hace falta migración ni endpoint nuevo.**
+- **No hay gráfico de RM.** `/rm` (`RM.tsx`) es un `Accordion` con el historial en lista; el único `LineChart` parecido es el de `PesoCorporal.tsx` (y el de `HistorialEjercicio.tsx`, que sale de resultados, no de RM: decisión 35). El entrenador no tiene una vista de los RM de un jugador: `JugadorEntrenador.tsx` tiene solo las pestañas Plan y Progreso; el panel `/hoy` muestra "RM nuevos de la semana".
+- **Los videos ya existen y ya se borran a los 90 días.** Los clips de técnica (decisiones 123 y 131, T89) están en `clip_tecnica` (V28) y en `app.clips.carpeta`; `ClipTecnicaService.DIAS_DE_VIDA = 90` y el borrado programado borra los vencidos y los huérfanos. Lo que falta es verlos juntos: hoy solo se listan por plan (`GET …/planes/{planId}/clips`) y se abren desde la serie en `/plan`.
+- **Un clip se pierde antes de los 90 días** si el entrenador quita la serie, el ejercicio, el día o la semana: `fk_clip_tecnica_serie` es `ON DELETE CASCADE`. Y el clip no guarda ni el ejercicio ni la fecha: los saca de la serie.
+- **La unificación de ejercicios** (`UnificacionEjercicioService`, decisión 81) no toca `clip_tecnica`, porque hoy el clip no guarda ejercicio; si el paso 18 suma `ejercicio_id`, la unificación tiene que pasarlo también.
+- **PWA sin service worker** (decisión 113): `web/public/manifest.webmanifest` existe, pero no hay `sw.js`, y sin service worker no hay push. "Instalar en Android" nunca se probó (decisión 118). En iPhone, el push web solo funciona con la app agregada a la pantalla de inicio (iOS 16.4 o más nuevo) y el permiso se pide desde un toque del usuario.
+- **No hay eventos ni envíos asíncronos:** no hay `@Async` ni `@TransactionalEventListener` en el código. Lo más parecido a una "tabla de eventos" es `evento_auditoria` (decisión 66), que es otra cosa (la lee solo el ADMIN y se guarda 2 años).
+- **Los cuatro eventos ya tienen dónde engancharse:** RM nuevo en `RegistroRMService` (alta manual) y `ResultadoPlanService.subirRM` (automático); clip subido en `ClipTecnicaService`; comentario en `ComentarioDiaService` (alta y edición, que lo vuelve a sin leer: decisión 125); "terminó de entrenar" no existe como tal: el panel calcula `entrenoHoy` con al menos una serie hecha (`PanelEntrenadorService`) y el estado completo del día se calcula en la lectura del plan, con series y circuitos (decisión 154).
+- **HTTPS ya está** (Tailscale Funnel, decisión 101), que el push necesita. `SpaConfig` sirve lo que no es `/assets/**` con `no-store`, así que un `/sw.js` en `web/public/` se actualiza solo.
+- **Cifrado del push:** Nimbus (decisión 57) ya firma JWT y sirve para la firma VAPID (ES256); el cifrado del mensaje (RFC 8291, `aes128gcm`) se hace con la criptografía del JDK (ECDH P-256, HKDF y AES-GCM). La librería conocida para Java (`nl.martijndwars:web-push`) suma BouncyCastle y casi no se mantiene.
+
+### Decisiones propuestas (pendientes de aprobación)
+
+- **157. RM con gráfico de evolución.** Amplía la 99. En `/rm`, al abrir la fila de un ejercicio se ve arriba del historial un gráfico escalonado del RM vigente en el tiempo (cada alta es un escalón; las ediciones corrigen el punto, no suman uno) y un selector de rango "3 meses / 1 año / Todo" (por defecto "1 año"; se recuerda en `?rango=`). Con un rango que empieza después del primer RM, la línea arranca con el RM vigente al comienzo del rango. Con un solo RM se muestra el punto y el texto "Cargá otro RM para ver la evolución". Los RM estimados (decisión 137) no se dibujan. El entrenador ve lo mismo en lectura en una pestaña "RM" de `/jugadores/:id` (Plan, Progreso, RM). Sin cambios en la API.
+- **158. "Mis videos".** Amplía la 131. El clip guarda el ejercicio, la fecha del día y la descripción de la serie (V35, con relleno desde la serie para los existentes) y deja de borrarse con la serie: `serie_id` pasa a `ON DELETE SET NULL`. Así dura sus 90 días aunque el entrenador cambie el plan; solo lo borran el jugador, el vencimiento o el borrado de la cuenta (84). La unificación de ejercicios (81) pasa también `clip_tecnica.ejercicio_id`. `GET /api/jugadores/{jugadorId}/clips` (jugador, su entrenador y el ADMIN) lista los clips de todos sus planes, del más nuevo al más viejo, con `ejercicioId`, `ejercicioNombre`, `fecha`, `serie`, `comentario`, `creadoEn` y `seBorraEl`, con filtro opcional `?ejercicioId=`; el enlace firmado sale de `GET /api/jugadores/{jugadorId}/clips/{clipId}/enlace`. En la web, el jugador tiene "Mis videos" (`/videos`) en el menú si tiene la función `usa_clips` o algún clip, con las portadas agrupadas por semana, filtro por ejercicio, "Se borra el d/m" (destacado a 7 días o menos), reproducir y borrar; el entrenador ve lo mismo en una pestaña "Videos" de `/jugadores/:id` y comenta desde ahí. Con la función apagada, el jugador sigue viendo y borrando los que tiene.
+- **159. Avisos push para el entrenador.** Cambia la 113 y amplía la sección 6. La web suma un service worker mínimo (`web/public/sw.js`) solo para recibir avisos y abrirlos: sin caché, todo sigue yendo a la red. Tabla `evento_entrenador` (V36: entrenador, jugador, tipo `RM_NUEVO` / `DIA_TERMINADO` / `CLIP_SUBIDO` / `COMENTARIO`, ids de referencia, `creado_en`, `leido_en`), que se escribe en la misma transacción que la acción del jugador; se borra a los 90 días y con la cuenta (84). Tabla `suscripcion_push` (V37: usuario, `endpoint` único, `p256dh`, `auth`, `creado_en`); claves VAPID en variables de entorno (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`); el envío va después del commit y en otro hilo, y una suscripción que el servicio de push da por vencida (404 o 410) se borra. `GET /api/push/clave-publica`, `POST` y `DELETE /api/yo/suscripciones-push`, `POST /api/yo/suscripciones-push/prueba`; `GET /api/entrenador/eventos` y `POST …/eventos/{id}/leido`. Solo entrenadores reciben avisos en esta versión. "Terminó de entrenar" es el día que pasa a completo (todas sus series y circuitos hechos), una sola vez por día. El RM nuevo avisa altas manuales y automáticas, no ediciones; el comentario avisa altas y ediciones. Cada tipo se puede apagar. Tocar el aviso abre la página del caso (el día en `/jugadores/:id/plan?dia=…`, la pestaña RM o Videos). Al salir (logout) se borra la suscripción de ese celular.
+
+### Preguntas abiertas (para acordar antes de empezar cada paso)
+
+Paso 17: preguntas 1–4 acordadas el 2026-12-05 (gráfico dentro de cada fila, rango elegible con "1 año" por defecto, pestaña "RM" del entrenador y sin peso máximo en el gráfico); ver `ACUERDOS.md`.
+
+Paso 18:
+
+5. ¿El clip deja de borrarse cuando el entrenador quita la serie (recomendado, si no "hasta 3 meses" no se cumple) o se mantiene la cascada?
+6. ¿"3 meses" son los 90 días que ya existen (recomendado) o tres meses de calendario?
+7. ¿El entrenador también tiene la vista "Videos" del jugador (recomendado) o solo el jugador?
+
+Paso 19:
+
+8. "Terminó de entrenar": ¿el día completo (recomendado), la primera serie del día ("empezó a entrenar"), o los dos?
+9. ¿Avisos agrupados (por ejemplo, un solo aviso si un jugador carga 3 RM en 5 minutos) o uno por evento (recomendado para empezar)?
+10. ¿El entrenador elige qué tipos de aviso recibe (recomendado: cuatro interruptores) o recibe todos?
+11. Cifrado del push: ¿implementación propia con el JDK y Nimbus, probada con el vector de prueba del RFC 8291 (recomendado), o la librería `nl.martijndwars:web-push`?
+12. ¿Se suma una lista "Novedades" en `/hoy` con los eventos y "Leído" (recomendado: sí, sale casi gratis de la tabla de eventos) o solo el push?
+13. ¿Los jugadores también reciben avisos (por ejemplo, "tu entrenador comentó tu clip")? Recomendado: no en este paso; la tabla y el service worker quedan listos para sumarlo.
+
+### Paso 17: RM con gráfico
+
+| Tarea | Riesgo | Contenido | Terminado cuando | Estado |
+|---|---|---|---|---|
+| T135 | B | Funciones puras en `web/src/paginas/formatoRM.ts`: `puntosEvolucion` (historial → puntos del más viejo al más nuevo, sin estimados) y `recortarAlRango` (`3m` / `1a` / `todo`, con el punto vigente al comienzo del rango); fechas en la zona de la API (`fechas.ts`) | Tests de Vitest de los rangos, del punto de arranque, de un solo RM y de un historial con dos RM el mismo día | Pendiente |
+| T136 | M | Componente `GraficoRM` (`LineChart` de `@mantine/charts` con `curveType="stepAfter"`, eje Y en kg, tooltip con fecha y kg) y `SegmentedControl` de rango con `?rango=`, dentro de cada fila abierta de `/rm` arriba del historial; texto con un solo RM; se carga lazy con el chunk `graficos` (decisión 119) | Tests de Vitest en `rutas.test.tsx` (gráfico visible al abrir, cambio de rango en la URL, un solo RM) | Pendiente |
+| T137 | M | Entrenador: pestaña "RM" en `JugadorEntrenador.tsx` (`/jugadores/:id/rm`) con la misma lista y el gráfico en lectura (sin "Cargar RM", "Editar" ni "Borrar"); el link "RM nuevos" del panel `/hoy` lleva ahí | Tests de Vitest en `JugadorEntrenador.test.tsx` y `PanelEntrenador.test.tsx` | Pendiente |
+| T138 | M | Cierre del paso 17: decisión 157 a `DECISIONS.md`, merge a `main` con permiso, deploy y prueba a mano en el celular (jugador y entrenador, un ejercicio con varios RM en fechas distintas) | `main` desplegado y probado | Pendiente |
+
+### Paso 18: "Mis videos"
+
+| Tarea | Riesgo | Contenido | Terminado cuando | Estado |
+|---|---|---|---|---|
+| T139 | A | V35: `clip_tecnica` suma `ejercicio_id` (FK a `ejercicio`), `fecha` (`date`) y `serie_texto`, rellenados desde la serie para los clips existentes, y `serie_id` pasa a nullable con `ON DELETE SET NULL` (sin perder el `UNIQUE`); `ClipTecnicaService` guarda los datos al subir y el plan sigue mostrando el clip en su serie; `UnificacionEjercicioService` pasa `ejercicio_id` (decisión 81) | Tests de migración (relleno), de servicio y de API: quitar la serie conserva el clip; la unificación lo mueve; el borrado programado sigue borrando a los 90 días | Pendiente |
+| T140 | M | `GET /api/jugadores/{jugadorId}/clips` (`?ejercicioId=` opcional) y `GET …/clips/{clipId}/enlace` fuera del plan, con permisos (jugador, su entrenador, ADMIN; otro entrenador 403); `seBorraEl` = `creadoEn` + 90 días en la zona de la API; OpenAPI y `npm run tipos` | Tests de API de la lista (todos los planes, orden, filtro, sin clips), del enlace y de los permisos | Pendiente |
+| T141 | M | Web: página `/videos` del jugador ("Mis videos" en `menu.ts`, visible con `usa_clips` o con algún clip): portadas agrupadas por semana, `Select` de ejercicio, "Se borra el d/m" (destacado a ≤ 7 días), `ModalClip` para ver, borrar con confirmación; pestaña "Videos" en `/jugadores/:id` para el entrenador, con el comentario | Tests de Vitest (lista, filtro, aviso de vencimiento, borrar, vista del entrenador con comentario) | Pendiente |
+| T142 | M | Cierre del paso 18: decisión 158 a `DECISIONS.md`, merge con permiso, deploy con V35 y prueba en el celular (subir un clip, verlo en "Mis videos", quitar la serie desde el editor y ver que el clip sigue) | `main` desplegado y probado | Pendiente |
+
+### Paso 19: avisos push para el entrenador
+
+| Tarea | Riesgo | Contenido | Terminado cuando | Estado |
+|---|---|---|---|---|
+| T143 | A | Tabla de eventos (V36 `evento_entrenador`), entidad, repositorio y `EventoEntrenadorService.registrar`, llamado en la misma transacción desde `RegistroRMService` (alta manual), `ResultadoPlanService.subirRM` (automático), `ClipTecnicaService` (subida), `ComentarioDiaService` (alta y edición) y el resultado de serie y de circuito cuando el día pasa a completo (una vez por día); `GET /api/entrenador/eventos` y `POST …/{id}/leido`; borrado a los 90 días y con la cuenta en `BorradoProgramadoService` | Tests de servicio de cada tipo (y que un día completo no avisa dos veces) y de API (permisos, leído) | Pendiente |
+| T144 | A | Envío push: claves VAPID por variables de entorno (`app.push.*`; sin claves la app arranca y no manda nada), V37 `suscripcion_push`, `GET /api/push/clave-publica`, `POST`/`DELETE /api/yo/suscripciones-push` y `…/prueba`; `EnvioPushService` con VAPID firmado con Nimbus (ES256) y cifrado RFC 8291 con el JDK; envío con `@TransactionalEventListener(AFTER_COMMIT)` y `@Async` desde T143; 404/410 borran la suscripción; preferencias por tipo (si se aprueba la pregunta 10); README "Despliegue" con las variables nuevas y cómo generar las claves | Test del cifrado con el vector del RFC 8291, test del envío contra un servidor HTTP simulado (cabeceras `Authorization: vapid`, `TTL`, `Content-Encoding: aes128gcm`; borrado ante 410) y tests de API | Pendiente |
+| T145 | A | Web: `web/public/sw.js` (eventos `push` y `notificationclick`, sin `fetch` ni caché), registro del service worker al iniciar, página "Avisos" del entrenador (en el menú) con "Activar avisos en este celular" (pide el permiso con un toque, se suscribe con la clave pública y la manda a la API), estado (activados, bloqueados por el navegador, no soportado, iPhone sin instalar con la explicación "Compartir → Agregar a inicio"), "Mandar aviso de prueba" y los interruptores por tipo; el logout borra la suscripción de ese celular; cambia la decisión 113 | Tests de Vitest con `Notification`, `serviceWorker` y `PushManager` simulados; `manifest.test.ts` sigue en verde | Pendiente |
+| T146 | M | Web: lista "Novedades" en `/hoy` con los eventos sin leer (texto, jugador, hace cuánto), "Leído" y link al caso; el clic del aviso abre la misma página | Tests de Vitest en `PanelEntrenador.test.tsx` | Pendiente |
+| T147 | M | Servidor: generar las claves VAPID, sumarlas al `.env` del servidor (archivos solo del servidor, ver README "Despliegue") y revisar que Tailscale Funnel deja pasar `/sw.js` con `no-store` | Variables en el servidor; `curl -I https://erreme.tail7a67d4.ts.net/sw.js` da 200 | Pendiente |
+| T148 | M | Cierre del paso 19: decisión 159 a `DECISIONS.md`, merge con permiso, deploy con V36 y V37 y prueba a mano con el usuario: entrenador en Android (Chrome, instalada y sin instalar) y en iPhone (instalada en inicio), un jugador que carga un RM, termina un día, sube un clip y comenta; tocar cada aviso; logout y que deje de llegar. Si en Android se puede instalar, se cierra también lo de la decisión 118 | `main` desplegado y los cuatro avisos probados en el celular | Pendiente |
+
+Orden sugerido: T135 → T138 (paso 17), T139 → T142 (paso 18), T143 → T148 (paso 19). El paso 18 va antes que el 19 porque el aviso "subió un video" abre la pestaña "Videos". Antes de cada paso, correr `/acordar` con las preguntas abiertas de ese paso.
 
 ## Último paso: prueba manual de toda la app
 

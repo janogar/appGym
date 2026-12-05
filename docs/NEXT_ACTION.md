@@ -11,7 +11,7 @@ Séptima y última tarea del paso 16 (circuitos). T133 quedó hecha el 2026-12-0
 - **Decisión nueva:** ninguna (aplica 130, 153 y 154).
 - **Terminado cuando:** `main` desplegado con V32 y V33 y el paso 16 probado a mano en el celular con el usuario (incluida pantalla bloqueada durante el cronómetro).
 - **Fuera de alcance:** empezar la unificación de RM por familias de ejercicios (decisión 155, paso siguiente después de cerrar el paso 16).
-- **Siguiente:** paso siguiente de `docs/ACUERDOS.md` (unificación de RM por familias de ejercicios, decisión 155) y luego T107 (prueba manual completa de toda la app).
+- **Siguiente:** paso siguiente de `docs/ACUERDOS.md` (unificación de RM por familias de ejercicios, decisión 155); después los pasos 17 (RM con gráfico, T135–T138), 18 ("Mis videos", T139–T142) y 19 (avisos push al entrenador, T143–T148), planificados el 2026-12-05 en `CURRENT_STATE.md` con las decisiones 157–159 propuestas y sus preguntas abiertas para acordar con `/acordar`; y al final T107 (prueba manual completa de toda la app).
 
 ## Verificación pendiente
 
