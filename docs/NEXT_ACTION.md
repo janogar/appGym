@@ -2,23 +2,23 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T136 — Gráfico de RM en `/rm`
+## Siguiente tarea: T137 — Pestaña "RM" del entrenador
 
-Segunda tarea del paso 17 (RM con gráfico, T135–T138). T135 dejó las funciones de rango en `formatoRM.ts` el 2026-12-06.
+Tercera tarea del paso 17 (RM con gráfico, T135–T138). T136 dejó el gráfico en `/rm` (`GraficoRM.tsx`, cargado con `lazy` dentro de `RM.tsx`) el 2026-12-06.
 
-- **Qué hacer:** componente `GraficoRM` (`LineChart` de `@mantine/charts` con `curveType="stepAfter"`, eje Y en kg, tooltip con fecha y kg) y `SegmentedControl` de rango ("3 meses / 1 año / Todo") con `?rango=`, dentro de cada fila abierta de `/rm` arriba del historial. Los puntos salen de `puntosEvolucion` y `recortarAlRango` (`formatoRM.ts`, T135). Con un solo RM: el punto y el texto "Cargá otro RM para ver la evolución". Se carga lazy con el chunk `graficos` (decisión 119).
-- **Archivos:** `web/src/paginas/RM.tsx`, un componente nuevo `web/src/paginas/GraficoRM.tsx` y `web/src/rutas.test.tsx`.
+- **Qué hacer:** pestaña "RM" en `/jugadores/:id` (`/jugadores/:id/rm`, junto a Plan y Progreso) con la misma lista de RM por ejercicio y el gráfico con su rango (`?rango=`), en solo lectura: sin "Cargar RM", "Editar" ni "Borrar". El link de "RM nuevos" del panel `/hoy` lleva ahí. Reutilizar `GraficoRM` y lo que haga falta de `RM.tsx`.
+- **Archivos:** `web/src/paginas/JugadorEntrenador.tsx`, `web/src/rutas.tsx` (ruta nueva), `web/src/paginas/PanelEntrenador.tsx` (link), `web/src/paginas/RM.tsx` si hay que compartir la lista, y los tests `web/src/paginas/JugadorEntrenador.test.tsx` y `web/src/paginas/PanelEntrenador.test.tsx`.
 - **Decisión nueva:** ninguna en esta tarea; aplica la 157, acordada (entra a `DECISIONS.md` en T138).
-- **Terminado cuando:** tests de Vitest en `rutas.test.tsx` (gráfico visible al abrir la fila, cambio de rango en la URL, un solo RM con su texto); `./mvnw clean verify` en verde.
-- **Fuera de alcance:** la pestaña "RM" del entrenador (T137), cambios en la API, el peso máximo de los resultados en el gráfico, cambios en `formatoRM.ts` salvo que haga falta para el gráfico.
-- **Siguiente:** T137 (pestaña "RM" del entrenador) y T138 (cierre del paso 17); después los pasos 18 y 19 (`CURRENT_STATE.md`, con las preguntas 5–13 por acordar con `/acordar`) y al final T107.
+- **Terminado cuando:** tests de Vitest en `JugadorEntrenador.test.tsx` (pestaña visible, lista y gráfico en lectura, sin botones de edición) y `PanelEntrenador.test.tsx` (el link de "RM nuevos" lleva a `/jugadores/:id/rm`); `./mvnw clean verify` en verde.
+- **Fuera de alcance:** cambios en la API, el peso máximo de los resultados en el gráfico, cambios en `formatoRM.ts` salvo que hagan falta, el cierre del paso (T138).
+- **Siguiente:** T138 (cierre del paso 17: decisión 157 a `DECISIONS.md`, merge a `main` con permiso, deploy y prueba a mano en el celular); después los pasos 18 y 19 (`CURRENT_STATE.md`, con las preguntas 5–13 por acordar con `/acordar`) y al final T107.
 
 ### Acordado con el usuario (2026-12-05, con /acordar)
 
 - **Decisión asociada:** 157 (texto en "Decisiones propuestas" de `docs/CURRENT_STATE.md`, pasos 17 a 19).
-- **Respuestas del usuario:** (1) el gráfico va dentro de cada fila de `/rm`, arriba del historial; (2) el rango se elige entre "3 meses / 1 año / Todo", por defecto "1 año", recordado en `?rango=`; (3) el entrenador lo ve en una pestaña nueva "RM" de `/jugadores/:id`, en lectura; (4) el gráfico muestra solo el RM, sin el peso máximo de los resultados.
+- **Respuestas del usuario:** (1) el gráfico va dentro de cada fila, arriba del historial; (2) rango "3 meses / 1 año / Todo", por defecto "1 año", en `?rango=`; (3) el entrenador lo ve en una pestaña nueva "RM" de `/jugadores/:id` (Plan, Progreso, RM), en solo lectura; el link de "RM nuevos" del panel `/hoy` lleva ahí; (4) solo el RM, sin el peso máximo de los resultados.
 - **Sin cambios en la API:** el gráfico sale de `GET /api/jugadores/{id}/rm` tal como está.
-- **T136:** `GraficoRM` (`LineChart` escalonado, `curveType="stepAfter"`, kg y fecha en el tooltip) y `SegmentedControl` de rango con `?rango=` (por defecto `1a`), dentro de cada fila abierta, arriba del historial. Con un solo RM: el punto y "Cargá otro RM para ver la evolución". Carga con el chunk `graficos` (decisión 119). Terminado cuando: tests de Vitest en `rutas.test.tsx` (gráfico al abrir, cambio de rango en la URL, un solo RM).
+- **T137:** `/jugadores/:id/rm` en `JugadorEntrenador.tsx`: la misma lista con el gráfico, sin "Cargar RM", "Editar" ni "Borrar". El link de "RM nuevos" de `/hoy` lleva ahí. Terminado cuando: tests de Vitest en `JugadorEntrenador.test.tsx` y `PanelEntrenador.test.tsx`.
 
 ## Verificación pendiente
 

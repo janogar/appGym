@@ -1,6 +1,6 @@
 import { Accordion, Alert, Badge, Button, Group, Loader, Stack, Text, Title } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { cliente, pedir } from '../api/cliente'
@@ -9,10 +9,18 @@ import type { components } from '../api/esquema'
 import { hoyEnLaApi } from '../fechas'
 import { useSesion } from '../sesion/contexto'
 import { type AccionRM, CajonRM } from './CajonRM'
-import { fechaLarga, kilos } from './formatoRM'
+import { fechaLarga, kilos, type RangoRM } from './formatoRM'
 
 type RMEjercicio = components['schemas']['RMEjercicioResponse']
 type Registro = components['schemas']['RMEjercicioResponseItem']
+
+// Así el gráfico (recharts) baja recién al abrir una fila (decisión 119).
+const GraficoRM = lazy(() => import('./GraficoRM').then((m) => ({ default: m.GraficoRM })))
+
+/** El rango de ?rango=: "1a" si falta o no es válido (decisión 157). */
+function rangoDeLaUrl(valor: string | null): RangoRM {
+  return valor === '3m' || valor === '1a' || valor === 'todo' ? valor : '1a'
+}
 
 /** "100 kg · 12/11/2026". */
 function rm(registro: Registro): string {
@@ -66,6 +74,8 @@ export function RM() {
     const cargar = parametros.get('cargar')
     return cargar === null ? null : { tipo: 'alta', ejercicioId: cargar === '' ? null : cargar }
   })
+  const [abierto, setAbierto] = useState<string | null>(null)
+  const rango = rangoDeLaUrl(parametros.get('rango'))
   const hoy = hoyEnLaApi()
   const rms = useQuery({
     queryKey: ['rm', jugadorId],
@@ -76,8 +86,26 @@ export function RM() {
   function cerrar() {
     setAccion(null)
     if (parametros.has('cargar')) {
-      setParametros({}, { replace: true })
+      setParametros(
+        (previos) => {
+          const nuevos = new URLSearchParams(previos)
+          nuevos.delete('cargar')
+          return nuevos
+        },
+        { replace: true },
+      )
     }
+  }
+
+  function cambiarRango(nuevo: RangoRM) {
+    setParametros(
+      (previos) => {
+        const nuevos = new URLSearchParams(previos)
+        nuevos.set('rango', nuevo)
+        return nuevos
+      },
+      { replace: true },
+    )
   }
 
   function elegido(ejercicio: RMEjercicio, registro: Registro) {
@@ -113,7 +141,7 @@ export function RM() {
     return (
       <Stack align="stretch">
         <Group>{botonCargar}</Group>
-        <Accordion variant="separated">
+        <Accordion variant="separated" value={abierto} onChange={setAbierto}>
           {rms.data.map((ejercicio) => (
             <Accordion.Item key={ejercicio.ejercicioId} value={String(ejercicio.ejercicioId)}>
               <Accordion.Control>
@@ -125,11 +153,23 @@ export function RM() {
                 )}
               </Accordion.Control>
               <Accordion.Panel>
-                <Historial
-                  ejercicio={ejercicio}
-                  alEditar={(registro) => setAccion({ tipo: 'editar', registro: elegido(ejercicio, registro) })}
-                  alBorrar={(registro) => setAccion({ tipo: 'borrar', registro: elegido(ejercicio, registro) })}
-                />
+                <Stack>
+                  {abierto === String(ejercicio.ejercicioId) && (
+                    <Suspense fallback={<Loader size="sm" aria-label="Cargando gráfico" />}>
+                      <GraficoRM
+                        ejercicioNombre={ejercicio.ejercicioNombre ?? ''}
+                        historial={ejercicio.historial}
+                        rango={rango}
+                        alCambiarRango={cambiarRango}
+                      />
+                    </Suspense>
+                  )}
+                  <Historial
+                    ejercicio={ejercicio}
+                    alEditar={(registro) => setAccion({ tipo: 'editar', registro: elegido(ejercicio, registro) })}
+                    alBorrar={(registro) => setAccion({ tipo: 'borrar', registro: elegido(ejercicio, registro) })}
+                  />
+                </Stack>
               </Accordion.Panel>
             </Accordion.Item>
           ))}

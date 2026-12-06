@@ -517,6 +517,8 @@ describe('agregar', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /Duplicar semana/ })).not.toBeInTheDocument())
     // El editor pasa a la semana nueva después de cerrar el modal: si se elige antes "Sem 1", esa navegación la pisa.
     await waitFor(() => expect(router.state.location.search).toBe('?semana=3'))
+    // El selector de semanas marca la nueva un instante después de la URL: hasta entonces "Sem 1" sigue marcada y tocarla no cambia nada.
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Sem 3' })).toBeChecked())
     await userEvent.click(screen.getByRole('radio', { name: 'Sem 1' }))
     await elegirEnMenu('Acciones de la semana 1', 'Duplicar')
     modal = await screen.findByRole('dialog', { name: 'Duplicar semana 1' })

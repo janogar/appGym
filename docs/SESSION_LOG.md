@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-06 — T136: gráfico de RM en `/rm`
+
+- **Objetivo:** el gráfico escalonado del RM con selector de rango dentro de cada fila de `/rm` (decisión 157).
+- **Resultado:** `GraficoRM.tsx` nuevo (`LineChart` `stepAfter`, `SegmentedControl` "3 meses / 1 año / Todo", texto con un solo RM), cargado con `React.lazy` solo en la fila abierta de `RM.tsx`, con `?rango=` (por defecto `1a`); `cerrar()` ahora borra solo `?cargar=`. 3 tests nuevos en `rutas.test.tsx`. Además, los tests de la web que fallaban al azar: carrera en "duplica con descarga" de `EditorPlantilla.test.tsx` (esperaba `?semana=3` pero no que "Sem 3" quedara marcada), y Vitest con `maxWorkers: 4`, `testTimeout` 15 s y `asyncUtilTimeout` 5 s. Commit `feat: gráfico de RM en /rm (T136)`.
+- **Verificaciones:** `./mvnw clean verify` en verde: 927 del backend y 503 de Vitest (32 archivos). Antes del arreglo fallaban 3–4 tests de otros archivos en cada corrida, también en `5920244`. No probado a mano.
+- **Pendientes:** `web/node_modules` se vacía solo minutos después de instalar (probablemente por iCloud en Documentos); 2 errores de lint en `Plan.tsx`.
+
 ## 2026-12-06 — T135: funciones de rango del gráfico de RM
 
 - **Objetivo:** las funciones puras del gráfico de RM (decisión 157): historial → puntos y recorte a 3 meses / 1 año / todo, arrancando con el RM vigente al inicio del rango.

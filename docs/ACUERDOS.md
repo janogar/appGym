@@ -11,8 +11,3 @@ Lo acordado con el usuario para tareas que todavía no están en `NEXT_ACTION.md
   3. **Entrenador:** pestaña nueva "RM" en `/jugadores/:id` (Plan, Progreso, RM), en solo lectura; el link de "RM nuevos" del panel `/hoy` lleva ahí.
   4. **Peso máximo de resultados en el gráfico:** no, por ahora; el gráfico muestra solo el RM.
 - **Sin cambios en la API:** el gráfico sale de `GET /api/jugadores/{id}/rm` tal como está.
-
-### T137. Pestaña "RM" del entrenador
-
-- `/jugadores/:id/rm` en `JugadorEntrenador.tsx`: la misma lista con el gráfico, sin "Cargar RM", "Editar" ni "Borrar". El link de "RM nuevos" de `/hoy` lleva ahí.
-- **Terminado cuando:** tests de Vitest en `JugadorEntrenador.test.tsx` y `PanelEntrenador.test.tsx`.

@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, type RouteObject } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { borrarToken, obtenerToken, terminarSesion } from './api/sesion'
 import { SinPermiso } from './paginas/SinPermiso'
@@ -3176,6 +3176,9 @@ describe('plan del jugador', () => {
 })
 
 describe('RM del jugador', () => {
+  // El gráfico baja en su propio chunk (decisión 119): se carga antes para que el test no espere el módulo.
+  beforeAll(() => import('./paginas/GraficoRM'))
+
   /** Fija "ahora" sin tocar los timers (MSW y Testing Library los usan). */
   function ahora(instante: string) {
     vi.useFakeTimers({ toFake: ['Date'] })
@@ -3212,6 +3215,39 @@ describe('RM del jugador', () => {
     expect(registro(lista, 0)).toHaveTextContent('100 kg · 12/11/2026Vigente')
     expect(registro(lista, 1)).toHaveTextContent('92,5 kg · 1/10/2026')
     expect(registro(lista, 1)).not.toHaveTextContent('Vigente')
+  })
+
+  it('al abrir la fila muestra el gráfico arriba del historial, con "1 año" por defecto', async () => {
+    servidor.use(refreshCon(TOKEN_JUGADOR), rmsContados().handler)
+    renderizar('/rm')
+
+    const lista = await historial('Hip thrust')
+    const grafico = await screen.findByRole('img', { name: 'Evolución del RM de Hip thrust' })
+    expect(screen.getByRole('radio', { name: '1 año' })).toBeChecked()
+    expect(grafico.compareDocumentPosition(lista) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByRole('img', { name: 'Evolución del RM de Sentadilla' })).not.toBeInTheDocument()
+  })
+
+  it('el rango se cambia y queda en ?rango=', async () => {
+    servidor.use(refreshCon(TOKEN_JUGADOR), rmsContados().handler)
+    const router = renderizar('/rm?rango=3m')
+
+    await historial('Hip thrust')
+    expect(await screen.findByRole('radio', { name: '3 meses' })).toBeChecked()
+    await userEvent.click(screen.getByRole('radio', { name: 'Todo' }))
+
+    await waitFor(() => expect(router.state.location.search).toBe('?rango=todo'))
+    expect(screen.getByRole('radio', { name: 'Todo' })).toBeChecked()
+  })
+
+  it('con un solo RM muestra el punto y pide cargar otro', async () => {
+    servidor.use(refreshCon(TOKEN_JUGADOR), rmsContados().handler)
+    renderizar('/rm')
+
+    await historial('Sentadilla')
+    expect(await screen.findByRole('img', { name: 'Evolución del RM de Sentadilla' })).toBeInTheDocument()
+    expect(screen.getByText('Cargá otro RM para ver la evolución')).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: '1 año' })).not.toBeInTheDocument()
   })
 
   it('sin RM muestra el mensaje y el botón para cargar', async () => {

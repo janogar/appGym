@@ -30,5 +30,9 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // Con todos los archivos en paralelo, algunos tests pasan los 5 s por defecto.
+    testTimeout: 15000,
+    // Con un proceso por núcleo, la carga hace que los menús y modales de Mantine tarden en abrir y fallen tests al azar.
+    maxWorkers: 4,
   },
 })

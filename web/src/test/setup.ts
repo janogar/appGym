@@ -1,12 +1,15 @@
 import '@testing-library/jest-dom/vitest'
 
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll } from 'vitest'
 
 // La API simulada con MSW (decisión 89). Cada test define sus handlers con servidor.use().
 // En MSW 3, onUnhandledFrame reemplaza a onUnhandledRequest: un pedido sin handler falla.
 export const servidor = setupServer()
+
+// findBy y waitFor esperan hasta 5 s en lugar de 1 s, por la misma carga en paralelo.
+configure({ asyncUtilTimeout: 5000 })
 
 beforeAll(() => {
   servidor.listen({ onUnhandledFrame: 'error' })
