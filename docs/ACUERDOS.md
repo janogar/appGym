@@ -12,11 +12,6 @@ Lo acordado con el usuario para tareas que todavía no están en `NEXT_ACTION.md
   4. **Peso máximo de resultados en el gráfico:** no, por ahora; el gráfico muestra solo el RM.
 - **Sin cambios en la API:** el gráfico sale de `GET /api/jugadores/{id}/rm` tal como está.
 
-### T136. Gráfico en `/rm`
-
-- `GraficoRM` (`LineChart` escalonado, `curveType="stepAfter"`, kg y fecha en el tooltip) y `SegmentedControl` de rango con `?rango=` (por defecto `1a`), dentro de cada fila abierta, arriba del historial. Con un solo RM: el punto y "Cargá otro RM para ver la evolución". Carga con el chunk `graficos` (decisión 119).
-- **Terminado cuando:** tests de Vitest en `rutas.test.tsx` (gráfico al abrir, cambio de rango en la URL, un solo RM).
-
 ### T137. Pestaña "RM" del entrenador
 
 - `/jugadores/:id/rm` en `JugadorEntrenador.tsx`: la misma lista con el gráfico, sin "Cargar RM", "Editar" ni "Borrar". El link de "RM nuevos" de `/hoy` lleva ahí.

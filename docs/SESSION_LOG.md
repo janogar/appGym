@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-06 — T135: funciones de rango del gráfico de RM
+
+- **Objetivo:** las funciones puras del gráfico de RM (decisión 157): historial → puntos y recorte a 3 meses / 1 año / todo, arrancando con el RM vigente al inicio del rango.
+- **Resultado:** `puntosEvolucion`, `inicioDelRango` y `recortarAlRango` en `web/src/paginas/formatoRM.ts`, con `formatoRM.test.ts` nuevo (19 tests). Commit `feat: funciones de rango del gráfico de RM (T135)`.
+- **Verificaciones:** `./mvnw clean verify` en verde: 927 del backend y 500 de Vitest (32 archivos). Un primer `npx vitest` falló porque `web/node_modules` estaba incompleto (sin `.bin`); después de que el build reinstaló las dependencias anduvo.
+- **Pendientes:** ninguno.
+
 ## 2026-12-05/06 — Plan de los pasos 17–19 y cierre de T134
 
 - **Objetivo:** planificar tres pedidos del usuario (RM con gráfico de evolución, avisos push al entrenador, ver los videos viejos de hasta 3 meses), acordar el paso 17 y cerrar T134.

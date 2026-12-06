@@ -2,23 +2,23 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T135 — Funciones de rango del gráfico de RM
+## Siguiente tarea: T136 — Gráfico de RM en `/rm`
 
-Primera tarea del paso 17 (RM con gráfico, T135–T138). El paso 16 se cerró con T134 el 2026-12-06.
+Segunda tarea del paso 17 (RM con gráfico, T135–T138). T135 dejó las funciones de rango en `formatoRM.ts` el 2026-12-06.
 
-- **Qué hacer:** en `web/src/paginas/formatoRM.ts`, `puntosEvolucion` (el historial de un ejercicio de `GET /api/jugadores/{id}/rm` → puntos del más viejo al más nuevo, sin RM estimados) y `recortarAlRango` (`3m`, `1a`, `todo`): con un rango que empieza después del primer RM, la línea arranca con el RM vigente al comienzo del rango. Fechas en la zona de la API (`fechas.ts`). Sin componente visual todavía (eso es T136).
-- **Archivos:** `web/src/paginas/formatoRM.ts` y un test nuevo (`web/src/paginas/formatoRM.test.ts`).
+- **Qué hacer:** componente `GraficoRM` (`LineChart` de `@mantine/charts` con `curveType="stepAfter"`, eje Y en kg, tooltip con fecha y kg) y `SegmentedControl` de rango ("3 meses / 1 año / Todo") con `?rango=`, dentro de cada fila abierta de `/rm` arriba del historial. Los puntos salen de `puntosEvolucion` y `recortarAlRango` (`formatoRM.ts`, T135). Con un solo RM: el punto y el texto "Cargá otro RM para ver la evolución". Se carga lazy con el chunk `graficos` (decisión 119).
+- **Archivos:** `web/src/paginas/RM.tsx`, un componente nuevo `web/src/paginas/GraficoRM.tsx` y `web/src/rutas.test.tsx`.
 - **Decisión nueva:** ninguna en esta tarea; aplica la 157, acordada (entra a `DECISIONS.md` en T138).
-- **Terminado cuando:** tests de Vitest de los tres rangos, del punto de arranque, de un solo RM y de dos RM el mismo día (desempate por id, decisión 28); `./mvnw clean verify` en verde.
-- **Fuera de alcance:** el gráfico y el selector en `/rm` (T136), la pestaña "RM" del entrenador (T137), cambios en la API.
-- **Siguiente:** T136 (gráfico en `/rm`), T137 (pestaña "RM" del entrenador) y T138 (cierre del paso 17); después los pasos 18 y 19 (`CURRENT_STATE.md`, con las preguntas 5–13 por acordar con `/acordar`) y al final T107.
+- **Terminado cuando:** tests de Vitest en `rutas.test.tsx` (gráfico visible al abrir la fila, cambio de rango en la URL, un solo RM con su texto); `./mvnw clean verify` en verde.
+- **Fuera de alcance:** la pestaña "RM" del entrenador (T137), cambios en la API, el peso máximo de los resultados en el gráfico, cambios en `formatoRM.ts` salvo que haga falta para el gráfico.
+- **Siguiente:** T137 (pestaña "RM" del entrenador) y T138 (cierre del paso 17); después los pasos 18 y 19 (`CURRENT_STATE.md`, con las preguntas 5–13 por acordar con `/acordar`) y al final T107.
 
 ### Acordado con el usuario (2026-12-05, con /acordar)
 
 - **Decisión asociada:** 157 (texto en "Decisiones propuestas" de `docs/CURRENT_STATE.md`, pasos 17 a 19).
 - **Respuestas del usuario:** (1) el gráfico va dentro de cada fila de `/rm`, arriba del historial; (2) el rango se elige entre "3 meses / 1 año / Todo", por defecto "1 año", recordado en `?rango=`; (3) el entrenador lo ve en una pestaña nueva "RM" de `/jugadores/:id`, en lectura; (4) el gráfico muestra solo el RM, sin el peso máximo de los resultados.
 - **Sin cambios en la API:** el gráfico sale de `GET /api/jugadores/{id}/rm` tal como está.
-- **T135:** `puntosEvolucion` y `recortarAlRango` en `formatoRM.ts`; la línea arranca con el RM vigente al comienzo del rango; los RM estimados no se dibujan; fechas en la zona de la API. Terminado cuando: tests de Vitest de los rangos, del punto de arranque, de un solo RM y de dos RM el mismo día.
+- **T136:** `GraficoRM` (`LineChart` escalonado, `curveType="stepAfter"`, kg y fecha en el tooltip) y `SegmentedControl` de rango con `?rango=` (por defecto `1a`), dentro de cada fila abierta, arriba del historial. Con un solo RM: el punto y "Cargá otro RM para ver la evolución". Carga con el chunk `graficos` (decisión 119). Terminado cuando: tests de Vitest en `rutas.test.tsx` (gráfico al abrir, cambio de rango en la URL, un solo RM).
 
 ## Verificación pendiente
 
