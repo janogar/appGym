@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-05/06 — Plan de los pasos 17–19 y cierre de T134
+
+- **Objetivo:** planificar tres pedidos del usuario (RM con gráfico de evolución, avisos push al entrenador, ver los videos viejos de hasta 3 meses), acordar el paso 17 y cerrar T134.
+- **Resultado:** pasos 17 (T135–T138), 18 (T139–T142) y 19 (T143–T148) en `CURRENT_STATE.md`, con las decisiones 157–159 propuestas y 13 preguntas abiertas; paso 17 acordado (`cc24947`). T134 cerrada con la confirmación del usuario: `main` ya estaba en `a6763c3` con el paso 16, V32–V34 y la decisión 156, desplegado y probado en el celular. Paso 16 movido a `HISTORIAL.md`; quitado de `ACUERDOS.md` el acuerdo de la unificación de RM, que ya se implementó en `1040bc1`.
+- **Verificaciones:** sin cambios de código; no se corrieron tests (el último verde es el de T133: 927 del backend y 480 de Vitest).
+- **Pendientes:** acordar las preguntas 5–13 (pasos 18 y 19) antes de empezarlos.
+
 ## 2026-12-04 — T133: entrenador y PDF para circuitos
 
 - **Objetivo:** aplicar la parte del entrenador y del PDF de la decisión 154: mostrar en `/jugadores/:id/plan` (solo lectura) el circuito con `"5 vueltas en 18:32"` y tiempos por vuelta sin controles de edición/acción, y mostrar el circuito en el PDF del día (`web/src/pdfDia.ts`) con sus vueltas (fijas o libres) y lugar para anotar.

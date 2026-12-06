@@ -482,6 +482,22 @@ Plan cerrado por ejercicio: cada ejercicio suelto se ve cerrado y se abre al toc
 
 Orden sugerido: T124 → T125 → T126 → T127.
 
+### Paso 16: tareas
+
+Circuitos: grupo con vueltas fijas o libres, cronómetro que sube, "+ Vuelta" y resultado propio; un día con plan y circuito o solo circuito (decisiones 153 y 154). Planificado el 2026-12-03 junto con los pasos 14 y 15.
+
+| Tarea | Riesgo | Contenido | Terminado cuando | Estado |
+|---|---|---|---|---|
+| T128 | A | Modelo y API del circuito (decisión 153): V32 (`circuito` y `vueltas` en el primer ejercicio del grupo, en la plantilla y en el plan asignado), crear (agregar en modo circuito), cambiar vueltas y deshacer, copia al asignar, al duplicar semana y al reemplazar el día; DTO, OpenAPI y tipos de la web (`npm run tipos`) | Tests de API de cada operación, con permisos y el 409 del plan inactivo | ✅ Hecha (2026-12-04): V32, entidades, DTOs/mappers, reglas de 1 serie y preservación de cabeza en `service/`, `PATCH …/circuito/vueltas`, `POST …/circuito/deshacer`, copia al asignar/duplicar/reemplazar, OpenAPI, `esquema.ts` y tests |
+| T129 | A | Resultado del circuito (decisión 154): V33 (`resultado_circuito`), `POST`/`PUT`/`DELETE …/planes/{planId}/ejercicios/{ejercicioId}/circuito`, embebido en el plan, estado del día, cumplimiento (`ProgresoPlanService`), panel del entrenador y borrado de cuenta | Tests de API y de servicio | ✅ Hecha (2026-12-04, `f27f40e`): V33 (`resultado_circuito` y `resultado_circuito_vuelta`), entidad/repositorio/DTOs/servicio/controlador (`POST`/`PUT`/`DELETE …/ejercicios/{ejercicioId}/circuito`), embebido en `PlanAsignadoResponse` marcando `hecha`, cumplimiento sin volumen en `ProgresoPlanService`, `resumenDiasSemana` para `PanelEntrenadorService`, `BorradoProgramadoService`, OpenAPI (132), `esquema.ts`, `PROJECT_MAP.md` y tests |
+| T130 | M | Escritura `Circuito X5` y `Circuito` (vueltas libres) en `escrituraDia.ts` y en el cajón "Importar escritura" | Tests de Vitest | ✅ Hecha (2026-12-04): lectura/vuelta a texto de `Circuito XN` y `Circuito` en `escrituraDia.ts`, validación de 1 serie por ejercicio, mapeo en plantilla y plan asignado, ayuda/badges/vista previa en "Importar escritura" y tests en Vitest |
+| T131 | M | Editor: "+ Circuito" junto a "+ Bloque", recuadro "Circuito · 5 vueltas" (o "vueltas libres"), "Cambiar vueltas" y "Deshacer circuito" en `EditorPlantilla.tsx` (plantilla y plan asignado) | Tests de Vitest | ✅ Hecha (2026-12-04): `RecuadroBloque` para circuitos (reutilizado en `DiaAsiQueda`), "+ Circuito" con vueltas fijas/libres y 1 serie por ejercicio, "+ Ejercicio al circuito", "Cambiar vueltas" y "Deshacer circuito" en plantilla y plan asignado, más tests en `EditorPlantilla.test.tsx` y `EditorPlanAsignado.test.tsx` |
+| T132 | A | Jugador: tarjeta del circuito en `/plan` con "Empezar", cronómetro que sube, "+ Vuelta", "Deshacer vuelta" y "Terminar"; estado en `localStorage`; Wake Lock; guardar, ver, editar y borrar el resultado | Tests de Vitest con `vi.useFakeTimers`; un día con solo un circuito funciona | ✅ Hecha (2026-12-04): `formatoCronometro`/`resumenCircuito`/`parsearCronometro` en `formatoPlan.ts`, `TarjetaCircuito` con cronómetro, `+ Vuelta`, `Deshacer vuelta`, `Terminar`/fin automático, `localStorage`, Wake Lock y CRUD `…/circuito` (regla de 7 días) en `Plan.tsx`, y 4 tests con `vi.useFakeTimers` en `rutas.test.tsx` |
+| T133 | B | Entrenador y PDF: el resultado del circuito ("5 vueltas en 18:32" y el tiempo de cada vuelta) en `/jugadores/:id/plan`, y el circuito en `pdfDia.ts` | Tests de Vitest y de `pdfDia.test.ts` | ✅ Hecha (2026-12-04): `etiquetaVueltasCircuito` en `formatoPlan.ts`, resguardo `!soloLectura` en `TarjetaCircuito` de `Plan.tsx`, `circuitoPdf` (vueltas fijas/libres, lugar para anotar y resultado cargado) en `pdfDia.ts`, y tests en `JugadorEntrenador.test.tsx` y `pdfDia.test.ts` |
+| T134 | M | Cierre del paso 16: merge a `main` con permiso, deploy (V32 y V33) y prueba a mano en el celular, también con la pantalla bloqueada durante el cronómetro | `main` desplegado con el paso 16 y probado a mano | ✅ Hecho (2026-12-06): `main` en `a6763c3` (fast-forward, con el paso 16, la unificación de RM de la decisión 155 y el arreglo de la 156), desplegado con V32–V34 y probado a mano en el celular según el usuario |
+
+Orden sugerido: T128 → T129 → T130 → T131 → T132 → T133 → T134.
+
 ## Problemas resueltos
 
 ### Resueltos en el paso 13
