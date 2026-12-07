@@ -76,6 +76,9 @@ class AsignacionPlanServiceTest {
     @Mock
     private AccesoJugadorService acceso;
 
+    @Mock
+    private AvisoService avisos;
+
     @InjectMocks
     private AsignacionPlanService service;
 
@@ -188,6 +191,7 @@ class AsignacionPlanServiceTest {
         assertThat(series).extracting(PlanAsignadoSerie::getKilos).containsExactly(null, 40.0, null);
         assertThat(series).extracting(PlanAsignadoSerie::getEjercicioBase).containsExactly(prensa, null, null);
 
+        verify(avisos).planAsignado(plan);
         assertThat(response).singleElement().satisfies(r -> {
             assertThat(r.jugadorId()).isEqualTo(JUGADOR_ID);
             assertThat(r.plantillaId()).isEqualTo(PLANTILLA_ID);

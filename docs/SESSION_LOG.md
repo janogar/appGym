@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-07 — T143: tabla de avisos y botón "Día terminado"
+
+- **Objetivo:** primera tarea del paso 19 (decisión 159 acordada): avisos guardados en la misma transacción que la acción, botón "Día terminado" en la API y lectura de los avisos.
+- **Resultado:** V36 (`aviso` con índice único parcial para empezado/terminado una vez por día, y `plan_asignado_dia.terminado_en`); `AvisoService` con los 7 tipos, llamado desde RM manual y automático, resultado de serie y de circuito (día completo con la consulta del panel), clips (subida y comentario, dentro y fuera del plan), comentario del día (alta y edición) y asignación; `DiaTerminadoService` y `POST`/`DELETE …/dias/{diaId}/terminado`; `GET /api/yo/avisos` y `POST …/{id}/leido`; borrado a 90 días y con la cuenta. `esquema.ts` con lo nuevo agregado a mano. Commit `feat: tabla de avisos y botón Día terminado (T143)`.
+- **Verificaciones:** `./mvnw clean verify`: 976 del backend y Vitest en verde. Para los tipos se levantó la API con un PostgreSQL descartable y se corrió `npm run tipos`; el resultado completo rompía la web y no se usó.
+- **Pendientes:** `esquema.ts` desactualizado respecto de la API, `Instant.now()` en `AsignacionPlanService`, `terminadoEn` fuera de la lectura del plan (para T146) y el borrado de avisos del entrenador al borrar un jugador, en "Sin paso asignado".
+
 ## 2026-12-07 — T142: cierre del paso 18 y acuerdo del paso 19
 
 - **Objetivo:** cerrar el paso 18: decisión 158 a `DECISIONS.md`, merge, deploy con V35 y prueba en el celular.

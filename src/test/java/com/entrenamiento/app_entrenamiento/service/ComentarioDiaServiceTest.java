@@ -80,6 +80,9 @@ class ComentarioDiaServiceTest {
     @Mock
     private AccesoJugadorService acceso;
 
+    @Mock
+    private AvisoService avisos;
+
     private ComentarioDiaService service;
 
     private final UsuarioAutenticado jugador = new UsuarioAutenticado(JUGADOR_ID, Rol.JUGADOR);
@@ -95,7 +98,7 @@ class ComentarioDiaServiceTest {
                 new PlanAsignadoService(planes, mock(RegistroRMRepository.class),
                         mock(ResultadoSeriePlanRepository.class), mock(ResultadoCircuitoRepository.class),
                         comentarios, mock(EstadoDiaRepository.class), acceso, RELOJ),
-                acceso, comentarios, RELOJ);
+                acceso, comentarios, avisos, RELOJ);
         plan = plan(PLAN_ID, JUGADOR_ID, true, 0);
         PlanAsignado inactivo = plan(PLAN_INACTIVO_ID, JUGADOR_ID, false, 100);
         PlanAsignado ajeno = plan(PLAN_AJENO_ID, 21, true, 200);
@@ -164,6 +167,7 @@ class ComentarioDiaServiceTest {
         ArgumentCaptor<ComentarioDia> guardado = ArgumentCaptor.forClass(ComentarioDia.class);
         verify(comentarios).saveAndFlush(guardado.capture());
         assertThat(guardado.getValue().getDia().getId()).isEqualTo(DIA_HOY);
+        verify(avisos).comentarioDia(guardado.getValue());
         assertThat(respuesta.diaId()).isEqualTo(DIA_HOY);
         assertThat(respuesta.texto()).isEqualTo("Bien");
         assertThat(respuesta.creadoEn()).isEqualTo(RELOJ.instant());
@@ -221,6 +225,7 @@ class ComentarioDiaServiceTest {
 
         assertThat(comentario.getTexto()).isEqualTo("Mejor de lo que pensaba");
         assertThat(comentario.getEditadoEn()).isEqualTo(RELOJ.instant());
+        verify(avisos).comentarioDia(comentario);
         assertThat(respuesta.id()).isEqualTo(900);
         assertThat(respuesta.texto()).isEqualTo("Mejor de lo que pensaba");
         assertThat(respuesta.creadoEn()).isEqualTo(Instant.parse("2026-11-20T12:00:00Z"));
@@ -245,6 +250,7 @@ class ComentarioDiaServiceTest {
 
         ComentarioDiaResponse primera = service.marcarLeido(entrenador, JUGADOR_ID, PLAN_ID, DIA_HOY);
         assertThat(primera.leidoEn()).isEqualTo(RELOJ.instant());
+        verify(avisos, never()).comentarioDia(any());
         assertThat(comentario.getLeidoEn()).isEqualTo(RELOJ.instant());
 
         Instant previo = Instant.parse("2026-11-22T15:00:00Z");
@@ -280,6 +286,7 @@ class ComentarioDiaServiceTest {
         service.borrar(jugador, JUGADOR_ID, PLAN_ID, DIA_PASADO);
 
         verify(comentarios).delete(comentario);
+        verify(avisos, never()).comentarioDia(any());
     }
 
     @Test

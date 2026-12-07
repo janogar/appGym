@@ -112,6 +112,7 @@ El resto del modelo objetivo de la v1 (retención y anonimización de la auditor
 | `V32` | Columnas `circuito` (`boolean NOT NULL DEFAULT false`) y `vueltas` (`integer`, nullable) en `plantilla_ejercicio` y `plan_asignado_ejercicio`, con `CHECK` de no combinado y `vueltas >= 1` solo en circuito (T128, decisión 153) | Hecha (T128) |
 | `V33` | Tablas `resultado_circuito` (`ejercicio_dia_id` `UNIQUE` con `ON DELETE CASCADE`, `vueltas_completadas >= 1`, `duracion_segundos >= 0`) y `resultado_circuito_vuelta` (`(resultado_circuito_id, orden)` con `ON DELETE CASCADE`; T129, decisión 154) | Hecha (T129) |
 | `V35` | `clip_tecnica` suma `ejercicio_id` (FK a `ejercicio`), `fecha` y `serie_texto`, rellenados desde la serie; `serie_id` pasa a nullable con `ON DELETE SET NULL` (mantiene `UNIQUE`; T139, decisión 158) | Hecha (T139) |
+| `V36` | `plan_asignado_dia.terminado_en` (`timestamptz`, nullable) y tabla `aviso` (`destinatario_id` y `jugador_id` a `usuario`; `tipo` con `CHECK` de los 7 tipos; `plan_id`, `dia_id`, `clip_id` y `ejercicio_id` con `ON DELETE SET NULL`; `creado_en`, `leido_en`), con índice único parcial `uq_aviso_tipo_dia (tipo, dia_id)` para `ENTRENAMIENTO_EMPEZADO` y `DIA_TERMINADO` (T143, decisión 159) | Hecha (T143) |
 
 ## Endpoints de la API (paso 3)
 
@@ -226,6 +227,8 @@ Los 13 endpoints del modelo viejo de días (T6–T9 y T11: `…/dias`, `…/dias
 | `DELETE /api/jugadores/{id}/planes/{planId}/dias/{diaId}/comentario` | Escritura propia. Borrar (204); sin plazo; sin comentario 404 | — | T32 ✅ |
 | `POST /api/jugadores/{id}/planes/{planId}/dias/{diaId}/comentario/leido` | Su entrenador (403 otro entrenador, jugador o ADMIN; 409 jugador desactivado). Marca el comentario como leído (200, idempotente; también en plan inactivo); editarlo lo vuelve a sin leer (decisión 125) | — | T83 ✅ |
 | `GET /api/entrenador/panel` | ENTRENADOR (403 otro rol). Sus jugadores activos en un pedido: hoy, días y cumplimiento de la semana ISO hasta hoy (< 70 % bajo), RM nuevos y comentarios sin leer (decisión 125) | — | T83 ✅ |
+| `POST` y `DELETE /api/jugadores/{id}/planes/{planId}/dias/{diaId}/terminado` | Escritura propia (403 su entrenador, ADMIN y otro jugador). Botón "Día terminado": `POST` guarda `terminadoEn` (200 `{diaId, terminadoEn}`, idempotente) y avisa `DIA_TERMINADO` una sola vez por día; `DELETE` lo quita (204) sin volver a avisar; 400 día futuro, 404 plan o día ajeno, 409 plan inactivo (T143, decisión 159) | `DiaTerminadoService` | T143 ✅ |
+| `GET /api/yo/avisos` y `POST /api/yo/avisos/{id}/leido` | Autenticado. Sus avisos, del más nuevo al más viejo (`AvisoResponse`: tipo, jugador, plan, día, clip, ejercicio, `creadoEn`, `leidoEn`); leído idempotente, 403 si es de otro, 404 inexistente (T143) | `AvisoService` | T143 ✅ |
 | `GET` y `DELETE /api/entrenador/vocabulario` | ENTRENADOR (403 otro rol; 404 ajeno/inexistente). Lista y borra las parejas texto normalizado → ejercicio aprendidas por el entrenador; las confirmaciones viajan con `textoConfirmado` en `CrearPlantillaRequest.Ejercicio` (decisión 140) | — | T99 ✅ |
 | `GET /api/jugadores/{id}/planes/{planId}/clips` | Lectura. Los clips del plan asignado, del más nuevo al más viejo (decisión 131) | — | T89 ✅ |
 | `POST /api/jugadores/{id}/planes/{planId}/series/{serieId}/clip` | Escritura propia. Subir un clip multipart (hasta 30 s y 100 MB) con `usa_clips` activa, día hoy o pasado y plan activo; ffmpeg lo convierte a MP4 720p sin audio/metadatos y saca portada (201; decisión 131) | — | T89 ✅ |
@@ -274,6 +277,8 @@ Tests de API de cada endpoint (revisado en T40; el detalle de cada clase, en "Te
 | `…/dias/{diaId}/comentario` (4) | `ComentarioDiaControllerTest` |
 | `…/dias/{diaId}/estado` (3) | `EstadoDiaControllerTest` |
 | `GET /api/entrenador/panel` | `PanelEntrenadorControllerTest` |
+| `…/dias/{diaId}/terminado` (2) | `DiaTerminadoControllerTest` |
+| `/api/yo/avisos` (2) | `AvisoControllerTest` |
 | Clips de técnica (`/api/jugadores/{id}/planes/{planId}/…/clip*` y `/api/clips/{clipId}/{tipo}`) | `ClipTecnicaControllerTest` |
 
 ## Tests
@@ -373,6 +378,9 @@ Tests de API de cada endpoint (revisado en T40; el detalle de cada clase, en "Te
 | `controller/VocabularioEntrenadorControllerTest` | Vocabulario del entrenador (T99): permisos (401/403), guardado con `textoConfirmado` en plantilla/plan (`PUT` día y `POST` `+ Ejercicio` / `+ Bloque`), rollback en errores, borrado (204/404), borrado en cascada al borrar ejercicio, conservación con `ejercicioActivo: false` al desactivar y unificación con suma de colisiones y limpieza de exactos |
 | `service/VocabularioEntrenadorServiceTest` | Unitarios Mockito de `VocabularioEntrenadorService`: normalización, creación/incremento, `actualizadoEn` posterior al corregir, deduplicación por día, ignorados y permisos |
 | `controller/ClipTecnicaControllerTest` | Clips de técnica (T89, `ConversorVideo` simulado): subida, reglas de negocio y permisos (400/403/409), listado, enlaces firmados de 5 min con `Range` (`200`/`206`/`416`) y firma vencida/inválida (`403`), comentario del entrenador, borrado y retención de 90 días / huérfanos |
+| `service/AvisoServiceTest` | Unitarios Mockito con `Clock` fijo (T143): los 7 tipos con su destinatario, jugador sin entrenador no avisa, `ENTRENAMIENTO_EMPEZADO` y `DIA_TERMINADO` por el insert de una vez por día, terminado solo con el día completo, leído 404/403/idempotente |
+| `controller/AvisoControllerTest` | Avisos contra PostgreSQL (T143): empezado y terminado una sola vez por día (por resultados, circuito o botón, en cualquier orden, también al deshacer), comentario alta y edición, RM manual y automático, plan asignado, cada usuario ve solo los suyos, leído (200/401/403/404) |
+| `controller/DiaTerminadoControllerTest` | Botón "Día terminado" (T143): marcar hoy y pasado, quitar, día futuro 400, 403 a otros, 409 plan inactivo, 404, y marcar-quitar-marcar deja un solo aviso |
 | `service/ConversorFfmpegTest` | Unitarios del parseo de duración y validación de pista de video de la salida de `ffmpeg` (T89) |
 | `init/LectorCsvTest` | Unitarios del lector del CSV: comas dentro de comillas, `""`, campos vacíos, BOM, líneas vacías y comilla sin cerrar |
 | `PrimerAdminTest` | Integración: con las variables crea un único ADMIN activo, con `debeCambiarPassword` y la contraseña en BCrypt; no duplica si ya hay uno; sin variables no crea nada |

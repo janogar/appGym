@@ -34,17 +34,20 @@ public class ComentarioDiaService {
     private final PlanAsignadoService planService;
     private final AccesoJugadorService acceso;
     private final ComentarioDiaRepository comentarios;
+    private final AvisoService avisos;
     private final Clock clock;
 
     public ComentarioDiaService(
             PlanAsignadoService planService,
             AccesoJugadorService acceso,
             ComentarioDiaRepository comentarios,
+            AvisoService avisos,
             Clock clock) {
 
         this.planService = planService;
         this.acceso = acceso;
         this.comentarios = comentarios;
+        this.avisos = avisos;
         this.clock = clock;
     }
 
@@ -65,6 +68,7 @@ public class ComentarioDiaService {
             // Otro pedido comentó el mismo día entre el chequeo y el insert.
             throw new ConflictoException("El día ya tiene un comentario.");
         }
+        avisos.comentarioDia(comentario);
         return PlanAsignadoMapper.aComentario(comentario);
     }
 
@@ -73,6 +77,7 @@ public class ComentarioDiaService {
 
         ComentarioDia comentario = existente(planActivo(autenticado, jugadorId, planId), diaId);
         comentario.editar(request.texto(), clock.instant());
+        avisos.comentarioDia(comentario);
         return PlanAsignadoMapper.aComentario(comentario);
     }
 

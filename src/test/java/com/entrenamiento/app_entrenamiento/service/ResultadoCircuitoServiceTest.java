@@ -70,6 +70,7 @@ class ResultadoCircuitoServiceTest {
     @Mock private PlanAsignadoRepository planes;
     @Mock private ResultadoCircuitoRepository resultados;
     @Mock private AccesoJugadorService acceso;
+    @Mock private AvisoService avisos;
 
     private ResultadoCircuitoService service;
 
@@ -93,7 +94,7 @@ class ResultadoCircuitoServiceTest {
                 new PlanAsignadoService(planes, mock(RegistroRMRepository.class),
                         mock(ResultadoSeriePlanRepository.class), resultados,
                         mock(ComentarioDiaRepository.class), mock(EstadoDiaRepository.class), acceso, RELOJ),
-                acceso, resultados, RELOJ);
+                acceso, resultados, avisos, RELOJ);
 
         plan = plan(PLAN_ID, JUGADOR_ID, true, 0);
         PlanAsignado inactivo = plan(PLAN_INACTIVO_ID, JUGADOR_ID, false, 100);
@@ -176,6 +177,7 @@ class ResultadoCircuitoServiceTest {
         assertThat(respuesta.vueltasCompletadas()).isEqualTo(4);
         assertThat(respuesta.duracionSegundos()).isEqualTo(900);
         assertThat(respuesta.tiemposVueltas()).containsExactly(220, 225, 225, 230);
+        verify(avisos).resultadoCargado(circuitoPasado.getDia());
 
         ResultadoCircuitoResponse sinTiempos = service.registrar(
                 jugador, JUGADOR_ID, PLAN_ID, circuitoHoy.getId(),
@@ -204,6 +206,7 @@ class ResultadoCircuitoServiceTest {
                 .isInstanceOf(DatosInvalidosException.class);
 
         verify(resultados, never()).saveAndFlush(any());
+        verify(avisos, never()).resultadoCargado(any());
     }
 
     @Test
@@ -245,6 +248,7 @@ class ResultadoCircuitoServiceTest {
 
         service.borrar(jugador, JUGADOR_ID, PLAN_ID, circuitoPasado.getId());
         verify(resultados).delete(alLimite);
+        verify(avisos, never()).resultadoCargado(any());
 
         // 8 días atrás: fuera de plazo (400).
         Instant hace8Dias = LocalDate.of(2026, 12, 7).atTime(23, 59).atZone(ZONA).toInstant();

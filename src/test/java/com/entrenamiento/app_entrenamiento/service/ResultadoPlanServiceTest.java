@@ -94,6 +94,9 @@ class ResultadoPlanServiceTest {
     @Mock
     private AuditoriaService auditoria;
 
+    @Mock
+    private AvisoService avisos;
+
     private ResultadoPlanService service;
 
     private final UsuarioAutenticado jugador = new UsuarioAutenticado(JUGADOR_ID, Rol.JUGADOR);
@@ -109,7 +112,7 @@ class ResultadoPlanServiceTest {
         service = new ResultadoPlanService(
                 new PlanAsignadoService(planes, registrosRM, resultados, mock(ResultadoCircuitoRepository.class),
                         mock(ComentarioDiaRepository.class), mock(EstadoDiaRepository.class), acceso, RELOJ),
-                acceso, resultados, registrosRM, auditoria, RELOJ);
+                acceso, resultados, registrosRM, auditoria, avisos, RELOJ);
         sentadilla = new Ejercicio(10, "Sentadilla", "P");
         plan = plan(PLAN_ID, JUGADOR_ID, true, 0);
         PlanAsignado inactivo = plan(PLAN_INACTIVO_ID, JUGADOR_ID, false, 100);
@@ -205,6 +208,8 @@ class ResultadoPlanServiceTest {
         assertThat(respuesta.duracionSegundos()).isEqualTo(40);
         assertThat(respuesta.alturaSaltoCm()).isEqualTo(35.5);
         assertThat(respuesta.rmActualizado()).isFalse();
+        verify(avisos).resultadoCargado(guardado.getValue().getSerie().getEjercicioDia().getDia());
+        verify(avisos, never()).rmNuevo(any(), any());
     }
 
     @Test
@@ -268,6 +273,7 @@ class ResultadoPlanServiceTest {
         assertThat(nuevo.getValue().getJugador().getId()).isEqualTo(JUGADOR_ID);
         verify(auditoria).registrar(eq(TipoEventoAuditoria.ALTA_RM), eq(JUGADOR_ID), eq(JUGADOR_ID),
                 contains("105.0 kg (resultado)"));
+        verify(avisos).rmNuevo(nuevo.getValue().getJugador(), sentadilla);
     }
 
     @Test
@@ -325,6 +331,8 @@ class ResultadoPlanServiceTest {
         assertThat(respuesta.id()).isEqualTo(900);
         assertThat(respuesta.registradoEn()).isEqualTo(Instant.parse("2026-11-24T12:00:00Z"));
         assertThat(respuesta.rmActualizado()).isFalse();
+        verify(avisos, never()).resultadoCargado(any());
+        verify(avisos, never()).rmNuevo(any(), any());
     }
 
     @Test
@@ -334,6 +342,8 @@ class ResultadoPlanServiceTest {
 
         assertThat(service.editar(jugador, JUGADOR_ID, PLAN_ID, SERIE_HOY, pedido(110, 1)).rmActualizado()).isTrue();
         verify(auditoria).registrar(eq(TipoEventoAuditoria.ALTA_RM), eq(JUGADOR_ID), eq(JUGADOR_ID), anyString());
+        verify(avisos).rmNuevo(any(), eq(sentadilla));
+        verify(avisos, never()).resultadoCargado(any());
     }
 
     @Test

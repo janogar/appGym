@@ -83,6 +83,7 @@ public class ClipTecnicaService {
     private final PlanAsignadoService planService;
     private final AccesoJugadorService acceso;
     private final ClipTecnicaRepository clips;
+    private final AvisoService avisos;
     private final ConversorVideo conversor;
     private final EnlacesClip enlaces;
     private final EntityManager em;
@@ -94,6 +95,7 @@ public class ClipTecnicaService {
             PlanAsignadoService planService,
             AccesoJugadorService acceso,
             ClipTecnicaRepository clips,
+            AvisoService avisos,
             ConversorVideo conversor,
             EnlacesClip enlaces,
             EntityManager em,
@@ -104,6 +106,7 @@ public class ClipTecnicaService {
         this.planService = planService;
         this.acceso = acceso;
         this.clips = clips;
+        this.avisos = avisos;
         this.conversor = conversor;
         this.enlaces = enlaces;
         this.em = em;
@@ -192,6 +195,7 @@ public class ClipTecnicaService {
             // Otro pedido subió un clip a la misma serie entre el chequeo y el insert.
             throw new ConflictoException("La serie ya tiene un clip.");
         }
+        avisos.clipSubido(clip);
         return aRespuesta(clip);
     }
 
@@ -297,6 +301,7 @@ public class ClipTecnicaService {
         acceso.verificarEscrituraPlan(autenticado, jugadorId);
         ClipTecnica clip = delPlan(jugadorId, planId, clipId);
         clip.comentar(texto, clock.instant());
+        avisos.clipComentado(clip);
         return aRespuesta(clip);
     }
 
@@ -308,6 +313,7 @@ public class ClipTecnicaService {
         acceso.verificarEscrituraPlan(autenticado, jugadorId);
         ClipTecnica clip = delJugador(jugadorId, clipId);
         clip.comentar(texto, clock.instant());
+        avisos.clipComentado(clip);
         return aRespuestaJugador(clip);
     }
 

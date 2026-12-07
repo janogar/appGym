@@ -3,6 +3,7 @@ package com.entrenamiento.app_entrenamiento.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -71,6 +72,9 @@ class RegistroRMServiceTest {
     @Mock
     private AuditoriaService auditoriaService;
 
+    @Mock
+    private AvisoService avisoService;
+
     private RegistroRMService service;
 
     private final UsuarioAutenticado jugadorAutenticado = new UsuarioAutenticado(JUGADOR_ID, Rol.JUGADOR);
@@ -90,7 +94,7 @@ class RegistroRMServiceTest {
 
     private RegistroRMService servicioCon(Clock reloj) {
         return new RegistroRMService(accesoJugadorService, registroRMRepository, ejercicioRepository,
-                usuarioRepository, auditoriaService, reloj);
+                usuarioRepository, auditoriaService, avisoService, reloj);
     }
 
     private static RegistroRM rm(int id, Ejercicio ejercicio, double peso, LocalDate fecha) {
@@ -148,6 +152,7 @@ class RegistroRMServiceTest {
 
         verify(auditoriaService).registrar(
                 TipoEventoAuditoria.ALTA_RM, JUGADOR_ID, JUGADOR_ID, "Ejercicio 5, 100.0 kg (carga)");
+        verify(avisoService).rmNuevo(org.mockito.ArgumentMatchers.argThat(u -> u.getId() == JUGADOR_ID), eq(sentadilla));
     }
 
     @Test
@@ -259,6 +264,7 @@ class RegistroRMServiceTest {
         assertThat(existente.getFecha()).isEqualTo(HOY);
         verify(auditoriaService).registrar(TipoEventoAuditoria.EDICION_RM, JUGADOR_ID, JUGADOR_ID,
                 "Ejercicio 5, 100.0 kg del " + HOY.minusDays(10) + " → 110.5 kg del " + HOY);
+        verifyNoInteractions(avisoService);
     }
 
     @ParameterizedTest
@@ -303,6 +309,7 @@ class RegistroRMServiceTest {
         verify(registroRMRepository).delete(existente);
         verify(auditoriaService).registrar(TipoEventoAuditoria.BORRADO_RM, JUGADOR_ID, JUGADOR_ID,
                 "Ejercicio 5, 100.0 kg del " + HOY.minusDays(10));
+        verifyNoInteractions(avisoService);
     }
 
     @Test

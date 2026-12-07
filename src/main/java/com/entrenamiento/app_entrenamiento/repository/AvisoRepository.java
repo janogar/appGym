@@ -1,0 +1,53 @@
+package com.entrenamiento.app_entrenamiento.repository;
+
+import java.time.Instant;
+import java.util.List;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import com.entrenamiento.app_entrenamiento.model.Aviso;
+
+// Avisos de entrenadores y jugadores (T143, decisión 159).
+public interface AvisoRepository extends JpaRepository<Aviso, Integer> {
+
+    // Del más nuevo al más viejo.
+    @Query("""
+            SELECT a FROM Aviso a
+            JOIN FETCH a.jugador
+            LEFT JOIN FETCH a.ejercicio
+            WHERE a.destinatarioId = :destinatarioId
+            ORDER BY a.creadoEn DESC, a.id DESC
+            """)
+    List<Aviso> findByDestinatarioIdOrderByCreadoEnDescIdDesc(@Param("destinatarioId") int destinatarioId);
+
+    // ENTRENAMIENTO_EMPEZADO y DIA_TERMINADO van una sola vez por día: el WHERE
+    // del ON CONFLICT tiene que coincidir con el índice parcial uq_aviso_tipo_dia
+    // (V36). Devuelve las filas insertadas (0 si el día ya tenía ese aviso).
+    @Modifying(flushAutomatically = true)
+    @Query(value = """
+            INSERT INTO aviso (destinatario_id, jugador_id, tipo, plan_id, dia_id, creado_en)
+            VALUES (:destinatarioId, :jugadorId, :tipo, :planId, :diaId, :creadoEn)
+            ON CONFLICT (tipo, dia_id) WHERE tipo IN ('ENTRENAMIENTO_EMPEZADO', 'DIA_TERMINADO')
+            DO NOTHING
+            """, nativeQuery = true)
+    int insertarUnaVezPorDia(
+            @Param("destinatarioId") int destinatarioId,
+            @Param("jugadorId") int jugadorId,
+            @Param("tipo") String tipo,
+            @Param("planId") int planId,
+            @Param("diaId") int diaId,
+            @Param("creadoEn") Instant creadoEn);
+
+    // Retención (decisión 84): borra los avisos anteriores al límite.
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("DELETE FROM Aviso a WHERE a.creadoEn < :limite")
+    int borrarAnterioresA(@Param("limite") Instant limite);
+
+    // Borrado de la cuenta (decisión 84): los avisos que recibió y los que hablan de él.
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("DELETE FROM Aviso a WHERE a.destinatarioId = :id OR a.jugador.id = :id")
+    int borrarDelUsuario(@Param("id") int id);
+}

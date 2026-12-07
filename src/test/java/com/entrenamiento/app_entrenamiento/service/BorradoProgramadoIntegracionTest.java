@@ -29,6 +29,7 @@ import com.entrenamiento.app_entrenamiento.model.RefreshToken;
 import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.TipoEventoAuditoria;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
+import com.entrenamiento.app_entrenamiento.repository.AvisoRepository;
 import com.entrenamiento.app_entrenamiento.repository.CodigoInvitacionRepository;
 import com.entrenamiento.app_entrenamiento.repository.EjercicioRepository;
 import com.entrenamiento.app_entrenamiento.repository.EventoAuditoriaRepository;
@@ -64,6 +65,7 @@ class BorradoProgramadoIntegracionTest extends ApiTest {
     @Autowired PlantillaRepository plantillas;
     @Autowired EjercicioRepository ejercicios;
     @Autowired EventoAuditoriaRepository eventos;
+    @Autowired AvisoRepository avisos;
     @Autowired AuditoriaService auditoriaService;
     @Autowired ClipTecnicaService clipTecnicaService;
     @Autowired PlatformTransactionManager transactionManager;
@@ -84,7 +86,7 @@ class BorradoProgramadoIntegracionTest extends ApiTest {
     void preparar() {
         ahora = Instant.now();
         service = new BorradoProgramadoService(usuarios, planes, resultados, resultadosCircuito, registrosRM,
-                refreshTokens, codigos, plantillas, eventos, auditoriaService, clipTecnicaService,
+                refreshTokens, codigos, plantillas, eventos, avisos, auditoriaService, clipTecnicaService,
                 transactionManager, Clock.fixed(ahora, ZoneId.of("America/Argentina/Buenos_Aires")));
         admin = usuarios.save(new Usuario("Admin", "admin-borrado@test", "x", Rol.ADMIN, true));
         entrenadorBorrado = datos.entrenador();
@@ -115,6 +117,12 @@ class BorradoProgramadoIntegracionTest extends ApiTest {
 
     private int contar(String sql, Object... argumentos) {
         return jdbc.queryForObject(sql, Integer.class, argumentos);
+    }
+
+    private int aviso(Usuario destinatario, Usuario jugador, Instant creadoEn) {
+        return jdbc.queryForObject("INSERT INTO aviso (destinatario_id, jugador_id, tipo, creado_en) "
+                + "VALUES (?, ?, 'RM_NUEVO', ?) RETURNING id", Integer.class,
+                destinatario.getId(), jugador.getId(), java.sql.Timestamp.from(creadoEn));
     }
 
     private boolean existe(String tabla, int id) {
@@ -249,6 +257,13 @@ class BorradoProgramadoIntegracionTest extends ApiTest {
         EventoAuditoria reasignacion = evento(TipoEventoAuditoria.REASIGNACION_JUGADOR, admin, jugadorReasignado,
                 haceDias(401), BajaEntrenadorService.detalle(entrenadorBorrado, entrenadorActivo));
 
+        // Avisos: los del jugador (generados arriba para su entrenador) y los de un
+        // entrenador que se va; los de otras cuentas quedan.
+        int avisosDelJugador = contar("SELECT count(*) FROM aviso WHERE jugador_id = ?", jugadorBorrado.getId());
+        assertThat(avisosDelJugador).isPositive();
+        int avisoDelEntrenador = aviso(entrenadorBorrado, jugadorReasignado, haceDias(1));
+        int avisoDelOtro = aviso(entrenadorActivo, jugadorReasignado, haceDias(1));
+
         desactivar(jugadorBorrado, haceDias(400));
         desactivar(entrenadorBorrado, haceDias(366));
         bajarALaBase();
@@ -276,6 +291,9 @@ class BorradoProgramadoIntegracionTest extends ApiTest {
         assertThat(existe("refresh_token", tokenDelJugador.getId())).isFalse();
         assertThat(existe("plantilla", plantillaDelJugador)).isTrue();
         assertThat(existe("ejercicio", sentadilla.getId())).isTrue();
+        assertThat(contar("SELECT count(*) FROM aviso WHERE jugador_id = ?", jugadorBorrado.getId())).isZero();
+        assertThat(existe("aviso", avisoDelEntrenador)).isFalse();
+        assertThat(existe("aviso", avisoDelOtro)).isTrue();
 
         // Entrenador: la cuenta, plantillas, códigos y tokens; el plan que
         // salió de su plantilla queda sin ella y su ejercicio, en el catálogo.
@@ -352,6 +370,20 @@ class BorradoProgramadoIntegracionTest extends ApiTest {
         assertThat(existe("usuario", admin.getId())).isTrue();
         assertThat(contar("SELECT count(*) FROM evento_auditoria WHERE tipo = 'BORRADO_CUENTA' AND fecha >= ?",
                 java.sql.Timestamp.from(ahora))).isZero();
+    }
+
+    @Test
+    void losAvisosDeMasDeNoventaDiasSeBorranYLosRecientesQuedan() {
+        int viejo = aviso(entrenadorActivo, jugadorBorrado, haceDias(AvisoService.DIAS_DE_VIDA + 1));
+        int reciente = aviso(entrenadorActivo, jugadorBorrado, haceDias(AvisoService.DIAS_DE_VIDA - 1));
+        bajarALaBase();
+
+        service.ejecutar();
+        bajarALaBase();
+
+        assertThat(existe("aviso", viejo)).isFalse();
+        assertThat(existe("aviso", reciente)).isTrue();
+        assertThat(existe("usuario", jugadorBorrado.getId())).isTrue();
     }
 
     @Test

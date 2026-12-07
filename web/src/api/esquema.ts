@@ -2333,6 +2333,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jugadores/{jugadorId}/planes/{planId}/dias/{diaId}/terminado": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Marcar un día como terminado
+         * @description Solo en un día de hoy o pasado. Avisa al entrenador una sola vez por día; idempotente.
+         */
+        post: operations["marcar"];
+        /**
+         * Quitar la marca de día terminado
+         * @description No vuelve a avisar al entrenador; idempotente.
+         */
+        delete: operations["quitar"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/yo/avisos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Avisos del usuario autenticado
+         * @description Del más nuevo al más viejo; se borran a los 90 días.
+         */
+        get: operations["listar_7"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/yo/avisos/{id}/leido": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Marcar un aviso como leído
+         * @description Solo su destinatario; idempotente.
+         */
+        post: operations["marcarLeido_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3174,6 +3238,34 @@ export interface components {
             properties?: {
                 [key: string]: Record<string, never>;
             };
+        };
+        AvisoResponse: {
+            /** Format: int32 */
+            id?: number;
+            /** @enum {string} */
+            tipo?: "ENTRENAMIENTO_EMPEZADO" | "DIA_TERMINADO" | "RM_NUEVO" | "CLIP_SUBIDO" | "COMENTARIO" | "CLIP_COMENTADO" | "PLAN_ASIGNADO";
+            /** Format: int32 */
+            jugadorId?: number;
+            jugadorNombre?: string;
+            /** Format: int32 */
+            planId?: number;
+            /** Format: int32 */
+            diaId?: number;
+            /** Format: int32 */
+            clipId?: number;
+            /** Format: int32 */
+            ejercicioId?: number;
+            ejercicioNombre?: string;
+            /** Format: date-time */
+            creadoEn?: string;
+            /** Format: date-time */
+            leidoEn?: string;
+        };
+        DiaTerminadoResponse: {
+            /** Format: int32 */
+            diaId?: number;
+            /** Format: date-time */
+            terminadoEn?: string;
         };
     };
     responses: never;
@@ -10610,6 +10702,220 @@ export interface operations {
             };
             /** @description El plan no está activo, o el jugador está desactivado */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    marcar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jugadorId: number;
+                planId: number;
+                diaId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description El día terminado, con el instante en que se marcó */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DiaTerminadoResponse"];
+                };
+            };
+            /** @description El día todavía no llegó (fecha actual posterior a hoy) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El usuario no es el propio jugador (su entrenador, el ADMIN u otro jugador) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Jugador, plan o día inexistente, o día de otro plan */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El plan no está activo, o el jugador está desactivado */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    quitar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jugadorId: number;
+                planId: number;
+                diaId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Marca quitada */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description El día todavía no llegó (fecha actual posterior a hoy) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El usuario no es el propio jugador (su entrenador, el ADMIN u otro jugador) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Jugador, plan o día inexistente, o día de otro plan */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El plan no está activo, o el jugador está desactivado */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    listar_7: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Los avisos del usuario autenticado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AvisoResponse"][];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    marcarLeido_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description El aviso marcado como leído */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AvisoResponse"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El aviso es de otro usuario */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Aviso inexistente */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -35,6 +35,7 @@ public class RegistroRMService {
     private final EjercicioRepository ejercicioRepository;
     private final UsuarioRepository usuarioRepository;
     private final AuditoriaService auditoriaService;
+    private final AvisoService avisoService;
     private final Clock clock;
 
     public RegistroRMService(
@@ -43,6 +44,7 @@ public class RegistroRMService {
             EjercicioRepository ejercicioRepository,
             UsuarioRepository usuarioRepository,
             AuditoriaService auditoriaService,
+            AvisoService avisoService,
             Clock clock) {
 
         this.accesoJugadorService = accesoJugadorService;
@@ -50,6 +52,7 @@ public class RegistroRMService {
         this.ejercicioRepository = ejercicioRepository;
         this.usuarioRepository = usuarioRepository;
         this.auditoriaService = auditoriaService;
+        this.avisoService = avisoService;
         this.clock = clock;
     }
 
@@ -97,6 +100,7 @@ public class RegistroRMService {
         RegistroRM guardado = registroRMRepository.save(registro);
         auditoriaService.registrar(TipoEventoAuditoria.ALTA_RM, autenticado.id(), jugadorId,
                 detalleAltaRM(ejercicio.getId(), request.peso(), "carga"));
+        avisoService.rmNuevo(jugador, ejercicio);
         return RegistroRMMapper.aResponse(guardado);
     }
 

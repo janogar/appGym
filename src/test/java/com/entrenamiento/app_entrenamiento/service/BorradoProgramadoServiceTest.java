@@ -32,6 +32,7 @@ import com.entrenamiento.app_entrenamiento.model.Plantilla;
 import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.TipoEventoAuditoria;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
+import com.entrenamiento.app_entrenamiento.repository.AvisoRepository;
 import com.entrenamiento.app_entrenamiento.repository.CodigoInvitacionRepository;
 import com.entrenamiento.app_entrenamiento.repository.EventoAuditoriaRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
@@ -56,6 +57,7 @@ class BorradoProgramadoServiceTest {
     private static final Instant AHORA = Instant.parse("2026-11-28T07:00:00Z");
     private static final Instant HACE_UN_ANIO = Instant.parse("2025-11-28T07:00:00Z");
     private static final Instant HACE_DOS_ANIOS = Instant.parse("2024-11-28T07:00:00Z");
+    private static final Instant HACE_90_DIAS = Instant.parse("2026-08-30T07:00:00Z");
 
     @Mock private UsuarioRepository usuarioRepository;
     @Mock private PlanAsignadoRepository planAsignadoRepository;
@@ -66,6 +68,7 @@ class BorradoProgramadoServiceTest {
     @Mock private CodigoInvitacionRepository codigoInvitacionRepository;
     @Mock private PlantillaRepository plantillaRepository;
     @Mock private EventoAuditoriaRepository eventoAuditoriaRepository;
+    @Mock private AvisoRepository avisoRepository;
     @Mock private AuditoriaService auditoriaService;
     @Mock private ClipTecnicaService clipTecnicaService;
     @Mock private PlatformTransactionManager transactionManager;
@@ -86,8 +89,8 @@ class BorradoProgramadoServiceTest {
     void preparar() {
         service = new BorradoProgramadoService(usuarioRepository, planAsignadoRepository,
                 resultadoSeriePlanRepository, resultadoCircuitoRepository, registroRMRepository, refreshTokenRepository,
-                codigoInvitacionRepository, plantillaRepository, eventoAuditoriaRepository, auditoriaService,
-                clipTecnicaService, transactionManager,
+                codigoInvitacionRepository, plantillaRepository, eventoAuditoriaRepository, avisoRepository,
+                auditoriaService, clipTecnicaService, transactionManager,
                 Clock.fixed(AHORA, ZoneId.of("America/Argentina/Buenos_Aires")));
         entrenador = usuario(ENTRENADOR_ID, Rol.ENTRENADOR);
         jugador = usuario(JUGADOR_ID, Rol.JUGADOR);
@@ -103,6 +106,7 @@ class BorradoProgramadoServiceTest {
 
     private void verificarBorrada(int id, Rol rol) {
         verify(refreshTokenRepository).borrarDelUsuario(id);
+        verify(avisoRepository).borrarDelUsuario(id);
         verify(eventoAuditoriaRepository).anonimizarActor(id);
         verify(eventoAuditoriaRepository).anonimizarAfectado(id);
         verify(usuarioRepository).deleteById(id);
@@ -121,6 +125,7 @@ class BorradoProgramadoServiceTest {
         orden.verify(usuarioRepository)
                 .findByRolAndActivoFalseAndFechaDesactivacionBeforeOrderByIdAsc(Rol.JUGADOR, HACE_UN_ANIO);
         orden.verify(eventoAuditoriaRepository).borrarAnterioresA(HACE_DOS_ANIOS);
+        verify(avisoRepository).borrarAnterioresA(HACE_90_DIAS);
         verify(usuarioRepository, never()).deleteById(anyInt());
         verify(auditoriaService, never()).registrar(any(), any(), any(), any());
     }
@@ -182,6 +187,7 @@ class BorradoProgramadoServiceTest {
         verify(plantillaRepository, never()).deleteAll(any());
         verify(codigoInvitacionRepository, never()).borrarDelEntrenador(anyInt());
         verify(refreshTokenRepository, never()).borrarDelUsuario(anyInt());
+        verify(avisoRepository, never()).borrarDelUsuario(anyInt());
         verify(eventoAuditoriaRepository, never()).anonimizarActor(anyInt());
         verify(eventoAuditoriaRepository, never()).anonimizarAfectado(anyInt());
         verify(usuarioRepository, never()).deleteById(anyInt());

@@ -1,5 +1,6 @@
 package com.entrenamiento.app_entrenamiento.model;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -38,6 +39,9 @@ public class PlanAsignadoDia {
     // true cuando el entrenador cambió fechaActual: el jugador ya no la mueve
     // (decisión 24, V12).
     private boolean movidoPorEntrenador;
+
+    // Cuándo el jugador tocó "Día terminado" (T143, decisión 159, V36); null si no.
+    private Instant terminadoEn;
 
     @OneToMany(mappedBy = "dia", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("orden")
@@ -80,6 +84,21 @@ public class PlanAsignadoDia {
 
     public boolean isMovidoPorEntrenador() {
         return movidoPorEntrenador;
+    }
+
+    public Instant getTerminadoEn() {
+        return terminadoEn;
+    }
+
+    // Idempotente: si ya estaba terminado, conserva el primer instante.
+    public void marcarTerminado(Instant instante) {
+        if (this.terminadoEn == null) {
+            this.terminadoEn = instante;
+        }
+    }
+
+    public void quitarTerminado() {
+        this.terminadoEn = null;
     }
 
     // Cambia solo fechaActual (decisión 23); fechaOriginal y el número quedan

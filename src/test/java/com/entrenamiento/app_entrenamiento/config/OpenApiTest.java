@@ -108,7 +108,7 @@ class OpenApiTest extends ApiTest {
             }
         }
 
-        assertThat(operaciones).isEqualTo(137);
+        assertThat(operaciones).isEqualTo(141);
     }
 
     // Endpoints y schemas del panel del entrenador (T83, decisión 125).
@@ -221,5 +221,21 @@ class OpenApiTest extends ApiTest {
                 .andExpect(jsonPath("$.components.schemas.PlanAsignadoResponseResultadoCircuito").exists())
                 .andExpect(jsonPath("$.components.schemas.PlanAsignadoResponseEjercicio.properties.resultadoCircuito")
                         .exists());
+    }
+
+    // Avisos y botón "Día terminado" (T143, decisión 159).
+    @Test
+    void avisosYDiaTerminadoEstanEnElEsquema() throws Exception {
+        String terminado = "/api/jugadores/{jugadorId}/planes/{planId}/dias/{diaId}/terminado";
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.paths['" + terminado + "'].post").exists())
+                .andExpect(jsonPath("$.paths['" + terminado + "'].delete").exists())
+                .andExpect(jsonPath("$.paths['/api/yo/avisos'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/yo/avisos/{id}/leido'].post").exists())
+                .andExpect(jsonPath("$.components.schemas.AvisoResponse.properties.tipo").exists())
+                .andExpect(jsonPath("$.components.schemas.AvisoResponse.properties.jugadorNombre").exists())
+                .andExpect(jsonPath("$.components.schemas.AvisoResponse.properties.leidoEn").exists())
+                .andExpect(jsonPath("$.components.schemas.DiaTerminadoResponse.properties.diaId").exists())
+                .andExpect(jsonPath("$.components.schemas.DiaTerminadoResponse.properties.terminadoEn").exists());
     }
 }

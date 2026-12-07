@@ -16,6 +16,7 @@ import com.entrenamiento.app_entrenamiento.model.EventoAuditoria;
 import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.TipoEventoAuditoria;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
+import com.entrenamiento.app_entrenamiento.repository.AvisoRepository;
 import com.entrenamiento.app_entrenamiento.repository.CodigoInvitacionRepository;
 import com.entrenamiento.app_entrenamiento.repository.EventoAuditoriaRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
@@ -30,7 +31,8 @@ import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
 // BorradoProgramadoConfig una vez por día; no hay endpoint. Borra las cuentas
 // de JUGADOR y ENTRENADOR desactivadas hace más de 1 año (según el Clock; sin
 // fechaDesactivacion no se borran), cada una en su transacción: una que falla
-// no frena a las demás. Después borra los eventos de más de 2 años.
+// no frena a las demás. Después borra los eventos de más de 2 años y los avisos
+// de más de 90 días (T143).
 // Los entrenadores van antes que los jugadores: uno cuyos jugadores se borran
 // en esta corrida se borra en la siguiente, cuando ya no le queda ninguno.
 @Service
@@ -51,6 +53,7 @@ public class BorradoProgramadoService {
     private final CodigoInvitacionRepository codigoInvitacionRepository;
     private final PlantillaRepository plantillaRepository;
     private final EventoAuditoriaRepository eventoAuditoriaRepository;
+    private final AvisoRepository avisoRepository;
     private final AuditoriaService auditoriaService;
     private final ClipTecnicaService clipTecnicaService;
     private final TransactionTemplate transaccion;
@@ -66,6 +69,7 @@ public class BorradoProgramadoService {
             CodigoInvitacionRepository codigoInvitacionRepository,
             PlantillaRepository plantillaRepository,
             EventoAuditoriaRepository eventoAuditoriaRepository,
+            AvisoRepository avisoRepository,
             AuditoriaService auditoriaService,
             ClipTecnicaService clipTecnicaService,
             PlatformTransactionManager transactionManager,
@@ -79,6 +83,7 @@ public class BorradoProgramadoService {
         this.codigoInvitacionRepository = codigoInvitacionRepository;
         this.plantillaRepository = plantillaRepository;
         this.eventoAuditoriaRepository = eventoAuditoriaRepository;
+        this.avisoRepository = avisoRepository;
         this.auditoriaService = auditoriaService;
         this.clipTecnicaService = clipTecnicaService;
         this.transaccion = new TransactionTemplate(transactionManager);
@@ -102,6 +107,8 @@ public class BorradoProgramadoService {
         }
         Instant limiteEventos = ahora.minusYears(2).toInstant();
         transaccion.executeWithoutResult(estado -> eventoAuditoriaRepository.borrarAnterioresA(limiteEventos));
+        Instant limiteAvisos = ahora.minusDays(AvisoService.DIAS_DE_VIDA).toInstant();
+        transaccion.executeWithoutResult(estado -> avisoRepository.borrarAnterioresA(limiteAvisos));
         clipTecnicaService.borrarVencidosYHuerfanos();
     }
 
@@ -115,6 +122,7 @@ public class BorradoProgramadoService {
             borrarDatosDelEntrenador(id);
         }
         refreshTokenRepository.borrarDelUsuario(id);
+        avisoRepository.borrarDelUsuario(id);
         eventoAuditoriaRepository.anonimizarActor(id);
         eventoAuditoriaRepository.anonimizarAfectado(id);
         usuarioRepository.deleteById(id);

@@ -35,17 +35,20 @@ public class ResultadoCircuitoService {
     private final PlanAsignadoService planService;
     private final AccesoJugadorService acceso;
     private final ResultadoCircuitoRepository resultados;
+    private final AvisoService avisos;
     private final Clock clock;
 
     public ResultadoCircuitoService(
             PlanAsignadoService planService,
             AccesoJugadorService acceso,
             ResultadoCircuitoRepository resultados,
+            AvisoService avisos,
             Clock clock) {
 
         this.planService = planService;
         this.acceso = acceso;
         this.resultados = resultados;
+        this.avisos = avisos;
         this.clock = clock;
     }
 
@@ -72,6 +75,7 @@ public class ResultadoCircuitoService {
             // Otro pedido registró el mismo circuito entre el chequeo y el insert.
             throw new ConflictoException("El circuito ya está registrado.");
         }
+        avisos.resultadoCargado(dia);
         return PlanAsignadoMapper.aResultadoCircuito(resultado);
     }
 

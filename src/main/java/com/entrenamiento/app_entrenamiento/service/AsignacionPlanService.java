@@ -42,17 +42,20 @@ public class AsignacionPlanService {
     private final PlanAsignadoRepository planes;
     private final UsuarioRepository usuarios;
     private final AccesoJugadorService acceso;
+    private final AvisoService avisos;
 
     public AsignacionPlanService(
             PlantillaRepository plantillas,
             PlanAsignadoRepository planes,
             UsuarioRepository usuarios,
-            AccesoJugadorService acceso) {
+            AccesoJugadorService acceso,
+            AvisoService avisos) {
 
         this.plantillas = plantillas;
         this.planes = planes;
         this.usuarios = usuarios;
         this.acceso = acceso;
+        this.avisos = avisos;
     }
 
     // Devuelve los planes creados, en el orden de jugadorIds.
@@ -94,7 +97,9 @@ public class AsignacionPlanService {
             PlanAsignado plan = PlanAsignado.desde(
                     plantilla, usuarios.getReferenceById(jugadorId), request.fechaInicio(), ahora);
             copiarBloques(plantilla, plan);
-            asignados.add(PlanAsignadoMapper.aResumen(planes.save(plan)));
+            PlanAsignado guardado = planes.save(plan);
+            avisos.planAsignado(guardado);
+            asignados.add(PlanAsignadoMapper.aResumen(guardado));
         }
         return asignados;
     }

@@ -47,6 +47,7 @@ public class ResultadoPlanService {
     private final ResultadoSeriePlanRepository resultados;
     private final RegistroRMRepository registrosRM;
     private final AuditoriaService auditoria;
+    private final AvisoService avisos;
     private final Clock clock;
 
     public ResultadoPlanService(
@@ -55,6 +56,7 @@ public class ResultadoPlanService {
             ResultadoSeriePlanRepository resultados,
             RegistroRMRepository registrosRM,
             AuditoriaService auditoria,
+            AvisoService avisos,
             Clock clock) {
 
         this.planService = planService;
@@ -62,6 +64,7 @@ public class ResultadoPlanService {
         this.resultados = resultados;
         this.registrosRM = registrosRM;
         this.auditoria = auditoria;
+        this.avisos = avisos;
         this.clock = clock;
     }
 
@@ -91,6 +94,7 @@ public class ResultadoPlanService {
             // Otro pedido registró la misma serie entre el chequeo y el insert.
             throw new ConflictoException("La serie ya está registrada.");
         }
+        avisos.resultadoCargado(dia);
         return PlanAsignadoMapper.aResultado(resultado, subirRM(autenticado, plan, resultado, hoy));
     }
 
@@ -164,6 +168,7 @@ public class ResultadoPlanService {
         RegistroRM nuevo = new RegistroRM(ejercicio, peso, hoy);
         nuevo.setJugador(plan.getJugador());
         registrosRM.save(nuevo);
+        avisos.rmNuevo(plan.getJugador(), ejercicio);
         auditoria.registrar(TipoEventoAuditoria.ALTA_RM, autenticado.id(), jugadorId,
                 RegistroRMService.detalleAltaRM(ejercicio.getId(), peso, "resultado"));
         return true;

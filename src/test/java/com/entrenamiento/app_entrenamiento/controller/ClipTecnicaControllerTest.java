@@ -178,6 +178,16 @@ class ClipTecnicaControllerTest extends ApiTest {
                 .andReturn().getResponse().getContentAsString();
         int clipId = JsonPath.read(creado, "$.id");
 
+        // Avisos (T143): la subida avisa al entrenador, una vez.
+        mvc.perform(get("/api/yo/avisos").with(conCredenciales(entrenador)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.tipo == 'CLIP_SUBIDO')]", hasSize(1)))
+                .andExpect(jsonPath("$[?(@.tipo == 'CLIP_SUBIDO')].clipId").value(clipId))
+                .andExpect(jsonPath("$[?(@.tipo == 'CLIP_SUBIDO')].jugadorId").value(jugador.getId()))
+                .andExpect(jsonPath("$[?(@.tipo == 'CLIP_SUBIDO')].ejercicioId").value(sentadilla.getId()));
+        mvc.perform(get("/api/yo/avisos").with(conCredenciales(jugador)))
+                .andExpect(jsonPath("$[?(@.tipo == 'CLIP_SUBIDO')]", hasSize(0)));
+
         // La fila guarda el ejercicio y la fecha del día y el texto de la serie.
         ClipTecnica guardado = clips.findById(clipId).orElseThrow();
         assertThat(guardado.getEjercicio().getId()).isEqualTo(sentadilla.getId());
@@ -257,11 +267,18 @@ class ClipTecnicaControllerTest extends ApiTest {
                         .content("{\"texto\": \"Buena profundidad\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.comentario").value("Buena profundidad"));
+        mvc.perform(get("/api/yo/avisos").with(conCredenciales(jugador)))
+                .andExpect(jsonPath("$[?(@.tipo == 'CLIP_COMENTADO')]", hasSize(1)))
+                .andExpect(jsonPath("$[?(@.tipo == 'CLIP_COMENTADO')].clipId").value(clipId));
+        mvc.perform(get("/api/yo/avisos").with(conCredenciales(entrenador)))
+                .andExpect(jsonPath("$[?(@.tipo == 'CLIP_COMENTADO')]", hasSize(0)));
 
         mvc.perform(delete("/api/jugadores/" + jugador.getId() + "/planes/" + plan
                         + "/clips/" + clipId + "/comentario")
                         .with(conCredenciales(entrenador)))
                 .andExpect(status().isNoContent());
+        mvc.perform(get("/api/yo/avisos").with(conCredenciales(jugador)))
+                .andExpect(jsonPath("$[?(@.tipo == 'CLIP_COMENTADO')]", hasSize(1)));
         mvc.perform(delete("/api/jugadores/" + jugador.getId() + "/planes/" + plan
                         + "/clips/" + clipId + "/comentario")
                         .with(conCredenciales(entrenador)))
