@@ -2,27 +2,37 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T148 — cierre del paso 19: decisión 159, merge, deploy y prueba en el celular
+## Siguiente tarea: T149 — sensación al terminar el día: API
 
-Sexta y última tarea del paso 19, avisos push (T143–T148, decisión 159, acordada el 2026-12-07). Queda solo la prueba en el celular: la decisión 159 ya está en `DECISIONS.md` y `main` está desplegado en `5687726` (ver "Avance").
+Primera tarea del paso 20 (T149–T152, decisión 160). El jugador carga cómo terminó el día (cansancio, esfuerzo, dolor y zonas) y el entrenador lo lee con el plan. Esta tarea hace solo el backend, con el molde de "¿Cómo llegás hoy?" (`EstadoDia`, decisión 128, V27).
 
-- **Qué hacer:** prueba a mano con el usuario sobre `https://erreme.tail7a67d4.ts.net`: entrenador en Android (Chrome, instalada y sin instalar) y en iPhone (instalada en inicio), con "Activar avisos en este celular" y "Mandar aviso de prueba"; un jugador carga un RM, termina un día, sube un clip y comenta; tocar cada aviso (app abierta y cerrada); logout y que deje de llegar. Si en Android se puede instalar, se cierra también lo de la decisión 118. Un bug que salga de la prueba se propone antes de tocarlo y se publica con otro merge (decisión 114).
-- **Archivos:** ninguno, salvo que la prueba encuentre un bug (eso se propone antes de tocarlo).
-- **Terminado cuando:** decisión 159 en `DECISIONS.md`; `main` desplegado en verde; `/sw.js` responde 200 con las cabeceras esperadas; los cuatro avisos probados en el celular.
-- **Fuera de alcance:** el paso 20 (T149–T152, decisión 160 sin aprobar); cambios de código que no salgan de un bug de la prueba.
-- **Siguiente:** paso 20 (T149), después de `/acordar` con las preguntas 14–20.
-- **Para conectarse:** `ssh servidor` necesita Tailscale encendido en la Mac (el timeout del 2026-12-07 era eso).
+- **Qué hacer:** V38 (`sensacion_dia` y `sensacion_dia_zona`), entidad `SensacionDia` y enum `ZonaDolor`, repositorio, DTOs, `SensacionDiaService` (con `Clock`, como `EstadoDiaService`) y `SensacionDiaController` (`POST`/`PUT`/`DELETE …/dias/{diaId}/sensacion`); `PlanAsignadoResponse.Dia.sensacion` cargada en `PlanAsignadoService` y armada en `PlanAsignadoMapper`; OpenAPI y `npm run tipos`. Ver lo acordado abajo.
+- **Archivos:** `src/main/resources/db/migration/V38__sensacion_dia.sql`; en `src/main/java/com/entrenamiento/app_entrenamiento/`: `model/SensacionDia.java`, `model/ZonaDolor.java`, `repository/SensacionDiaRepository.java`, `dto/SensacionDiaRequest.java`, `dto/SensacionDiaResponse.java`, `service/SensacionDiaService.java`, `controller/SensacionDiaController.java`, `dto/PlanAsignadoResponse.java`, `service/PlanAsignadoService.java`, `service/mapper/PlanAsignadoMapper.java`; tests nuevos junto a los de `EstadoDia`; `web/src/api/esquema.ts`.
+- **Terminado cuando:** `./mvnw clean test` en verde con los tests del acuerdo; `OpenApiTest` con 3 operaciones más; commit `feat: sensación al terminar el día en la API (T149)`.
+- **Fuera de alcance:** la tarjeta en la web (T150), "Dolor alto", "Leído" y el aviso `DOLOR_ALTO` (T151, acordadas en `ACUERDOS.md`); el gráfico en el progreso.
 
-## Avance (2026-12-07)
+## Acordado con el usuario (2026-12-07, con /acordar)
 
-- **Hecho:** prueba local en una base descartable (API con claves VAPID de prueba y Vite): los avisos de "empezó a entrenar", RM nuevo, día terminado y comentario aparecen en "Avisos" y en "Novedades" de `/hoy`. Encontró que el aviso decía "Juan Jugador null" con un jugador sin apellido; arreglado con `AvisoMapper.nombreCompleto` (lista y texto del push) y un test. Decisión 159 en `DECISIONS.md`. Commit `5687726`, mergeado a `main` por fast-forward (push del usuario con su aprobación) y desplegado en verde: `/sw.js` da 200 con `text/javascript` y `no-store`, el arranque no avisa de claves VAPID faltantes (el contenedor tiene las tres) y `flyway_schema_history` tiene V34–V37. 1029 tests del backend en verde.
-- **No probado:** el push real. El panel del navegador de Claude bloquea las notificaciones y no registró `sw.js` ("An unknown error occurred when fetching the script"); en local no se probó en Chrome. Los clips no se probaron en local (falta `ffmpeg` en la Mac).
-- **Falta:** la prueba en el celular de "Qué hacer".
+Preguntas 14–17 y 20 del paso 20, con lo recomendado:
+
+- **Qué se pregunta (14):** cansancio de 1 a 5, esfuerzo de la sesión de 1 a 10 y dolor de 1 a 5 con zonas.
+- **Zonas (15):** lista fija para tocar: cuello, hombro, codo, muñeca, espalda alta, espalda baja, cadera, rodilla, tobillo, otra (enum `ZonaDolor` en Java).
+- **Cómo se guardan las zonas:** tabla `sensacion_dia_zona` (`sensacion_id`, `zona`, con `CHECK` sobre la lista y `ON DELETE CASCADE`), no `text[]`: el proyecto no usa columnas de lista y así se pueden contar después.
+- **Función (16):** `usa_rpe`, la misma de "¿Cómo llegás hoy?".
+- **Nota propia (17):** no; el texto sigue yendo al comentario del día.
+- **Gráfico en el progreso (20):** no en este paso; los datos quedan guardados.
+- **Migración V38:** `sensacion_dia` (`dia_id` FK a `plan_asignado_dia` con `ON DELETE CASCADE` y `UNIQUE`; `cansancio`, `esfuerzo` y `dolor` con su `CHECK`; `creado_en`, `editado_en`, `leido_en`) y `sensacion_dia_zona`. `leido_en` nace acá y se usa en T151.
+- **Rutas y reglas** (molde de `EstadoDiaService`, con `Clock`): `POST`/`PUT`/`DELETE /api/jugadores/{jugadorId}/planes/{planId}/dias/{diaId}/sensacion`, solo el propio jugador (403). Alta solo en días de hoy o pasados (día futuro 400); edición y borrado sin plazo. Zonas con dolor 1: 400. Ya existe: 409 (también si salta el `UNIQUE`). Plan inactivo, jugador desactivado o `usa_rpe` apagada: 409. Día o sensación inexistente: 404.
+- **Lectura:** `PlanAsignadoResponse.Dia.sensacion` (null si no hay), con las zonas; la leen el jugador, su entrenador y el ADMIN, y se conserva con la función apagada.
+- **Borrado:** en cascada con el día y con la cuenta (84). Al mover un día, la sensación va con él (mismo `dia_id`).
+- **Terminado cuando:** `./mvnw clean test` en verde con tests de migración (`UNIQUE`, rangos, cascada, zonas), unitarios del service (alta, edición, borrado, día futuro 400, zonas con dolor 1 400, duplicado 409, función apagada 409, plan inactivo 409, 403, 404), de API (los tres verbos; lectura con el plan del jugador, su entrenador y el ADMIN) y del mapper; `OpenApiTest` con 3 operaciones más; `esquema.ts` regenerado con `npm run tipos`.
+
+### Decisión nueva (entra a `DECISIONS.md` al cerrar el paso, en T152)
+
+160. **Sensación al terminar el día.** Amplía la 128 y la 159. Tabla `sensacion_dia` (V38: `dia_id` FK a `plan_asignado_dia` con `ON DELETE CASCADE` y `UNIQUE`; `cansancio` de 1 a 5; `esfuerzo` de 1 a 10, el RPE de la sesión entera; `dolor` de 1 a 5; `creado_en`, `editado_en`, `leido_en`) y `sensacion_dia_zona` con las zonas de una lista fija (cuello, hombro, codo, muñeca, espalda alta, espalda baja, cadera, rodilla, tobillo, otra), vacía si `dolor` es 1. La escribe, edita y borra solo el propio jugador con `POST`/`PUT`/`DELETE /api/jugadores/{jugadorId}/planes/{planId}/dias/{diaId}/sensacion` (alta solo en días de hoy o pasados; edición y borrado sin plazo; plan inactivo, jugador desactivado o función `usa_rpe` apagada dan 409; zonas con `dolor` 1 da 400). Sin nota propia: el texto va al comentario del día. La lectura va embebida en el plan (`PlanAsignadoResponse.Dia.sensacion`) y se conserva con la función apagada. En la web, "¿Cómo terminaste?" va abajo de los ejercicios del día en `/plan` (hoy o pasados; destacada cuando el día queda completo o se tocó "Día terminado", y tocar "Día terminado" baja hasta ella abierta) y en lectura ("Cómo terminó") en `/jugadores/:id/plan`. En `/hoy`, cada jugador muestra "Dolor alto" (dolor 4 o 5, sin leer, de la semana) con día, valor y zonas, link al día y "Leído" con `POST …/sensacion/leido` (solo su entrenador). Aviso push `DOLOR_ALTO` para el entrenador (sexto tipo, apagable), al guardar con dolor ≥ 4 en el alta o en una edición que lo sube desde menos de 4, una vez por día como máximo; esa edición también vuelve `leido_en` a null. Sin gráfico en el progreso por ahora. Se borra con el día y con la cuenta (84). Acordada el 2026-12-07 con /acordar.
 
 ## Verificación pendiente
 
-- **"Novedades" y "Día terminado" en la web (T146).** En local (T148) se vio la sección "Novedades" en `/hoy` con los cuatro avisos y "Leído" (con datos cargados por la API). No se vio a mano: los links por tipo de "Novedades", el botón "Día terminado" / "Terminado · Deshacer" en `/plan` (también al volver a entrar y en el celular) y que deshacer no vuelva a avisar. Queda para la prueba de T148.
-- **Avisos en la web (T145).** Probado solo con Vitest (navegador simulado). No se vio a mano: registrar `sw.js`, "Activar avisos en este celular" con el permiso real, los estados en Android e iPhone (instalada y sin instalar), "Mandar aviso de prueba", tocar el aviso con la app abierta y cerrada, y el logout dando de baja la suscripción. Queda para la prueba de T148.
 - **Paso 18 en producción y celular real (T142).** `main` en `bf71b5e`, deploy en verde en GitHub Actions; V35 no se vio en el servidor (el `ssh servidor` del 2026-12-07 dio timeout porque Tailscale estaba apagado en la Mac; V35 se vio en el servidor en T148). Falta la prueba en el celular sobre `https://erreme.tail7a67d4.ts.net`: subir un clip y verlo en "Mis videos" (portada, semana, "Se borra el d/m", filtro por ejercicio); quitar la serie desde el editor y ver que el clip sigue; borrar un clip con confirmación; como entrenador, la pestaña "Videos" y comentar; con la función apagada y sin clips, que "Mis videos" no aparezca en el menú. Si "Mis videos" aparece, la app nueva arrancó y Flyway aplicó V35.
 
 - **Paso 17 en el celular real (T138).** Desplegado en `cb8d3b7` y probado a mano solo en local con vista de celular (jugador: gráfico, rango en `?rango=`, un solo RM; entrenador: pestaña "RM" en lectura y link de "RM nuevos" de `/hoy`). Falta repetirlo en el celular sobre `https://erreme.tail7a67d4.ts.net`.

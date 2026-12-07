@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-07 — Cierre de T148 y paso 19; acuerdos de T149–T151
+
+- **Objetivo:** planificar la próxima tarea y adelantar los acuerdos del paso 20.
+- **Resultado:** el usuario confirmó que probó los avisos push en el celular y andan bien: T148 y el paso 19 quedan cerrados (lista de tareas a `HISTORIAL.md`). Plan de T149 en un doc compartido. Con `/acordar` se aprobaron T149, T150 y T151 y el texto de la decisión 160 (zonas en la tabla `sensacion_dia_zona`; "Día terminado" baja a la tarjeta; chip "Dolor alto" y aviso `DOLOR_ALTO` con V39). Commit `b8fcd4c` (acuerdos) y este cierre. `NEXT_ACTION.md` pasa a T149 con su acuerdo.
+- **Verificaciones:** sin cambios de código; no se corrieron tests (siguen 1029 del backend y 555 de Vitest).
+- **Pendientes:** ninguno.
+
 ## 2026-12-07 — T148 (avance): prueba local, decisión 159, merge y deploy del paso 19
 
 - **Objetivo:** cerrar el paso 19: probar en local los avisos, pasar la decisión 159 a `DECISIONS.md`, mergear a `main`, desplegar y probar en el celular.
