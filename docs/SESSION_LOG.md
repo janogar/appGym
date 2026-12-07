@@ -2,12 +2,12 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
-## 2026-12-07 — T142: cierre del paso 18 (en curso)
+## 2026-12-07 — T142: cierre del paso 18 y acuerdo del paso 19
 
 - **Objetivo:** cerrar el paso 18: decisión 158 a `DECISIONS.md`, merge, deploy con V35 y prueba en el celular.
-- **Resultado:** decisión 158 al final de `DECISIONS.md`, con lo implementado en T139–T141 (borrar y comentar fuera del plan, "Mis videos" según `funciones.clips` o algún clip, filtro en `?ejercicioId=`, aviso a 7 días o menos). `desarrollo` y `main` en `bf71b5e` (fast-forward, push del usuario con su aprobación; el push desde Claude Code lo rechazaron los permisos de la app). El deploy quedó en curso al cerrar.
-- **Verificaciones:** `./mvnw clean verify`: 938 del backend y 520 de Vitest (33 archivos) en verde. No se vio el final del deploy ni V35 en el servidor; la prueba en el celular no se hizo.
-- **Pendientes:** confirmar el deploy de `bf71b5e` con V35 y hacer la prueba en el celular (siguen en T142).
+- **Resultado:** decisión 158 al final de `DECISIONS.md`, con lo implementado en T139–T141 (borrar y comentar fuera del plan, "Mis videos" según `funciones.clips` o algún clip, filtro en `?ejercicioId=`, aviso a 7 días o menos). `desarrollo` y `main` en `bf71b5e` (fast-forward, push del usuario con su aprobación; el push desde Claude Code lo rechazaron los permisos de la app). El deploy terminó en verde en GitHub Actions.
+- **Verificaciones:** `./mvnw clean verify`: 938 del backend y 520 de Vitest (33 archivos) en verde. Deploy de `bf71b5e` en verde en GitHub Actions; V35 no se vio en el servidor (`ssh` sin respuesta) y la prueba en el celular no se hizo.
+- **Pendientes:** V35 sin ver en el servidor (`ssh` dio timeout; el deploy quedó en verde en GitHub Actions) y la prueba en el celular real, en "Verificación pendiente". Con el visto bueno del usuario, T142 se dio por hecha y el paso 18 pasó a `HISTORIAL.md`. Se acordaron las preguntas 8–13 y la decisión 159 ajustada (avisos también para el jugador, "empezó a entrenar" y botón "Día terminado") para T143.
 
 ## 2026-12-07 — T141: web de "Mis videos" y pestaña "Videos" del entrenador
 

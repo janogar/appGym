@@ -511,6 +511,20 @@ RM con gráfico de evolución por ejercicio y selector de rango (3 meses, 1 año
 
 Orden: T135 → T136 → T137 → T138.
 
+### Paso 18: tareas
+
+"Mis videos": los clips de técnica de los últimos 30 días en un solo lugar, también los de planes viejos, sin que se pierdan al quitar la serie (decisión 158). Cerrado con T142 el 2026-12-07.
+
+| Tarea | Riesgo | Contenido | Terminado cuando | Estado |
+|---|---|---|---|---|
+| Tarea | Riesgo | Contenido | Terminado cuando | Estado |
+| T139 | A | V35: `clip_tecnica` suma `ejercicio_id` (FK a `ejercicio`), `fecha` (`date`) y `serie_texto`, rellenados desde la serie para los clips existentes, y `serie_id` pasa a nullable con `ON DELETE SET NULL` (sin perder el `UNIQUE`); `ClipTecnicaService` guarda los datos al subir y el plan sigue mostrando el clip en su serie; `UnificacionEjercicioService` pasa `ejercicio_id` (decisión 81 | Tests de migración (relleno), de servicio y de API: quitar la serie conserva el clip; la unificación lo mueve; el borrado programado borra a los 30 días (`DIAS_DE_VIDA` = 30, acordado el 2026-12-07 | Hecho: 2026-12-07): V35, `textoSerie`, unificación de clips; 932 tests |
+| T140 | M | `GET /api/jugadores/{jugadorId}/clips` (`?ejercicioId=` opcional) y `GET …/clips/{clipId}/enlace` fuera del plan, con permisos (jugador, su entrenador, ADMIN; otro entrenador 403); `seBorraEl` = `creadoEn` + 30 días en la zona de la API; OpenAPI y `npm run tipos` | Tests de API de la lista (todos los planes, orden, filtro, sin clips), del enlace y de los permisos | Hecho: 2026-12-07): `ClipJugadorResponse`; también borrar y comentar fuera del plan (acordado en la sesión); OpenAPI 137; 938 tests |
+| T141 | M | Web: página `/videos` del jugador ("Mis videos" en `menu.ts`, visible con `usa_clips` o con algún clip): portadas agrupadas por semana, `Select` de ejercicio, "Se borra el d/m" (destacado a ≤ 7 días), `ModalClip` para ver, borrar con confirmación; pestaña "Videos" en `/jugadores/:id` para el entrenador, con el comentario | Tests de Vitest (lista, filtro, aviso de vencimiento, borrar, vista del entrenador con comentario | Hecho: 2026-12-07): `Videos.tsx` con `ListaVideos`, `ModalClip` sin plan usa las rutas del jugador, "Mis videos" en el menú según `funciones.clips` o clips (consulta en `Marco.tsx`), pestaña "Videos" en `/jugadores/:id/videos`; 520 tests de Vitest |
+| T142 | M | Cierre del paso 18: decisión 158 a `DECISIONS.md`, merge con permiso, deploy con V35 y prueba en el celular (subir un clip, verlo en "Mis videos", quitar la serie desde el editor y ver que el clip sigue) | `main` desplegado y probado | Hecho: 2026-12-07, decisión 158 en `DECISIONS.md`; `main` en `bf71b5e` (fast-forward, push del usuario) y deploy en verde en GitHub Actions; V35 no se vio en el servidor (`ssh` sin respuesta) y falta la prueba en el celular real |
+
+Orden: T139 → T140 → T141 → T142.
+
 ## Problemas resueltos
 
 ### Resueltos en el paso 18
