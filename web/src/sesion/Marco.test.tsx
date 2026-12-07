@@ -1,9 +1,12 @@
 import { MantineProvider } from '@mantine/core'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { servidor } from '../test/setup'
 import { ContextoSesion } from './contexto'
 import { Marco } from './Marco'
 import type { Rol } from './token'
@@ -37,27 +40,35 @@ function renderMarco({
   ruta?: string
   salir?: () => Promise<void>
 }) {
+  // El menú del jugador consulta sus funciones y sus clips para decidir si ofrece "Mis videos".
+  servidor.use(
+    http.get('/api/jugadores/1', () => HttpResponse.json({ id: 1, rol: 'JUGADOR', funciones: {} })),
+    http.get('/api/jugadores/1/clips', () => HttpResponse.json([])),
+  )
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
-    <MantineProvider>
-      <ContextoSesion.Provider
-        value={{
-          sesion: {
-            estado: 'con-sesion',
-            usuario: { id: 1, rol, debeCambiarPassword },
-          },
-          entrar: vi.fn(),
-          salir,
-        }}
-      >
-        <MemoryRouter initialEntries={[ruta]}>
-          <Routes>
-            <Route element={<Marco />}>
-              <Route path="*" element={<p>Contenido</p>} />
-            </Route>
-          </Routes>
-        </MemoryRouter>
-      </ContextoSesion.Provider>
-    </MantineProvider>,
+    <QueryClientProvider client={queryClient}>
+      <MantineProvider>
+        <ContextoSesion.Provider
+          value={{
+            sesion: {
+              estado: 'con-sesion',
+              usuario: { id: 1, rol, debeCambiarPassword },
+            },
+            entrar: vi.fn(),
+            salir,
+          }}
+        >
+          <MemoryRouter initialEntries={[ruta]}>
+            <Routes>
+              <Route element={<Marco />}>
+                <Route path="*" element={<p>Contenido</p>} />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </ContextoSesion.Provider>
+      </MantineProvider>
+    </QueryClientProvider>,
   )
 }
 

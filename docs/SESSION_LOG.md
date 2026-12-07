@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-07 — T141: web de "Mis videos" y pestaña "Videos" del entrenador
+
+- **Objetivo:** tercera tarea del paso 18 (decisión 158): ver los clips del jugador en un solo lugar, en la web del jugador y del entrenador.
+- **Resultado:** página `/videos` (`Videos.tsx`, `ListaVideos`): portadas agrupadas por "Semana del d/m", `Select` de ejercicio en `?ejercicioId=` (filtro en el cliente), "Se borra el d/m" en rojo a 7 días o menos, `ModalClip` para ver y borrar con confirmación. `ModalClip` acepta `planId` opcional: sin él usa las rutas de clips del jugador de T140. "Mis videos" en el menú del jugador solo con `funciones.clips` o algún clip (`menuVisible` en `menu.ts`, consultas en `Marco.tsx`; la barra inferior del celular no cambia). Pestaña "Videos" en `/jugadores/:id/videos` (`VideosDeJugador`): lectura y comentario. Commit `feat: web de Mis videos y pestaña Videos del entrenador (T141)`.
+- **Verificaciones:** `./mvnw clean verify`: 938 del backend y 520 de Vitest (33 archivos) en verde. No se probó a mano.
+- **Pendientes:** "Mis videos" sin ícono en el menú; 2 errores de lint en `Plan.tsx` (anteriores), ambos en "Sin paso asignado".
+
 ## 2026-12-07 — T140: lista de clips del jugador y su enlace, fuera del plan
 
 - **Objetivo:** segunda tarea del paso 18 (decisión 158): listar los clips del jugador de todos sus planes (también sin serie) y dar su enlace sin pasar por el plan.

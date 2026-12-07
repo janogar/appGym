@@ -10,8 +10,17 @@ import { fechaEnLaApi } from '../fechas'
 
 export type ClipTecnica = components['schemas']['ClipTecnicaResponse']
 
+/** Lo que el modal necesita de un clip: sirve el de un plan (ClipTecnica) y el de /videos (ClipJugadorResponse). */
+export interface ClipMostrable {
+  id: number
+  comentario?: string | null
+  creadoEn: string
+  duracionSegundos?: number
+  tamanoBytes?: number
+}
+
 export interface ClipAbierto {
-  clip: ClipTecnica
+  clip: ClipMostrable
   titulo: string
 }
 
@@ -143,7 +152,8 @@ export function ModalClip({
 }: {
   abierto: ClipAbierto | null
   jugadorId: number
-  planId: number
+  /** Sin plan (la página /videos) usa los endpoints del jugador. */
+  planId?: number
   puedeComentar: boolean
   puedeBorrar: boolean
   alCerrar: () => void
@@ -157,53 +167,80 @@ export function ModalClip({
   const enlace = useQuery({
     queryKey: ['clip-enlace', jugadorId, planId, clip?.id],
     queryFn: () =>
-      pedir(
-        cliente.GET('/api/jugadores/{jugadorId}/planes/{planId}/clips/{clipId}/enlace', {
-          params: { path: { jugadorId, planId, clipId: clip!.id } },
-        }),
-      ),
+      planId === undefined
+        ? pedir(
+            cliente.GET('/api/jugadores/{jugadorId}/clips/{clipId}/enlace', {
+              params: { path: { jugadorId, clipId: clip!.id } },
+            }),
+          )
+        : pedir(
+            cliente.GET('/api/jugadores/{jugadorId}/planes/{planId}/clips/{clipId}/enlace', {
+              params: { path: { jugadorId, planId, clipId: clip!.id } },
+            }),
+          ),
     enabled: clip !== null,
     staleTime: 0,
     gcTime: 0,
   })
 
-  const rutaClip = '/api/jugadores/{jugadorId}/planes/{planId}/clips/{clipId}' as const
-  const rutaComentario = '/api/jugadores/{jugadorId}/planes/{planId}/clips/{clipId}/comentario' as const
+  function refrescar() {
+    void queryClient.invalidateQueries({ queryKey: ['clips', jugadorId, ...(planId === undefined ? [] : [planId])] })
+    void queryClient.invalidateQueries({ queryKey: ['clips-jugador', jugadorId] })
+  }
 
   const borrarClip = useMutation({
     mutationFn: () =>
-      cliente.DELETE(rutaClip, { params: { path: { jugadorId, planId, clipId: clip!.id } } }),
+      planId === undefined
+        ? cliente.DELETE('/api/jugadores/{jugadorId}/clips/{clipId}', {
+            params: { path: { jugadorId, clipId: clip!.id } },
+          })
+        : cliente.DELETE('/api/jugadores/{jugadorId}/planes/{planId}/clips/{clipId}', {
+            params: { path: { jugadorId, planId, clipId: clip!.id } },
+          }),
     onMutate: () => setError(null),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['clips', jugadorId, planId] })
+      refrescar()
       cerrar()
     },
     onError: (e: Error) => setError(e instanceof ErrorApi ? e.detalle : ERROR_INESPERADO),
   })
 
-  const guardarComentario = useMutation({
+  const guardarComentario = useMutation<unknown, Error, string>({
     mutationFn: (texto: string) =>
-      pedir(
-        cliente.PUT(rutaComentario, {
-          params: { path: { jugadorId, planId, clipId: clip!.id } },
-          body: { texto },
-        }),
-      ),
+      planId === undefined
+        ? pedir(
+            cliente.PUT('/api/jugadores/{jugadorId}/clips/{clipId}/comentario', {
+              params: { path: { jugadorId, clipId: clip!.id } },
+              body: { texto },
+            }),
+          )
+        : pedir(
+            cliente.PUT('/api/jugadores/{jugadorId}/planes/{planId}/clips/{clipId}/comentario', {
+              params: { path: { jugadorId, planId, clipId: clip!.id } },
+              body: { texto },
+            }),
+          ),
     onMutate: () => setError(null),
     onSuccess: () => {
       setTextoComentario(null)
-      void queryClient.invalidateQueries({ queryKey: ['clips', jugadorId, planId] })
+      refrescar()
     },
     onError: (e: Error) => setError(e instanceof ErrorApi ? e.detalle : ERROR_INESPERADO),
   })
 
   const quitarComentario = useMutation({
     mutationFn: () =>
-      cliente.DELETE(rutaComentario, { params: { path: { jugadorId, planId, clipId: clip!.id } } }),
+      planId === undefined
+        ? cliente.DELETE('/api/jugadores/{jugadorId}/clips/{clipId}/comentario', {
+            params: { path: { jugadorId, clipId: clip!.id } },
+          })
+        : cliente.DELETE('/api/jugadores/{jugadorId}/planes/{planId}/clips/{clipId}/comentario', {
+            params: { path: { jugadorId, planId, clipId: clip!.id } },
+          }),
     onMutate: () => setError(null),
     onSuccess: () => {
       setTextoComentario(null)
-      void queryClient.invalidateQueries({ queryKey: ['clips', jugadorId, planId] })
+      refrescar()
     },
     onError: (e: Error) => setError(e instanceof ErrorApi ? e.detalle : ERROR_INESPERADO),
   })
@@ -226,7 +263,9 @@ export function ModalClip({
   }
 
   // Buscamos el clip actualizado en caché para reflejar el comentario recién guardado.
-  const clipsEnCache = queryClient.getQueryData<ClipTecnica[]>(['clips', jugadorId, planId])
+  const clipsEnCache = queryClient.getQueryData<ClipMostrable[]>(
+    planId === undefined ? ['clips-jugador', jugadorId] : ['clips', jugadorId, planId],
+  )
   const clipActual = (clip !== null && clipsEnCache?.find((c) => c.id === clip.id)) || clip
   const valorCampo = textoComentario ?? clipActual?.comentario ?? ''
 
@@ -256,7 +295,8 @@ export function ModalClip({
             />
           )}
           <Text size="xs" c="dimmed">
-            {clipActual.duracionSegundos} s · {tamanoLegible(clipActual.tamanoBytes)} · Subido el{' '}
+            {clipActual.duracionSegundos !== undefined && `${clipActual.duracionSegundos} s · `}
+            {clipActual.tamanoBytes !== undefined && `${tamanoLegible(clipActual.tamanoBytes)} · `}Subido el{' '}
             {diaYMes(clipActual.creadoEn)}
           </Text>
 

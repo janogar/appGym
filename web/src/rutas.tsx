@@ -45,6 +45,10 @@ export const rutas: RouteObject[] = [
                   },
                   { path: '/rm', lazy: () => import('./paginas/RM').then((m) => ({ Component: m.RM })) },
                   {
+                    path: '/videos',
+                    lazy: () => import('./paginas/Videos').then((m) => ({ Component: m.Videos })),
+                  },
+                  {
                     path: '/progreso',
                     lazy: () => import('./paginas/Progreso').then((m) => ({ Component: m.Progreso })),
                   },
@@ -72,6 +76,10 @@ export const rutas: RouteObject[] = [
                   {
                     path: '/jugadores/:id/rm',
                     lazy: () => import('./paginas/JugadorEntrenador').then((m) => ({ Component: m.RMDeJugador })),
+                  },
+                  {
+                    path: '/jugadores/:id/videos',
+                    lazy: () => import('./paginas/JugadorEntrenador').then((m) => ({ Component: m.VideosDeJugador })),
                   },
                   {
                     path: '/jugadores/:id/planes/:planId/editar',

@@ -17,6 +17,7 @@ export const MENU: readonly EntradaMenu[] = [
   { etiqueta: 'Mi plan', ruta: '/plan', roles: ['JUGADOR'] },
   { etiqueta: 'Mis RM', ruta: '/rm', roles: ['JUGADOR'] },
   { etiqueta: 'Progreso', ruta: '/progreso', roles: ['JUGADOR'] },
+  { etiqueta: 'Mis videos', ruta: '/videos', roles: ['JUGADOR'] },
   { etiqueta: 'Hoy', ruta: '/hoy', roles: ['ENTRENADOR'] },
   { etiqueta: 'Jugadores', ruta: '/jugadores', roles: ['ENTRENADOR'] },
   { etiqueta: 'Invitaciones', ruta: '/codigos', roles: ['ENTRENADOR'] },
@@ -28,6 +29,11 @@ export const MENU: readonly EntradaMenu[] = [
 
 export function menuDe(rol: Rol): EntradaMenu[] {
   return MENU.filter((entrada) => entrada.roles.includes(rol))
+}
+
+/** "Mis videos" solo se ofrece con la función de clips o con algún clip guardado. */
+export function menuVisible(entradas: readonly EntradaMenu[], { verVideos }: { verVideos: boolean }): EntradaMenu[] {
+  return entradas.filter((entrada) => verVideos || entrada.ruta !== '/videos')
 }
 
 /**

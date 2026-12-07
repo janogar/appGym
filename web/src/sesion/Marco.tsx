@@ -11,13 +11,15 @@ import {
   useMantineColorScheme,
 } from '@mantine/core'
 import { useDisclosure, useMediaQuery } from '@mantine/hooks'
+import { useQuery } from '@tanstack/react-query'
 import { Link, Outlet, useLocation } from 'react-router'
 
+import { cliente, pedir } from '../api/cliente'
 import { IconoLuna, IconoMas, IconoSalir, IconoSol } from '../componentes/Iconos'
 import { iconoDeRuta } from '../componentes/iconoDeRuta'
 import { LogoErreme } from '../componentes/LogoErreme'
 import { useSesion } from './contexto'
-import { type EntradaMenu, menuDe, rutaActiva } from './menu'
+import { type EntradaMenu, menuDe, menuVisible, rutaActiva } from './menu'
 import type { Rol } from './token'
 
 const RUTAS_BARRA_INFERIOR: Record<Rol, readonly string[]> = {
@@ -54,12 +56,28 @@ export function Marco() {
   const [abierto, { toggle, close }] = useDisclosure()
   const { pathname } = useLocation()
   const esCelular = useMediaQuery('(max-width: 47.99em)') ?? false
+  const usuario = sesion.estado === 'con-sesion' ? sesion.usuario : null
+  // "Mis videos" depende de la función de clips o de tener algún clip: solo el JUGADOR lo consulta.
+  const consultaVideos = usuario?.rol === 'JUGADOR' && !usuario.debeCambiarPassword
+  const idJugador = usuario?.id ?? 0
+  const jugador = useQuery({
+    queryKey: ['jugador', idJugador],
+    queryFn: () => pedir(cliente.GET('/api/jugadores/{id}', { params: { path: { id: idJugador } } })),
+    enabled: consultaVideos,
+  })
+  const clips = useQuery({
+    queryKey: ['clips-jugador', idJugador],
+    queryFn: () =>
+      pedir(cliente.GET('/api/jugadores/{jugadorId}/clips', { params: { path: { jugadorId: idJugador } } })),
+    enabled: consultaVideos,
+  })
+  const verVideos = jugador.data?.funciones?.clips === true || (clips.data?.length ?? 0) > 0
 
   if (sesion.estado !== 'con-sesion') {
     return null
   }
   // Con debeCambiarPassword el menú solo ofrece "Salir".
-  const entradas = sesion.usuario.debeCambiarPassword ? [] : menuDe(sesion.usuario.rol)
+  const entradas = sesion.usuario.debeCambiarPassword ? [] : menuVisible(menuDe(sesion.usuario.rol), { verVideos })
   const marcada = rutaActiva(entradas, pathname)
   const principales = entradas.filter((entrada) => entrada.ruta !== '/cambiar-password')
   const deCuenta = entradas.filter((entrada) => entrada.ruta === '/cambiar-password')

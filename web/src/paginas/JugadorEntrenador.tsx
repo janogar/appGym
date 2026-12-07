@@ -11,8 +11,9 @@ import { SeccionPesoCorporal } from './PesoCorporal'
 import { VistaPlan } from './Plan'
 import { ConPlanElegido, type PlanDeLaLista, SeccionesDeProgreso } from './Progreso'
 import { ListaRM } from './RM'
+import { ListaVideos } from './Videos'
 
-type Vista = 'plan' | 'progreso' | 'rm'
+type Vista = 'plan' | 'progreso' | 'rm' | 'videos'
 
 function mensajeDeError(e: Error): string {
   return e instanceof ErrorApi ? e.detalle : 'Ocurrió un error inesperado.'
@@ -83,6 +84,7 @@ function Encabezado({ jugadorId, vista, elegido }: { jugadorId: number; vista: V
           <Tabs.Tab value="plan">Plan</Tabs.Tab>
           <Tabs.Tab value="progreso">Progreso</Tabs.Tab>
           <Tabs.Tab value="rm">RM</Tabs.Tab>
+          <Tabs.Tab value="videos">Videos</Tabs.Tab>
         </Tabs.List>
       </Tabs>
       <ModalFuncionesJugador
@@ -196,6 +198,17 @@ export function RMDeJugador() {
     <Stack>
       <Encabezado jugadorId={jugadorId} vista="rm" elegido={elegido} />
       <ListaRM jugadorId={jugadorId} textoVacio="Todavía no cargó ningún RM" />
+    </Stack>
+  )
+}
+
+/** Los videos de un jugador para su entrenador, en /jugadores/:id/videos: los ve y los comenta, no los borra. */
+export function VideosDeJugador() {
+  const { jugadorId, elegido } = useJugadorDeLaRuta()
+  return (
+    <Stack>
+      <Encabezado jugadorId={jugadorId} vista="videos" elegido={elegido} />
+      <ListaVideos jugadorId={jugadorId} puedeComentar textoVacio="Todavía no subió ningún video" />
     </Stack>
   )
 }

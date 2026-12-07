@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { MENU, menuDe, rutaActiva } from './menu'
+import { MENU, menuDe, menuVisible, rutaActiva } from './menu'
 
 describe('entrada marcada del menú', () => {
   it('en el plan, el progreso y el editor del plan de un jugador marca "Jugadores"', () => {
@@ -33,5 +33,19 @@ describe('entrada marcada del menú', () => {
     ]
     expect(rutaActiva(entradas, '/a/b/c')).toBe('/a/b')
     expect(rutaActiva(entradas, '/a/c')).toBe('/a')
+  })
+})
+
+describe('entrada "Mis videos"', () => {
+  it('solo el jugador la tiene en el menú', () => {
+    expect(menuDe('JUGADOR').map((e) => e.ruta)).toContain('/videos')
+    expect(menuDe('ENTRENADOR').map((e) => e.ruta)).not.toContain('/videos')
+  })
+
+  it('menuVisible la quita sin la función ni clips y la deja en otro caso', () => {
+    const entradas = menuDe('JUGADOR')
+    expect(menuVisible(entradas, { verVideos: false }).map((e) => e.ruta)).not.toContain('/videos')
+    expect(menuVisible(entradas, { verVideos: true })).toEqual(entradas)
+    expect(menuVisible(entradas, { verVideos: false })).toHaveLength(entradas.length - 1)
   })
 })

@@ -2,18 +2,20 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T141 — Web de "Mis videos" y pestaña "Videos" del entrenador
+## Siguiente tarea: T142 — Cierre del paso 18: decisión 158, merge, deploy y prueba en el celular
 
-Tercera tarea del paso 18, "Mis videos" (T139–T142, decisión 158, acordada el 2026-12-07; entra a `DECISIONS.md` en T142). T140 quedó hecha el 2026-12-07: la API ya lista los clips del jugador y da el enlace sin pasar por el plan, y también borra y comenta fuera del plan (acordado con el usuario el 2026-12-07).
+Última tarea del paso 18, "Mis videos" (T139–T142, decisión 158, acordada el 2026-12-07). T141 quedó hecha el 2026-12-07: la web tiene `/videos` ("Mis videos" en el menú con la función de clips o algún clip) y la pestaña "Videos" del entrenador en `/jugadores/:id/videos`.
 
-- **Qué hacer:** página `/videos` del jugador, con "Mis videos" en el menú visible si tiene la función `usa_clips` o algún clip. Muestra las portadas agrupadas por semana, un `Select` de ejercicio (`?ejercicioId=`) y "Se borra el d/m" (destacado con 7 días o menos, según `seBorraEl`). Reproduce con `ModalClip` y borra con confirmación (`DELETE /api/jugadores/{jugadorId}/clips/{clipId}`). Con la función apagada, el jugador sigue viendo y borrando los que tiene. El entrenador ve lo mismo en una pestaña "Videos" de `/jugadores/:id` (`JugadorEntrenador.tsx`), en lectura, y comenta desde ahí (`PUT`/`DELETE /api/jugadores/{jugadorId}/clips/{clipId}/comentario`).
-- **API que usa (T140):** `GET /api/jugadores/{jugadorId}/clips` → `ClipJugadorResponse` (`id`, `ejercicioId`, `ejercicioNombre`, `fecha`, `serie`, `comentario`, `creadoEn`, `seBorraEl`); `GET …/clips/{clipId}/enlace` → `ClipEnlaceResponse`. Los tipos ya están en `web/src/api/esquema.ts`.
-- **Archivos:** página nueva en `web/src/paginas/` (con su test), `web/src/rutas.tsx`, el menú del jugador, `web/src/paginas/JugadorEntrenador.tsx` (pestaña "Videos"), `web/src/paginas/ClipSerie.tsx` (reusar `ModalClip`).
-- **Terminado cuando:** tests de Vitest de la lista (agrupada por semana), del filtro por ejercicio, del aviso de vencimiento (≤ 7 días), de borrar con confirmación y de la vista del entrenador con comentario; `./mvnw clean verify` en verde.
-- **Fuera de alcance:** cambios en la API (salvo un bug que bloquee) y los avisos push (paso 19).
-- **Siguiente:** T142 (cierre del paso 18: decisión 158 a `DECISIONS.md`, merge, deploy con V35 y prueba en el celular).
+- **Qué hacer:** pasar la decisión 158 a `DECISIONS.md` (texto en "Decisiones propuestas" de `docs/CURRENT_STATE.md`, pasos 17 a 19, ya con 30 días; cambia la 131) sumando lo implementado: borrar y comentar fuera del plan (T140, acordado en la sesión), "Mis videos" visible con `funciones.clips` o algún clip, filtro por ejercicio en `?ejercicioId=` y aviso a 7 días o menos. Merge de `desarrollo` a `main` **con permiso del usuario** (decisión 42), deploy con V35 y prueba en el celular real sobre `https://erreme.tail7a67d4.ts.net`.
+- **Prueba en el celular:** subir un clip y verlo en "Mis videos" (portada, semana, "Se borra el d/m", filtro por ejercicio); quitar la serie desde el editor y ver que el clip sigue; borrar un clip con confirmación; como entrenador, ver la pestaña "Videos" y comentar; con la función apagada y sin clips, que "Mis videos" no aparezca en el menú.
+- **Archivos:** `docs/DECISIONS.md` (decisión 158 al final), `docs/CURRENT_STATE.md` (cerrar el paso 18 y mover sus tareas a `docs/HISTORIAL.md`).
+- **Terminado cuando:** decisión 158 en `DECISIONS.md`, `main` desplegado (con V35 aplicada) y la prueba de arriba hecha en el celular.
+- **Fuera de alcance:** el paso 19 (avisos push) y cambios de código, salvo un bug que bloquee el deploy o la prueba.
+- **Siguiente:** paso 19 (T143–T148); antes, correr `/acordar` con las preguntas 8–13.
 
 ## Verificación pendiente
+
+- **"Mis videos" en la web (T141).** No se vio a mano: la página `/videos` (portadas por semana, filtro, aviso de vencimiento, ver y borrar en el modal), la entrada del menú según la función o los clips, y la pestaña "Videos" del entrenador con el comentario. Entra en la prueba de T142.
 
 - **Paso 17 en el celular real (T138).** Desplegado en `cb8d3b7` y probado a mano solo en local con vista de celular (jugador: gráfico, rango en `?rango=`, un solo RM; entrenador: pestaña "RM" en lectura y link de "RM nuevos" de `/hoy`). Falta repetirlo en el celular sobre `https://erreme.tail7a67d4.ts.net`.
 
