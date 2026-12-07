@@ -18,7 +18,7 @@ public final class AvisoMapper {
                 aviso.getId(),
                 aviso.getTipo(),
                 jugador.getId(),
-                jugador.getNombre() + " " + jugador.getApellido(),
+                nombreCompleto(jugador),
                 aviso.getPlanId(),
                 aviso.getDiaId(),
                 aviso.getClipId(),
@@ -26,5 +26,13 @@ public final class AvisoMapper {
                 ejercicio == null ? null : ejercicio.getNombre(),
                 aviso.getCreadoEn(),
                 aviso.getLeidoEn());
+    }
+
+    // Sin apellido (jugadores creados por el entrenador) se muestra solo el nombre.
+    public static String nombreCompleto(Usuario usuario) {
+        String apellido = usuario.getApellido();
+        return apellido == null || apellido.isBlank()
+                ? usuario.getNombre()
+                : usuario.getNombre() + " " + apellido;
     }
 }

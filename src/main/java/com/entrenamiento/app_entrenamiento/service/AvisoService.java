@@ -161,7 +161,7 @@ public class AvisoService {
 
         publicador.publishEvent(new AvisoGuardado(
                 avisoId, destinatarioId, tipo, jugador.getId(),
-                jugador.getNombre() + " " + jugador.getApellido(),
+                AvisoMapper.nombreCompleto(jugador),
                 planId, diaId, clipId,
                 ejercicio == null ? null : ejercicio.getId(),
                 ejercicio == null ? null : ejercicio.getNombre()));

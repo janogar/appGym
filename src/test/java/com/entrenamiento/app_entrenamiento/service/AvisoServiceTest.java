@@ -357,6 +357,21 @@ class AvisoServiceTest {
     }
 
     @Test
+    void jugadorSinApellidoSeMuestraSoloConElNombreEnElEventoYEnLaLista() {
+        ReflectionTestUtils.setField(jugador, "apellido", null);
+        Aviso aviso = new Aviso(ENTRENADOR_ID, jugador, TipoAviso.RM_NUEVO, null, null, null, sentadilla, AHORA);
+        when(avisos.findByDestinatarioIdOrderByCreadoEnDescIdDesc(ENTRENADOR_ID)).thenReturn(List.of(aviso));
+
+        List<AvisoResponse> respuesta = service.listar(new UsuarioAutenticado(ENTRENADOR_ID, Rol.ENTRENADOR));
+        service.rmNuevo(jugador, sentadilla);
+
+        assertThat(respuesta).singleElement().satisfies(r -> assertThat(r.jugadorNombre()).isEqualTo("U20"));
+        ArgumentCaptor<AvisoGuardado> captor = ArgumentCaptor.forClass(AvisoGuardado.class);
+        verify(publicador).publishEvent(captor.capture());
+        assertThat(captor.getValue().jugadorNombre()).isEqualTo("U20");
+    }
+
+    @Test
     void marcarLeidoEsIdempotenteYConservaLaPrimeraFecha() {
         Aviso aviso = new Aviso(ENTRENADOR_ID, jugador, TipoAviso.RM_NUEVO, null, null, null, sentadilla,
                 AHORA.minusSeconds(60));

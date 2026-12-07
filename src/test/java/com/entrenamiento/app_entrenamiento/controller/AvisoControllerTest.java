@@ -288,7 +288,7 @@ class AvisoControllerTest extends ApiTest {
         avisosDe(entrenador)
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].tipo").value("ENTRENAMIENTO_EMPEZADO"))
-                .andExpect(jsonPath("$[0].jugadorNombre").value(jugador.getNombre() + " " + jugador.getApellido()));
+                .andExpect(jsonPath("$[0].jugadorNombre").value(jugador.getNombre()));
         avisosDe(jugador)
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].tipo").value("PLAN_ASIGNADO"));
