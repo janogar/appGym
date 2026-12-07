@@ -35,7 +35,7 @@ public class SuscripcionPushService {
 
     private static final List<TipoAviso> TIPOS_ENTRENADOR = List.of(
             TipoAviso.ENTRENAMIENTO_EMPEZADO, TipoAviso.DIA_TERMINADO, TipoAviso.RM_NUEVO,
-            TipoAviso.CLIP_SUBIDO, TipoAviso.COMENTARIO);
+            TipoAviso.CLIP_SUBIDO, TipoAviso.COMENTARIO, TipoAviso.DOLOR_ALTO);
     private static final List<TipoAviso> TIPOS_JUGADOR = List.of(
             TipoAviso.CLIP_COMENTADO, TipoAviso.PLAN_ASIGNADO);
 

@@ -2,33 +2,22 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T151 — "Dolor alto" en `/hoy` y aviso `DOLOR_ALTO`
+## Siguiente tarea: T152 — Cierre del paso 20
 
-Tercera tarea del paso 20 (T149–T152, decisión 160). T149 dejó la API de la sensación (`…/dias/{diaId}/sensacion`, V38, `SensacionDiaService`) y T150 la tarjeta "¿Cómo terminaste?" en la web (`SensacionDia.tsx`). Esta tarea suma la lista "Dolor alto" en `/hoy`, el "Leído" y el aviso push `DOLOR_ALTO`.
+Cuarta y última tarea del paso 20 (T149–T152, decisión 160). T149 dejó la API de la sensación (V38), T150 la tarjeta "¿Cómo terminaste?" en la web y T151 la lista "Dolor alto" en `/hoy`, el "Leído" (`POST …/sensacion/leido`) y el aviso `DOLOR_ALTO` (V39).
 
-- **Qué hacer:** ver lo acordado abajo.
-- **Archivos:** backend: `PanelEntrenadorResponse` y su service (lista nueva por jugador), `SensacionDiaService` y `SensacionDiaController` (`POST …/sensacion/leido` y el aviso), `AvisoService` y el tipo de aviso, las preferencias de avisos (sexto interruptor), migración V39 y sus tests; web: `PanelEntrenador.tsx`, `Avisos.tsx`, `web/public/sw.js` (ruta del aviso), `web/src/api/esquema.ts` (solo lo nuevo, sin regenerarlo entero) y sus tests (`PanelEntrenador.test.tsx`, `Avisos.test.tsx`).
-- **Terminado cuando:** lo de "Terminado cuando" del acuerdo; commit `feat: dolor alto en /hoy y aviso DOLOR_ALTO (T151)`.
-- **Fuera de alcance:** el gráfico en el progreso; cambios a la tarjeta "¿Cómo terminaste?" de T150; regenerar `esquema.ts` entero (ver "Sin paso asignado" en `CURRENT_STATE.md`); el cierre del paso (T152).
+- **Qué hacer:** agregar la decisión 160 (texto abajo) al final de `DECISIONS.md`; con permiso del usuario, merge de `desarrollo` a `main` (decisión 42) y deploy con V38 y V39; prueba en el celular sobre `https://erreme.tail7a67d4.ts.net`: el jugador termina un día y carga la sensación con dolor 4 en rodilla; el entrenador la ve en `/jugadores/:id/plan` ("Cómo terminó") y en `/hoy` ("Dolor alto"), recibe el aviso `DOLOR_ALTO` (si lo tiene prendido; al tocarlo abre el día) y marca "Leído". Repasar también lo de T150 en "Verificación pendiente".
+- **Archivos:** `docs/DECISIONS.md` y los documentos de cierre; sin cambios de código salvo que la prueba encuentre un error.
+- **Terminado cuando:** la 160 está en `DECISIONS.md`, `main` desplegado (deploy en verde) con V38 y V39 aplicadas y la prueba en el celular hecha (o lo que no se pudo probar anotado en "Verificación pendiente").
+- **Fuera de alcance:** el gráfico de la sensación en el progreso; funciones nuevas; regenerar `esquema.ts` entero.
 
-## Acordado con el usuario (2026-12-07, con /acordar)
-
-Depende de T149 y del paso 19 (ya en `main`).
-
-- **En `/hoy` (19):** chip "Dolor alto" en la tarjeta de cada jugador, como "RM nuevos" y "comentarios sin leer", con una fila por día (día, valor y zonas, "Mar 8/12 · dolor 4 · rodilla"), "Leído" y link a `/jugadores/:id/plan?plan=…&dia=…`. Lista nueva en `PanelEntrenadorResponse.Jugador`.
-- **Umbral (19):** dolor 4 o 5. Entran los días de la semana actual sin leer.
-- **Leído:** `POST /api/jugadores/{jugadorId}/planes/{planId}/dias/{diaId}/sensacion/leido`, solo su entrenador (403; 404 si no hay sensación).
-- **Aviso push (19):** tipo `DOLOR_ALTO` para el entrenador, apagable en "Avisos" (seis interruptores). Sale al guardar con dolor ≥ 4 en el alta o en una edición que lo sube desde menos de 4, una vez por día como máximo, en la misma transacción (`AvisoService`). Texto: "<nombre y apellido> terminó con dolor 4 (rodilla)". Tocarlo abre el día, como `DIA_TERMINADO` (ruta en `sw.js`).
-- **Edición:** si sube de menos de 4 a 4 o más, `leido_en` vuelve a null y reaparece; si baja de 4, sale de la lista.
-- **Migración V39:** suma `DOLOR_ALTO` a los `CHECK` de `aviso.tipo` y `aviso_apagado.tipo`.
-- **Terminado cuando:** tests de service y API del panel, de "leído" (permisos), de que el aviso se registra una sola vez por día y de que no se manda con el tipo apagado; Vitest de `PanelEntrenador.test.tsx` y `Avisos.test.tsx` con el interruptor nuevo; `./mvnw verify` en verde.
-- Sin decisión nueva: entra en la 160 (el tipo `DOLOR_ALTO` amplía la 159).
-
-### Decisión nueva (entra a `DECISIONS.md` al cerrar el paso, en T152)
+## Decisión 160 (entra a `DECISIONS.md` en esta tarea)
 
 160. **Sensación al terminar el día.** Amplía la 128 y la 159. Tabla `sensacion_dia` (V38: `dia_id` FK a `plan_asignado_dia` con `ON DELETE CASCADE` y `UNIQUE`; `cansancio` de 1 a 5; `esfuerzo` de 1 a 10, el RPE de la sesión entera; `dolor` de 1 a 5; `creado_en`, `editado_en`, `leido_en`) y `sensacion_dia_zona` con las zonas de una lista fija (cuello, hombro, codo, muñeca, espalda alta, espalda baja, cadera, rodilla, tobillo, otra), vacía si `dolor` es 1. La escribe, edita y borra solo el propio jugador con `POST`/`PUT`/`DELETE /api/jugadores/{jugadorId}/planes/{planId}/dias/{diaId}/sensacion` (alta solo en días de hoy o pasados; edición y borrado sin plazo; plan inactivo, jugador desactivado o función `usa_rpe` apagada dan 409; zonas con `dolor` 1 da 400). Sin nota propia: el texto va al comentario del día. La lectura va embebida en el plan (`PlanAsignadoResponse.Dia.sensacion`) y se conserva con la función apagada. En la web, "¿Cómo terminaste?" va abajo de los ejercicios del día en `/plan` (hoy o pasados; destacada cuando el día queda completo o se tocó "Día terminado", y tocar "Día terminado" baja hasta ella abierta) y en lectura ("Cómo terminó") en `/jugadores/:id/plan`. En `/hoy`, cada jugador muestra "Dolor alto" (dolor 4 o 5, sin leer, de la semana) con día, valor y zonas, link al día y "Leído" con `POST …/sensacion/leido` (solo su entrenador). Aviso push `DOLOR_ALTO` para el entrenador (sexto tipo, apagable), al guardar con dolor ≥ 4 en el alta o en una edición que lo sube desde menos de 4, una vez por día como máximo; esa edición también vuelve `leido_en` a null. Sin gráfico en el progreso por ahora. Se borra con el día y con la cuenta (84). Acordada el 2026-12-07 con /acordar.
 
 ## Verificación pendiente
+
+- **"Dolor alto" y aviso `DOLOR_ALTO` (T151).** No se vio a mano: chip y sección "Dolor alto" en `/hoy` ("Mar 8/12 · dolor 4 · rodilla", link al día y "Leído"), que reaparezca al editar el dolor de menos de 4 a 4 o más y salga al bajarlo, el sexto interruptor "Dolor alto" en "Avisos" y el push al celular (texto "… terminó con dolor 4 (rodilla)", tocarlo abre el día). Se prueba en el celular en esta tarea.
 
 - **Tarjeta "¿Cómo terminaste?" (T150).** No se vio a mano: cargar, cambiar y borrar la sensación en `/plan` (zonas solo con dolor > 1), la tarjeta destacada con el día completo o terminado, "Día terminado" bajando hasta ella, "Escribirle al entrenador" y "Cómo terminó" en `/jugadores/:id/plan`. Se prueba en el celular en T152.
 

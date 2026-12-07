@@ -25,14 +25,14 @@ public interface AvisoRepository extends JpaRepository<Aviso, Integer> {
             """)
     List<Aviso> findByDestinatarioIdOrderByCreadoEnDescIdDesc(@Param("destinatarioId") int destinatarioId);
 
-    // ENTRENAMIENTO_EMPEZADO y DIA_TERMINADO van una sola vez por día: el WHERE
-    // del ON CONFLICT tiene que coincidir con el índice parcial uq_aviso_tipo_dia
-    // (V36). Devuelve las filas insertadas (0 si el día ya tenía ese aviso).
+    // ENTRENAMIENTO_EMPEZADO, DIA_TERMINADO y DOLOR_ALTO van una sola vez por día:
+    // el WHERE del ON CONFLICT tiene que coincidir con el índice parcial
+    // uq_aviso_tipo_dia (V39). Devuelve las filas insertadas (0 si el día ya tenía ese aviso).
     @Modifying(flushAutomatically = true)
     @Query(value = """
             INSERT INTO aviso (destinatario_id, jugador_id, tipo, plan_id, dia_id, creado_en)
             VALUES (:destinatarioId, :jugadorId, :tipo, :planId, :diaId, :creadoEn)
-            ON CONFLICT (tipo, dia_id) WHERE tipo IN ('ENTRENAMIENTO_EMPEZADO', 'DIA_TERMINADO')
+            ON CONFLICT (tipo, dia_id) WHERE tipo IN ('ENTRENAMIENTO_EMPEZADO', 'DIA_TERMINADO', 'DOLOR_ALTO')
             DO NOTHING
             """, nativeQuery = true)
     int insertarUnaVezPorDia(

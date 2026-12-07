@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -212,6 +213,48 @@ class AvisoControllerTest extends ApiTest {
 
         assertThat(contar("DIA_TERMINADO")).isEqualTo(1);
         assertThat(contar("ENTRENAMIENTO_EMPEZADO")).isEqualTo(1);
+    }
+
+    // Dolor alto (T151)
+
+    private void cargarSensacion(String metodo, int dolor) throws Exception {
+        String ruta = base() + "/dias/" + diaDeHoy + "/sensacion";
+        String cuerpo = "{\"cansancio\": 3, \"esfuerzo\": 7, \"dolor\": " + dolor + "}";
+        var pedido = metodo.equals("POST") ? post(ruta) : put(ruta);
+        mvc.perform(pedido.with(conCredenciales(jugador)).contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                .andExpect(status().is2xxSuccessful());
+    }
+
+    private void activarRpe() throws Exception {
+        mvc.perform(patch("/api/jugadores/" + jugador.getId() + "/funciones").with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"rpe\": true}"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void elDolorAltoAvisaUnaSolaVezPorDiaAunqueSeEdite() throws Exception {
+        activarRpe();
+        cargarSensacion("POST", 4);
+        assertThat(contar("DOLOR_ALTO")).isEqualTo(1);
+
+        cargarSensacion("PUT", 2);
+        cargarSensacion("PUT", 5);
+
+        assertThat(contar("DOLOR_ALTO")).isEqualTo(1);
+        avisosDe(entrenador)
+                .andExpect(jsonPath("$[?(@.tipo == 'DOLOR_ALTO')]", hasSize(1)))
+                .andExpect(jsonPath("$[?(@.tipo == 'DOLOR_ALTO')].diaId").value(diaDeHoy));
+    }
+
+    @Test
+    void conDolorTresNoAvisaYLaEdicionDeTresACuatroSi() throws Exception {
+        activarRpe();
+        cargarSensacion("POST", 3);
+        assertThat(contar("DOLOR_ALTO")).isZero();
+
+        cargarSensacion("PUT", 4);
+
+        assertThat(contar("DOLOR_ALTO")).isEqualTo(1);
     }
 
     // Otros tipos

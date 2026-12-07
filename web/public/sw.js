@@ -6,6 +6,7 @@ function rutaDelAviso(datos) {
   switch (datos.tipo) {
     case 'ENTRENAMIENTO_EMPEZADO':
     case 'DIA_TERMINADO':
+    case 'DOLOR_ALTO':
     case 'COMENTARIO':
       if (datos.planId != null && datos.diaId != null) {
         return `/jugadores/${jugador}/plan?plan=${datos.planId}&dia=${datos.diaId}`

@@ -162,6 +162,7 @@ public class EnvioPushService {
             case CLIP_SUBIDO -> jugador + " subió un video";
             case COMENTARIO -> jugador + " dejó un comentario";
             case CLIP_COMENTADO -> "Tu entrenador comentó tu video";
+            case DOLOR_ALTO -> jugador + " terminó con " + aviso.detalle();
             case PLAN_ASIGNADO -> "Tenés un plan nuevo";
         };
     }

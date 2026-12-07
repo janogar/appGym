@@ -60,6 +60,9 @@ const PANEL = {
       seriesHechasSemana: 8,
       cumplimientoSemana: 80,
       cumplimientoBajo: false,
+      dolorAlto: [
+        { id: 700, planId: 100, diaId: 1001, fechaDia: '2026-12-01', nombreDia: 'Torso', dolor: 4, zonas: ['ESPALDA_ALTA', 'RODILLA'] },
+      ],
       rmNuevos: [
         { id: 300, ejercicioId: 50, ejercicioNombre: 'Sentadilla', peso: 120.5, fecha: '2026-12-02' },
       ],
@@ -178,10 +181,12 @@ describe('panel del entrenador', () => {
     expect(within(ana).getByText('Semana: 2/2 días · Cumplimiento: 80 %')).toBeInTheDocument()
     expect(within(ana).getByText('1 RM nuevo')).toBeInTheDocument()
     expect(within(ana).getByText('1 comentario sin leer')).toBeInTheDocument()
+    expect(within(ana).getByText('1 día con dolor alto')).toBeInTheDocument()
     expect(within(ana).queryByText('Cumplimiento bajo')).not.toBeInTheDocument()
 
     const bruno = within(jugadores).getByRole('listitem', { name: 'Bruno' })
     expect(within(bruno).getByText('Pendiente hoy')).toBeInTheDocument()
+    expect(within(bruno).queryByText(/con dolor alto/)).not.toBeInTheDocument()
     expect(within(bruno).getByText('Cumplimiento bajo')).toBeInTheDocument()
     expect(within(bruno).getByText('Semana: 1/2 días · Cumplimiento: 33 %')).toBeInTheDocument()
 
@@ -228,11 +233,55 @@ describe('panel del entrenador', () => {
 
     renderizar('/hoy')
 
-    await usuario.click(await screen.findByRole('button', { name: 'Leído' }))
+    await usuario.click(
+      within(await screen.findByRole('list', { name: 'Comentarios sin leer' })).getByRole('button', { name: 'Leído' }),
+    )
 
     await waitFor(() => expect(screen.queryByText('Me sentí muy bien')).not.toBeInTheDocument())
     expect(rutaPost).toBe('/api/jugadores/10/planes/100/dias/1002/comentario/leido')
     expect(screen.queryByRole('heading', { name: 'Comentarios sin leer' })).not.toBeInTheDocument()
+  })
+
+  it('muestra la lista "Dolor alto" con el día, el dolor y las zonas', async () => {
+    servidor.use(sesionDeEntrenador, http.get('/api/entrenador/panel', () => HttpResponse.json(PANEL)))
+
+    renderizar('/hoy')
+
+    const lista = await screen.findByRole('list', { name: 'Dolor alto' })
+    expect(within(lista).getByText('Mar 1/12 · dolor 4 · espalda alta, rodilla')).toBeInTheDocument()
+    expect(within(lista).getByRole('link', { name: 'Ana Pérez' })).toHaveAttribute(
+      'href',
+      '/jugadores/10/plan?plan=100&dia=1001',
+    )
+  })
+
+  it('al tocar "Leído" en Dolor alto marca la sensación y la saca de la lista', async () => {
+    const usuario = userEvent.setup()
+    let leido = false
+    let rutaPost = ''
+    servidor.use(
+      sesionDeEntrenador,
+      http.get('/api/entrenador/panel', () =>
+        HttpResponse.json({
+          ...PANEL,
+          jugadores: [{ ...PANEL.jugadores[0], dolorAlto: leido ? [] : PANEL.jugadores[0].dolorAlto }],
+        }),
+      ),
+      http.post('/api/jugadores/:jugadorId/planes/:planId/dias/:diaId/sensacion/leido', ({ request }) => {
+        leido = true
+        rutaPost = new URL(request.url).pathname
+        return HttpResponse.json({ id: 700, diaId: 1001, dolor: 4 })
+      }),
+    )
+
+    renderizar('/hoy')
+
+    await usuario.click(
+      within(await screen.findByRole('list', { name: 'Dolor alto' })).getByRole('button', { name: 'Leído' }),
+    )
+
+    await waitFor(() => expect(screen.queryByRole('list', { name: 'Dolor alto' })).not.toBeInTheDocument())
+    expect(rutaPost).toBe('/api/jugadores/10/planes/100/dias/1001/sensacion/leido')
   })
 
   it('si falla marcar leído muestra el error y conserva el comentario', async () => {
@@ -250,7 +299,9 @@ describe('panel del entrenador', () => {
 
     renderizar('/hoy')
 
-    await usuario.click(await screen.findByRole('button', { name: 'Leído' }))
+    await usuario.click(
+      within(await screen.findByRole('list', { name: 'Comentarios sin leer' })).getByRole('button', { name: 'Leído' }),
+    )
 
     expect(await screen.findByText('El jugador está desactivado')).toBeInTheDocument()
     expect(screen.getByText('Me sentí muy bien')).toBeInTheDocument()

@@ -2,6 +2,8 @@ package com.entrenamiento.app_entrenamiento.service;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -15,8 +17,10 @@ import com.entrenamiento.app_entrenamiento.model.Ejercicio;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignado;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoDia;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoSerie;
+import com.entrenamiento.app_entrenamiento.model.SensacionDia;
 import com.entrenamiento.app_entrenamiento.model.TipoAviso;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
+import com.entrenamiento.app_entrenamiento.model.ZonaDolor;
 import com.entrenamiento.app_entrenamiento.repository.AvisoRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository.ResumenDiaSemana;
@@ -29,8 +33,8 @@ import com.entrenamiento.app_entrenamiento.service.mapper.AvisoMapper;
 // Avisos (T143, decisión 159). Los otros services llaman a estos métodos dentro
 // de su transacción, después de guardar el hecho: el aviso se escribe con él.
 // Para el entrenador: ENTRENAMIENTO_EMPEZADO y DIA_TERMINADO (una sola vez por
-// día, lo asegura el índice parcial de V36), RM_NUEVO, CLIP_SUBIDO y
-// COMENTARIO. Para el jugador: CLIP_COMENTADO y PLAN_ASIGNADO. Un jugador sin
+// día, lo asegura el índice parcial de V36), RM_NUEVO, CLIP_SUBIDO,
+// COMENTARIO y DOLOR_ALTO (T151, una vez por día, índice de V39). Para el jugador: CLIP_COMENTADO y PLAN_ASIGNADO. Un jugador sin
 // entrenador no genera avisos para el entrenador. Cada usuario lee y marca
 // leídos solo los suyos. Se borran a los 90 días (decisión 84).
 @Service
@@ -38,6 +42,18 @@ import com.entrenamiento.app_entrenamiento.service.mapper.AvisoMapper;
 public class AvisoService {
 
     public static final int DIAS_DE_VIDA = 90;
+
+    private static final Map<ZonaDolor, String> ETIQUETAS_ZONA = Map.of(
+            ZonaDolor.CUELLO, "cuello",
+            ZonaDolor.HOMBRO, "hombro",
+            ZonaDolor.CODO, "codo",
+            ZonaDolor.MUNECA, "muñeca",
+            ZonaDolor.ESPALDA_ALTA, "espalda alta",
+            ZonaDolor.ESPALDA_BAJA, "espalda baja",
+            ZonaDolor.CADERA, "cadera",
+            ZonaDolor.RODILLA, "rodilla",
+            ZonaDolor.TOBILLO, "tobillo",
+            ZonaDolor.OTRA, "otra");
 
     private final AvisoRepository avisos;
     private final UsuarioRepository usuarios;
@@ -92,6 +108,14 @@ public class AvisoService {
         paraElEntrenador(TipoAviso.COMENTARIO, plan.getJugador(), plan.getId(), dia.getId(), null, null);
     }
 
+    // Dolor alto al terminar el día (T151): una vez por día. El detalle del push
+    // lleva el dolor y las zonas, por ejemplo "dolor 4 (rodilla, espalda alta)".
+    public void dolorAlto(SensacionDia sensacion) {
+        PlanAsignadoDia dia = sensacion.getDia();
+        PlanAsignado plan = dia.getSemana().getPlan();
+        unaVezPorDia(TipoAviso.DOLOR_ALTO, plan.getJugador(), plan.getId(), dia.getId(), detalleDolor(sensacion));
+    }
+
     public void clipComentado(ClipTecnica clip) {
         Usuario jugador = jugadorDe(clip);
         registrar(jugador.getId(), TipoAviso.CLIP_COMENTADO, jugador, planDe(clip), diaDe(clip), clip.getId(),
@@ -131,7 +155,20 @@ public class AvisoService {
         }
     }
 
+    private static String detalleDolor(SensacionDia sensacion) {
+        String detalle = "dolor " + sensacion.getDolor();
+        List<ZonaDolor> zonas = sensacion.getZonas();
+        if (zonas.isEmpty()) {
+            return detalle;
+        }
+        return detalle + " (" + zonas.stream().map(ETIQUETAS_ZONA::get).collect(Collectors.joining(", ")) + ")";
+    }
+
     private void unaVezPorDia(TipoAviso tipo, Usuario jugador, int planId, int diaId) {
+        unaVezPorDia(tipo, jugador, planId, diaId, null);
+    }
+
+    private void unaVezPorDia(TipoAviso tipo, Usuario jugador, int planId, int diaId, String detalle) {
         Usuario entrenador = jugador.getEntrenador();
         if (entrenador != null) {
             int insertados = avisos.insertarUnaVezPorDia(
@@ -140,7 +177,7 @@ public class AvisoService {
             if (insertados == 1) {
                 int avisoId = avisos.idPorTipoYDia(tipo, diaId)
                         .orElseThrow(() -> new RecursoNoEncontradoException("Aviso no encontrado"));
-                publicar(avisoId, entrenador.getId(), tipo, jugador, planId, diaId, null, null);
+                publicar(avisoId, entrenador.getId(), tipo, jugador, planId, diaId, null, null, detalle);
             }
         }
     }
@@ -151,20 +188,21 @@ public class AvisoService {
 
         Aviso aviso = avisos.save(
                 new Aviso(destinatarioId, jugador, tipo, planId, diaId, clipId, ejercicio, clock.instant()));
-        publicar(aviso.getId(), destinatarioId, tipo, jugador, planId, diaId, clipId, ejercicio);
+        publicar(aviso.getId(), destinatarioId, tipo, jugador, planId, diaId, clipId, ejercicio, null);
     }
 
     // El push sale después del commit (EnvioPushListener): con rollback no se manda.
     private void publicar(
             int avisoId, int destinatarioId, TipoAviso tipo, Usuario jugador,
-            Integer planId, Integer diaId, Integer clipId, Ejercicio ejercicio) {
+            Integer planId, Integer diaId, Integer clipId, Ejercicio ejercicio, String detalle) {
 
         publicador.publishEvent(new AvisoGuardado(
                 avisoId, destinatarioId, tipo, jugador.getId(),
                 AvisoMapper.nombreCompleto(jugador),
                 planId, diaId, clipId,
                 ejercicio == null ? null : ejercicio.getId(),
-                ejercicio == null ? null : ejercicio.getNombre()));
+                ejercicio == null ? null : ejercicio.getNombre(),
+                detalle));
     }
 
     // Completo: tiene series planificadas y todas están hechas (resumen de la semana, decisión 154).

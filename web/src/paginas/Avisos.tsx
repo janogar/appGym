@@ -33,6 +33,7 @@ const ETIQUETA_DEL_TIPO: Record<TipoAviso, string> = {
   RM_NUEVO: 'RM nuevo',
   CLIP_SUBIDO: 'Video subido',
   COMENTARIO: 'Comentario del día',
+  DOLOR_ALTO: 'Dolor alto',
   CLIP_COMENTADO: 'Comentario en tu video',
   PLAN_ASIGNADO: 'Plan nuevo',
 }

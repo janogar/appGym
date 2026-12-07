@@ -8,6 +8,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
@@ -80,6 +81,9 @@ class SensacionDiaServiceTest {
     @Mock
     private AccesoJugadorService acceso;
 
+    @Mock
+    private AvisoService avisos;
+
     private SensacionDiaService service;
 
     private final UsuarioAutenticado jugador = new UsuarioAutenticado(JUGADOR_ID, Rol.JUGADOR);
@@ -96,7 +100,7 @@ class SensacionDiaServiceTest {
                         mock(ResultadoSeriePlanRepository.class), mock(ResultadoCircuitoRepository.class),
                         mock(ComentarioDiaRepository.class), mock(EstadoDiaRepository.class), sensaciones,
                         acceso, RELOJ),
-                acceso, sensaciones, RELOJ);
+                acceso, sensaciones, avisos, RELOJ);
         plan = plan(PLAN_ID, JUGADOR_ID, true, true, 0);
         PlanAsignado inactivo = plan(PLAN_INACTIVO_ID, JUGADOR_ID, false, true, 100);
         PlanAsignado ajeno = plan(PLAN_AJENO_ID, 21, true, true, 200);
@@ -178,6 +182,44 @@ class SensacionDiaServiceTest {
         assertThat(respuesta.creadoEn()).isEqualTo(RELOJ.instant());
         assertThat(respuesta.editadoEn()).isNull();
         assertThat(respuesta.leidoEn()).isNull();
+    }
+
+    @Test
+    void elAltaConDolorCuatroOCincoAvisaYConTresNo() {
+        service.crear(jugador, JUGADOR_ID, PLAN_ID, DIA_PASADO, pedido(4, 2, 3));
+        verifyNoInteractions(avisos);
+
+        service.crear(jugador, JUGADOR_ID, PLAN_ID, DIA_HOY, pedido(4, 2, 4));
+
+        ArgumentCaptor<SensacionDia> captor = ArgumentCaptor.forClass(SensacionDia.class);
+        verify(avisos).dolorAlto(captor.capture());
+        assertThat(captor.getValue().getDia().getId()).isEqualTo(DIA_HOY);
+    }
+
+    @Test
+    void laEdicionQueSubeElDolorAAltoAvisaYVuelveASinLeer() {
+        SensacionDia sensacion = guardado(DIA_PASADO);
+        sensacion.marcarLeido(Instant.parse("2026-11-21T12:00:00Z"));
+
+        service.editar(jugador, JUGADOR_ID, PLAN_ID, DIA_PASADO, pedido(4, 8, 4));
+
+        verify(avisos).dolorAlto(sensacion);
+        assertThat(sensacion.getLeidoEn()).isNull();
+    }
+
+    @Test
+    void laEdicionQueNoSubeDeMenosDeCuatroACuatroOMasNoAvisaNiQuitaElLeido() {
+        SensacionDia sensacion = guardado(DIA_PASADO);
+        service.editar(jugador, JUGADOR_ID, PLAN_ID, DIA_PASADO, pedido(4, 8, 5));
+        verify(avisos).dolorAlto(sensacion);
+        Instant leido = Instant.parse("2026-11-21T12:00:00Z");
+        sensacion.marcarLeido(leido);
+
+        service.editar(jugador, JUGADOR_ID, PLAN_ID, DIA_PASADO, pedido(4, 8, 4));
+        service.editar(jugador, JUGADOR_ID, PLAN_ID, DIA_PASADO, pedido(4, 8, 2));
+
+        verify(avisos).dolorAlto(sensacion);
+        assertThat(sensacion.getLeidoEn()).isEqualTo(leido);
     }
 
     @Test

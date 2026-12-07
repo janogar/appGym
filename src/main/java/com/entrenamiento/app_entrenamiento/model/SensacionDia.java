@@ -21,7 +21,7 @@ import jakarta.persistence.OneToOne;
 // Sensación del jugador al terminar el día del plan asignado (cansancio de 1 a
 // 5, esfuerzo de la sesión de 1 a 10, dolor de 1 a 5 y sus zonas; T149,
 // decisión 160). Una por día (UNIQUE de V38); si el entrenador quita el día,
-// la base la borra con él. leidoEn todavía no se usa.
+// la base la borra con él. leidoEn lo marca el entrenador (T151).
 @Entity
 public class SensacionDia {
 
@@ -75,6 +75,18 @@ public class SensacionDia {
         this.zonas.clear();
         this.zonas.addAll(zonas);
         this.editadoEn = editadoEn;
+    }
+
+    // Marca la sensación como leída; idempotente (si ya estaba leída, conserva la fecha).
+    public void marcarLeido(Instant leidoEn) {
+        if (this.leidoEn == null) {
+            this.leidoEn = leidoEn;
+        }
+    }
+
+    // Vuelve a dejarla sin leer.
+    public void quitarLeido() {
+        this.leidoEn = null;
     }
 
     public int getId() {

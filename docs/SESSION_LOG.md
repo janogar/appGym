@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-08 — T151: "Dolor alto" en `/hoy` y aviso `DOLOR_ALTO`
+
+- **Objetivo:** sumar al panel del entrenador los días con dolor alto, su "Leído" y el aviso push `DOLOR_ALTO` (tercera tarea del paso 20, decisión 160).
+- **Resultado:** lista `dolorAlto` en `PanelEntrenadorResponse.Jugador` (dolor 4 o 5 sin leer de la semana, con zonas), `POST …/sensacion/leido` (solo su entrenador), `TipoAviso.DOLOR_ALTO` como sexto interruptor del entrenador, aviso una vez por día al alta o a la edición que sube a 4+ (que también vuelve `leido_en` a null), texto del push con el valor y las zonas (`AvisoGuardado.detalle`) y V39 (`CHECK` de los dos tipos e índice `uq_aviso_tipo_dia`). En la web, chip y sección "Dolor alto" en `PanelEntrenador.tsx`, interruptor en `Avisos.tsx`, ruta en `sw.js` y `push.ts`, y lo nuevo a mano en `esquema.ts`. Con permiso del usuario se tocaron archivos fuera de la lista (`SensacionDia`, `SensacionDiaRepository`, `AvisoGuardado`, `EnvioPushService`, `AvisoRepository`, `push.ts`, el `export` de `ZONAS` en `SensacionDia.tsx`), y `OpenApiTest` pasó a 151 operaciones. Commit `feat: dolor alto en /hoy y aviso DOLOR_ALTO (T151)`. `NEXT_ACTION.md` pasa a T152.
+- **Verificaciones:** `./mvnw clean verify` en verde: 1070 tests del backend y 575 de Vitest. No se probó a mano.
+- **Pendientes:** prueba a mano de "Dolor alto" y del aviso (en "Verificación pendiente", para T152).
+
 ## 2026-12-07 — T150: tarjeta "¿Cómo terminaste?" en la web
 
 - **Objetivo:** hacer la web de la sensación al terminar el día (segunda tarea del paso 20, decisión 160).

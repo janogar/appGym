@@ -86,6 +86,7 @@ const PREFERENCIAS_ENTRENADOR = {
     { tipo: 'RM_NUEVO', activo: false },
     { tipo: 'CLIP_SUBIDO', activo: true },
     { tipo: 'COMENTARIO', activo: true },
+    { tipo: 'DOLOR_ALTO', activo: true },
   ],
 }
 
@@ -277,7 +278,7 @@ describe('Avisos: este celular', () => {
 })
 
 describe('Avisos: interruptores', () => {
-  it('el entrenador ve cinco interruptores y el PUT lleva los apagados resultantes', async () => {
+  it('el entrenador ve seis interruptores y el PUT lleva los apagados resultantes', async () => {
     let cuerpo: unknown = null
     servidor.use(
       sesionDe('ENTRENADOR'),
@@ -300,6 +301,7 @@ describe('Avisos: interruptores', () => {
       'RM nuevo',
       'Video subido',
       'Comentario del día',
+      'Dolor alto',
     ])
     expect(screen.getByRole('switch', { name: 'RM nuevo' })).not.toBeChecked()
 
@@ -307,6 +309,27 @@ describe('Avisos: interruptores', () => {
 
     await waitFor(() => expect(screen.getByRole('switch', { name: 'Terminó el día' })).not.toBeChecked())
     expect(cuerpo).toEqual({ apagados: ['DIA_TERMINADO', 'RM_NUEVO'] })
+  })
+
+  it('apagar "Dolor alto" lo suma a los apagados', async () => {
+    let cuerpo: unknown = null
+    servidor.use(
+      sesionDe('ENTRENADOR'),
+      http.put('/api/yo/preferencias-avisos', async ({ request }) => {
+        cuerpo = await request.json()
+        return HttpResponse.json({
+          tipos: PREFERENCIAS_ENTRENADOR.tipos.map((p) =>
+            p.tipo === 'DOLOR_ALTO' ? { ...p, activo: false } : p,
+          ),
+        })
+      }),
+    )
+    servidorBase()
+    renderizar()
+
+    await userEvent.click(await screen.findByRole('switch', { name: 'Dolor alto' }))
+
+    await waitFor(() => expect(cuerpo).toEqual({ apagados: ['RM_NUEVO', 'DOLOR_ALTO'] }))
   })
 
   it('volver a prender un tipo lo saca de los apagados', async () => {

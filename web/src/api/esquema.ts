@@ -1187,6 +1187,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jugadores/{jugadorId}/planes/{planId}/dias/{diaId}/sensacion/leido": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Marcar como leído el dolor alto de un día
+         * @description Solo el entrenador del jugador; idempotente.
+         */
+        post: operations["marcarLeidoSensacion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jugadores/{jugadorId}/peso-corporal": {
         parameters: {
             query?: never;
@@ -3336,6 +3356,21 @@ export interface components {
             cumplimientoBajo?: boolean;
             rmNuevos?: components["schemas"]["PanelEntrenadorResponseRmNuevo"][];
             comentariosSinLeer?: components["schemas"]["PanelEntrenadorResponseComentarioSinLeer"][];
+            dolorAlto?: components["schemas"]["PanelEntrenadorResponseDolorAlto"][];
+        };
+        PanelEntrenadorResponseDolorAlto: {
+            /** Format: int32 */
+            id?: number;
+            /** Format: int32 */
+            planId?: number;
+            /** Format: int32 */
+            diaId?: number;
+            /** Format: date */
+            fechaDia?: string;
+            nombreDia?: string;
+            /** Format: int32 */
+            dolor?: number;
+            zonas?: ("CUELLO" | "HOMBRO" | "CODO" | "MUNECA" | "ESPALDA_ALTA" | "ESPALDA_BAJA" | "CADERA" | "RODILLA" | "TOBILLO" | "OTRA")[];
         };
         PanelEntrenadorResponseRmNuevo: {
             /** Format: int32 */
@@ -3404,7 +3439,7 @@ export interface components {
             /** Format: int32 */
             id?: number;
             /** @enum {string} */
-            tipo?: "ENTRENAMIENTO_EMPEZADO" | "DIA_TERMINADO" | "RM_NUEVO" | "CLIP_SUBIDO" | "COMENTARIO" | "CLIP_COMENTADO" | "PLAN_ASIGNADO";
+            tipo?: "ENTRENAMIENTO_EMPEZADO" | "DIA_TERMINADO" | "RM_NUEVO" | "CLIP_SUBIDO" | "COMENTARIO" | "DOLOR_ALTO" | "CLIP_COMENTADO" | "PLAN_ASIGNADO";
             /** Format: int32 */
             jugadorId?: number;
             jugadorNombre?: string;
@@ -3452,14 +3487,14 @@ export interface components {
         };
         Preferencia: {
             /** @enum {string} */
-            tipo?: "ENTRENAMIENTO_EMPEZADO" | "DIA_TERMINADO" | "RM_NUEVO" | "CLIP_SUBIDO" | "COMENTARIO" | "CLIP_COMENTADO" | "PLAN_ASIGNADO";
+            tipo?: "ENTRENAMIENTO_EMPEZADO" | "DIA_TERMINADO" | "RM_NUEVO" | "CLIP_SUBIDO" | "COMENTARIO" | "DOLOR_ALTO" | "CLIP_COMENTADO" | "PLAN_ASIGNADO";
             activo?: boolean;
         };
         PreferenciasAvisosResponse: {
             tipos?: components["schemas"]["Preferencia"][];
         };
         PreferenciasAvisosRequest: {
-            apagados?: ("ENTRENAMIENTO_EMPEZADO" | "DIA_TERMINADO" | "RM_NUEVO" | "CLIP_SUBIDO" | "COMENTARIO" | "CLIP_COMENTADO" | "PLAN_ASIGNADO")[];
+            apagados?: ("ENTRENAMIENTO_EMPEZADO" | "DIA_TERMINADO" | "RM_NUEVO" | "CLIP_SUBIDO" | "COMENTARIO" | "DOLOR_ALTO" | "CLIP_COMENTADO" | "PLAN_ASIGNADO")[];
         };
         LogoutRequest: {
             endpointPush?: string;
@@ -8286,6 +8321,66 @@ export interface operations {
                 };
             };
             /** @description Jugador, plan o día inexistente, o día de otro plan, o el día no tiene comentario */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El jugador está desactivado */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    marcarLeidoSensacion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jugadorId: number;
+                planId: number;
+                diaId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description La sensación marcada como leída */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SensacionDiaResponse"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El usuario no es el entrenador del jugador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Jugador, plan o día inexistente, o día de otro plan, o el día no tiene sensación */
             404: {
                 headers: {
                     [name: string]: unknown;

@@ -133,7 +133,7 @@ class EnvioPushServiceTest {
     }
 
     private static AvisoGuardado aviso(TipoAviso tipo) {
-        return new AvisoGuardado(9, DESTINATARIO, tipo, 20, "Ana Pérez", 50, 401, null, 10, "Sentadilla");
+        return new AvisoGuardado(9, DESTINATARIO, tipo, 20, "Ana Pérez", 50, 401, null, 10, "Sentadilla", null);
     }
 
     // Descifra el cuerpo aes128gcm con la clave privada del "celular" (RFC 8291).
@@ -232,6 +232,9 @@ class EnvioPushServiceTest {
         assertThat(EnvioPushService.cuerpoDe(aviso(TipoAviso.DIA_TERMINADO))).isEqualTo("Ana Pérez terminó el día");
         assertThat(EnvioPushService.cuerpoDe(aviso(TipoAviso.CLIP_SUBIDO))).isEqualTo("Ana Pérez subió un video");
         assertThat(EnvioPushService.cuerpoDe(aviso(TipoAviso.COMENTARIO))).isEqualTo("Ana Pérez dejó un comentario");
+        assertThat(EnvioPushService.cuerpoDe(new AvisoGuardado(
+                9, DESTINATARIO, TipoAviso.DOLOR_ALTO, 20, "Ana Pérez", 50, 401, null, null, null, "dolor 4 (rodilla)")))
+                .isEqualTo("Ana Pérez terminó con dolor 4 (rodilla)");
         assertThat(EnvioPushService.cuerpoDe(aviso(TipoAviso.CLIP_COMENTADO)))
                 .isEqualTo("Tu entrenador comentó tu video");
         assertThat(EnvioPushService.cuerpoDe(aviso(TipoAviso.PLAN_ASIGNADO))).isEqualTo("Tenés un plan nuevo");
@@ -288,6 +291,16 @@ class EnvioPushServiceTest {
         when(apagados.existsByUsuarioIdAndTipo(DESTINATARIO, TipoAviso.RM_NUEVO)).thenReturn(true);
 
         envio.enviar(aviso(TipoAviso.RM_NUEVO));
+
+        assertThat(pedidos).isEmpty();
+    }
+
+    @Test
+    void dolorAltoApagadoNoSeEnvia() {
+        conUnaSuscripcion();
+        when(apagados.existsByUsuarioIdAndTipo(DESTINATARIO, TipoAviso.DOLOR_ALTO)).thenReturn(true);
+
+        envio.enviar(aviso(TipoAviso.DOLOR_ALTO));
 
         assertThat(pedidos).isEmpty();
     }

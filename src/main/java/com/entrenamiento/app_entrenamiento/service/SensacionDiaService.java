@@ -32,20 +32,26 @@ import com.entrenamiento.app_entrenamiento.service.mapper.PlanAsignadoMapper;
 @Transactional
 public class SensacionDiaService {
 
+    // Dolor desde el que el entrenador lo ve en su panel y recibe el aviso (T151).
+    static final int DOLOR_ALTO = 4;
+
     private final PlanAsignadoService planService;
     private final AccesoJugadorService acceso;
     private final SensacionDiaRepository sensaciones;
+    private final AvisoService avisos;
     private final Clock clock;
 
     public SensacionDiaService(
             PlanAsignadoService planService,
             AccesoJugadorService acceso,
             SensacionDiaRepository sensaciones,
+            AvisoService avisos,
             Clock clock) {
 
         this.planService = planService;
         this.acceso = acceso;
         this.sensaciones = sensaciones;
+        this.avisos = avisos;
         this.clock = clock;
     }
 
@@ -68,6 +74,9 @@ public class SensacionDiaService {
             // Otro pedido registró el mismo día entre el chequeo y el insert.
             throw new ConflictoException("El día ya tiene una sensación registrada.");
         }
+        if (sensacion.getDolor() >= DOLOR_ALTO) {
+            avisos.dolorAlto(sensacion);
+        }
         return PlanAsignadoMapper.aSensacion(sensacion);
     }
 
@@ -76,12 +85,31 @@ public class SensacionDiaService {
 
         SensacionDia sensacion = existente(planActivoConRpe(autenticado, jugadorId, planId), diaId);
         List<ZonaDolor> zonas = zonas(request);
+        int dolorAnterior = sensacion.getDolor();
         sensacion.editar(request.cansancio(), request.esfuerzo(), request.dolor(), zonas, clock.instant());
+        // Si el dolor sube a alto, reaparece en el panel y avisa (una vez por día).
+        if (dolorAnterior < DOLOR_ALTO && sensacion.getDolor() >= DOLOR_ALTO) {
+            sensacion.quitarLeido();
+            avisos.dolorAlto(sensacion);
+        }
         return PlanAsignadoMapper.aSensacion(sensacion);
     }
 
     public void borrar(UsuarioAutenticado autenticado, int jugadorId, int planId, int diaId) {
         sensaciones.delete(existente(planActivoConRpe(autenticado, jugadorId, planId), diaId));
+    }
+
+    // Marca como leída la sensación de un día (T151). Solo su entrenador (403
+    // otro entrenador, jugador o ADMIN; 409 jugador desactivado). También
+    // funciona en un plan inactivo. Idempotente: conserva el leidoEn original.
+    public SensacionDiaResponse marcarLeido(
+            UsuarioAutenticado autenticado, int jugadorId, int planId, int diaId) {
+
+        acceso.verificarEscrituraPlan(autenticado, jugadorId);
+        PlanAsignado plan = planService.delJugador(jugadorId, planId);
+        SensacionDia sensacion = existente(plan, diaId);
+        sensacion.marcarLeido(clock.instant());
+        return PlanAsignadoMapper.aSensacion(sensacion);
     }
 
     // Zonas sin repetir y en el orden del enum; null es ninguna. Con dolor 1

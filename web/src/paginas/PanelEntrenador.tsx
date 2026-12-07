@@ -10,15 +10,23 @@ import type { components } from '../api/esquema'
 import { fechaCorta, porcentaje } from './formatoProgreso'
 import { kilos } from './formatoRM'
 import { fechaDe, rutaDelAviso, textoDe } from '../sesion/push'
+import { ZONAS } from './SensacionDia'
 
 type JugadorPanel = components['schemas']['PanelEntrenadorResponseJugador']
 type ComentarioSinLeer = components['schemas']['PanelEntrenadorResponseComentarioSinLeer']
+type DolorAlto = components['schemas']['PanelEntrenadorResponseDolorAlto']
 type RmNuevo = components['schemas']['PanelEntrenadorResponseRmNuevo']
 
 interface ComentarioConJugador {
   jugadorId: number
   jugadorNombre: string
   comentario: ComentarioSinLeer
+}
+
+interface DolorConJugador {
+  jugadorId: number
+  jugadorNombre: string
+  dolor: DolorAlto
 }
 
 interface RmConJugador {
@@ -34,6 +42,15 @@ interface PedidoLeido {
   comentarioId: number
 }
 
+interface PedidoDolorLeido {
+  jugadorId: number
+  planId: number
+  diaId: number
+  sensacionId: number
+}
+
+const DIAS_SEMANA = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
+
 const ERROR_INESPERADO = 'Ocurrió un error inesperado. Probá de nuevo en un rato.'
 
 function mensajeDeError(e: Error): string {
@@ -42,6 +59,21 @@ function mensajeDeError(e: Error): string {
 
 function nombreDe(jugador: JugadorPanel): string {
   return [jugador.nombre, jugador.apellido].filter(Boolean).join(' ')
+}
+
+/** "Mar 8/12 · dolor 4 · rodilla" (la fecha se arma sin zona horaria). */
+function textoDolor(dolor: DolorAlto): string {
+  const partes: string[] = []
+  if (dolor.fechaDia) {
+    const [anio, mes, dia] = dolor.fechaDia.split('-').map(Number)
+    partes.push(`${DIAS_SEMANA[new Date(anio, mes - 1, dia).getDay()]} ${fechaCorta(dolor.fechaDia)}`)
+  }
+  partes.push(`dolor ${dolor.dolor ?? 0}`)
+  const zonas = ZONAS.filter((z) => dolor.zonas?.includes(z.valor)).map((z) => z.etiqueta.toLowerCase())
+  if (zonas.length > 0) {
+    partes.push(zonas.join(', '))
+  }
+  return partes.join(' · ')
 }
 
 function badgeDeHoy(jugador: JugadorPanel): { etiqueta: string; color: string } {
@@ -63,6 +95,7 @@ function TarjetaJugador({ jugador }: { jugador: JugadorPanel }) {
   const hoy = badgeDeHoy(jugador)
   const cantidadRm = jugador.rmNuevos?.length ?? 0
   const cantidadComentarios = jugador.comentariosSinLeer?.length ?? 0
+  const cantidadDolor = jugador.dolorAlto?.length ?? 0
   const planificados = jugador.diasPlanificadosSemana ?? 0
   const entrenados = jugador.diasEntrenadosSemana ?? 0
 
@@ -96,7 +129,7 @@ function TarjetaJugador({ jugador }: { jugador: JugadorPanel }) {
             />
           </div>
         )}
-        {(jugador.cumplimientoBajo || cantidadRm > 0 || cantidadComentarios > 0) && (
+        {(jugador.cumplimientoBajo || cantidadRm > 0 || cantidadComentarios > 0 || cantidadDolor > 0) && (
           <Group gap="xs" wrap="wrap">
             {jugador.cumplimientoBajo && (
               <Badge color="red" variant="light">
@@ -111,6 +144,11 @@ function TarjetaJugador({ jugador }: { jugador: JugadorPanel }) {
             {cantidadComentarios > 0 && (
               <Badge color="cyan" variant="light">
                 {cantidadComentarios === 1 ? '1 comentario sin leer' : `${cantidadComentarios} comentarios sin leer`}
+              </Badge>
+            )}
+            {cantidadDolor > 0 && (
+              <Badge color="red" variant="light">
+                {cantidadDolor === 1 ? '1 día con dolor alto' : `${cantidadDolor} días con dolor alto`}
               </Badge>
             )}
           </Group>
@@ -210,6 +248,23 @@ export function PanelEntrenador() {
     onSettled: () => setMarcandoId(null),
   })
 
+  const [marcandoDolorId, setMarcandoDolorId] = useState<number | null>(null)
+
+  const marcarDolorLeido = useMutation({
+    mutationFn: ({ jugadorId, planId, diaId }: PedidoDolorLeido) =>
+      pedir(
+        cliente.POST('/api/jugadores/{jugadorId}/planes/{planId}/dias/{diaId}/sensacion/leido', {
+          params: { path: { jugadorId, planId, diaId } },
+        }),
+      ),
+    onMutate: ({ sensacionId }) => setMarcandoDolorId(sensacionId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['entrenador', 'panel'] })
+    },
+    onError: (e) => notifications.show({ color: 'red', message: mensajeDeError(e) }),
+    onSettled: () => setMarcandoDolorId(null),
+  })
+
   function contenido() {
     if (panel.isPending) {
       return <Loader aria-label="Cargando" />
@@ -244,6 +299,14 @@ export function PanelEntrenador() {
         jugadorId: jugador.id ?? 0,
         jugadorNombre: nombreDe(jugador),
         comentario,
+      })),
+    )
+
+    const dolorAlto: DolorConJugador[] = jugadores.flatMap((jugador) =>
+      (jugador.dolorAlto ?? []).map((dolor) => ({
+        jugadorId: jugador.id ?? 0,
+        jugadorNombre: nombreDe(jugador),
+        dolor,
       })),
     )
 
@@ -343,6 +406,47 @@ export function PanelEntrenador() {
                         </Button>
                       </Group>
                     </Stack>
+                  </Card>
+                )
+              })}
+            </Stack>
+          </Stack>
+        )}
+
+        {dolorAlto.length > 0 && (
+          <Stack gap="xs">
+            <Title order={2} size="h4">
+              Dolor alto
+            </Title>
+            <Stack gap="xs" role="list" aria-label="Dolor alto">
+              {dolorAlto.map(({ jugadorId, jugadorNombre, dolor }) => {
+                const sensacionId = dolor.id ?? 0
+                const planId = dolor.planId ?? 0
+                const diaId = dolor.diaId ?? 0
+                return (
+                  <Card key={sensacionId} withBorder padding="sm" role="listitem">
+                    <Group justify="space-between" align="flex-start" gap="xs" wrap="wrap">
+                      <Group gap="xs" wrap="wrap" style={{ minWidth: 0, flex: 1 }}>
+                        <Anchor
+                          component={Link}
+                          to={`/jugadores/${jugadorId}/plan?plan=${planId}&dia=${diaId}`}
+                          fw={600}
+                        >
+                          {jugadorNombre}
+                        </Anchor>
+                        <Text size="sm" c="dimmed">
+                          {textoDolor(dolor)}
+                        </Text>
+                      </Group>
+                      <Button
+                        size="xs"
+                        variant="light"
+                        loading={marcandoDolorId === sensacionId}
+                        onClick={() => marcarDolorLeido.mutate({ jugadorId, planId, diaId, sensacionId })}
+                      >
+                        Leído
+                      </Button>
+                    </Group>
                   </Card>
                 )
               })}

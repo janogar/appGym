@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -37,9 +38,11 @@ import com.entrenamiento.app_entrenamiento.model.PlanAsignado;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoDia;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoSerie;
 import com.entrenamiento.app_entrenamiento.model.Rol;
+import com.entrenamiento.app_entrenamiento.model.SensacionDia;
 import com.entrenamiento.app_entrenamiento.model.TipoAviso;
 import com.entrenamiento.app_entrenamiento.model.TipoCarga;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
+import com.entrenamiento.app_entrenamiento.model.ZonaDolor;
 import com.entrenamiento.app_entrenamiento.repository.AvisoRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository.ResumenDiaSemana;
@@ -187,6 +190,40 @@ class AvisoServiceTest {
         service.diaTerminado(dia);
 
         verify(publicador, never()).publishEvent(any(Object.class));
+    }
+
+    @Test
+    void dolorAltoInsertaUnaVezPorDiaYPublicaElDetalleConLasZonas() {
+        when(avisos.insertarUnaVezPorDia(ENTRENADOR_ID, JUGADOR_ID, "DOLOR_ALTO", PLAN_ID, DIA_ID, AHORA))
+                .thenReturn(1);
+        when(avisos.idPorTipoYDia(TipoAviso.DOLOR_ALTO, DIA_ID)).thenReturn(Optional.of(89));
+
+        service.dolorAlto(new SensacionDia(dia, 3, 8, 4, List.of(ZonaDolor.RODILLA, ZonaDolor.ESPALDA_ALTA), AHORA));
+
+        ArgumentCaptor<AvisoGuardado> captor = ArgumentCaptor.forClass(AvisoGuardado.class);
+        verify(publicador).publishEvent(captor.capture());
+        assertThat(captor.getValue().avisoId()).isEqualTo(89);
+        assertThat(captor.getValue().tipo()).isEqualTo(TipoAviso.DOLOR_ALTO);
+        assertThat(captor.getValue().destinatarioId()).isEqualTo(ENTRENADOR_ID);
+        assertThat(captor.getValue().detalle()).isEqualTo("dolor 4 (espalda alta, rodilla)");
+    }
+
+    @Test
+    void dolorAltoSinZonasSoloLlevaElDolorYSiElDiaYaTeniaElAvisoNoPublica() {
+        when(avisos.insertarUnaVezPorDia(ENTRENADOR_ID, JUGADOR_ID, "DOLOR_ALTO", PLAN_ID, DIA_ID, AHORA))
+                .thenReturn(1);
+        when(avisos.idPorTipoYDia(TipoAviso.DOLOR_ALTO, DIA_ID)).thenReturn(Optional.of(89));
+
+        service.dolorAlto(new SensacionDia(dia, 3, 8, 5, List.of(), AHORA));
+
+        ArgumentCaptor<AvisoGuardado> captor = ArgumentCaptor.forClass(AvisoGuardado.class);
+        verify(publicador).publishEvent(captor.capture());
+        assertThat(captor.getValue().detalle()).isEqualTo("dolor 5");
+
+        when(avisos.insertarUnaVezPorDia(ENTRENADOR_ID, JUGADOR_ID, "DOLOR_ALTO", PLAN_ID, DIA_ID, AHORA))
+                .thenReturn(0);
+        service.dolorAlto(new SensacionDia(dia, 3, 8, 5, List.of(), AHORA));
+        verify(publicador, times(1)).publishEvent(any(Object.class));
     }
 
     // ---------- Tipos ----------

@@ -194,12 +194,13 @@ class PushControllerTest extends ApiTest {
     // ---------- Preferencias ----------
 
     @Test
-    void elEntrenadorVeCincoTiposYTodosEncendidos() throws Exception {
+    void elEntrenadorVeSeisTiposYTodosEncendidos() throws Exception {
         mvc.perform(get(PREFERENCIAS).with(conCredenciales(entrenador)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.tipos", hasSize(5)))
+                .andExpect(jsonPath("$.tipos", hasSize(6)))
                 .andExpect(jsonPath("$.tipos[0].tipo").value("ENTRENAMIENTO_EMPEZADO"))
                 .andExpect(jsonPath("$.tipos[4].tipo").value("COMENTARIO"))
+                .andExpect(jsonPath("$.tipos[5].tipo").value("DOLOR_ALTO"))
                 .andExpect(jsonPath("$.tipos[?(@.activo == false)]", hasSize(0)));
     }
 
@@ -243,6 +244,14 @@ class PushControllerTest extends ApiTest {
         mvc.perform(put(PREFERENCIAS).with(conCredenciales(entrenador))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"apagados\": []}"))
                 .andExpect(jsonPath("$.tipos[?(@.activo == false)]", hasSize(0)));
+    }
+
+    @Test
+    void elEntrenadorPuedeApagarDolorAlto() throws Exception {
+        mvc.perform(put(PREFERENCIAS).with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"apagados\": [\"DOLOR_ALTO\"]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tipos[?(@.tipo == 'DOLOR_ALTO')].activo").value(false));
     }
 
     @Test

@@ -14,6 +14,7 @@ export function rutaDelAviso(aviso: Pick<Aviso, 'tipo' | 'jugadorId' | 'planId' 
   switch (aviso.tipo) {
     case 'ENTRENAMIENTO_EMPEZADO':
     case 'DIA_TERMINADO':
+    case 'DOLOR_ALTO':
     case 'COMENTARIO':
       if (aviso.planId != null && aviso.diaId != null) {
         return `/jugadores/${jugador}/plan?plan=${aviso.planId}&dia=${aviso.diaId}`
@@ -40,6 +41,8 @@ export function textoDe(aviso: Aviso): string {
       return `${jugador} empezó a entrenar`
     case 'DIA_TERMINADO':
       return `${jugador} terminó el día`
+    case 'DOLOR_ALTO':
+      return `${jugador} terminó con dolor alto`
     case 'RM_NUEVO':
       return aviso.ejercicioNombre
         ? `${jugador} tiene un RM nuevo en ${aviso.ejercicioNombre}`

@@ -308,6 +308,74 @@ class SensacionDiaControllerTest extends ApiTest {
         assertThat(desdeLaBase(diaDeHoy).getCansancio()).isEqualTo(4);
     }
 
+    private List<Object> dolorAltoDelPanel() throws Exception {
+        bajarALaBase();
+        String json = como(entrenador, get("/api/entrenador/panel")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(json, "$.jugadores[?(@.id == " + jugador.getId() + ")].dolorAlto[*]");
+    }
+
+    @Test
+    void elEntrenadorMarcaLeidaLaSensacionYSoloElDolorAltoDeLaSemanaApareceEnElPanel() throws Exception {
+        cargar(diaPasado, 4, 2, 5).andExpect(status().isCreated());
+        assertThat(dolorAltoDelPanel()).isEmpty();
+
+        como(jugador, conCuerpo(post(ruta(diaDeHoy)), conZonas(4, 8, 4, "[\"RODILLA\", \"ESPALDA_ALTA\"]")))
+                .andExpect(status().isCreated());
+        String json = como(entrenador, get("/api/entrenador/panel")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String filtro = "$.jugadores[?(@.id == " + jugador.getId() + ")].dolorAlto[0]";
+        assertThat(JsonPath.<List<Object>>read(json, filtro + ".dolor")).containsExactly(4);
+        assertThat(JsonPath.<List<Object>>read(json, filtro + ".diaId")).containsExactly(diaDeHoy);
+        assertThat(JsonPath.<List<Object>>read(json, filtro + ".planId")).containsExactly(plan);
+        assertThat(JsonPath.<List<Object>>read(json, filtro + ".zonas[0]")).containsExactly("ESPALDA_ALTA");
+        assertThat(JsonPath.<List<Object>>read(json, filtro + ".zonas[1]")).containsExactly("RODILLA");
+
+        como(entrenador, post(ruta(diaDeHoy) + "/leido"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dolor").value(4))
+                .andExpect(jsonPath("$.leidoEn").isNotEmpty());
+        assertThat(desdeLaBase(diaDeHoy).getLeidoEn()).isNotNull();
+        assertThat(dolorAltoDelPanel()).isEmpty();
+        // Idempotente.
+        como(entrenador, post(ruta(diaDeHoy) + "/leido")).andExpect(status().isOk());
+    }
+
+    @Test
+    void conDolorTresNoApareceYLaEdicionQueSubeLaHaceReaparecerYLaQueBajaLaSaca() throws Exception {
+        cargar(diaDeHoy, 4, 2, 3).andExpect(status().isCreated());
+        assertThat(dolorAltoDelPanel()).isEmpty();
+
+        como(jugador, conCuerpo(put(ruta(diaDeHoy)), cuerpo(4, 2, 5))).andExpect(status().isOk());
+        assertThat(dolorAltoDelPanel()).hasSize(1);
+        como(entrenador, post(ruta(diaDeHoy) + "/leido")).andExpect(status().isOk());
+        assertThat(dolorAltoDelPanel()).isEmpty();
+
+        // Sube de menos de 4 a 4 o más: vuelve a sin leer.
+        como(jugador, conCuerpo(put(ruta(diaDeHoy)), cuerpo(4, 2, 2))).andExpect(status().isOk());
+        como(jugador, conCuerpo(put(ruta(diaDeHoy)), cuerpo(4, 2, 5))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.leidoEn").value(nullValue()));
+        assertThat(dolorAltoDelPanel()).hasSize(1);
+
+        como(jugador, conCuerpo(put(ruta(diaDeHoy)), cuerpo(4, 2, 2))).andExpect(status().isOk());
+        assertThat(dolorAltoDelPanel()).isEmpty();
+    }
+
+    @Test
+    void marcarLeidaDaForbiddenAOtroEntrenadorAlJugadorYAlAdminYNotFoundSinSensacion() throws Exception {
+        Usuario otroEntrenador = datos.entrenador();
+        cargar(diaDeHoy, 4, 2, 5).andExpect(status().isCreated());
+
+        for (Usuario usuario : List.of(otroEntrenador, jugador, otroJugador, admin)) {
+            como(usuario, post(ruta(diaDeHoy) + "/leido")).andExpect(status().isForbidden());
+        }
+        assertThat(desdeLaBase(diaDeHoy).getLeidoEn()).isNull();
+
+        como(entrenador, post(ruta(diaPasado) + "/leido")).andExpect(status().isNotFound());
+        como(entrenador, post(ruta(jugador.getId(), 999, diaDeHoy) + "/leido")).andExpect(status().isNotFound());
+        mvc.perform(post(ruta(diaDeHoy) + "/leido")).andExpect(status().isUnauthorized());
+    }
+
     @Test
     void elEntrenadorElAdminYOtroJugadorReciben403SinCambios() throws Exception {
         cargar(diaPasado, 4, 2, 1).andExpect(status().isCreated());

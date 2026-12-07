@@ -85,6 +85,22 @@ public class SensacionDiaController {
         return sensaciones.editar(principal.usuarioAutenticado(), jugadorId, planId, diaId, request);
     }
 
+    @PostMapping("/leido")
+    @Operation(summary = "Marcar como leída la sensación de un día",
+            description = "Solo el entrenador del jugador; idempotente.")
+    @ApiResponse(responseCode = "200", description = "La sensación marcada como leída")
+    @ApiResponse(responseCode = "401", description = SIN_CREDENCIALES)
+    @ApiResponse(responseCode = "403", description = "El usuario no es el entrenador del jugador")
+    @ApiResponse(responseCode = "404", description = NO_ENCONTRADO + ", o el día no tiene sensación")
+    @ApiResponse(responseCode = "409", description = "El jugador está desactivado")
+    public SensacionDiaResponse marcarLeidoSensacion(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int jugadorId,
+            @PathVariable int planId,
+            @PathVariable int diaId) {
+        return sensaciones.marcarLeido(principal.usuarioAutenticado(), jugadorId, planId, diaId);
+    }
+
     @DeleteMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Borrar cómo terminó el jugador un día del plan")

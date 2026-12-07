@@ -27,11 +27,14 @@ import com.entrenamiento.app_entrenamiento.model.PlanAsignadoDia;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoSemana;
 import com.entrenamiento.app_entrenamiento.model.RegistroRM;
 import com.entrenamiento.app_entrenamiento.model.Rol;
+import com.entrenamiento.app_entrenamiento.model.SensacionDia;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
+import com.entrenamiento.app_entrenamiento.model.ZonaDolor;
 import com.entrenamiento.app_entrenamiento.repository.ComentarioDiaRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository.ResumenDiaSemana;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
+import com.entrenamiento.app_entrenamiento.repository.SensacionDiaRepository;
 import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
 import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
 import com.entrenamiento.app_entrenamiento.service.excepcion.AccesoDenegadoException;
@@ -60,12 +63,15 @@ class PanelEntrenadorServiceTest {
     @Mock
     private ComentarioDiaRepository comentarios;
 
+    @Mock
+    private SensacionDiaRepository sensaciones;
+
     private PanelEntrenadorService service;
     private final UsuarioAutenticado entrenador = new UsuarioAutenticado(1, Rol.ENTRENADOR);
 
     @BeforeEach
     void preparar() {
-        service = new PanelEntrenadorService(usuarios, planes, registrosRM, comentarios, RELOJ);
+        service = new PanelEntrenadorService(usuarios, planes, registrosRM, comentarios, sensaciones, RELOJ);
     }
 
     @Test
@@ -74,7 +80,7 @@ class PanelEntrenadorServiceTest {
                 .isInstanceOf(AccesoDenegadoException.class);
         assertThatThrownBy(() -> service.panel(new UsuarioAutenticado(2, Rol.ADMIN)))
                 .isInstanceOf(AccesoDenegadoException.class);
-        verifyNoInteractions(usuarios, planes, registrosRM, comentarios);
+        verifyNoInteractions(usuarios, planes, registrosRM, comentarios, sensaciones);
     }
 
     @Test
@@ -88,7 +94,7 @@ class PanelEntrenadorServiceTest {
         assertThat(respuesta.inicioSemana()).isEqualTo(LUNES);
         assertThat(respuesta.finSemana()).isEqualTo(DOMINGO);
         assertThat(respuesta.jugadores()).isEmpty();
-        verifyNoInteractions(planes, registrosRM, comentarios);
+        verifyNoInteractions(planes, registrosRM, comentarios, sensaciones);
     }
 
     @Test
@@ -159,6 +165,37 @@ class PanelEntrenadorServiceTest {
         assertThat(rCarla.cumplimientoBajo()).isFalse();
         assertThat(rCarla.rmNuevos()).hasSize(1);
         assertThat(rCarla.rmNuevos().get(0).peso()).isEqualTo(120.0);
+    }
+
+    @Test
+    void mapeaLosDiasConDolorAltoDeLaSemanaPorJugador() {
+        Usuario ana = jugador(10, "Ana", "Pérez");
+        Usuario bruno = jugador(11, "Bruno", null);
+        when(usuarios.findByRolAndEntrenadorIdAndActivoTrueOrderByNombreAscApellidoAscIdAsc(Rol.JUGADOR, 1))
+                .thenReturn(List.of(ana, bruno));
+
+        PlanAsignado planAna = plan(100, ana, "Fuerza");
+        PlanAsignadoDia dia = planAna.agregarSemana(1).agregarDia(1, "Pierna", HOY);
+        ReflectionTestUtils.setField(dia, "id", 1002);
+        SensacionDia sensacion = new SensacionDia(
+                dia, 3, 8, 4, List.of(ZonaDolor.RODILLA, ZonaDolor.ESPALDA_ALTA), Instant.parse("2026-12-02T20:00:00Z"));
+        ReflectionTestUtils.setField(sensacion, "id", 77);
+        when(sensaciones.findDolorAltoSinLeerDeJugadores(List.of(10, 11), LUNES, DOMINGO))
+                .thenReturn(List.of(sensacion));
+
+        PanelEntrenadorResponse respuesta = service.panel(entrenador);
+
+        PanelEntrenadorResponse.Jugador rAna = respuesta.jugadores().get(0);
+        assertThat(rAna.dolorAlto()).hasSize(1);
+        PanelEntrenadorResponse.DolorAlto dolor = rAna.dolorAlto().get(0);
+        assertThat(dolor.id()).isEqualTo(77);
+        assertThat(dolor.planId()).isEqualTo(100);
+        assertThat(dolor.diaId()).isEqualTo(1002);
+        assertThat(dolor.fechaDia()).isEqualTo(HOY);
+        assertThat(dolor.nombreDia()).isEqualTo("Pierna");
+        assertThat(dolor.dolor()).isEqualTo(4);
+        assertThat(dolor.zonas()).containsExactly(ZonaDolor.ESPALDA_ALTA, ZonaDolor.RODILLA);
+        assertThat(respuesta.jugadores().get(1).dolorAlto()).isEmpty();
     }
 
     private static Usuario jugador(int id, String nombre, String apellido) {

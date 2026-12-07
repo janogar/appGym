@@ -8,14 +8,14 @@ import type { components } from '../api/esquema'
 
 type SensacionDiaPlan = components['schemas']['PlanAsignadoResponseSensacionDia']
 type SensacionRequest = components['schemas']['SensacionDiaRequest']
-type Zona = NonNullable<SensacionRequest['zonas']>[number]
+export type Zona = NonNullable<SensacionRequest['zonas']>[number]
 
 const ERROR_INESPERADO = 'Ocurrió un error inesperado. Probá de nuevo en un rato.'
 const ESCALA_5 = [1, 2, 3, 4, 5] as const
 const ESCALA_10 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const
 
 /** Las zonas, en el orden fijo en que se muestran y se mandan. */
-const ZONAS: readonly { valor: Zona; etiqueta: string }[] = [
+export const ZONAS: readonly { valor: Zona; etiqueta: string }[] = [
   { valor: 'CUELLO', etiqueta: 'Cuello' },
   { valor: 'HOMBRO', etiqueta: 'Hombro' },
   { valor: 'CODO', etiqueta: 'Codo' },
