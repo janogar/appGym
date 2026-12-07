@@ -59,6 +59,7 @@ import { BotonVideo, ModalVideo, type VideoAbierto } from './ModalVideo'
 import { CajonMoverDia, type DiaAMover } from './MoverDia'
 import { RecuadroBloque } from './RecuadroBloque'
 import { CajonResultado, type SerieElegida } from './ResultadoSerie'
+import { SensacionDia } from './SensacionDia'
 
 type PlanAsignado = components['schemas']['PlanAsignadoResponse']
 type Semana = components['schemas']['PlanAsignadoResponseSemana']
@@ -1277,7 +1278,12 @@ function BotonDiaTerminado({
   const cambiar = useMutation({
     mutationFn: () => pedir(terminado ? cliente.DELETE(ruta, { params }) : cliente.POST(ruta, { params })),
     onMutate: () => setError(null),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['plan', jugadorId] }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['plan', jugadorId] })
+      if (!terminado) {
+        document.getElementById(`sensacion-dia-${diaId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }
+    },
     onError: (e) => {
       setError(e instanceof ErrorApi ? e.detalle : ERROR_INESPERADO)
       if (e instanceof ErrorApi && e.status === 409) {
@@ -1369,6 +1375,7 @@ function ContenidoDelDia({
   const esFuturo = (dia.fechaActual ?? '') > hoy
   const editadoEl = fechaEdicion(dia.comentario?.editadoEn)
   const estadoEditadoEl = fechaEdicion(dia.estado?.editadoEn)
+  const sensacionEditadoEl = fechaEdicion(dia.sensacion?.editadoEn)
   const todasLasSeries = series(dia)
   const seriesHechas = todasLasSeries.filter((serie) => serie.hecha).length
   const porcentajeDia = todasLasSeries.length > 0 ? Math.round((seriesHechas / todasLasSeries.length) * 100) : 0
@@ -1475,20 +1482,35 @@ function ContenidoDelDia({
           ),
         )
       )}
-      {soloLectura ? (
-        <ComentarioDelJugador comentario={dia.comentario ?? null} editadoEl={editadoEl} />
-      ) : (
-        <ComentarioDia
-          // Cada día arranca con su propio estado (modo y error).
-          key={dia.id}
-          jugadorId={jugadorId}
-          planId={planId}
-          diaId={dia.id ?? 0}
-          comentario={dia.comentario ?? null}
-          esFuturo={esFuturo}
-          editadoEl={editadoEl}
-        />
-      )}
+      <SensacionDia
+        key={`sensacion-${dia.id}`}
+        jugadorId={jugadorId}
+        planId={planId}
+        diaId={dia.id ?? 0}
+        sensacion={dia.sensacion ?? null}
+        usaRpe={usaRpe}
+        soloLectura={soloLectura}
+        esFuturo={esFuturo}
+        destacada={estadoDia(dia) === 'Completo' || dia.terminadoEn != null}
+        editadoEl={sensacionEditadoEl}
+        idComentario={`comentario-dia-${dia.id}`}
+      />
+      <div id={`comentario-dia-${dia.id}`}>
+        {soloLectura ? (
+          <ComentarioDelJugador comentario={dia.comentario ?? null} editadoEl={editadoEl} />
+        ) : (
+          <ComentarioDia
+            // Cada día arranca con su propio estado (modo y error).
+            key={dia.id}
+            jugadorId={jugadorId}
+            planId={planId}
+            diaId={dia.id ?? 0}
+            comentario={dia.comentario ?? null}
+            esFuturo={esFuturo}
+            editadoEl={editadoEl}
+          />
+        )}
+      </div>
     </Stack>
   )
 }

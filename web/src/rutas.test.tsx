@@ -2546,9 +2546,10 @@ describe('plan del jugador', () => {
       expect(within(seccion()).getByText('0/1000')).toBeInTheDocument()
       await userEvent.type(within(seccion()).getByRole('textbox', { name: 'Comentario' }), 'Todo bien')
       expect(within(seccion()).getByText('9/1000')).toBeInTheDocument()
+      const antes = pedidos.cantidad
       await userEvent.click(within(seccion()).getByRole('button', { name: 'Guardar' }))
 
-      await waitFor(() => expect(pedidos.cantidad).toBe(2))
+      await waitFor(() => expect(pedidos.cantidad).toBe(antes + 1))
       expect(cuerpos).toEqual([{ diaId: '11', texto: 'Todo bien' }])
     })
 
@@ -2662,6 +2663,130 @@ describe('plan del jugador', () => {
       expect(within(seccion()).getByText('Vas a poder comentar este día cuando llegue')).toBeInTheDocument()
       expect(within(seccion()).queryByRole('textbox')).not.toBeInTheDocument()
       expect(within(seccion()).queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument()
+    })
+  })
+
+  describe('sensación del día ("¿Cómo terminaste?")', () => {
+    const RUTA_SENSACION = '/api/jugadores/7/planes/1/dias/:diaId/sensacion'
+    const RUTA_TERMINADO = '/api/jugadores/7/planes/1/dias/:diaId/terminado'
+
+    /** El día 12 (mié 2/12) con su única serie hecha: queda "Completo". */
+    function diaCompleto() {
+      return planConDia(12, {
+        ejercicios: [
+          {
+            id: 120,
+            orden: 1,
+            ejercicioId: 3,
+            ejercicioNombre: 'Press banca',
+            series: [
+              {
+                id: 1201,
+                orden: 1,
+                tipoCarga: 'KILOS_FIJOS',
+                repeticiones: 8,
+                kilos: 40,
+                hecha: true,
+                resultado: { id: 31, fecha: '2026-12-02', registradoEn: '2026-12-02T14:00:00Z', peso: 40, repeticiones: 8 },
+              },
+            ],
+          },
+        ],
+      })
+    }
+
+    it('aparece abajo de los ejercicios y antes del comentario, sin destacar', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      servidor.use(jugadorConRpe(true), refreshCon(TOKEN_JUGADOR), conPlan)
+      renderizar('/plan?dia=11')
+
+      await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+      const tarjeta = await screen.findByRole('region', { name: '¿Cómo terminaste?' })
+      const ultimoEjercicio = screen.getByRole('button', { name: /Plancha/ })
+      const comentario = screen.getByRole('region', { name: 'Comentario para tu entrenador' })
+      expect(ultimoEjercicio.compareDocumentPosition(tarjeta) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(tarjeta.compareDocumentPosition(comentario) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(within(tarjeta).getByRole('heading', { name: '¿Cómo terminaste?' })).toBeInTheDocument()
+    })
+
+    it('se destaca con el día completo y con el día terminado', async () => {
+      ahora('2026-12-03T15:00:00Z')
+      servidor.use(
+        jugadorConRpe(true),
+        refreshCon(TOKEN_JUGADOR),
+        http.get('/api/jugadores/7/plan', () => HttpResponse.json(diaCompleto())),
+      )
+      renderizar('/plan?dia=12')
+
+      await screen.findByRole('heading', { name: /mié 2\/12 · Torso/ })
+      const tarjeta = await screen.findByRole('region', { name: '¿Cómo terminaste?' })
+      expect(within(tarjeta).getByRole('heading', { name: '¡Día completo! ¿Cómo terminaste?' })).toBeInTheDocument()
+      cleanup()
+
+      servidor.use(
+        http.get('/api/jugadores/7/plan', () => HttpResponse.json(planConDia(11, { terminadoEn: '2026-11-30T15:00:00Z' }))),
+      )
+      renderizar('/plan?dia=11')
+      await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+      expect(
+        within(await screen.findByRole('region', { name: '¿Cómo terminaste?' })).getByRole('heading', {
+          name: '¡Día completo! ¿Cómo terminaste?',
+        }),
+      ).toBeInTheDocument()
+    })
+
+    it('tocar "Día terminado" baja hasta la tarjeta, que queda abierta y destacada', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      let terminado = false
+      const espia = vi.spyOn(Element.prototype, 'scrollIntoView')
+      servidor.use(
+        jugadorConRpe(true),
+        refreshCon(TOKEN_JUGADOR),
+        http.get('/api/jugadores/7/plan', () =>
+          HttpResponse.json(planConDia(11, { terminadoEn: terminado ? '2026-11-30T15:00:00Z' : undefined })),
+        ),
+        http.post(RUTA_TERMINADO, () => {
+          terminado = true
+          return HttpResponse.json({ diaId: 11, terminadoEn: '2026-11-30T15:00:00Z' })
+        }),
+      )
+      renderizar('/plan?dia=11')
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Día terminado' }))
+
+      const tarjeta = await screen.findByRole('region', { name: '¿Cómo terminaste?' })
+      await waitFor(() => expect(espia).toHaveBeenCalled())
+      expect(espia.mock.contexts.at(-1)).toBe(tarjeta)
+      expect(within(tarjeta).getByRole('button', { name: 'Guardar' })).toBeInTheDocument()
+      expect(within(tarjeta).getByRole('heading', { name: '¡Día completo! ¿Cómo terminaste?' })).toBeInTheDocument()
+      espia.mockRestore()
+    })
+
+    it('se carga desde /plan con el POST a la API', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      const pedidos: { ruta: string; cuerpo: unknown }[] = []
+      servidor.use(
+        jugadorConRpe(true),
+        refreshCon(TOKEN_JUGADOR),
+        conPlan,
+        http.post(RUTA_SENSACION, async ({ request }) => {
+          pedidos.push({ ruta: new URL(request.url).pathname, cuerpo: await request.json() })
+          return HttpResponse.json({ id: 4 }, { status: 201 })
+        }),
+      )
+      renderizar('/plan?dia=11')
+
+      const tarjeta = await screen.findByRole('region', { name: '¿Cómo terminaste?' })
+      await userEvent.click(within(within(tarjeta).getByRole('group', { name: 'Cansancio' })).getByRole('button', { name: '2' }))
+      await userEvent.click(within(within(tarjeta).getByRole('group', { name: 'Esfuerzo' })).getByRole('button', { name: '8' }))
+      await userEvent.click(within(within(tarjeta).getByRole('group', { name: 'Dolor' })).getByRole('button', { name: '1' }))
+      await userEvent.click(within(tarjeta).getByRole('button', { name: 'Guardar' }))
+
+      await waitFor(() => expect(pedidos).toHaveLength(1))
+      expect(pedidos[0]).toEqual({
+        ruta: '/api/jugadores/7/planes/1/dias/11/sensacion',
+        cuerpo: { cansancio: 2, esfuerzo: 8, dolor: 1, zonas: [] },
+      })
     })
   })
 

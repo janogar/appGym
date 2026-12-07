@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-07 — T150: tarjeta "¿Cómo terminaste?" en la web
+
+- **Objetivo:** hacer la web de la sensación al terminar el día (segunda tarea del paso 20, decisión 160).
+- **Resultado:** `SensacionDia.tsx` (molde de `EstadoDia.tsx`) abajo de los ejercicios en `/plan`: cansancio y dolor 1–5, esfuerzo 1–10, zonas como chips solo con dolor > 1, "Guardar", "Cambiar" y "Borrar" con confirmación, link "Escribirle al entrenador"; destacada con el día completo o terminado, y "Día terminado" baja hasta ella. "Cómo terminó" en lectura en `/jugadores/:id/plan`. Los tests de `/plan` fueron a `rutas.test.tsx` (no existe `Plan.test.tsx`). Se arregló el test inestable del comentario del día (cuenta los pedidos desde "Guardar"). Commit `feat: tarjeta "¿Cómo terminaste?" en la web (T150)`. `NEXT_ACTION.md` pasa a T151 con su acuerdo (sacado de `ACUERDOS.md`).
+- **Verificaciones:** `./mvnw clean verify` en verde: 1057 tests del backend y 572 de Vitest. No se probó a mano.
+- **Pendientes:** prueba a mano de la tarjeta (en "Verificación pendiente"); a "Sin paso asignado": aserción floja del día futuro en el test de "Cómo terminó".
+
 ## 2026-12-07 — T149: API de la sensación al terminar el día
 
 - **Objetivo:** hacer el backend de la sensación al terminar el día (primera tarea del paso 20, decisión 160).

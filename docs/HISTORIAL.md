@@ -591,6 +591,10 @@ Paso 19 (acordado el 2026-12-07 en el cierre de T142: 8, aviso con la primera se
 
 ## Problemas resueltos
 
+### Resueltos en el paso 20
+
+- **Test inestable del comentario del día (vistos en T146 y T149):** `rutas.test.tsx` › "el alta manda el texto y vuelve a pedir el plan" fallaba con la máquina cargada (3 pedidos del plan en vez de 2) porque el plan se pedía una vez de más antes de "Guardar". Resuelto en T150: cuenta los pedidos desde el clic (`antes + 1`).
+
 ### Resueltos en el paso 19
 
 - **La lectura del plan no traía `terminadoEn` (T143):** resuelto en T146: `PlanAsignadoMapper` lo devuelve en cada día y `/plan` lo usa para el botón "Día terminado".

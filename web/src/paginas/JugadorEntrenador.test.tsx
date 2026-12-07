@@ -547,6 +547,59 @@ describe('plan de un jugador para el entrenador', () => {
     expect(screen.queryByRole('region', { name: 'Cómo llegó' })).not.toBeInTheDocument()
   })
 
+  it('muestra "Cómo terminó" al entrenador, con las zonas en texto y sin botones', async () => {
+    const planConSensacion = {
+      ...PLAN_ACTIVO,
+      semanas: [
+        {
+          ...PLAN_ACTIVO.semanas[0],
+          dias: [
+            {
+              ...PLAN_ACTIVO.semanas[0].dias[0],
+              sensacion: {
+                id: 4,
+                cansancio: 3,
+                esfuerzo: 7,
+                dolor: 4,
+                zonas: ['RODILLA', 'TOBILLO'],
+                creadoEn: '2026-11-30T12:00:00Z',
+                editadoEn: '2026-11-30T13:00:00Z',
+              },
+            },
+            PLAN_ACTIVO.semanas[0].dias[1],
+          ],
+        },
+      ],
+    }
+    const { handlers } = conAna({
+      jugador: { ...ANA, funciones: { pesoCorporal: false, rpe: true, clips: false } },
+    })
+    servidor.use(
+      http.get('/api/jugadores/10/planes/5', () => HttpResponse.json(planConSensacion)),
+      ...handlers,
+    )
+    renderizar('/jugadores/10/plan?dia=501')
+
+    const seccion = await screen.findByRole('region', { name: 'Cómo terminó' })
+    expect(within(seccion).getByText('Cansancio 3/5 · Esfuerzo 7/10 · Dolor 4/5 · rodilla, tobillo')).toBeInTheDocument()
+    expect(within(seccion).getByText('Editado el 30/11')).toBeInTheDocument()
+    expect(within(seccion).queryByRole('button')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /jue 3\/12 · Torso/ }))
+    expect(screen.queryByRole('region', { name: 'Cómo terminó' })).not.toBeInTheDocument()
+  })
+
+  it('con rpe apagado y sin sensación no muestra "Cómo terminó" al entrenador', async () => {
+    const { handlers } = conAna({
+      jugador: { ...ANA, funciones: { pesoCorporal: false, rpe: false, clips: false } },
+    })
+    servidor.use(...handlers)
+    renderizar('/jugadores/10/plan?dia=501')
+
+    await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+    expect(screen.queryByRole('region', { name: 'Cómo terminó' })).not.toBeInTheDocument()
+  })
+
   it('muestra ▶ en el plan de lectura del jugador y carga el iframe recién al abrir el modal', async () => {
     const conVideo = structuredClone(PLAN_ACTIVO) as Record<string, unknown>
     const dias = (conVideo.semanas as Array<{ dias: Array<{ ejercicios: Array<Record<string, unknown>> }> }>)[0].dias
