@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-07 — T147: claves VAPID en el servidor y `/sw.js` por Tailscale Funnel
+
+- **Objetivo:** quinta tarea del paso 19: claves VAPID en el entorno del servidor y revisar que Funnel sirva `/sw.js`.
+- **Resultado:** claves generadas en el servidor con `openssl` (base64url sin relleno; la privada no salió de ahí) y sumadas al `.env` con `VAPID_SUBJECT=https://erreme.tail7a67d4.ts.net`; `docker-compose.servidor.yml` ahora pasa las tres variables al contenedor (copias `.env.antes-vapid` y `docker-compose.servidor.antes-vapid.yml`). El contenedor no se reinició: toma el entorno en el deploy de T148. Sin cambios de código.
+- **Verificaciones:** `docker compose config` muestra las tres variables (privada oculta); `ssh servidor` responde (el timeout era Tailscale apagado en la Mac); `/sw.js` por Funnel da 404 con `no-store`, porque `main` (`bf71b5e`) no tiene `sw.js`. No se corrieron tests (sin cambios de código).
+- **Pendientes:** `/sw.js` con 200 y `Content-Type` de JavaScript, y el arranque sin aviso de claves faltantes, después del deploy de T148.
+
 ## 2026-12-07 — T146: "Novedades" en `/hoy` y botón "Día terminado" en `/plan`
 
 - **Objetivo:** cuarta tarea del paso 19 (decisión 159 acordada): los avisos sin leer en `/hoy` del entrenador y el botón "Día terminado" del jugador, con `terminadoEn` en la lectura del plan (acordado en el cierre de T145).
