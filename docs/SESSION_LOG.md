@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-07 — T138: cierre del paso 17 (RM con gráfico)
+
+- **Objetivo:** cerrar el paso 17: decisión 157 a `DECISIONS.md`, merge a `main`, deploy y prueba a mano.
+- **Resultado:** prueba a mano en local (PostgreSQL descartable, API y Vite, vista de celular) sin problemas: jugador (gráfico arriba del historial, "1 año" por defecto, rango en `?rango=` que sobrevive a la recarga, un solo RM con su texto) y entrenador (link de "RM nuevos" de `/hoy` a `/jugadores/3/rm`, pestaña "RM" en lectura sin "Cargar RM", "Editar" ni "Borrar"). Con aprobación, el usuario hizo push de `desarrollo` y `desarrollo:main` (`cb8d3b7`, fast-forward) y el deploy pasó en 1m46s. Decisión 157 en `DECISIONS.md`. Acuerdo adelantado de T139 (decisión 158 con cambios: todos los clips duran 30 días). Sin cambios de código; commit `docs: cierre de sesión 2026-12-07 (T138)`.
+- **Verificaciones:** `./mvnw clean test`: 927 en verde. Producción: la web y `/rm` dan 200 y la API da 401 sin token.
+- **Pendientes:** probar el paso 17 en el celular real; dos detalles vistos de paso (eje Y del gráfico desde 0 y la fila de "RM nuevos" que no es link entera), en "Sin paso asignado".
+
 ## 2026-12-07 — T137: pestaña "RM" del entrenador
 
 - **Objetivo:** que el entrenador vea los RM del jugador con el gráfico en una pestaña "RM" de `/jugadores/:id`, en solo lectura (decisión 157), y que el link de "RM nuevos" de `/hoy` lleve ahí.

@@ -2,30 +2,28 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T138 — Cierre del paso 17 (RM con gráfico)
+## Siguiente tarea: T139 — V35: clips que no se borran con la serie y duran 30 días
 
-Cuarta y última tarea del paso 17 (T135–T138). T137 dejó el 2026-12-07 la pestaña "RM" del entrenador en `/jugadores/:id/rm` (`RMDeJugador` en `JugadorEntrenador.tsx`, con `ListaRM` de `RM.tsx` en solo lectura) y el link de "RM nuevos" de `/hoy` apuntando ahí.
+Primera tarea del paso 18, "Mis videos" (T139–T142, decisión 158). El paso 17 se cerró con T138 el 2026-12-07.
 
-- **Qué hacer:** pasar la decisión 157 a `DECISIONS.md` (como punto siguiente al final, con lo acordado abajo); merge de `desarrollo` a `main` **con permiso del usuario** (decisión 42); deploy; prueba a mano en el celular, como jugador (`/rm`: abrir un ejercicio con varios RM en fechas distintas, ver el gráfico arriba del historial, cambiar el rango y que quede en `?rango=`, un ejercicio con un solo RM) y como entrenador (pestaña "RM" de `/jugadores/:id` en lectura, sin "Cargar RM", "Editar" ni "Borrar", y el link de "RM nuevos" de `/hoy`).
-- **Archivos:** `docs/DECISIONS.md`; ningún cambio de código salvo que la prueba a mano encuentre un problema.
-- **Decisión nueva:** la 157 entra a `DECISIONS.md` en esta tarea (texto en "Decisiones propuestas" de `docs/CURRENT_STATE.md`, pasos 17 a 19, con lo acordado abajo).
-- **Terminado cuando:** decisión 157 en `DECISIONS.md`; `main` desplegado con el paso 17 y probado a mano en el celular (jugador y entrenador).
-- **Fuera de alcance:** el peso máximo de los resultados en el gráfico, cambios en la API, los pasos 18 y 19.
-- **Siguiente:** los pasos 18 y 19 (`CURRENT_STATE.md`, con las preguntas 5–13 por acordar con `/acordar`) y al final T107.
+- **Qué hacer:** migración V35. `clip_tecnica` suma `ejercicio_id` (FK a `ejercicio`), `fecha` (`date`) y `serie_texto`, rellenados desde la serie para los clips existentes. `serie_id` pasa a nullable con `ON DELETE SET NULL` (sin perder el `UNIQUE`). `ClipTecnicaService` guarda esos datos al subir, y el plan sigue mostrando el clip en su serie. `ClipTecnicaService.DIAS_DE_VIDA` pasa de 90 a 30, y el borrado programado borra los clips de más de 30 días. `UnificacionEjercicioService` pasa también `clip_tecnica.ejercicio_id` (decisión 81).
+- **Archivos:** `src/main/resources/db/migration/V35__*.sql` (nueva), `model/ClipTecnica.java`, `service/ClipTecnicaService.java`, `service/BorradoProgramadoService.java` (solo si el plazo no sale de `DIAS_DE_VIDA`), `service/UnificacionEjercicioService.java`; tests: `MigracionClipsTecnicaTest.java` (o uno nuevo para V35), `controller/ClipTecnicaControllerTest.java`, `service/UnificacionEjercicioServiceTest.java`, `service/BorradoProgramadoServiceTest.java` / `BorradoProgramadoIntegracionTest.java`.
+- **Terminado cuando:** tests de migración (relleno de ejercicio, fecha y serie para clips existentes), de servicio y de API en verde. Quitar la serie (o el ejercicio, el día o la semana) conserva el clip. La unificación lo mueve al ejercicio que queda. El borrado programado borra a los 30 días. `./mvnw clean test` en verde.
+- **Fuera de alcance:** los endpoints `GET /api/jugadores/{id}/clips` y `…/enlace` (T140), la web (T141), los avisos push (paso 19).
+- **Decisión nueva:** la 158 entra a `DECISIONS.md` al cerrar el paso (T142), con lo acordado abajo. Cambia la 131: los clips duran 30 días, no 90.
+- **Siguiente:** T140 (endpoints de la lista y el enlace).
 
-### Acordado con el usuario (2026-12-05, con /acordar)
+### Acordado con el usuario (2026-12-07, en el cierre de T138)
 
-- **Decisión asociada:** 157 (texto en "Decisiones propuestas" de `docs/CURRENT_STATE.md`, pasos 17 a 19). Entra a `DECISIONS.md` al cerrar el paso (T138), con lo acordado acá.
-- **Respuestas del usuario a las preguntas 1–4:**
-  1. **Dónde va el gráfico:** dentro de cada fila de `/rm`: al abrir el ejercicio se ve el gráfico arriba de su historial.
-  2. **Rango:** el jugador lo elige ("3 meses / 1 año / Todo"); por defecto, "1 año". Se recuerda en `?rango=`.
-  3. **Entrenador:** pestaña nueva "RM" en `/jugadores/:id` (Plan, Progreso, RM), en solo lectura; el link de "RM nuevos" del panel `/hoy` lleva ahí.
-  4. **Peso máximo de resultados en el gráfico:** no, por ahora; el gráfico muestra solo el RM.
-- **Sin cambios en la API:** el gráfico sale de `GET /api/jugadores/{id}/rm` tal como está.
+- **Decisión asociada:** 158 (texto en "Decisiones propuestas" de `docs/CURRENT_STATE.md`, pasos 17 a 19, ya ajustado a 30 días).
+- **Respuestas del usuario a las preguntas 5–7:**
+  5. **El clip deja de borrarse cuando el entrenador quita la serie** (`serie_id` → `ON DELETE SET NULL`) y queda en el historial.
+  6. **Todos los clips duran 30 días desde que se suben**, estén o no en el plan (no 90, ni tres meses de calendario). Cambia la 131 (`DIAS_DE_VIDA` = 30). "Mis videos" muestra los últimos 30 días.
+  7. **El entrenador también tiene la vista "Videos"** del jugador (pestaña en `/jugadores/:id`, con el comentario).
 
 ## Verificación pendiente
 
-- **Pestaña "RM" del entrenador (T137).** No se vio a mano: la pestaña en `/jugadores/:id/rm` (lista, gráfico y rango en lectura, sin botones de edición) y el link de "RM nuevos" de `/hoy`; queda para la prueba de T138.
+- **Paso 17 en el celular real (T138).** Desplegado en `cb8d3b7` y probado a mano solo en local con vista de celular (jugador: gráfico, rango en `?rango=`, un solo RM; entrenador: pestaña "RM" en lectura y link de "RM nuevos" de `/hoy`). Falta repetirlo en el celular sobre `https://erreme.tail7a67d4.ts.net`.
 
 - **Paso 14 en producción y celular real (T119–T123).** Probado a mano en entorno local descartable (`localhost:5173`, escritorio y vista móvil); falta verificar sobre `main` desplegado en `https://erreme.tail7a67d4.ts.net` y en el celular real (asignar plantilla con bloques, minutos `5m` / `1m30s` en editor/plan/resultado/PDF, `Bloque X3` en "Importar escritura" con error y `"¿Cómo se escribe?"`, y `"N vueltas"` en `RecuadroBloque`).
 

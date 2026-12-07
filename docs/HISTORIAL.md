@@ -498,6 +498,19 @@ Circuitos: grupo con vueltas fijas o libres, cronómetro que sube, "+ Vuelta" y 
 
 Orden sugerido: T128 → T129 → T130 → T131 → T132 → T133 → T134.
 
+### Paso 17: tareas
+
+RM con gráfico de evolución por ejercicio y selector de rango (3 meses, 1 año, todo), para el jugador y en lectura para el entrenador (decisión 157). Cerrado con T138 el 2026-12-07.
+
+| Tarea | Riesgo | Contenido | Terminado cuando | Estado |
+|---|---|---|---|---|
+| T135 | B | Funciones puras en `web/src/paginas/formatoRM.ts`: `puntosEvolucion` (historial → puntos del más viejo al más nuevo, sin estimados) y `recortarAlRango` (`3m` / `1a` / `todo`, con el punto vigente al comienzo del rango); fechas en la zona de la API (`fechas.ts`) | Tests de Vitest de los rangos, del punto de arranque, de un solo RM y de un historial con dos RM el mismo día | Hecho: 2026-12-06, `puntosEvolucion`, `inicioDelRango` y `recortarAlRango` en `formatoRM.ts` con 19 tests en `formatoRM.test.ts` |
+| T136 | M | Componente `GraficoRM` (`LineChart` de `@mantine/charts` con `curveType="stepAfter"`, eje Y en kg, tooltip con fecha y kg) y `SegmentedControl` de rango con `?rango=`, dentro de cada fila abierta de `/rm` arriba del historial; texto con un solo RM; se carga lazy con el chunk `graficos` (decisión 119) | Tests de Vitest en `rutas.test.tsx` (gráfico visible al abrir, cambio de rango en la URL, un solo RM) | Hecho: 2026-12-06 (`GraficoRM.tsx` con `lazy` en `RM.tsx`, 3 tests en `rutas.test.tsx`) |
+| T137 | M | Entrenador: pestaña "RM" en `JugadorEntrenador.tsx` (`/jugadores/:id/rm`) con la misma lista y el gráfico en lectura (sin "Cargar RM", "Editar" ni "Borrar"); el link "RM nuevos" del panel `/hoy` lleva ahí | Tests de Vitest en `JugadorEntrenador.test.tsx` y `PanelEntrenador.test.tsx` | Hecho: 2026-12-07 (`RMDeJugador` con `ListaRM` de `RM.tsx` en lectura, ruta `/jugadores/:id/rm`, link de `/hoy`; 4 tests en `JugadorEntrenador.test.tsx` y 1 ajustado en `PanelEntrenador.test.tsx`) |
+| T138 | M | Cierre del paso 17: decisión 157 a `DECISIONS.md`, merge a `main` con permiso, deploy y prueba a mano en el celular (jugador y entrenador, un ejercicio con varios RM en fechas distintas) | `main` desplegado y probado | Hecho: 2026-12-07, decisión 157 en `DECISIONS.md`; `main` en `cb8d3b7` (fast-forward, push del usuario) y desplegado; probado a mano en local con vista de celular (jugador y entrenador); falta la prueba en el celular real |
+
+Orden: T135 → T136 → T137 → T138.
+
 ## Problemas resueltos
 
 ### Resueltos en el paso 13
