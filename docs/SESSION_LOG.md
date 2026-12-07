@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-07 — T148 (avance): prueba local, decisión 159, merge y deploy del paso 19
+
+- **Objetivo:** cerrar el paso 19: probar en local los avisos, pasar la decisión 159 a `DECISIONS.md`, mergear a `main`, desplegar y probar en el celular.
+- **Resultado:** prueba local en base descartable (V1–V37, claves VAPID de prueba): los cuatro avisos del jugador aparecen en "Avisos" y en "Novedades" de `/hoy`. Encontró "Juan Jugador null" en los avisos de un jugador sin apellido; arreglado con `AvisoMapper.nombreCompleto` (lista y texto del push) y test. Decisión 159 en `DECISIONS.md`. Commit `5687726`, mergeado a `main` por fast-forward (push del usuario con su aprobación) y desplegado.
+- **Verificaciones:** 1029 tests del backend en verde (`./mvnw clean test`). Deploy en verde en GitHub Actions; `/sw.js` por Funnel da 200 con `text/javascript` y `no-store`; arranque sin aviso de VAPID (las tres variables en el contenedor); `flyway_schema_history` con V34–V37. El push real no se probó (el panel del navegador de Claude bloquea las notificaciones y no registró `sw.js`).
+- **Pendientes:** la prueba en el celular (Android e iPhone, los avisos, tocar cada uno, logout) y la decisión 118; T148 sigue abierta.
+
 ## 2026-12-07 — T147: claves VAPID en el servidor y `/sw.js` por Tailscale Funnel
 
 - **Objetivo:** quinta tarea del paso 19: claves VAPID en el entorno del servidor y revisar que Funnel sirva `/sw.js`.
