@@ -27,7 +27,7 @@ public interface ClipTecnicaRepository extends JpaRepository<ClipTecnica, Intege
 
     List<ClipTecnica> findByJugadorId(int jugadorId);
 
-    // Los de más de 90 días (decisión 123).
+    // Los de más de 30 días (decisión 123).
     List<ClipTecnica> findByCreadoEnBefore(Instant limite);
 
     // Nombres de archivo con fila, para detectar los archivos huérfanos.
@@ -37,4 +37,10 @@ public interface ClipTecnicaRepository extends JpaRepository<ClipTecnica, Intege
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("DELETE FROM ClipTecnica c WHERE c.jugador.id = :jugadorId")
     int borrarDelJugador(@Param("jugadorId") int jugadorId);
+
+    // Unificación de ejercicios (decisiones 81 y 158): los clips pasan al que queda.
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = "UPDATE clip_tecnica SET ejercicio_id = :queda "
+            + "WHERE ejercicio_id = :duplicado", nativeQuery = true)
+    int unificarEjercicio(@Param("duplicado") int duplicado, @Param("queda") int queda);
 }

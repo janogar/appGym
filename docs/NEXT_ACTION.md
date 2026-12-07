@@ -2,24 +2,16 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T139 — V35: clips que no se borran con la serie y duran 30 días
+## Siguiente tarea: T140 — Lista de clips del jugador y su enlace, fuera del plan
 
-Primera tarea del paso 18, "Mis videos" (T139–T142, decisión 158). El paso 17 se cerró con T138 el 2026-12-07.
+Segunda tarea del paso 18, "Mis videos" (T139–T142, decisión 158, acordada el 2026-12-07; entra a `DECISIONS.md` en T142). T139 (V35) quedó hecha el 2026-12-07: el clip guarda `ejercicio`, `fecha` y `serieTexto`, `serie` puede ser null y dura 30 días (`ClipTecnicaService.DIAS_DE_VIDA`).
 
-- **Qué hacer:** migración V35. `clip_tecnica` suma `ejercicio_id` (FK a `ejercicio`), `fecha` (`date`) y `serie_texto`, rellenados desde la serie para los clips existentes. `serie_id` pasa a nullable con `ON DELETE SET NULL` (sin perder el `UNIQUE`). `ClipTecnicaService` guarda esos datos al subir, y el plan sigue mostrando el clip en su serie. `ClipTecnicaService.DIAS_DE_VIDA` pasa de 90 a 30, y el borrado programado borra los clips de más de 30 días. `UnificacionEjercicioService` pasa también `clip_tecnica.ejercicio_id` (decisión 81).
-- **Archivos:** `src/main/resources/db/migration/V35__*.sql` (nueva), `model/ClipTecnica.java`, `service/ClipTecnicaService.java`, `service/BorradoProgramadoService.java` (solo si el plazo no sale de `DIAS_DE_VIDA`), `service/UnificacionEjercicioService.java`; tests: `MigracionClipsTecnicaTest.java` (o uno nuevo para V35), `controller/ClipTecnicaControllerTest.java`, `service/UnificacionEjercicioServiceTest.java`, `service/BorradoProgramadoServiceTest.java` / `BorradoProgramadoIntegracionTest.java`.
-- **Terminado cuando:** tests de migración (relleno de ejercicio, fecha y serie para clips existentes), de servicio y de API en verde. Quitar la serie (o el ejercicio, el día o la semana) conserva el clip. La unificación lo mueve al ejercicio que queda. El borrado programado borra a los 30 días. `./mvnw clean test` en verde.
-- **Fuera de alcance:** los endpoints `GET /api/jugadores/{id}/clips` y `…/enlace` (T140), la web (T141), los avisos push (paso 19).
-- **Decisión nueva:** la 158 entra a `DECISIONS.md` al cerrar el paso (T142), con lo acordado abajo. Cambia la 131: los clips duran 30 días, no 90.
-- **Siguiente:** T140 (endpoints de la lista y el enlace).
-
-### Acordado con el usuario (2026-12-07, en el cierre de T138)
-
-- **Decisión asociada:** 158 (texto en "Decisiones propuestas" de `docs/CURRENT_STATE.md`, pasos 17 a 19, ya ajustado a 30 días).
-- **Respuestas del usuario a las preguntas 5–7:**
-  5. **El clip deja de borrarse cuando el entrenador quita la serie** (`serie_id` → `ON DELETE SET NULL`) y queda en el historial.
-  6. **Todos los clips duran 30 días desde que se suben**, estén o no en el plan (no 90, ni tres meses de calendario). Cambia la 131 (`DIAS_DE_VIDA` = 30). "Mis videos" muestra los últimos 30 días.
-  7. **El entrenador también tiene la vista "Videos"** del jugador (pestaña en `/jugadores/:id`, con el comentario).
+- **Qué hacer:** `GET /api/jugadores/{jugadorId}/clips` lista los clips del jugador de todos sus planes (también los que quedaron sin serie), del más nuevo al más viejo, con `ejercicioId`, `ejercicioNombre`, `fecha`, `serie` (el `serieTexto`), `comentario`, `creadoEn` y `seBorraEl` (`creadoEn` + 30 días, como fecha en la zona de `app.zona-horaria`), con filtro opcional `?ejercicioId=`. `GET /api/jugadores/{jugadorId}/clips/{clipId}/enlace` devuelve los enlaces firmados del video y de la portada sin pasar por el plan. Permisos: el jugador, su entrenador y el ADMIN; otro entrenador 403; un clip de otro jugador 404. Documentar en OpenAPI y regenerar los tipos de la web (`npm run tipos`).
+- **Archivos:** `controller/ClipTecnicaController.java`, `service/ClipTecnicaService.java`, `repository/ClipTecnicaRepository.java`, un DTO nuevo para la lista (en `dto/`; `ClipTecnicaResponse.serieId` es `int` y un clip sin serie no tiene), `web/src/api/` (tipos generados); tests: `controller/ClipTecnicaControllerTest.java` (o uno nuevo para la lista), `config/OpenApiTest.java` (cuenta de operaciones).
+- **Terminado cuando:** tests de API de la lista (clips de varios planes, también sin serie; orden; filtro por ejercicio; jugador sin clips da lista vacía; `seBorraEl`), del enlace y de los permisos (jugador, su entrenador, ADMIN, otro entrenador 403, otro jugador) en verde; `./mvnw clean verify` en verde (toca los tipos de `web/`).
+- **Fuera de alcance:** la web (`/videos` y la pestaña "Videos", T141) y los avisos push (paso 19).
+- **Ojo (visto en T139):** borrar y comentar un clip hoy van por la ruta del plan (`…/planes/{planId}/clips/{clipId}`), y un clip sin serie da 404 ahí. T141 necesita borrar y comentar desde "Mis videos" y la 158 no nombra rutas fuera del plan: proponer al usuario y acordar si T140 suma `DELETE` y `PUT`/`DELETE …/comentario` en `/api/jugadores/{jugadorId}/clips/{clipId}`.
+- **Siguiente:** T141 (web de "Mis videos" y pestaña "Videos" del entrenador).
 
 ## Verificación pendiente
 

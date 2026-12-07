@@ -9,6 +9,7 @@ import com.entrenamiento.app_entrenamiento.dto.UnificarEjercicioRequest;
 import com.entrenamiento.app_entrenamiento.model.Ejercicio;
 import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.TipoEventoAuditoria;
+import com.entrenamiento.app_entrenamiento.repository.ClipTecnicaRepository;
 import com.entrenamiento.app_entrenamiento.repository.EjercicioRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlantillaRepository;
@@ -23,8 +24,8 @@ import com.entrenamiento.app_entrenamiento.service.excepcion.RecursoNoEncontrado
 import com.entrenamiento.app_entrenamiento.service.mapper.EjercicioMapper;
 
 // Unificar un ejercicio duplicado con el que queda (decisiones 19 y 81). Solo
-// el ADMIN. Las seis referencias de "usado" (decisión 80) pasan al que queda;
-// peso, repeticiones y fechas no cambian. El duplicado queda desactivado.
+// el ADMIN. Las seis referencias de "usado" (decisión 80) y los clips de técnica
+// (decisión 158) pasan al que queda; peso, repeticiones y fechas no cambian. El duplicado queda desactivado.
 @Service
 public class UnificacionEjercicioService {
 
@@ -34,6 +35,7 @@ public class UnificacionEjercicioService {
     private final ResultadoSeriePlanRepository resultadoRepository;
     private final RegistroRMRepository registroRMRepository;
     private final VocabularioEntrenadorRepository vocabularioRepository;
+    private final ClipTecnicaRepository clipRepository;
     private final AuditoriaService auditoriaService;
 
     public UnificacionEjercicioService(
@@ -43,6 +45,7 @@ public class UnificacionEjercicioService {
             ResultadoSeriePlanRepository resultadoRepository,
             RegistroRMRepository registroRMRepository,
             VocabularioEntrenadorRepository vocabularioRepository,
+            ClipTecnicaRepository clipRepository,
             AuditoriaService auditoriaService) {
 
         this.ejercicioRepository = ejercicioRepository;
@@ -51,6 +54,7 @@ public class UnificacionEjercicioService {
         this.resultadoRepository = resultadoRepository;
         this.registroRMRepository = registroRMRepository;
         this.vocabularioRepository = vocabularioRepository;
+        this.clipRepository = clipRepository;
         this.auditoriaService = auditoriaService;
     }
 
@@ -104,6 +108,7 @@ public class UnificacionEjercicioService {
         vocabularioRepository.borrarDuplicadosAlUnificar(duplicadoId, quedaId);
         vocabularioRepository.unificarEjercicio(duplicadoId, quedaId);
         vocabularioRepository.borrarExactosAlUnificar(quedaId, textoQueda);
+        clipRepository.unificarEjercicio(duplicadoId, quedaId);
 
         auditoriaService.registrar(TipoEventoAuditoria.UNIFICACION_EJERCICIO, autenticado.id(), autenticado.id(),
                 detalle);

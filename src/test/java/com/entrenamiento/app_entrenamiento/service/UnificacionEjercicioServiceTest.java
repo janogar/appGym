@@ -28,6 +28,7 @@ import com.entrenamiento.app_entrenamiento.dto.UnificarEjercicioRequest;
 import com.entrenamiento.app_entrenamiento.model.Ejercicio;
 import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.TipoEventoAuditoria;
+import com.entrenamiento.app_entrenamiento.repository.ClipTecnicaRepository;
 import com.entrenamiento.app_entrenamiento.repository.EjercicioRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlantillaRepository;
@@ -51,6 +52,7 @@ class UnificacionEjercicioServiceTest {
     @Mock private ResultadoSeriePlanRepository resultadoRepository;
     @Mock private RegistroRMRepository registroRMRepository;
     @Mock private VocabularioEntrenadorRepository vocabularioRepository;
+    @Mock private ClipTecnicaRepository clipRepository;
     @Mock private AuditoriaService auditoriaService;
 
     @InjectMocks
@@ -82,7 +84,7 @@ class UnificacionEjercicioServiceTest {
     private void sinCambios() {
         assertThat(duplicado.isActivo()).isTrue();
         verifyNoInteractions(plantillaRepository, planAsignadoRepository, resultadoRepository,
-                registroRMRepository, vocabularioRepository, auditoriaService);
+                registroRMRepository, vocabularioRepository, clipRepository, auditoriaService);
     }
 
     @Test
@@ -110,6 +112,7 @@ class UnificacionEjercicioServiceTest {
         verify(vocabularioRepository).borrarDuplicadosAlUnificar(5, 7);
         verify(vocabularioRepository).unificarEjercicio(5, 7);
         verify(vocabularioRepository).borrarExactosAlUnificar(7, "sentadilla trasera");
+        verify(clipRepository).unificarEjercicio(5, 7);
         verify(auditoriaService).registrar(TipoEventoAuditoria.UNIFICACION_EJERCICIO, 99, 99,
                 "Ejercicio 5 (Sentadilla) unificado en 7 (Sentadilla trasera)");
     }
@@ -135,8 +138,12 @@ class UnificacionEjercicioServiceTest {
     // antes de vaciar el contexto de persistencia.
     @Test
     void elDuplicadoSeDesactivaAntesDeLosUpdate() {
-        InOrder orden = inOrder(plantillaRepository, auditoriaService);
+        InOrder orden = inOrder(plantillaRepository, clipRepository, auditoriaService);
         when(plantillaRepository.unificarEjercicio(5, 7)).thenAnswer(i -> {
+            assertThat(duplicado.isActivo()).isFalse();
+            return 1;
+        });
+        when(clipRepository.unificarEjercicio(5, 7)).thenAnswer(i -> {
             assertThat(duplicado.isActivo()).isFalse();
             return 1;
         });
@@ -144,6 +151,7 @@ class UnificacionEjercicioServiceTest {
         unificar(admin, 5, 7);
 
         orden.verify(plantillaRepository).unificarEjercicio(5, 7);
+        orden.verify(clipRepository).unificarEjercicio(5, 7);
         orden.verify(auditoriaService).registrar(TipoEventoAuditoria.UNIFICACION_EJERCICIO, 99, 99,
                 "Ejercicio 5 (Sentadilla) unificado en 7 (Sentadilla trasera)");
     }

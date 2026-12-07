@@ -70,7 +70,7 @@ Comentarios del plan asignado (T32, decisión 36): `ComentarioDia` (día, `texto
 
 Estado previo del día (T86, decisión 128): `EstadoDia` (día, `sueno`, `fatiga` y `dolor` de 1 a 5, `creadoEn`, `editadoEn` null hasta la primera edición; `editar(...)` reemplaza valores y guarda edición). Uno por día; si el entrenador quita el día o su semana, la base borra el estado con él (`EstadoDiaRepository`: por día y por plan).
 
-Clips de técnica (T89, decisión 131): `ClipTecnica` (serie, jugador, `archivo` UUID en `app.clips.carpeta`, `duracionSegundos`, `tamanoBytes`, `creadoEn`, `comentario` y `comentadoEn`). Uno por serie; cascada al borrar la serie o la cuenta (`ClipTecnicaRepository`: por serie, por plan, por jugador, vencidos a los 90 días y nombres de archivo).
+Clips de técnica (T89, decisión 131): `ClipTecnica` (serie, jugador, `archivo` UUID en `app.clips.carpeta`, `duracionSegundos`, `tamanoBytes`, `creadoEn`, `comentario` y `comentadoEn`). Uno por serie; desde V35 (T139, decisión 158) guarda también `ejercicio`, `fecha` y `serieTexto`, y la serie queda en null si el entrenador la quita; cascada al borrar la cuenta (`ClipTecnicaRepository`: por serie, por plan, por jugador, vencidos a los 30 días, nombres de archivo y `unificarEjercicio`).
 
 El resto del modelo objetivo de la v1 (retención y anonimización de la auditoría) se construye en el paso 5 (sección 5 de `DECISIONS.md`).
 
@@ -111,6 +111,7 @@ El resto del modelo objetivo de la v1 (retención y anonimización de la auditor
 | `V31` | Tabla `vocabulario_entrenador` (`entrenador_id` y `ejercicio_id` `ON DELETE CASCADE`, `UNIQUE (entrenador_id, texto, ejercicio_id)`, `CHECK` de texto no vacío y `confirmaciones >= 1`; T99, decisión 140) | Hecha (T99) |
 | `V32` | Columnas `circuito` (`boolean NOT NULL DEFAULT false`) y `vueltas` (`integer`, nullable) en `plantilla_ejercicio` y `plan_asignado_ejercicio`, con `CHECK` de no combinado y `vueltas >= 1` solo en circuito (T128, decisión 153) | Hecha (T128) |
 | `V33` | Tablas `resultado_circuito` (`ejercicio_dia_id` `UNIQUE` con `ON DELETE CASCADE`, `vueltas_completadas >= 1`, `duracion_segundos >= 0`) y `resultado_circuito_vuelta` (`(resultado_circuito_id, orden)` con `ON DELETE CASCADE`; T129, decisión 154) | Hecha (T129) |
+| `V35` | `clip_tecnica` suma `ejercicio_id` (FK a `ejercicio`), `fecha` y `serie_texto`, rellenados desde la serie; `serie_id` pasa a nullable con `ON DELETE SET NULL` (mantiene `UNIQUE`; T139, decisión 158) | Hecha (T139) |
 
 ## Endpoints de la API (paso 3)
 
@@ -356,6 +357,8 @@ Tests de API de cada endpoint (revisado en T40; el detalle de cada clase, en "Te
 | `MigracionFuncionesYPesoCorporalTest` | Flyway en un esquema aparte: V26 suma `usa_peso_corporal`, `usa_rpe` y `usa_clips` (`false`) y crea `registro_peso_corporal` con `peso > 0` y cascada al borrar el usuario (T85) |
 | `MigracionRpeYEstadoDiaTest` | Flyway en un esquema aparte: V27 suma `resultado_serie_plan.rpe` (nullable, 1..10) y crea `estado_dia` (`UNIQUE (dia_id)`, 1..5 y cascada al borrar el día; T86) |
 | `MigracionClipsTecnicaTest` | Flyway en un esquema aparte: V28 crea `clip_tecnica` (`UNIQUE (serie_id)`, `UNIQUE (archivo)`, comentario y fecha emparejados y cascada al borrar la serie; T89) |
+| `MigracionClipsV35Test` | Flyway en un esquema aparte: V35 rellena ejercicio, fecha y `serie_texto` de los clips existentes, quitar la serie, el ejercicio del día o el día conserva el clip (serie NULL) y `UNIQUE (serie_id)` sigue (T139) |
+| `service/ClipTecnicaServiceTextoSerieTest` | `ClipTecnicaService.textoSerie` con los mismos ejemplos que el relleno de V35 (T139) |
 | `MigracionSeriesAlMaximoTest` | Flyway en un esquema aparte: V29 suma `al_maximo` a `plantilla_serie` y `plan_asignado_serie` y valida los tres modos mutuamente excluyentes de `ck_*_serie_volumen` (T95) |
 | `MigracionRmBaseYEstimadoTest` | Flyway en un esquema aparte: V30 suma `rm_base_id`, `rm_estimado_de_id` y `rm_estimado_porcentaje` a `ejercicio` y valida `CHECK`, FKs e índices (T96) |
 | `MigracionVocabularioEntrenadorTest` | Flyway en un esquema aparte: V31 crea `vocabulario_entrenador`, valida `UNIQUE`, `CHECK` e índices y comprueba cascadas al borrar el ejercicio o el entrenador (T99) |

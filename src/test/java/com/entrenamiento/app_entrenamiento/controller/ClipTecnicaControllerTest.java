@@ -51,7 +51,8 @@ import jakarta.persistence.EntityManager;
 
 // Clips de técnica por serie (T89, decisión 123): subida con función clips
 // activa (hasta 30 s), enlaces firmados que vencen a los 5 min con Range,
-// comentario del entrenador y borrado programado a los 90 días.
+// comentario del entrenador y borrado programado a los 30 días (T139: el clip guarda ejercicio, fecha y
+// texto de la serie y sobrevive a que el entrenador la quite).
 class ClipTecnicaControllerTest extends ApiTest {
 
     private static final byte[] VIDEO_FALSO = "0123456789ABCDEF".getBytes(StandardCharsets.UTF_8);
@@ -176,6 +177,12 @@ class ClipTecnicaControllerTest extends ApiTest {
                 .andExpect(jsonPath("$.comentario").value(nullValue()))
                 .andReturn().getResponse().getContentAsString();
         int clipId = JsonPath.read(creado, "$.id");
+
+        // La fila guarda el ejercicio y la fecha del día y el texto de la serie.
+        ClipTecnica guardado = clips.findById(clipId).orElseThrow();
+        assertThat(guardado.getEjercicio().getId()).isEqualTo(sentadilla.getId());
+        assertThat(guardado.getFecha()).isEqualTo(hoy);
+        assertThat(guardado.getSerieTexto()).isEqualTo("5 reps");
 
         // No queda ningún archivo .original.
         try (var archivos = Files.list(carpeta)) {
@@ -306,7 +313,61 @@ class ClipTecnicaControllerTest extends ApiTest {
     }
 
     @Test
-    void borraClipsDeMasDeNoventaDiasYArchivosHuerfanos() throws Exception {
+    void elClipSobreviveAQuitarLaSerieYElEjercicioDelPlan() throws Exception {
+        int clipSerie = JsonPath.read(subir(jugador, serieHoy).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        int clipSerie2 = JsonPath.read(subir(jugador, serieHoy2).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        String base = "/api/jugadores/" + jugador.getId() + "/planes/" + plan;
+        String json = mvc.perform(get(base).with(conCredenciales(entrenador)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        int ejercicioDia = JsonPath.read(json, "$.semanas[0].dias[0].ejercicios[0].id");
+        em.flush();
+        em.clear();
+
+        // Quitar la serie: el clip queda sin serie, con ejercicio y fecha.
+        mvc.perform(delete(base + "/series/" + serieHoy).with(conCredenciales(entrenador)))
+                .andExpect(status().isOk());
+        em.flush();
+        em.clear();
+        ClipTecnica sinSerie = clips.findById(clipSerie).orElseThrow();
+        assertThat(sinSerie.getSerie()).isNull();
+        assertThat(sinSerie.getEjercicio().getId()).isEqualTo(sentadilla.getId());
+        assertThat(sinSerie.getFecha()).isEqualTo(hoy);
+        assertThat(sinSerie.getSerieTexto()).isEqualTo("5 reps");
+        mvc.perform(get(base + "/clips").with(conCredenciales(entrenador)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].id").value(clipSerie2));
+        mvc.perform(get(base + "/clips/" + clipSerie + "/enlace").with(conCredenciales(entrenador)))
+                .andExpect(status().isNotFound());
+        mvc.perform(put(base + "/clips/" + clipSerie + "/comentario")
+                        .with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"texto\": \"Bien\"}"))
+                .andExpect(status().isNotFound());
+
+        // Quitar el ejercicio del día (con su otra serie): el otro clip también sigue.
+        em.flush();
+        em.clear();
+        mvc.perform(delete(base + "/ejercicios/" + ejercicioDia).with(conCredenciales(entrenador)))
+                .andExpect(status().isOk());
+        em.flush();
+        em.clear();
+        ClipTecnica sinEjercicio = clips.findById(clipSerie2).orElseThrow();
+        assertThat(sinEjercicio.getSerie()).isNull();
+        assertThat(sinEjercicio.getEjercicio().getId()).isEqualTo(sentadilla.getId());
+        assertThat(sinEjercicio.getFecha()).isEqualTo(hoy);
+        mvc.perform(get(base + "/clips").with(conCredenciales(entrenador)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+        mvc.perform(get(base + "/clips/" + clipSerie2 + "/enlace").with(conCredenciales(entrenador)))
+                .andExpect(status().isNotFound());
+        assertThat(clips.findById(clipSerie)).isPresent();
+    }
+
+    @Test
+    void borraClipsDeMasDeTreintaDiasYArchivosHuerfanos() throws Exception {
         String c1 = subir(jugador, serieHoy).andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         String c2 = subir(jugador, serieHoy2).andExpect(status().isCreated())
@@ -318,10 +379,15 @@ class ClipTecnicaControllerTest extends ApiTest {
         String archivoViejo = viejo.getArchivo();
         String archivoNuevo = clips.findById(idNuevo).orElseThrow().getArchivo();
 
-        Instant hace91Dias = clock.instant().minus(Duration.ofDays(91));
+        Instant vencido = clock.instant().minus(Duration.ofDays(ClipTecnicaService.DIAS_DE_VIDA + 1));
+        Instant casiVencido = clock.instant().minus(Duration.ofDays(ClipTecnicaService.DIAS_DE_VIDA - 1));
         em.createNativeQuery("UPDATE clip_tecnica SET creado_en = :fecha WHERE id = :id")
-                .setParameter("fecha", java.sql.Timestamp.from(hace91Dias))
+                .setParameter("fecha", java.sql.Timestamp.from(vencido))
                 .setParameter("id", idViejo)
+                .executeUpdate();
+        em.createNativeQuery("UPDATE clip_tecnica SET creado_en = :fecha WHERE id = :id")
+                .setParameter("fecha", java.sql.Timestamp.from(casiVencido))
+                .setParameter("id", idNuevo)
                 .executeUpdate();
         em.flush();
         em.clear();

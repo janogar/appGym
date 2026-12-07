@@ -1,6 +1,8 @@
 package com.entrenamiento.app_entrenamiento.service;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -29,8 +31,10 @@ import org.springframework.web.multipart.MultipartFile;
 import com.entrenamiento.app_entrenamiento.dto.ClipEnlaceResponse;
 import com.entrenamiento.app_entrenamiento.dto.ClipTecnicaResponse;
 import com.entrenamiento.app_entrenamiento.model.ClipTecnica;
+import com.entrenamiento.app_entrenamiento.model.Ejercicio;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignado;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignadoSerie;
+import com.entrenamiento.app_entrenamiento.model.TipoCarga;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
 import com.entrenamiento.app_entrenamiento.repository.ClipTecnicaRepository;
 import com.entrenamiento.app_entrenamiento.security.UsuarioAutenticado;
@@ -52,8 +56,12 @@ import jakarta.persistence.EntityManager;
 // - Enlaces: el <video> no manda el token, así que el archivo se sirve en una
 //   ruta pública con firma (EnlacesClip) que vence a los 5 minutos.
 // - Retención: sin backup (117). El borrado programado (84) llama a
-//   borrarVencidosYHuerfanos: borra los clips de más de 90 días y los archivos
-//   sin fila (los que dejó una serie o una cuenta borrada, o una subida cortada).
+//   borrarVencidosYHuerfanos: borra los clips de más de 30 días y los archivos
+//   sin fila (los que dejó una cuenta borrada o una subida cortada).
+// - El clip guarda el ejercicio, la fecha del día y la descripción de la serie
+//   (decisión 158): no se borra con la serie, así dura sus 30 días aunque el
+//   entrenador cambie el plan. Solo lo borran el jugador, el vencimiento o el
+//   borrado de la cuenta.
 @Service
 public class ClipTecnicaService {
 
@@ -65,7 +73,7 @@ public class ClipTecnicaService {
     static final int SEGUNDOS_MAXIMOS = 30;
     // Un clip de 30 s del iPhone puede medir 30,03 s: se acepta esa décima.
     static final double TOLERANCIA_SEGUNDOS = 0.5;
-    static final int DIAS_DE_VIDA = 90;
+    public static final int DIAS_DE_VIDA = 30;
     static final Duration VIGENCIA_ENLACE = Duration.ofMinutes(5);
     // Un archivo sin fila más nuevo que esto puede ser una subida en curso.
     static final Duration GRACIA_HUERFANOS = Duration.ofDays(1);
@@ -103,7 +111,7 @@ public class ClipTecnicaService {
     }
 
     // Datos de la serie ya validada, para guardar la fila tras la conversión.
-    private record Destino(int jugadorId, int serieId) {
+    private record Destino(int jugadorId, int serieId, int ejercicioId, LocalDate fecha, String serieTexto) {
     }
 
     public ClipTecnicaResponse subir(
@@ -154,13 +162,15 @@ public class ClipTecnicaService {
         }
         PlanAsignadoSerie serie = serie(plan, serieId);
         LocalDate hoy = LocalDate.now(clock);
-        if (serie.getEjercicioDia().getDia().getFechaActual().isAfter(hoy)) {
+        LocalDate fecha = serie.getEjercicioDia().getDia().getFechaActual();
+        if (fecha.isAfter(hoy)) {
             throw new DatosInvalidosException("El día todavía no llegó: no se puede subir un clip.");
         }
         if (clips.existsBySerieId(serieId)) {
             throw new ConflictoException("La serie ya tiene un clip.");
         }
-        return new Destino(jugadorId, serieId);
+        return new Destino(jugadorId, serieId, serie.getEjercicioDia().getEjercicio().getId(), fecha,
+                textoSerie(serie));
     }
 
     private ClipTecnicaResponse guardar(Destino destino, String nombre, int segundos, long tamano) {
@@ -169,6 +179,9 @@ public class ClipTecnicaService {
         }
         ClipTecnica clip = new ClipTecnica(
                 em.getReference(PlanAsignadoSerie.class, destino.serieId()),
+                em.getReference(Ejercicio.class, destino.ejercicioId()),
+                destino.fecha(),
+                destino.serieTexto(),
                 em.getReference(Usuario.class, destino.jugadorId()),
                 nombre, segundos, tamano, clock.instant());
         try {
@@ -263,7 +276,7 @@ public class ClipTecnicaService {
     }
 
     // Borrado programado (decisión 84): lo llama BorradoProgramadoService cada
-    // día. Borra los clips de más de 90 días y después los archivos sin fila.
+    // día. Borra los clips de más de 30 días y después los archivos sin fila.
     public void borrarVencidosYHuerfanos() {
         Instant limite = ZonedDateTime.now(clock).minusDays(DIAS_DE_VIDA).toInstant();
         List<String> vencidos = transaccion.execute(estado -> {
@@ -336,6 +349,7 @@ public class ClipTecnicaService {
         planService.delJugador(jugadorId, planId);
         return clips.findById(clipId)
                 .filter(clip -> clip.getJugador().getId() == jugadorId
+                        && clip.getSerie() != null
                         && clip.getSerie().getEjercicioDia().getDia().getSemana().getPlan().getId() == planId)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Clip no encontrado"));
     }
@@ -348,6 +362,44 @@ public class ClipTecnicaService {
                 .filter(serie -> serie.getId() == serieId)
                 .findFirst()
                 .orElseThrow(() -> new RecursoNoEncontradoException("Serie no encontrada en el plan"));
+    }
+
+    private static String textoSerie(PlanAsignadoSerie serie) {
+        return textoSerie(serie.getTipoCarga(), serie.getRepeticiones(), serie.getRepeticionesParte2(),
+                serie.getSegundos(), serie.isAlMaximo(), serie.getPorcentajeRm(), serie.getKilos());
+    }
+
+    // Descripción de la serie que guarda el clip (V35): volumen y, si hay carga,
+    // " · " + carga. Es el mismo formato que usa el relleno de V35 en SQL.
+    public static String textoSerie(
+            TipoCarga tipoCarga, Integer repeticiones, Integer repeticionesParte2, Integer segundos,
+            boolean alMaximo, Double porcentajeRm, Double kilos) {
+
+        String volumen;
+        if (alMaximo) {
+            volumen = "máx. reps";
+        } else if (segundos != null) {
+            volumen = segundos < 60 ? segundos + " s"
+                    : segundos % 60 == 0 ? segundos / 60 + " min"
+                    : segundos / 60 + " min " + segundos % 60 + " s";
+        } else {
+            String reps = (repeticiones == null ? 0 : repeticiones)
+                    + (repeticionesParte2 == null ? "" : "+" + repeticionesParte2);
+            volumen = reps + ("1".equals(reps) ? " rep" : " reps");
+        }
+        if (tipoCarga == TipoCarga.KILOS_FIJOS && kilos != null) {
+            return volumen + " · " + numero(kilos) + " kg";
+        }
+        if (tipoCarga == TipoCarga.PORCENTAJE_RM && porcentajeRm != null) {
+            return volumen + " · " + numero(porcentajeRm) + " %";
+        }
+        return volumen;
+    }
+
+    // Hasta 2 decimales, sin ceros finales y con coma decimal.
+    private static String numero(double valor) {
+        return BigDecimal.valueOf(valor).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros()
+                .toPlainString().replace('.', ',');
     }
 
     private static ClipTecnicaResponse aRespuesta(ClipTecnica clip) {

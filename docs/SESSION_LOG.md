@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-07 — T139: V35, clips que no se borran con la serie y duran 30 días
+
+- **Objetivo:** primera tarea del paso 18 (decisión 158): que el clip sobreviva a que el entrenador quite la serie, guarde ejercicio, fecha y serie, y dure 30 días.
+- **Resultado:** V35 (`ejercicio_id` FK, `fecha`, `serie_texto` rellenados desde la serie; `serie_id` nullable con `ON DELETE SET NULL`, sin perder el `UNIQUE`). `ClipTecnica` y `ClipTecnicaService` guardan los datos al subir (`textoSerie`, mismo formato en SQL y Java: "5 reps · 80 %", "1 min 30 s", "máx. reps · 75 %"); `DIAS_DE_VIDA` = 30; un clip sin serie da 404 por las rutas del plan. `ClipTecnicaRepository.unificarEjercicio` y `UnificacionEjercicioService` pasan los clips al ejercicio que queda (la respuesta no cambia). Tests nuevos `MigracionClipsV35Test` y `ClipTecnicaServiceTextoSerieTest`; `ClipTecnicaControllerTest` (quitar serie y ejercicio conserva el clip; 29/31 días) y `UnificacionEjercicioServiceTest` ajustados. Commit `feat: clips que no se borran con la serie y duran 30 días (T139)`.
+- **Verificaciones:** `./mvnw clean test`: 932 en verde.
+- **Pendientes:** borrar y comentar un clip sin serie no tienen ruta (anotado en `NEXT_ACTION.md` para acordar en T140); `estaUsado` no mira los clips (en "Sin paso asignado").
+
 ## 2026-12-07 — T138: cierre del paso 17 (RM con gráfico)
 
 - **Objetivo:** cerrar el paso 17: decisión 157 a `DECISIONS.md`, merge a `main`, deploy y prueba a mano.
