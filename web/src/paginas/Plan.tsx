@@ -14,6 +14,7 @@ import {
   TextInput,
   Title,
   UnstyledButton,
+  useComputedColorScheme,
   VisuallyHidden,
 } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
@@ -1230,14 +1231,15 @@ function fechaEdicion(instante: string | null | undefined): string | null {
   return instante == null ? null : diaYMes(fechaEnLaApi(new Date(instante)))
 }
 
-/** Baja el PDF del día (decisión 132); jsPDF se carga recién acá. */
+/** Baja el PDF del día (decisión 132), claro u oscuro según el tema de la app; jsPDF se carga recién acá. */
 function BotonPdf({ planNombre, dia }: { planNombre: string; dia: Dia }) {
   const [armando, setArmando] = useState(false)
+  const tema = useComputedColorScheme('light')
   async function descargar() {
     setArmando(true)
     try {
       const { descargarPdfDia } = await import('../pdfDia')
-      await descargarPdfDia(planNombre, dia)
+      await descargarPdfDia(planNombre, dia, tema === 'dark' ? 'oscuro' : 'claro')
     } catch {
       notifications.show({ color: 'red', message: 'No se pudo armar el PDF. Probá de nuevo.' })
     } finally {

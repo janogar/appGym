@@ -16,6 +16,9 @@ import { ProveedorSesion } from './sesion/ProveedorSesion'
 import { RequiereSesion } from './sesion/RequiereSesion'
 import { servidor } from './test/setup'
 
+const pdf = vi.hoisted(() => ({ descargarPdfDia: vi.fn() }))
+vi.mock('./pdfDia', () => pdf)
+
 /** Un access token con el payload dado; la web no verifica la firma. */
 function token(payload: Record<string, unknown>): string {
   const base64Url = (texto: string) =>
@@ -2217,6 +2220,28 @@ describe('plan del jugador', () => {
       await screen.findByRole('heading', { name: 'mié 2/12 · Torso' })
       expect(screen.queryByRole('button', { name: /^Marcar hecha/ })).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Descargar PDF' })).toBeInTheDocument()
+    })
+
+    it('"Descargar PDF" lo arma claro u oscuro según el tema de la app', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      servidor.use(refreshCon(TOKEN_JUGADOR), conPlan)
+      pdf.descargarPdfDia.mockClear()
+
+      renderizar('/plan?dia=12')
+      await userEvent.click(await screen.findByRole('button', { name: 'Descargar PDF' }))
+      await waitFor(() => expect(pdf.descargarPdfDia).toHaveBeenCalledTimes(1))
+      expect(pdf.descargarPdfDia.mock.calls[0][2]).toBe('claro')
+      cleanup()
+
+      localStorage.setItem('mantine-color-scheme-value', 'dark')
+      try {
+        renderizar('/plan?dia=12')
+        await userEvent.click(await screen.findByRole('button', { name: 'Descargar PDF' }))
+        await waitFor(() => expect(pdf.descargarPdfDia).toHaveBeenCalledTimes(2))
+        expect(pdf.descargarPdfDia.mock.calls[1][2]).toBe('oscuro')
+      } finally {
+        localStorage.removeItem('mantine-color-scheme-value')
+      }
     })
 
     it('"Ejercicio hecho" confirma y manda un POST por serie pendiente, en orden', async () => {

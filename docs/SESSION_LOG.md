@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-08 — PDF del día con los colores de la app
+
+- **Objetivo:** que el PDF del día ("Descargar PDF") se vea mejor y con los colores de la app (pedido del usuario, fuera de la hoja de ruta).
+- **Resultado:** `pdfDia.ts` con un diseño nuevo: franja con el logo, ejercicios numerados, tablas en lima, combinados y circuitos en cian con barra, lo hecho en verde, pie con página, y sin cortar entre páginas lo que entra entero. Tiene paleta clara y oscura; `BotonPdf` en `Plan.tsx` elige según el tema de la app. Decisión 161; la 160 entró en el mismo commit.
+- **Verificaciones:** `./mvnw clean verify` en verde con `TZ=America/Argentina/Buenos_Aires`: 1070 tests del backend y 576 de Vitest (test nuevo en `rutas.test.tsx` del tema del PDF). Sin esa zona falló solo `RMControllerTest.sinFechaUsaLaDeHoy` (problema conocido de T24, pasada la medianoche de la Mac). Se generaron y se miraron PDF de ejemplo claro y oscuro.
+- **Pendientes:** probar el botón a mano en claro y oscuro (en "Verificación pendiente"); a "Sin paso asignado": lint de `SensacionDia.tsx`.
+
 ## 2026-12-08 — T151: "Dolor alto" en `/hoy` y aviso `DOLOR_ALTO`
 
 - **Objetivo:** sumar al panel del entrenador los días con dolor alto, su "Leído" y el aviso push `DOLOR_ALTO` (tercera tarea del paso 20, decisión 160).

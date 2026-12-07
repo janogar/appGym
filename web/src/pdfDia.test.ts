@@ -23,6 +23,22 @@ vi.mock('jspdf', () => ({
         guardado.textos.push(lineas)
       }
     }
+    setFillColor() {}
+    setDrawColor() {}
+    setLineWidth() {}
+    rect() {}
+    roundedRect() {}
+    circle() {}
+    triangle() {}
+    lines() {}
+    line() {}
+    getTextWidth(texto: string) {
+      return texto.length * 2
+    }
+    getNumberOfPages() {
+      return 1
+    }
+    setPage() {}
     addPage() {}
     save(nombre: string) {
       guardado.nombres.push(nombre)
