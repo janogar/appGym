@@ -17,6 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.entrenamiento.app_entrenamiento.dto.LoginRequest;
 import com.entrenamiento.app_entrenamiento.dto.LoginResponse;
+import com.entrenamiento.app_entrenamiento.dto.LogoutRequest;
 import com.entrenamiento.app_entrenamiento.service.LoginService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -95,15 +96,17 @@ public class AuthController {
     @Operation(summary = "Cerrar sesión (público)",
             description = "Revoca el refresh token de la cookie `refresh_token` y la borra. Responde 204 aunque "
                     + "no haya cookie o el token no exista o ya no sirva. El access token sigue valiendo hasta "
-                    + "que vence (15 minutos como máximo). El cuerpo se ignora.")
+                    + "que vence (15 minutos como máximo). El cuerpo es opcional: `endpointPush` es el endpoint de "
+                    + "la suscripción push de este celular, para borrarla (solo si es del dueño del refresh token).")
     @ApiResponse(responseCode = "204", description = "Refresh token revocado",
             headers = @Header(name = HttpHeaders.SET_COOKIE,
                     description = "Cookie `refresh_token` borrada (Max-Age=0)", schema = @Schema(type = "string")))
     public ResponseEntity<Void> logout(
             @Parameter(hidden = true) @CookieValue(name = RefreshTokenCookie.NOMBRE, required = false)
-            String refreshToken) {
+            String refreshToken,
+            @RequestBody(required = false) LogoutRequest request) {
         if (refreshToken != null) {
-            loginService.logout(refreshToken);
+            loginService.logout(refreshToken, request == null ? null : request.endpointPush());
         }
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, RefreshTokenCookie.borrar().toString())

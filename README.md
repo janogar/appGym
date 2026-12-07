@@ -277,9 +277,12 @@ El dump trae el esquema y las filas de Flyway, así que la app puede arrancar co
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Solo para el primer arranque | Arranca igual, pero no crea el primer ADMIN y deja un aviso en el log. Sin ADMIN no se pueden dar de alta entrenadores. Una vez creado, las variables ya no tienen efecto (ver "Usuarios iniciales"). |
 | `ZONA_HORARIA` | No | Se usa `America/Argentina/Buenos_Aires`. Define el día de "hoy" (fecha de resultados, RM y semanas), sin depender de la zona del servidor. Con un identificador inválido la aplicación no arranca (propiedad `app.zona-horaria`). |
 | `BORRADO_CRON` | No | Se usa `0 0 4 * * *`: todos los días a las 04:00 (en la zona de `ZONA_HORARIA`) se borran las cuentas desactivadas hace más de 1 año y los eventos de auditoría de más de 2 años (decisión 84). Es un cron de Spring (segundo, minuto, hora, día, mes, día de la semana); con `-` no se borra nada (propiedad `app.borrado.cron`). |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | No | Arranca igual, deja un aviso en el log y no manda avisos push (el resto de la app no cambia). Hacen falta las tres: la pública (punto P-256 sin comprimir de 65 bytes) y la privada (escalar de 32 bytes), en base64url sin relleno, y el sujeto, un `mailto:` o un `https:`. Con claves inválidas la aplicación no arranca (propiedades `app.push.clave-publica`, `app.push.clave-privada` y `app.push.sujeto`; decisión 159). |
 | `SPRINGDOC_API_DOCS_ENABLED=false`, `SPRINGDOC_SWAGGER_UI_ENABLED=false` | Sí, en producción | Swagger UI y `/v3/api-docs` quedan publicados. Por defecto están encendidos; en producción se apagan con estas dos variables (propiedades `springdoc.api-docs.enabled` y `springdoc.swagger-ui.enabled`). |
 
 `DB_NAME` y `DB_PORT` los usa solo `docker-compose.yml`: hacen falta en el servidor únicamente si el PostgreSQL se levanta con ese compose.
+
+Claves VAPID de los avisos push: se generan una vez con `npx web-push generate-vapid-keys`, que da la pública y la privada exactamente en el formato de arriba. La privada es secreta: va solo en el entorno del servidor, nunca en el repositorio. Si se cambian las claves, las suscripciones que los celulares ya hicieron dejan de servir y cada celular tiene que volver a suscribirse.
 
 ## Tests
 

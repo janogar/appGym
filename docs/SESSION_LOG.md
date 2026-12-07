@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-07 — T144: envío push
+
+- **Objetivo:** segunda tarea del paso 19 (decisión 159 acordada): mandar los avisos al celular con Web Push, suscripciones y preferencias por tipo.
+- **Resultado:** `app.push.*` desde `VAPID_*` (sin claves no manda nada; con claves inválidas no arranca), V37 (`suscripcion_push`, `aviso_apagado`), `CifradoPush` (RFC 8291 con el JDK), `EnvioPushService` (VAPID ES256 con Nimbus, 404/410 borran la suscripción) por `@Async` y `AFTER_COMMIT`, `AvisoService` publica un evento por aviso nuevo, `PushController` (clave pública, suscripciones, prueba, preferencias), logout con `{endpointPush}` opcional, README y `esquema.ts` a mano.
+- **Verificaciones:** `./mvnw clean verify`: 1027 del backend y 520 de Vitest en verde; el cifrado coincide byte a byte con el vector del RFC 8291; envío contra un `HttpServer` del JDK. No se probó con un celular real.
+- **Pendientes:** ids de operación de push en `esquema.ts` sin comparar con una regeneración, errata de largo del RFC, limpieza de `EnvioPushTrasCommitTest` y README desactualizado (V1–V21, `CLIPS_CARPETA`), en "Sin paso asignado".
+
 ## 2026-12-07 — T143: tabla de avisos y botón "Día terminado"
 
 - **Objetivo:** primera tarea del paso 19 (decisión 159 acordada): avisos guardados en la misma transacción que la acción, botón "Día terminado" en la API y lectura de los avisos.

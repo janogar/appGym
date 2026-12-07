@@ -49,6 +49,14 @@
             <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
         </dependency>
 
+        <!-- Avisos push (T144, decisión 159): el JWT VAPID (ES256) se firma con Nimbus.
+             Misma versión que llega hoy por el resource server; Spring Boot no la maneja. -->
+        <dependency>
+            <groupId>com.nimbusds</groupId>
+            <artifactId>nimbus-jose-jwt</artifactId>
+            <version>10.9.1</version>
+        </dependency>
+
         <!-- JPA -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

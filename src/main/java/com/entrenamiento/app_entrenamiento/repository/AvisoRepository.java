@@ -2,6 +2,7 @@ package com.entrenamiento.app_entrenamiento.repository;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -9,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.entrenamiento.app_entrenamiento.model.Aviso;
+import com.entrenamiento.app_entrenamiento.model.TipoAviso;
 
 // Avisos de entrenadores y jugadores (T143, decisión 159).
 public interface AvisoRepository extends JpaRepository<Aviso, Integer> {
@@ -40,6 +42,10 @@ public interface AvisoRepository extends JpaRepository<Aviso, Integer> {
             @Param("planId") int planId,
             @Param("diaId") int diaId,
             @Param("creadoEn") Instant creadoEn);
+
+    // Id del aviso de una sola vez por día, para publicarlo después de insertarlo (T144).
+    @Query("SELECT a.id FROM Aviso a WHERE a.tipo = :tipo AND a.diaId = :diaId")
+    Optional<Integer> idPorTipoYDia(@Param("tipo") TipoAviso tipo, @Param("diaId") int diaId);
 
     // Retención (decisión 84): borra los avisos anteriores al límite.
     @Modifying(flushAutomatically = true, clearAutomatically = true)

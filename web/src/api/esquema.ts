@@ -1462,7 +1462,7 @@ export interface paths {
         put?: never;
         /**
          * Cerrar sesión (público)
-         * @description Revoca el refresh token de la cookie `refresh_token` y la borra. Responde 204 aunque no haya cookie o el token no exista o ya no sirva. El access token sigue valiendo hasta que vence (15 minutos como máximo). El cuerpo se ignora.
+         * @description Revoca el refresh token de la cookie `refresh_token` y la borra. Responde 204 aunque no haya cookie o el token no exista o ya no sirva. El access token sigue valiendo hasta que vence (15 minutos como máximo). El cuerpo es opcional: `endpointPush` es el endpoint de la suscripción push de este celular, para borrarla (solo si es del dueño del refresh token).
          */
         post: operations["logout"];
         delete?: never;
@@ -2397,6 +2397,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/push/clave-publica": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Clave pública de los avisos push
+         * @description Clave pública VAPID del servidor, en base64url, para suscribir el navegador. Es null si el servidor no tiene claves configuradas.
+         */
+        get: operations["clavePublica"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/yo/suscripciones-push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suscribir este celular a los avisos push
+         * @description Endpoint https y claves p256dh (65 bytes) y auth (16 bytes) en base64url, tal como las da el navegador. Si el endpoint ya estaba (mismo celular, otro login) se reasigna al usuario autenticado y se actualizan las claves.
+         */
+        post: operations["suscribir"];
+        /**
+         * Dar de baja la suscripción de este celular
+         * @description Borra solo la suscripción propia con ese endpoint; si no existe o es de otro usuario, no hace nada.
+         */
+        delete: operations["desuscribir"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/yo/suscripciones-push/prueba": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mandar un aviso de prueba
+         * @description Manda un aviso de prueba a todas las suscripciones del usuario, sin mirar sus preferencias. Devuelve a cuántas intentó mandar (0 si no tiene).
+         */
+        post: operations["prueba"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/yo/preferencias-avisos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tipos de aviso push del usuario
+         * @description Los tipos del rol del usuario (cinco el entrenador, dos el jugador, ninguno el admin) y si cada uno está encendido.
+         */
+        get: operations["preferencias"];
+        /**
+         * Apagar tipos de aviso push
+         * @description Reemplaza los tipos apagados del usuario; los que no figuran quedan encendidos.
+         */
+        put: operations["actualizarPreferencias"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3266,6 +3354,42 @@ export interface components {
             diaId?: number;
             /** Format: date-time */
             terminadoEn?: string;
+        };
+        SuscripcionPushRequest: {
+            endpoint?: string;
+            p256dh?: string;
+            auth?: string;
+        };
+        SuscripcionPushResponse: {
+            /** Format: int32 */
+            id?: number;
+            endpoint?: string;
+            /** Format: date-time */
+            creadoEn?: string;
+        };
+        BajaSuscripcionPushRequest: {
+            endpoint?: string;
+        };
+        ClavePublicaPushResponse: {
+            clavePublica?: string;
+        };
+        PruebaPushResponse: {
+            /** Format: int32 */
+            enviadas?: number;
+        };
+        Preferencia: {
+            /** @enum {string} */
+            tipo?: "ENTRENAMIENTO_EMPEZADO" | "DIA_TERMINADO" | "RM_NUEVO" | "CLIP_SUBIDO" | "COMENTARIO" | "CLIP_COMENTADO" | "PLAN_ASIGNADO";
+            activo?: boolean;
+        };
+        PreferenciasAvisosResponse: {
+            tipos?: components["schemas"]["Preferencia"][];
+        };
+        PreferenciasAvisosRequest: {
+            apagados?: ("ENTRENAMIENTO_EMPEZADO" | "DIA_TERMINADO" | "RM_NUEVO" | "CLIP_SUBIDO" | "COMENTARIO" | "CLIP_COMENTADO" | "PLAN_ASIGNADO")[];
+        };
+        LogoutRequest: {
+            endpointPush?: string;
         };
     };
     responses: never;
@@ -8794,7 +8918,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["LogoutRequest"];
+            };
+        };
         responses: {
             /** @description Refresh token revocado */
             204: {
@@ -10916,6 +11044,217 @@ export interface operations {
             };
             /** @description Aviso inexistente */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    clavePublica: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description La clave pública, o null sin claves */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClavePublicaPushResponse"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    suscribir: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuscripcionPushRequest"];
+            };
+        };
+        responses: {
+            /** @description La suscripción registrada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuscripcionPushResponse"];
+                };
+            };
+            /** @description Endpoint que no es una URL https, o claves mal formadas */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    desuscribir: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BajaSuscripcionPushRequest"];
+            };
+        };
+        responses: {
+            /** @description Suscripción borrada, o no había */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    prueba: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cantidad de suscripciones a las que se intentó mandar */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PruebaPushResponse"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Los avisos push no están configurados en el servidor */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    preferencias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Los tipos de aviso y su estado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PreferenciasAvisosResponse"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    actualizarPreferencias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreferenciasAvisosRequest"];
+            };
+        };
+        responses: {
+            /** @description Los tipos de aviso y su estado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PreferenciasAvisosResponse"];
+                };
+            };
+            /** @description Falta la lista, o un tipo no corresponde al rol del usuario */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

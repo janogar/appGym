@@ -108,7 +108,7 @@ class OpenApiTest extends ApiTest {
             }
         }
 
-        assertThat(operaciones).isEqualTo(141);
+        assertThat(operaciones).isEqualTo(147);
     }
 
     // Endpoints y schemas del panel del entrenador (T83, decisión 125).
@@ -237,5 +237,27 @@ class OpenApiTest extends ApiTest {
                 .andExpect(jsonPath("$.components.schemas.AvisoResponse.properties.leidoEn").exists())
                 .andExpect(jsonPath("$.components.schemas.DiaTerminadoResponse.properties.diaId").exists())
                 .andExpect(jsonPath("$.components.schemas.DiaTerminadoResponse.properties.terminadoEn").exists());
+    }
+
+    // Endpoints y schemas de los avisos push (T144, decisión 159).
+    @Test
+    void losAvisosPushEstanEnElEsquema() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.paths['/api/push/clave-publica'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/yo/suscripciones-push'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/yo/suscripciones-push'].delete").exists())
+                .andExpect(jsonPath("$.paths['/api/yo/suscripciones-push/prueba'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/yo/preferencias-avisos'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/yo/preferencias-avisos'].put").exists())
+                .andExpect(jsonPath("$.paths['/api/auth/logout'].post.requestBody").exists())
+                .andExpect(jsonPath("$.paths['/api/auth/logout'].post.requestBody.required").doesNotExist())
+                .andExpect(jsonPath("$.components.schemas.SuscripcionPushRequest.properties.endpoint").exists())
+                .andExpect(jsonPath("$.components.schemas.SuscripcionPushRequest.properties.p256dh").exists())
+                .andExpect(jsonPath("$.components.schemas.SuscripcionPushResponse.properties.creadoEn").exists())
+                .andExpect(jsonPath("$.components.schemas.PreferenciasAvisosResponse.properties.tipos").exists())
+                .andExpect(jsonPath("$.components.schemas.PreferenciasAvisosRequest.properties.apagados").exists())
+                .andExpect(jsonPath("$.components.schemas.ClavePublicaPushResponse.properties.clavePublica")
+                        .exists())
+                .andExpect(jsonPath("$.components.schemas.LogoutRequest.properties.endpointPush").exists());
     }
 }

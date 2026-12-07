@@ -46,18 +46,21 @@ public class LoginService {
     private final RefreshTokenService refreshTokenService;
     private final UsuarioRepository usuarioRepository;
     private final BloqueoService bloqueoService;
+    private final SuscripcionPushService suscripcionesPush;
 
     public LoginService(
             AuthenticationManager authenticationManager,
             JwtEncoder jwtEncoder,
             RefreshTokenService refreshTokenService,
             UsuarioRepository usuarioRepository,
-            BloqueoService bloqueoService) {
+            BloqueoService bloqueoService,
+            SuscripcionPushService suscripcionesPush) {
         this.authenticationManager = authenticationManager;
         this.jwtEncoder = jwtEncoder;
         this.refreshTokenService = refreshTokenService;
         this.usuarioRepository = usuarioRepository;
         this.bloqueoService = bloqueoService;
+        this.suscripcionesPush = suscripcionesPush;
     }
 
     // Credenciales incorrectas, usuario inexistente, inactivo o bloqueado lanzan
@@ -101,7 +104,13 @@ public class LoginService {
         return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
     }
 
-    public void logout(String refreshToken) {
+    // Con el endpoint push de este celular, borra su suscripción si es del dueño
+    // del refresh token (T144, decisión 159). Sin token válido no borra nada.
+    public void logout(String refreshToken, String endpointPush) {
+        if (endpointPush != null) {
+            refreshTokenService.usuarioDe(refreshToken)
+                    .ifPresent(usuarioId -> suscripcionesPush.borrarDelUsuarioPorEndpoint(usuarioId, endpointPush));
+        }
         refreshTokenService.revocar(refreshToken);
     }
 

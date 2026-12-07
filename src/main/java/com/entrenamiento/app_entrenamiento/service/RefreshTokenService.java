@@ -97,6 +97,16 @@ public class RefreshTokenService {
                 .ifPresent(token -> refreshTokens.revocarSiActivo(token.getId(), Instant.now()));
     }
 
+    // Dueño del token, esté o no vigente: solo sirve para identificar de quién es
+    // (logout con el token de la cookie). Vacío si el token no existe.
+    @Transactional(readOnly = true)
+    public Optional<Integer> usuarioDe(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return Optional.empty();
+        }
+        return refreshTokens.findByTokenHash(hash(valor)).map(token -> token.getUsuario().getId());
+    }
+
     // Revoca todos los tokens activos del usuario (cambio y reset de contraseña).
     public void revocarTodos(int usuarioId) {
         refreshTokens.revocarTodosDelUsuario(usuarioId, Instant.now());

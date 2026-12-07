@@ -31,9 +31,11 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.entrenamiento.app_entrenamiento.model.RefreshToken;
+import com.entrenamiento.app_entrenamiento.model.SuscripcionPush;
 import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
 import com.entrenamiento.app_entrenamiento.repository.RefreshTokenRepository;
+import com.entrenamiento.app_entrenamiento.repository.SuscripcionPushRepository;
 import com.entrenamiento.app_entrenamiento.repository.UsuarioRepository;
 import com.entrenamiento.app_entrenamiento.service.RefreshTokenService;
 import com.entrenamiento.app_entrenamiento.support.ApiTest;
@@ -62,6 +64,9 @@ class AuthControllerTest extends ApiTest {
 
     @Autowired
     RefreshTokenService refreshTokenService;
+
+    @Autowired
+    SuscripcionPushRepository suscripcionesPush;
 
     private ResultActions login(String email, String password) throws Exception {
         return mvc.perform(post("/api/auth/login")
@@ -386,6 +391,71 @@ class AuthControllerTest extends ApiTest {
                 .andExpect(status().isNoContent());
 
         refresh(valor).andExpect(status().isOk());
+    }
+
+    // Logout con la suscripción push de este celular (T144, decisión 159)
+
+    private static final String ENDPOINT_PUSH = "https://push.ejemplo.test/send/logout";
+
+    private void suscribirPush(Usuario usuario) {
+        suscripcionesPush.save(new SuscripcionPush(usuario.getId(), ENDPOINT_PUSH, "p256dh", "auth", Instant.now()));
+    }
+
+    private ResultActions logoutConEndpoint(String refreshToken) throws Exception {
+        return mvc.perform(post("/api/auth/logout").cookie(conCookieRefresh(refreshToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"endpointPush\": \"" + ENDPOINT_PUSH + "\"}"));
+    }
+
+    @Test
+    void logoutConElEndpointPushBorraLaSuscripcionDeEseUsuario() throws Exception {
+        Usuario jugador = datos.jugadorDe(datos.entrenador());
+        suscribirPush(jugador);
+        String valor = refreshTokenDelLogin(jugador);
+
+        esperarCookieBorrada(logoutConEndpoint(valor).andExpect(status().isNoContent()));
+
+        assertThat(suscripcionesPush.findByEndpoint(ENDPOINT_PUSH)).isEmpty();
+        assertThat(refreshTokens.findByTokenHash(RefreshTokenService.hash(valor)))
+                .get().matches(RefreshToken::isRevocado);
+    }
+
+    @Test
+    void logoutConElEndpointPushDeOtroUsuarioNoLaBorra() throws Exception {
+        Usuario entrenador = datos.entrenador();
+        Usuario jugador = datos.jugadorDe(entrenador);
+        suscribirPush(jugador);
+        String valor = refreshTokenDelLogin(entrenador);
+
+        logoutConEndpoint(valor).andExpect(status().isNoContent());
+
+        assertThat(suscripcionesPush.findByEndpoint(ENDPOINT_PUSH)).isPresent();
+    }
+
+    @Test
+    void logoutSinCookieNoBorraLaSuscripcionPush() throws Exception {
+        Usuario jugador = datos.jugadorDe(datos.entrenador());
+        suscribirPush(jugador);
+
+        mvc.perform(post("/api/auth/logout").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"endpointPush\": \"" + ENDPOINT_PUSH + "\"}"))
+                .andExpect(status().isNoContent());
+        logoutConEndpoint("no-existe").andExpect(status().isNoContent());
+
+        assertThat(suscripcionesPush.findByEndpoint(ENDPOINT_PUSH)).isPresent();
+    }
+
+    @Test
+    void logoutSinCuerpoSigueRevocandoYNoTocaLaSuscripcionPush() throws Exception {
+        Usuario jugador = datos.jugadorDe(datos.entrenador());
+        suscribirPush(jugador);
+        String valor = refreshTokenDelLogin(jugador);
+
+        logout(valor).andExpect(status().isNoContent());
+
+        assertThat(suscripcionesPush.findByEndpoint(ENDPOINT_PUSH)).isPresent();
+        assertThat(refreshTokens.findByTokenHash(RefreshTokenService.hash(valor)))
+                .get().matches(RefreshToken::isRevocado);
     }
 
     // Validación del token

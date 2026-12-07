@@ -25,6 +25,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.entrenamiento.app_entrenamiento.dto.AvisoResponse;
@@ -70,6 +71,9 @@ class AvisoServiceTest {
     @Mock
     private PlanAsignadoRepository planes;
 
+    @Mock
+    private ApplicationEventPublisher publicador;
+
     private AvisoService service;
 
     private Usuario entrenador;
@@ -81,7 +85,7 @@ class AvisoServiceTest {
 
     @BeforeEach
     void preparar() {
-        service = new AvisoService(avisos, usuarios, planes, RELOJ);
+        service = new AvisoService(avisos, usuarios, planes, RELOJ, publicador);
         entrenador = usuario(ENTRENADOR_ID, Rol.ENTRENADOR);
         jugador = usuario(JUGADOR_ID, Rol.JUGADOR);
         jugador.setEntrenador(entrenador);
@@ -121,6 +125,68 @@ class AvisoServiceTest {
         when(planes.resumenDiasSemana(List.of(JUGADOR_ID), HOY, HOY)).thenReturn(List.of(
                 new ResumenDiaSemana(JUGADOR_ID, DIA_ID + 1, HOY, 9, 9),
                 new ResumenDiaSemana(JUGADOR_ID, DIA_ID, HOY, planificadas, hechas)));
+    }
+
+    // ---------- Eventos para el push (T144) ----------
+
+    @Test
+    void cadaAvisoGuardadoPublicaUnEventoConLosDatosDelAviso() {
+        ReflectionTestUtils.setField(sentadilla, "id", 10);
+        when(avisos.save(any(Aviso.class))).thenAnswer(i -> {
+            Aviso aviso = i.getArgument(0);
+            ReflectionTestUtils.setField(aviso, "id", 77);
+            return aviso;
+        });
+
+        service.rmNuevo(jugador, sentadilla);
+
+        ArgumentCaptor<AvisoGuardado> captor = ArgumentCaptor.forClass(AvisoGuardado.class);
+        verify(publicador).publishEvent(captor.capture());
+        AvisoGuardado evento = captor.getValue();
+        assertThat(evento.avisoId()).isEqualTo(77);
+        assertThat(evento.destinatarioId()).isEqualTo(ENTRENADOR_ID);
+        assertThat(evento.tipo()).isEqualTo(TipoAviso.RM_NUEVO);
+        assertThat(evento.jugadorId()).isEqualTo(JUGADOR_ID);
+        assertThat(evento.jugadorNombre()).isEqualTo("U20 A20");
+        assertThat(evento.ejercicioId()).isEqualTo(10);
+        assertThat(evento.ejercicioNombre()).isEqualTo("Sentadilla");
+    }
+
+    @Test
+    void planAsignadoPublicaUnEventoParaElJugador() {
+        service.planAsignado(plan);
+
+        ArgumentCaptor<AvisoGuardado> captor = ArgumentCaptor.forClass(AvisoGuardado.class);
+        verify(publicador).publishEvent(captor.capture());
+        assertThat(captor.getValue().tipo()).isEqualTo(TipoAviso.PLAN_ASIGNADO);
+        assertThat(captor.getValue().destinatarioId()).isEqualTo(JUGADOR_ID);
+        assertThat(captor.getValue().planId()).isEqualTo(PLAN_ID);
+    }
+
+    @Test
+    void unaVezPorDiaPublicaSoloSiElInsertDevuelve1() {
+        when(avisos.insertarUnaVezPorDia(ENTRENADOR_ID, JUGADOR_ID, "DIA_TERMINADO", PLAN_ID, DIA_ID, AHORA))
+                .thenReturn(1);
+        when(avisos.idPorTipoYDia(TipoAviso.DIA_TERMINADO, DIA_ID)).thenReturn(Optional.of(88));
+
+        service.diaTerminado(dia);
+
+        ArgumentCaptor<AvisoGuardado> captor = ArgumentCaptor.forClass(AvisoGuardado.class);
+        verify(publicador).publishEvent(captor.capture());
+        assertThat(captor.getValue().avisoId()).isEqualTo(88);
+        assertThat(captor.getValue().tipo()).isEqualTo(TipoAviso.DIA_TERMINADO);
+        assertThat(captor.getValue().destinatarioId()).isEqualTo(ENTRENADOR_ID);
+        assertThat(captor.getValue().diaId()).isEqualTo(DIA_ID);
+    }
+
+    @Test
+    void unaVezPorDiaNoPublicaSiElDiaYaTeniaElAviso() {
+        when(avisos.insertarUnaVezPorDia(anyInt(), anyInt(), anyString(), anyInt(), anyInt(), any()))
+                .thenReturn(0);
+
+        service.diaTerminado(dia);
+
+        verify(publicador, never()).publishEvent(any(Object.class));
     }
 
     // ---------- Tipos ----------

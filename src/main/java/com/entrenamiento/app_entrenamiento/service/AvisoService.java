@@ -3,6 +3,7 @@ package com.entrenamiento.app_entrenamiento.service;
 import java.time.Clock;
 import java.util.List;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,17 +43,20 @@ public class AvisoService {
     private final UsuarioRepository usuarios;
     private final PlanAsignadoRepository planes;
     private final Clock clock;
+    private final ApplicationEventPublisher publicador;
 
     public AvisoService(
             AvisoRepository avisos,
             UsuarioRepository usuarios,
             PlanAsignadoRepository planes,
-            Clock clock) {
+            Clock clock,
+            ApplicationEventPublisher publicador) {
 
         this.avisos = avisos;
         this.usuarios = usuarios;
         this.planes = planes;
         this.clock = clock;
+        this.publicador = publicador;
     }
 
     // Primera serie o circuito con resultado del día: EMPEZADO; con el día
@@ -130,8 +134,14 @@ public class AvisoService {
     private void unaVezPorDia(TipoAviso tipo, Usuario jugador, int planId, int diaId) {
         Usuario entrenador = jugador.getEntrenador();
         if (entrenador != null) {
-            avisos.insertarUnaVezPorDia(
+            int insertados = avisos.insertarUnaVezPorDia(
                     entrenador.getId(), jugador.getId(), tipo.name(), planId, diaId, clock.instant());
+            // Solo el aviso nuevo se publica: si el día ya lo tenía, no hay otro push.
+            if (insertados == 1) {
+                int avisoId = avisos.idPorTipoYDia(tipo, diaId)
+                        .orElseThrow(() -> new RecursoNoEncontradoException("Aviso no encontrado"));
+                publicar(avisoId, entrenador.getId(), tipo, jugador, planId, diaId, null, null);
+            }
         }
     }
 
@@ -139,7 +149,22 @@ public class AvisoService {
             int destinatarioId, TipoAviso tipo, Usuario jugador,
             Integer planId, Integer diaId, Integer clipId, Ejercicio ejercicio) {
 
-        avisos.save(new Aviso(destinatarioId, jugador, tipo, planId, diaId, clipId, ejercicio, clock.instant()));
+        Aviso aviso = avisos.save(
+                new Aviso(destinatarioId, jugador, tipo, planId, diaId, clipId, ejercicio, clock.instant()));
+        publicar(aviso.getId(), destinatarioId, tipo, jugador, planId, diaId, clipId, ejercicio);
+    }
+
+    // El push sale después del commit (EnvioPushListener): con rollback no se manda.
+    private void publicar(
+            int avisoId, int destinatarioId, TipoAviso tipo, Usuario jugador,
+            Integer planId, Integer diaId, Integer clipId, Ejercicio ejercicio) {
+
+        publicador.publishEvent(new AvisoGuardado(
+                avisoId, destinatarioId, tipo, jugador.getId(),
+                jugador.getNombre() + " " + jugador.getApellido(),
+                planId, diaId, clipId,
+                ejercicio == null ? null : ejercicio.getId(),
+                ejercicio == null ? null : ejercicio.getNombre()));
     }
 
     // Completo: tiene series planificadas y todas están hechas (resumen de la semana, decisión 154).
