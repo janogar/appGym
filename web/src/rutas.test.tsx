@@ -1498,6 +1498,102 @@ describe('plan del jugador', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 
+  describe('día terminado', () => {
+    const RUTA_TERMINADO = '/api/jugadores/7/planes/1/dias/:diaId/terminado'
+
+    /** El plan, con el día 11 (lun 30/11) terminado o no. */
+    function planCon(terminadoEn: string | undefined) {
+      return {
+        ...PLAN,
+        semanas: PLAN.semanas.map((semana) => ({
+          ...semana,
+          dias: semana.dias.map((dia) => (dia.id === 11 ? { ...dia, terminadoEn } : dia)),
+        })),
+      }
+    }
+
+    afterEach(() => {
+      notifications.clean()
+    })
+
+    it('marcar hace el POST y, con el plan vuelto a pedir, muestra "Terminado" y "Deshacer"', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      let terminado = false
+      const rutas: string[] = []
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        http.get('/api/jugadores/7/plan', () =>
+          HttpResponse.json(planCon(terminado ? '2026-11-30T15:00:00Z' : undefined)),
+        ),
+        http.post(RUTA_TERMINADO, ({ request }) => {
+          terminado = true
+          rutas.push(new URL(request.url).pathname)
+          return HttpResponse.json({ diaId: 11, terminadoEn: '2026-11-30T15:00:00Z' })
+        }),
+      )
+      renderizar('/plan?dia=11')
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Día terminado' }))
+
+      expect(await screen.findByText('Terminado')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Deshacer' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Día terminado' })).not.toBeInTheDocument()
+      expect(rutas).toEqual(['/api/jugadores/7/planes/1/dias/11/terminado'])
+    })
+
+    it('un día ya terminado muestra "Terminado" y "Deshacer" hace el DELETE', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      let terminado = true
+      const rutas: string[] = []
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        http.get('/api/jugadores/7/plan', () =>
+          HttpResponse.json(planCon(terminado ? '2026-11-30T15:00:00Z' : undefined)),
+        ),
+        http.delete(RUTA_TERMINADO, ({ request }) => {
+          terminado = false
+          rutas.push(new URL(request.url).pathname)
+          return new HttpResponse(null, { status: 204 })
+        }),
+      )
+      renderizar('/plan?dia=11')
+
+      expect(await screen.findByText('Terminado')).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }))
+
+      expect(await screen.findByRole('button', { name: 'Día terminado' })).toBeInTheDocument()
+      expect(screen.queryByText('Terminado')).not.toBeInTheDocument()
+      expect(rutas).toEqual(['/api/jugadores/7/planes/1/dias/11/terminado'])
+    })
+
+    it('en un día futuro no se ofrece', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      servidor.use(refreshCon(TOKEN_JUGADOR), http.get('/api/jugadores/7/plan', () => HttpResponse.json(PLAN)))
+      renderizar('/plan?dia=22')
+
+      await screen.findByRole('heading', { name: 'mié 9/12 · Torso' })
+      expect(screen.queryByRole('button', { name: 'Día terminado' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Deshacer' })).not.toBeInTheDocument()
+    })
+
+    it.each([
+      [409, 'El plan no está activo'],
+      [403, 'No podés marcar el día de otro jugador'],
+    ])('un %i muestra el detalle en una alerta', async (status, detail) => {
+      ahora('2026-11-30T15:00:00Z')
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        http.get('/api/jugadores/7/plan', () => HttpResponse.json(PLAN)),
+        http.post(RUTA_TERMINADO, () => HttpResponse.json({ title: 'Error', status, detail }, { status })),
+      )
+      renderizar('/plan?dia=11')
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Día terminado' }))
+
+      expect((await screen.findByText(detail)).closest('[role="alert"]')).not.toBeNull()
+    })
+  })
+
   describe('resultado de una serie', () => {
     const RUTA_RESULTADO = '/api/jugadores/7/planes/1/series/:serieId/resultado'
 
@@ -3717,6 +3813,10 @@ describe('progreso del jugador', () => {
 })
 
 describe('inicio del entrenador', () => {
+  beforeEach(() => {
+    servidor.use(http.get('/api/yo/avisos', () => HttpResponse.json([])))
+  })
+
   it('al ENTRENADOR, "/" lo lleva a /hoy y el menú tiene "Hoy" primero sin "Inicio"', async () => {
     servidor.use(
       refreshCon(TOKEN_ENTRENADOR),

@@ -2661,6 +2661,8 @@ export interface components {
             /** Format: date */
             fechaActual?: string;
             movidoPorEntrenador?: boolean;
+            /** Format: date-time */
+            terminadoEn?: string;
             ejercicios?: components["schemas"]["PlanAsignadoResponseEjercicio"][];
             comentario?: components["schemas"]["PlanAsignadoResponseComentario"];
             estado?: components["schemas"]["PlanAsignadoResponseEstadoDia"];

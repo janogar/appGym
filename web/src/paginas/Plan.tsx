@@ -1257,6 +1257,60 @@ function BotonPdf({ planNombre, dia }: { planNombre: string; dia: Dia }) {
   )
 }
 
+/** Marca o deshace el día terminado, solo el propio jugador y en días de hoy o pasados (decisión 159). */
+function BotonDiaTerminado({
+  jugadorId,
+  planId,
+  diaId,
+  terminado,
+}: {
+  jugadorId: number
+  planId: number
+  diaId: number
+  terminado: boolean
+}) {
+  const queryClient = useQueryClient()
+  const [error, setError] = useState<string | null>(null)
+  const ruta = '/api/jugadores/{jugadorId}/planes/{planId}/dias/{diaId}/terminado' as const
+  const params = { path: { jugadorId, planId, diaId } }
+
+  const cambiar = useMutation({
+    mutationFn: () => pedir(terminado ? cliente.DELETE(ruta, { params }) : cliente.POST(ruta, { params })),
+    onMutate: () => setError(null),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['plan', jugadorId] }),
+    onError: (e) => {
+      setError(e instanceof ErrorApi ? e.detalle : ERROR_INESPERADO)
+      if (e instanceof ErrorApi && e.status === 409) {
+        void queryClient.invalidateQueries({ queryKey: ['plan', jugadorId] })
+      }
+    },
+  })
+
+  return (
+    <Stack gap="xs">
+      {terminado ? (
+        <Group gap="xs">
+          <Badge color="teal" variant="light">
+            Terminado
+          </Badge>
+          <Button size="xs" variant="subtle" loading={cambiar.isPending} onClick={() => cambiar.mutate()}>
+            Deshacer
+          </Button>
+        </Group>
+      ) : (
+        <Button size="xs" variant="light" color="teal" loading={cambiar.isPending} onClick={() => cambiar.mutate()}>
+          Día terminado
+        </Button>
+      )}
+      {error !== null && (
+        <Alert color="red" role="alert">
+          {error}
+        </Alert>
+      )}
+    </Stack>
+  )
+}
+
 function ContenidoDelDia({
   planNombre,
   dia,
@@ -1343,6 +1397,15 @@ function ContenidoDelDia({
                 style={{ width: `${porcentajeDia}%` }}
               />
             </div>
+          )}
+          {!soloLectura && !esFuturo && (
+            <BotonDiaTerminado
+              key={`terminado-${dia.id}`}
+              jugadorId={jugadorId}
+              planId={planId}
+              diaId={dia.id ?? 0}
+              terminado={dia.terminadoEn != null}
+            />
           )}
           {movido && (
             <Text size="sm" c="dimmed">

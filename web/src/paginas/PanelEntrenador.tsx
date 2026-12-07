@@ -9,6 +9,7 @@ import { ErrorApi } from '../api/errores'
 import type { components } from '../api/esquema'
 import { fechaCorta, porcentaje } from './formatoProgreso'
 import { kilos } from './formatoRM'
+import { fechaDe, rutaDelAviso, textoDe } from '../sesion/push'
 
 type JugadorPanel = components['schemas']['PanelEntrenadorResponseJugador']
 type ComentarioSinLeer = components['schemas']['PanelEntrenadorResponseComentarioSinLeer']
@@ -116,6 +117,71 @@ function TarjetaJugador({ jugador }: { jugador: JugadorPanel }) {
         )}
       </Stack>
     </Card>
+  )
+}
+
+/** Avisos sin leer del entrenador (decisión 159). */
+function Novedades() {
+  const queryClient = useQueryClient()
+  const [marcandoId, setMarcandoId] = useState<number | null>(null)
+
+  const avisos = useQuery({
+    queryKey: ['avisos', 'lista'],
+    queryFn: () => pedir(cliente.GET('/api/yo/avisos')),
+  })
+
+  const marcarLeido = useMutation({
+    mutationFn: (id: number) =>
+      pedir(cliente.POST('/api/yo/avisos/{id}/leido', { params: { path: { id } } })),
+    onMutate: (id) => setMarcandoId(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['avisos', 'lista'] })
+    },
+    onError: (e) => notifications.show({ color: 'red', message: mensajeDeError(e) }),
+    onSettled: () => setMarcandoId(null),
+  })
+
+  if (avisos.isError) {
+    return <Alert color="red">{mensajeDeError(avisos.error)}</Alert>
+  }
+  if (avisos.isPending) {
+    return null
+  }
+  const sinLeer = avisos.data.filter((aviso) => !aviso.leidoEn)
+  if (sinLeer.length === 0) {
+    return null
+  }
+
+  return (
+    <Stack gap="xs">
+      <Title order={2} size="h4">
+        Novedades
+      </Title>
+      <Stack gap="xs" role="list" aria-label="Novedades">
+        {sinLeer.map((aviso) => (
+          <Card key={aviso.id} withBorder padding="sm" role="listitem">
+            <Group justify="space-between" align="flex-start" gap="xs" wrap="wrap">
+              <Stack gap={2} style={{ minWidth: 0, flex: 1 }}>
+                <Anchor component={Link} to={rutaDelAviso(aviso)} fw={600}>
+                  {textoDe(aviso)}
+                </Anchor>
+                <Text size="sm" c="dimmed">
+                  {fechaDe(aviso.creadoEn)}
+                </Text>
+              </Stack>
+              <Button
+                size="xs"
+                variant="light"
+                loading={marcandoId === aviso.id}
+                onClick={() => marcarLeido.mutate(aviso.id ?? 0)}
+              >
+                Leído
+              </Button>
+            </Group>
+          </Card>
+        ))}
+      </Stack>
+    </Stack>
   )
 }
 
@@ -341,6 +407,7 @@ export function PanelEntrenador() {
           </Text>
         )}
       </Stack>
+      <Novedades />
       {contenido()}
     </Stack>
   )

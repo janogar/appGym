@@ -7,7 +7,15 @@ import { Link } from 'react-router'
 import { cliente, pedir } from '../api/cliente'
 import { ErrorApi } from '../api/errores'
 import type { components } from '../api/esquema'
-import { esIphoneSinInstalar, rutaDelAviso, soportaPush, suscribir, suscripcionActual } from '../sesion/push'
+import {
+  esIphoneSinInstalar,
+  fechaDe,
+  rutaDelAviso,
+  soportaPush,
+  suscribir,
+  suscripcionActual,
+  textoDe,
+} from '../sesion/push'
 
 type Aviso = components['schemas']['AvisoResponse']
 type TipoAviso = NonNullable<Aviso['tipo']>
@@ -27,35 +35,6 @@ const ETIQUETA_DEL_TIPO: Record<TipoAviso, string> = {
   COMENTARIO: 'Comentario del día',
   CLIP_COMENTADO: 'Comentario en tu video',
   PLAN_ASIGNADO: 'Plan nuevo',
-}
-
-/** El mismo texto que arma el servidor para el push. */
-function textoDe(aviso: Aviso): string {
-  const jugador = aviso.jugadorNombre ?? ''
-  switch (aviso.tipo) {
-    case 'ENTRENAMIENTO_EMPEZADO':
-      return `${jugador} empezó a entrenar`
-    case 'DIA_TERMINADO':
-      return `${jugador} terminó el día`
-    case 'RM_NUEVO':
-      return aviso.ejercicioNombre
-        ? `${jugador} tiene un RM nuevo en ${aviso.ejercicioNombre}`
-        : `${jugador} tiene un RM nuevo`
-    case 'CLIP_SUBIDO':
-      return `${jugador} subió un video`
-    case 'COMENTARIO':
-      return `${jugador} dejó un comentario`
-    case 'CLIP_COMENTADO':
-      return 'Tu entrenador comentó tu video'
-    case 'PLAN_ASIGNADO':
-      return 'Tenés un plan nuevo'
-    default:
-      return 'Aviso'
-  }
-}
-
-function fechaDe(iso: string | undefined): string {
-  return iso ? new Date(iso).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : ''
 }
 
 /** Estado de los avisos push en este celular (decisión 159). */

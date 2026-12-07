@@ -527,6 +527,10 @@ Orden: T139 → T140 → T141 → T142.
 
 ## Problemas resueltos
 
+### Resueltos en el paso 19
+
+- **La lectura del plan no traía `terminadoEn` (T143):** resuelto en T146: `PlanAsignadoMapper` lo devuelve en cada día y `/plan` lo usa para el botón "Día terminado".
+
 ### Resueltos en el paso 18
 
 - **`ClipTecnicaResponse.serieId` es `int` (T139):** no servía para clips sin serie. Resuelto en T140: la lista del jugador usa el DTO nuevo `ClipJugadorResponse`, sin `serieId`.

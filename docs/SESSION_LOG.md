@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-07 — T146: "Novedades" en `/hoy` y botón "Día terminado" en `/plan`
+
+- **Objetivo:** cuarta tarea del paso 19 (decisión 159 acordada): los avisos sin leer en `/hoy` del entrenador y el botón "Día terminado" del jugador, con `terminadoEn` en la lectura del plan (acordado en el cierre de T145).
+- **Resultado:** `terminadoEn` en `PlanAsignadoResponse.Dia` y `PlanAsignadoMapper`; `textoDe` y `fechaDe` pasaron de `Avisos.tsx` a `sesion/push.ts`; sección "Novedades" en `PanelEntrenador.tsx` (misma query `['avisos','lista']` que `/avisos`, link con `rutaDelAviso` y "Leído"); `BotonDiaTerminado` en `Plan.tsx` (días de hoy o pasados, no en lectura; "Terminado" con "Deshacer"; error en un `Alert`); `esquema.ts` a mano.
+- **Verificaciones:** `./mvnw clean verify`: 1028 del backend y 555 de Vitest (35 archivos) en verde; test de API `laLecturaTraeTerminadoEnNullYMarcado`, 4 tests de "Novedades" y 5 del botón. No se probó a mano.
+- **Pendientes:** prueba a mano de "Novedades" y del botón (en "Verificación pendiente"); un test del comentario del día posiblemente inestable y tests de `/plan` sin handler de clips, en "Sin paso asignado".
+
 ## 2026-12-07 — T145: página "Avisos" y `sw.js`
 
 - **Objetivo:** tercera tarea del paso 19 (decisión 159 acordada): service worker para recibir y abrir los avisos, página "Avisos" de los dos roles y logout que da de baja el celular.

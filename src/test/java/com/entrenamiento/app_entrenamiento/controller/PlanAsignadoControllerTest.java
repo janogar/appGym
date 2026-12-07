@@ -297,6 +297,17 @@ class PlanAsignadoControllerTest extends ApiTest {
         }
     }
 
+    @Test
+    void laLecturaTraeTerminadoEnNullYMarcado() throws Exception {
+        String terminado = "$.semanas[0].dias[0].terminadoEn";
+        leer(jugador, "/plan").andExpect(jsonPath(terminado, nullValue()));
+
+        editar(jugador, post(rutaJugador(jugador) + "/planes/" + plan + "/dias/" + ids.d11() + "/terminado"))
+                .andExpect(status().isOk());
+
+        leer(jugador, "/plan").andExpect(jsonPath(terminado).isNotEmpty());
+    }
+
     // Día pasado: 75 % y 70 % del RM de 100 que regía entonces; hoy: 75 % del
     // RM actual de 120. Kilos fijos, los kilos; sin carga o sin RM, null.
     @Test

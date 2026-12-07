@@ -21,7 +21,8 @@ import com.entrenamiento.app_entrenamiento.model.TipoCarga;
 // va en el mismo bloque que el anterior del día (decisión 121). circuito es
 // true en el primer ejercicio de un circuito (decisión 153), con vueltas
 // (null si son libres) y su resultadoCircuito (null si no está registrado,
-// decisión 154).
+// decisión 154). terminadoEn es cuándo el jugador tocó "Día terminado"
+// (decisión 159), null si no.
 public record PlanAsignadoResponse(
         int id,
         int jugadorId,
@@ -42,6 +43,7 @@ public record PlanAsignadoResponse(
             LocalDate fechaOriginal,
             LocalDate fechaActual,
             boolean movidoPorEntrenador,
+            Instant terminadoEn,
             List<Ejercicio> ejercicios,
             Comentario comentario,
             EstadoDia estado) {

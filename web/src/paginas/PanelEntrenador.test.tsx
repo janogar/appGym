@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { borrarToken } from '../api/sesion'
 import { rutas } from '../rutas'
@@ -130,7 +130,18 @@ const PANEL = {
   ],
 }
 
+const AVISOS = [
+  { id: 1, tipo: 'DIA_TERMINADO', jugadorId: 10, jugadorNombre: 'Ana Pérez', planId: 100, diaId: 1002, creadoEn: '2026-12-02T12:00:00Z' },
+  { id: 2, tipo: 'RM_NUEVO', jugadorId: 10, jugadorNombre: 'Ana Pérez', ejercicioNombre: 'Sentadilla', creadoEn: '2026-12-02T13:00:00Z' },
+  { id: 3, tipo: 'CLIP_SUBIDO', jugadorId: 10, jugadorNombre: 'Ana Pérez', creadoEn: '2026-12-02T14:00:00Z' },
+  { id: 4, tipo: 'COMENTARIO', jugadorId: 10, jugadorNombre: 'Ana Pérez', creadoEn: '2026-12-01T14:00:00Z', leidoEn: '2026-12-01T15:00:00Z' },
+]
+
 describe('panel del entrenador', () => {
+  beforeEach(() => {
+    servidor.use(http.get('/api/yo/avisos', () => HttpResponse.json([])))
+  })
+
   it('muestra los jugadores activos, hoy, cumplimiento, RM nuevos y comentarios sin leer en un pedido', async () => {
     let pedidos = 0
     servidor.use(
@@ -271,5 +282,77 @@ describe('panel del entrenador', () => {
     renderizar('/hoy')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Error interno')
+  })
+
+  it('Novedades lista solo los avisos sin leer', async () => {
+    servidor.use(sesionDeEntrenador, http.get('/api/entrenador/panel', () => HttpResponse.json(PANEL)), http.get('/api/yo/avisos', () => HttpResponse.json(AVISOS)))
+
+    renderizar('/hoy')
+
+    const lista = await screen.findByRole('list', { name: 'Novedades' })
+    expect(within(lista).getAllByRole('listitem')).toHaveLength(3)
+    expect(within(lista).getByText('Ana Pérez terminó el día')).toBeInTheDocument()
+    expect(within(lista).queryByText('Ana Pérez dejó un comentario')).not.toBeInTheDocument()
+  })
+
+  it('cada aviso lleva al caso según su tipo', async () => {
+    servidor.use(sesionDeEntrenador, http.get('/api/entrenador/panel', () => HttpResponse.json(PANEL)), http.get('/api/yo/avisos', () => HttpResponse.json(AVISOS)))
+
+    renderizar('/hoy')
+
+    const lista = await screen.findByRole('list', { name: 'Novedades' })
+    expect(within(lista).getByRole('link', { name: 'Ana Pérez terminó el día' })).toHaveAttribute(
+      'href',
+      '/jugadores/10/plan?plan=100&dia=1002',
+    )
+    expect(within(lista).getByRole('link', { name: 'Ana Pérez tiene un RM nuevo en Sentadilla' })).toHaveAttribute(
+      'href',
+      '/jugadores/10/rm',
+    )
+    expect(within(lista).getByRole('link', { name: 'Ana Pérez subió un video' })).toHaveAttribute(
+      'href',
+      '/jugadores/10/videos',
+    )
+  })
+
+  it('"Leído" en Novedades marca el aviso y lo saca', async () => {
+    const usuario = userEvent.setup()
+    let leido = false
+    let rutaPost = ''
+    servidor.use(
+      sesionDeEntrenador,
+      http.get('/api/entrenador/panel', () => HttpResponse.json(PANEL)),
+      http.get('/api/yo/avisos', () =>
+        HttpResponse.json(AVISOS.map((a) => (a.id === 3 && leido ? { ...a, leidoEn: '2026-12-02T15:00:00Z' } : a))),
+      ),
+      http.post('/api/yo/avisos/:id/leido', ({ request }) => {
+        leido = true
+        rutaPost = new URL(request.url).pathname
+        return HttpResponse.json({ ...AVISOS[2], leidoEn: '2026-12-02T15:00:00Z' })
+      }),
+    )
+
+    renderizar('/hoy')
+
+    const lista = await screen.findByRole('list', { name: 'Novedades' })
+    const aviso = within(lista).getByText('Ana Pérez subió un video').closest('[role="listitem"]') as HTMLElement
+    await usuario.click(within(aviso).getByRole('button', { name: 'Leído' }))
+
+    await waitFor(() => expect(screen.queryByText('Ana Pérez subió un video')).not.toBeInTheDocument())
+    expect(rutaPost).toBe('/api/yo/avisos/3/leido')
+    expect(within(screen.getByRole('list', { name: 'Novedades' })).getAllByRole('listitem')).toHaveLength(2)
+  })
+
+  it('sin avisos sin leer no muestra Novedades', async () => {
+    servidor.use(
+      sesionDeEntrenador,
+      http.get('/api/entrenador/panel', () => HttpResponse.json(PANEL)),
+      http.get('/api/yo/avisos', () => HttpResponse.json([AVISOS[3]])),
+    )
+
+    renderizar('/hoy')
+
+    expect(await screen.findByText('Hoy 2/12 · Semana del 30/11 al 6/12')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Novedades' })).not.toBeInTheDocument()
   })
 })

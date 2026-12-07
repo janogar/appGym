@@ -32,6 +32,35 @@ export function rutaDelAviso(aviso: Pick<Aviso, 'tipo' | 'jugadorId' | 'planId' 
   }
 }
 
+/** El mismo texto que arma el servidor para el push. */
+export function textoDe(aviso: Aviso): string {
+  const jugador = aviso.jugadorNombre ?? ''
+  switch (aviso.tipo) {
+    case 'ENTRENAMIENTO_EMPEZADO':
+      return `${jugador} empezó a entrenar`
+    case 'DIA_TERMINADO':
+      return `${jugador} terminó el día`
+    case 'RM_NUEVO':
+      return aviso.ejercicioNombre
+        ? `${jugador} tiene un RM nuevo en ${aviso.ejercicioNombre}`
+        : `${jugador} tiene un RM nuevo`
+    case 'CLIP_SUBIDO':
+      return `${jugador} subió un video`
+    case 'COMENTARIO':
+      return `${jugador} dejó un comentario`
+    case 'CLIP_COMENTADO':
+      return 'Tu entrenador comentó tu video'
+    case 'PLAN_ASIGNADO':
+      return 'Tenés un plan nuevo'
+    default:
+      return 'Aviso'
+  }
+}
+
+export function fechaDe(iso: string | undefined): string {
+  return iso ? new Date(iso).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : ''
+}
+
 export function registrarServiceWorker(): void {
   if (!('serviceWorker' in navigator)) {
     return

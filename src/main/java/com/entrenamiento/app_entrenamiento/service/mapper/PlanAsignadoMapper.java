@@ -244,6 +244,7 @@ public final class PlanAsignadoMapper {
                 dia.getFechaOriginal(),
                 dia.getFechaActual(),
                 dia.isMovidoPorEntrenador(),
+                dia.getTerminadoEn(),
                 ejercicios,
                 comentario == null
                         ? null
