@@ -513,6 +513,10 @@ Orden: T135 → T136 → T137 → T138.
 
 ## Problemas resueltos
 
+### Resueltos en el paso 18
+
+- **`ClipTecnicaResponse.serieId` es `int` (T139):** no servía para clips sin serie. Resuelto en T140: la lista del jugador usa el DTO nuevo `ClipJugadorResponse`, sin `serieId`.
+
 ### Resueltos en el paso 13
 
 - **"1 series" en la confirmación (T102):** con una sola serie para marcar, la confirmación de "Ejercicio hecho" y "Bloque terminado" decía "¿Marcar hechas 1 series…" (`Plan.tsx`). Resuelto en T113: con 1 serie muestra "¿Marcar hecha 1 serie con lo planificado?" y el botón "Marcar hecha".

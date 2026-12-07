@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-07 — T140: lista de clips del jugador y su enlace, fuera del plan
+
+- **Objetivo:** segunda tarea del paso 18 (decisión 158): listar los clips del jugador de todos sus planes (también sin serie) y dar su enlace sin pasar por el plan.
+- **Resultado:** `GET /api/jugadores/{jugadorId}/clips` (`?ejercicioId=` opcional, del más nuevo al más viejo, con `seBorraEl` en la zona de `app.zona-horaria`) y `GET …/clips/{clipId}/enlace`, con el DTO nuevo `ClipJugadorResponse`. Con acuerdo del usuario en la sesión, también `DELETE …/clips/{clipId}` (el propio jugador) y `PUT`/`DELETE …/clips/{clipId}/comentario` (su entrenador) fuera del plan, para que T141 pueda borrar y comentar clips sin serie. OpenAPI pasa de 132 a 137 operaciones; `esquema.ts` con las rutas nuevas. Entran en el mismo commit el plan del paso 20 en `CURRENT_STATE.md`, la skill `tarea` actualizada y los subagentes de `.claude/agents/`. Commit `feat: clips del jugador y su enlace, fuera del plan (T140)`.
+- **Verificaciones:** `./mvnw clean verify`: 938 del backend y 507 de Vitest en verde. `esquema.ts` no se regeneró con `npm run tipos` en esta sesión (necesita la app levantada); se comprobó que tiene las 4 rutas y `ClipJugadorResponse`.
+- **Pendientes:** ninguno.
+
 ## 2026-12-07 — T139: V35, clips que no se borran con la serie y duran 30 días
 
 - **Objetivo:** primera tarea del paso 18 (decisión 158): que el clip sobreviva a que el entrenador quite la serie, guarde ejercicio, fecha y serie, y dure 30 días.

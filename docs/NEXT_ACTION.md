@@ -2,16 +2,16 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T140 — Lista de clips del jugador y su enlace, fuera del plan
+## Siguiente tarea: T141 — Web de "Mis videos" y pestaña "Videos" del entrenador
 
-Segunda tarea del paso 18, "Mis videos" (T139–T142, decisión 158, acordada el 2026-12-07; entra a `DECISIONS.md` en T142). T139 (V35) quedó hecha el 2026-12-07: el clip guarda `ejercicio`, `fecha` y `serieTexto`, `serie` puede ser null y dura 30 días (`ClipTecnicaService.DIAS_DE_VIDA`).
+Tercera tarea del paso 18, "Mis videos" (T139–T142, decisión 158, acordada el 2026-12-07; entra a `DECISIONS.md` en T142). T140 quedó hecha el 2026-12-07: la API ya lista los clips del jugador y da el enlace sin pasar por el plan, y también borra y comenta fuera del plan (acordado con el usuario el 2026-12-07).
 
-- **Qué hacer:** `GET /api/jugadores/{jugadorId}/clips` lista los clips del jugador de todos sus planes (también los que quedaron sin serie), del más nuevo al más viejo, con `ejercicioId`, `ejercicioNombre`, `fecha`, `serie` (el `serieTexto`), `comentario`, `creadoEn` y `seBorraEl` (`creadoEn` + 30 días, como fecha en la zona de `app.zona-horaria`), con filtro opcional `?ejercicioId=`. `GET /api/jugadores/{jugadorId}/clips/{clipId}/enlace` devuelve los enlaces firmados del video y de la portada sin pasar por el plan. Permisos: el jugador, su entrenador y el ADMIN; otro entrenador 403; un clip de otro jugador 404. Documentar en OpenAPI y regenerar los tipos de la web (`npm run tipos`).
-- **Archivos:** `controller/ClipTecnicaController.java`, `service/ClipTecnicaService.java`, `repository/ClipTecnicaRepository.java`, un DTO nuevo para la lista (en `dto/`; `ClipTecnicaResponse.serieId` es `int` y un clip sin serie no tiene), `web/src/api/` (tipos generados); tests: `controller/ClipTecnicaControllerTest.java` (o uno nuevo para la lista), `config/OpenApiTest.java` (cuenta de operaciones).
-- **Terminado cuando:** tests de API de la lista (clips de varios planes, también sin serie; orden; filtro por ejercicio; jugador sin clips da lista vacía; `seBorraEl`), del enlace y de los permisos (jugador, su entrenador, ADMIN, otro entrenador 403, otro jugador) en verde; `./mvnw clean verify` en verde (toca los tipos de `web/`).
-- **Fuera de alcance:** la web (`/videos` y la pestaña "Videos", T141) y los avisos push (paso 19).
-- **Ojo (visto en T139):** borrar y comentar un clip hoy van por la ruta del plan (`…/planes/{planId}/clips/{clipId}`), y un clip sin serie da 404 ahí. T141 necesita borrar y comentar desde "Mis videos" y la 158 no nombra rutas fuera del plan: proponer al usuario y acordar si T140 suma `DELETE` y `PUT`/`DELETE …/comentario` en `/api/jugadores/{jugadorId}/clips/{clipId}`.
-- **Siguiente:** T141 (web de "Mis videos" y pestaña "Videos" del entrenador).
+- **Qué hacer:** página `/videos` del jugador, con "Mis videos" en el menú visible si tiene la función `usa_clips` o algún clip. Muestra las portadas agrupadas por semana, un `Select` de ejercicio (`?ejercicioId=`) y "Se borra el d/m" (destacado con 7 días o menos, según `seBorraEl`). Reproduce con `ModalClip` y borra con confirmación (`DELETE /api/jugadores/{jugadorId}/clips/{clipId}`). Con la función apagada, el jugador sigue viendo y borrando los que tiene. El entrenador ve lo mismo en una pestaña "Videos" de `/jugadores/:id` (`JugadorEntrenador.tsx`), en lectura, y comenta desde ahí (`PUT`/`DELETE /api/jugadores/{jugadorId}/clips/{clipId}/comentario`).
+- **API que usa (T140):** `GET /api/jugadores/{jugadorId}/clips` → `ClipJugadorResponse` (`id`, `ejercicioId`, `ejercicioNombre`, `fecha`, `serie`, `comentario`, `creadoEn`, `seBorraEl`); `GET …/clips/{clipId}/enlace` → `ClipEnlaceResponse`. Los tipos ya están en `web/src/api/esquema.ts`.
+- **Archivos:** página nueva en `web/src/paginas/` (con su test), `web/src/rutas.tsx`, el menú del jugador, `web/src/paginas/JugadorEntrenador.tsx` (pestaña "Videos"), `web/src/paginas/ClipSerie.tsx` (reusar `ModalClip`).
+- **Terminado cuando:** tests de Vitest de la lista (agrupada por semana), del filtro por ejercicio, del aviso de vencimiento (≤ 7 días), de borrar con confirmación y de la vista del entrenador con comentario; `./mvnw clean verify` en verde.
+- **Fuera de alcance:** cambios en la API (salvo un bug que bloquee) y los avisos push (paso 19).
+- **Siguiente:** T142 (cierre del paso 18: decisión 158 a `DECISIONS.md`, merge, deploy con V35 y prueba en el celular).
 
 ## Verificación pendiente
 

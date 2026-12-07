@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.entrenamiento.app_entrenamiento.dto.ClipEnlaceResponse;
+import com.entrenamiento.app_entrenamiento.dto.ClipJugadorResponse;
 import com.entrenamiento.app_entrenamiento.dto.ClipTecnicaResponse;
 import com.entrenamiento.app_entrenamiento.dto.ComentarioClipRequest;
 import com.entrenamiento.app_entrenamiento.security.UsuarioPrincipal;
@@ -149,6 +150,79 @@ public class ClipTecnicaController {
             @PathVariable int planId,
             @PathVariable int clipId) {
         clips.quitarComentario(principal.usuarioAutenticado(), jugadorId, planId, clipId);
+    }
+
+    @GetMapping("/api/jugadores/{jugadorId}/clips")
+    @Operation(summary = "Listar los clips del jugador, de todos sus planes y también los sin serie",
+            description = "Del más nuevo al más viejo. Con ejercicioId, solo los de ese ejercicio.")
+    @ApiResponse(responseCode = "200", description = "Los clips del jugador")
+    @ApiResponse(responseCode = "401", description = SIN_CREDENCIALES)
+    @ApiResponse(responseCode = "403", description = "Sin acceso al jugador")
+    @ApiResponse(responseCode = "404", description = "Jugador inexistente")
+    public List<ClipJugadorResponse> listarDelJugador(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int jugadorId,
+            @RequestParam(required = false) Integer ejercicioId) {
+        return clips.listarDelJugador(principal.usuarioAutenticado(), jugadorId, ejercicioId);
+    }
+
+    @GetMapping("/api/jugadores/{jugadorId}/clips/{clipId}/enlace")
+    @Operation(summary = "Obtener enlaces firmados del video y portada de un clip, con o sin serie (vencen a los 5 minutos)")
+    @ApiResponse(responseCode = "200", description = "Enlaces firmados de video y portada")
+    @ApiResponse(responseCode = "401", description = SIN_CREDENCIALES)
+    @ApiResponse(responseCode = "403", description = "Sin acceso al jugador")
+    @ApiResponse(responseCode = "404", description = "Jugador o clip inexistente")
+    public ClipEnlaceResponse enlace(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int jugadorId,
+            @PathVariable int clipId) {
+        return clips.enlace(principal.usuarioAutenticado(), jugadorId, clipId);
+    }
+
+    @DeleteMapping("/api/jugadores/{jugadorId}/clips/{clipId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Borrar un clip de técnica, con o sin serie")
+    @ApiResponse(responseCode = "204", description = "Clip borrado")
+    @ApiResponse(responseCode = "401", description = SIN_CREDENCIALES)
+    @ApiResponse(responseCode = "403", description = "El usuario no es el propio jugador")
+    @ApiResponse(responseCode = "404", description = "Jugador o clip inexistente")
+    @ApiResponse(responseCode = "409", description = "El jugador está desactivado")
+    public void borrar(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int jugadorId,
+            @PathVariable int clipId) {
+        clips.borrar(principal.usuarioAutenticado(), jugadorId, clipId);
+    }
+
+    @PutMapping("/api/jugadores/{jugadorId}/clips/{clipId}/comentario")
+    @Operation(summary = "Dejar o reemplazar el comentario del entrenador sobre un clip, con o sin serie")
+    @ApiResponse(responseCode = "200", description = "El clip con el comentario actualizado")
+    @ApiResponse(responseCode = "400", description = "Comentario en blanco o demasiado largo")
+    @ApiResponse(responseCode = "401", description = SIN_CREDENCIALES)
+    @ApiResponse(responseCode = "403", description = "El usuario no es el entrenador del jugador")
+    @ApiResponse(responseCode = "404", description = "Jugador o clip inexistente")
+    @ApiResponse(responseCode = "409", description = "El jugador está desactivado")
+    public ClipJugadorResponse comentarDelJugador(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int jugadorId,
+            @PathVariable int clipId,
+            @Valid @RequestBody ComentarioClipRequest request) {
+        return clips.comentarDelJugador(principal.usuarioAutenticado(), jugadorId, clipId, request.texto());
+    }
+
+    @DeleteMapping("/api/jugadores/{jugadorId}/clips/{clipId}/comentario")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Quitar el comentario del entrenador de un clip, con o sin serie")
+    @ApiResponse(responseCode = "204", description = "Comentario borrado")
+    @ApiResponse(responseCode = "401", description = SIN_CREDENCIALES)
+    @ApiResponse(responseCode = "403", description = "El usuario no es el entrenador del jugador")
+    @ApiResponse(responseCode = "404", description = "Jugador, clip o comentario inexistente")
+    @ApiResponse(responseCode = "409", description = "El jugador está desactivado")
+    public void quitarComentario(
+            @AuthenticationPrincipal UsuarioPrincipal principal,
+            @PathVariable int jugadorId,
+            @PathVariable int clipId) {
+        clips.quitarComentario(principal.usuarioAutenticado(), jugadorId, clipId);
     }
 
     @GetMapping("/api/clips/{clipId}/{tipo}")

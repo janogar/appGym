@@ -409,4 +409,176 @@ class ClipTecnicaControllerTest extends ApiTest {
         assertThat(Files.exists(huerfanoViejo)).isFalse();
         assertThat(Files.exists(huerfanoNuevo)).isTrue();
     }
+
+    // --- Clips del jugador fuera del plan (T140) ---
+
+    private int subirYLeerId(Usuario usuario, int serieId) throws Exception {
+        return JsonPath.read(subir(usuario, serieId).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.id");
+    }
+
+    private void quitarSerie(int serieId) throws Exception {
+        mvc.perform(delete("/api/jugadores/" + jugador.getId() + "/planes/" + plan + "/series/" + serieId)
+                        .with(conCredenciales(entrenador)))
+                .andExpect(status().isOk());
+        em.flush();
+        em.clear();
+    }
+
+    private int guardarClip(Ejercicio ejercicio, Instant creadoEn) {
+        ClipTecnica clip = clips.saveAndFlush(new ClipTecnica(null, ejercicio, hoy, "3 reps",
+                em.getReference(Usuario.class, jugador.getId()), "directo-" + creadoEn.toEpochMilli(),
+                10, 100L, creadoEn));
+        em.clear();
+        return clip.getId();
+    }
+
+    // Un clip subido por la API y sin serie: el archivo existe.
+    private int clipSinSerie() throws Exception {
+        int id = subirYLeerId(jugador, serieHoy);
+        em.flush();
+        em.clear();
+        quitarSerie(serieHoy);
+        return id;
+    }
+
+    private String rutaJugador() {
+        return "/api/jugadores/" + jugador.getId() + "/clips";
+    }
+
+    @Test
+    void listaLosClipsDeTodosLosPlanesIncluidosLosSinSerieDelMasNuevoAlMasViejo() throws Exception {
+        int clipPlan1 = subirYLeerId(jugador, serieHoy);
+        int clipSinSerie = subirYLeerId(jugador, serieHoy2);
+        em.flush();
+        em.clear();
+        quitarSerie(serieHoy2);
+
+        // Reasignar crea el plan 2 y desactiva el 1.
+        int plan2 = asignar(jugador);
+        String json = mvc.perform(get("/api/jugadores/" + jugador.getId() + "/planes/" + plan2)
+                        .with(conCredenciales(admin)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        int serie2 = JsonPath.read(json, "$.semanas[0].dias[0].ejercicios[0].series[0].id");
+        int clipPlan2 = JsonPath.read(mvc.perform(multipart("/api/jugadores/" + jugador.getId()
+                        + "/planes/" + plan2 + "/series/" + serie2 + "/clip")
+                        .file(archivoPrueba()).with(conCredenciales(jugador)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.id");
+
+        Ejercicio otro = datos.ejercicio("P");
+        int viejo = guardarClip(otro, Instant.parse("2020-01-01T12:00:00Z"));
+
+        mvc.perform(get(rutaJugador()).with(conCredenciales(jugador)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(4)))
+                .andExpect(jsonPath("$[0].id").value(clipPlan2))
+                .andExpect(jsonPath("$[1].id").value(clipSinSerie))
+                .andExpect(jsonPath("$[2].id").value(clipPlan1))
+                .andExpect(jsonPath("$[3].id").value(viejo))
+                .andExpect(jsonPath("$[0].ejercicioId").value(sentadilla.getId()))
+                .andExpect(jsonPath("$[0].ejercicioNombre").value(sentadilla.getNombre()))
+                .andExpect(jsonPath("$[0].fecha").value(hoy.toString()))
+                .andExpect(jsonPath("$[0].serie").value("5 reps"))
+                .andExpect(jsonPath("$[0].comentario").value(nullValue()))
+                .andExpect(jsonPath("$[0].creadoEn").exists())
+                .andExpect(jsonPath("$[3].ejercicioId").value(otro.getId()))
+                .andExpect(jsonPath("$[3].serie").value("3 reps"));
+
+        mvc.perform(get(rutaJugador() + "?ejercicioId=" + otro.getId()).with(conCredenciales(jugador)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].id").value(viejo));
+        mvc.perform(get(rutaJugador() + "?ejercicioId=" + sentadilla.getId()).with(conCredenciales(jugador)))
+                .andExpect(jsonPath("$", hasSize(3)));
+    }
+
+    @Test
+    void seBorraElSeCalculaEnLaZonaDeLaApp() throws Exception {
+        // 2026-01-10 02:00 UTC es el 9 en Buenos Aires (UTC-3); + 30 días = 2026-02-08.
+        guardarClip(sentadilla, Instant.parse("2026-01-10T02:00:00Z"));
+
+        mvc.perform(get(rutaJugador()).with(conCredenciales(jugador)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].seBorraEl").value("2026-02-08"));
+    }
+
+    @Test
+    void unJugadorSinClipsRecibeUnaListaVacia() throws Exception {
+        mvc.perform(get("/api/jugadores/" + otroJugador.getId() + "/clips").with(conCredenciales(entrenador)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    void listaYEnlaceFueraDelPlanRespetanPermisosYElClipDeOtroJugadorDa404() throws Exception {
+        int clipId = clipSinSerie();
+        String enlace = rutaJugador() + "/" + clipId + "/enlace";
+
+        for (Usuario permitido : new Usuario[] {jugador, entrenador, admin}) {
+            mvc.perform(get(rutaJugador()).with(conCredenciales(permitido))).andExpect(status().isOk());
+            mvc.perform(get(enlace).with(conCredenciales(permitido))).andExpect(status().isOk());
+        }
+        for (Usuario ajeno : new Usuario[] {otroEntrenador, otroJugador}) {
+            mvc.perform(get(rutaJugador()).with(conCredenciales(ajeno))).andExpect(status().isForbidden());
+            mvc.perform(get(enlace).with(conCredenciales(ajeno))).andExpect(status().isForbidden());
+        }
+
+        // El clip del jugador pedido por la ruta de otro jugador del mismo entrenador.
+        mvc.perform(get("/api/jugadores/" + otroJugador.getId() + "/clips/" + clipId + "/enlace")
+                        .with(conCredenciales(entrenador)))
+                .andExpect(status().isNotFound());
+
+        // El enlace de un clip sin serie sirve el video.
+        String json = mvc.perform(get(enlace).with(conCredenciales(jugador)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        mvc.perform(get((String) JsonPath.read(json, "$.video"))).andExpect(status().isOk());
+    }
+
+    @Test
+    void comentarYBorrarFueraDelPlanUnClipSinSerie() throws Exception {
+        int clipId = clipSinSerie();
+        String ruta = rutaJugador() + "/" + clipId;
+        String comentario = ruta + "/comentario";
+        String cuerpo = "{\"texto\": \"Baja más\"}";
+
+        mvc.perform(put(comentario).with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(clipId))
+                .andExpect(jsonPath("$.comentario").value("Baja más"));
+        for (Usuario nopermitido : new Usuario[] {jugador, admin, otroEntrenador}) {
+            mvc.perform(put(comentario).with(conCredenciales(nopermitido))
+                            .contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                    .andExpect(status().isForbidden());
+            mvc.perform(delete(comentario).with(conCredenciales(nopermitido)))
+                    .andExpect(status().isForbidden());
+        }
+        mvc.perform(get(rutaJugador()).with(conCredenciales(jugador)))
+                .andExpect(jsonPath("$[0].comentario").value("Baja más"));
+
+        mvc.perform(delete(comentario).with(conCredenciales(entrenador))).andExpect(status().isNoContent());
+        mvc.perform(delete(comentario).with(conCredenciales(entrenador))).andExpect(status().isNotFound());
+
+        mvc.perform(delete(ruta).with(conCredenciales(entrenador))).andExpect(status().isForbidden());
+        mvc.perform(delete(ruta).with(conCredenciales(jugador))).andExpect(status().isNoContent());
+        assertThat(clips.findById(clipId)).isEmpty();
+        mvc.perform(delete(ruta).with(conCredenciales(jugador))).andExpect(status().isNotFound());
+        mvc.perform(put(comentario).with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void conElJugadorDesactivadoBorrarYComentarFueraDelPlanDan409() throws Exception {
+        int clipId = clipSinSerie();
+        mvc.perform(post("/api/jugadores/" + jugador.getId() + "/desactivar").with(conCredenciales(entrenador)))
+                .andExpect(status().isOk());
+
+        mvc.perform(put(rutaJugador() + "/" + clipId + "/comentario").with(conCredenciales(entrenador))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"texto\": \"Bien\"}"))
+                .andExpect(status().isConflict());
+        mvc.perform(delete(rutaJugador() + "/" + clipId).with(conCredenciales(jugador)))
+                .andExpect(status().isConflict());
+    }
 }

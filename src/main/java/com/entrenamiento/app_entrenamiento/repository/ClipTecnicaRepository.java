@@ -27,6 +27,11 @@ public interface ClipTecnicaRepository extends JpaRepository<ClipTecnica, Intege
 
     List<ClipTecnica> findByJugadorId(int jugadorId);
 
+    // Los clips del jugador de todos sus planes (con o sin serie), del más nuevo al más viejo.
+    List<ClipTecnica> findByJugadorIdOrderByCreadoEnDescIdDesc(int jugadorId);
+
+    List<ClipTecnica> findByJugadorIdAndEjercicioIdOrderByCreadoEnDescIdDesc(int jugadorId, int ejercicioId);
+
     // Los de más de 30 días (decisión 123).
     List<ClipTecnica> findByCreadoEnBefore(Instant limite);
 

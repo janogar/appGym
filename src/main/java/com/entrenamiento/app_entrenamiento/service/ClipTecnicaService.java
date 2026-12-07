@@ -12,6 +12,7 @@ import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.slf4j.Logger;
@@ -29,6 +30,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.entrenamiento.app_entrenamiento.dto.ClipEnlaceResponse;
+import com.entrenamiento.app_entrenamiento.dto.ClipJugadorResponse;
 import com.entrenamiento.app_entrenamiento.dto.ClipTecnicaResponse;
 import com.entrenamiento.app_entrenamiento.model.ClipTecnica;
 import com.entrenamiento.app_entrenamiento.model.Ejercicio;
@@ -202,11 +204,34 @@ public class ClipTecnicaService {
         return clips.findByPlanId(planId).stream().map(ClipTecnicaService::aRespuesta).toList();
     }
 
+    // Todos los clips del jugador, de todos sus planes y también los que quedaron
+    // sin serie, del más nuevo al más viejo; con ejercicioId, solo los de ese ejercicio.
+    @Transactional(readOnly = true)
+    public List<ClipJugadorResponse> listarDelJugador(
+            UsuarioAutenticado autenticado, int jugadorId, Integer ejercicioId) {
+
+        acceso.verificarLectura(autenticado, jugadorId);
+        List<ClipTecnica> encontrados = ejercicioId == null
+                ? clips.findByJugadorIdOrderByCreadoEnDescIdDesc(jugadorId)
+                : clips.findByJugadorIdAndEjercicioIdOrderByCreadoEnDescIdDesc(jugadorId, ejercicioId);
+        return encontrados.stream().map(this::aRespuestaJugador).toList();
+    }
+
     // Enlaces del video y la portada, firmados y válidos 5 minutos.
     @Transactional(readOnly = true)
     public ClipEnlaceResponse enlace(UsuarioAutenticado autenticado, int jugadorId, int planId, int clipId) {
         acceso.verificarLectura(autenticado, jugadorId);
-        ClipTecnica clip = delPlan(jugadorId, planId, clipId);
+        return enlaceDe(delPlan(jugadorId, planId, clipId));
+    }
+
+    // Igual, sin pasar por el plan: sirve también para un clip sin serie (T140).
+    @Transactional(readOnly = true)
+    public ClipEnlaceResponse enlace(UsuarioAutenticado autenticado, int jugadorId, int clipId) {
+        acceso.verificarLectura(autenticado, jugadorId);
+        return enlaceDe(delJugador(jugadorId, clipId));
+    }
+
+    private ClipEnlaceResponse enlaceDe(ClipTecnica clip) {
         Instant vence = clock.instant().plus(VIGENCIA_ENLACE);
         return new ClipEnlaceResponse(
                 url(clip.getId(), VIDEO, vence), url(clip.getId(), PORTADA, vence), vence);
@@ -245,8 +270,18 @@ public class ClipTecnicaService {
     // solo si el jugador está desactivado).
     public void borrar(UsuarioAutenticado autenticado, int jugadorId, int planId, int clipId) {
         acceso.verificarEscrituraPropia(autenticado, jugadorId);
+        borrarClip(() -> delPlan(jugadorId, planId, clipId));
+    }
+
+    // Igual, sin pasar por el plan: sirve también para un clip sin serie (T140).
+    public void borrar(UsuarioAutenticado autenticado, int jugadorId, int clipId) {
+        acceso.verificarEscrituraPropia(autenticado, jugadorId);
+        borrarClip(() -> delJugador(jugadorId, clipId));
+    }
+
+    private void borrarClip(Supplier<ClipTecnica> busqueda) {
         ClipTecnica clip = transaccion.execute(estado -> {
-            ClipTecnica encontrado = delPlan(jugadorId, planId, clipId);
+            ClipTecnica encontrado = busqueda.get();
             clips.delete(encontrado);
             return encontrado;
         });
@@ -265,10 +300,30 @@ public class ClipTecnicaService {
         return aRespuesta(clip);
     }
 
+    // Igual, sin pasar por el plan: sirve también para un clip sin serie (T140).
+    @Transactional
+    public ClipJugadorResponse comentarDelJugador(
+            UsuarioAutenticado autenticado, int jugadorId, int clipId, String texto) {
+
+        acceso.verificarEscrituraPlan(autenticado, jugadorId);
+        ClipTecnica clip = delJugador(jugadorId, clipId);
+        clip.comentar(texto, clock.instant());
+        return aRespuestaJugador(clip);
+    }
+
     @Transactional
     public void quitarComentario(UsuarioAutenticado autenticado, int jugadorId, int planId, int clipId) {
         acceso.verificarEscrituraPlan(autenticado, jugadorId);
-        ClipTecnica clip = delPlan(jugadorId, planId, clipId);
+        quitarComentarioDe(delPlan(jugadorId, planId, clipId));
+    }
+
+    @Transactional
+    public void quitarComentario(UsuarioAutenticado autenticado, int jugadorId, int clipId) {
+        acceso.verificarEscrituraPlan(autenticado, jugadorId);
+        quitarComentarioDe(delJugador(jugadorId, clipId));
+    }
+
+    private static void quitarComentarioDe(ClipTecnica clip) {
         if (clip.getComentario() == null) {
             throw new RecursoNoEncontradoException("El clip no tiene comentario");
         }
@@ -354,6 +409,13 @@ public class ClipTecnicaService {
                 .orElseThrow(() -> new RecursoNoEncontradoException("Clip no encontrado"));
     }
 
+    // El clip del jugador, tenga o no serie; de otro jugador, 404.
+    private ClipTecnica delJugador(int jugadorId, int clipId) {
+        return clips.findById(clipId)
+                .filter(clip -> clip.getJugador().getId() == jugadorId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Clip no encontrado"));
+    }
+
     private static PlanAsignadoSerie serie(PlanAsignado plan, int serieId) {
         return plan.getSemanas().stream()
                 .flatMap(semana -> semana.getDias().stream())
@@ -400,6 +462,18 @@ public class ClipTecnicaService {
     private static String numero(double valor) {
         return BigDecimal.valueOf(valor).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros()
                 .toPlainString().replace('.', ',');
+    }
+
+    private ClipJugadorResponse aRespuestaJugador(ClipTecnica clip) {
+        return new ClipJugadorResponse(
+                clip.getId(),
+                clip.getEjercicio().getId(),
+                clip.getEjercicio().getNombre(),
+                clip.getFecha(),
+                clip.getSerieTexto(),
+                clip.getComentario(),
+                clip.getCreadoEn(),
+                clip.getCreadoEn().plus(Duration.ofDays(DIAS_DE_VIDA)).atZone(clock.getZone()).toLocalDate());
     }
 
     private static ClipTecnicaResponse aRespuesta(ClipTecnica clip) {

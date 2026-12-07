@@ -9,6 +9,23 @@ argument-hint: "[id de tarea opcional, ej. T1] [cerrar]"
 
 Tu único trabajo en esta sesión es la tarea de `docs/NEXT_ACTION.md`. Argumento del usuario: $ARGUMENTS
 
+## 0. Roles: vos liderás, los subagentes leen y escriben
+
+Vos (Opus) sos el **líder**: pensás, decidís y cuidás la calidad. No hacés el trabajo mecánico:
+
+- **Leer código → subagente `explore`** (Haiku, `.claude/agents/explore.md`). Pedile los archivos de la tarea y lo que necesites saber de ellos (firmas, cómo se usa algo, dónde está un test). Pedí en paralelo lo que sea independiente.
+- **Escribir código y correr tests → subagente `implementer`** (Sonnet, `.claude/agents/implementer.md`). Le pasás el plan ya decidido.
+- **Lo tuyo:** leer los documentos de `docs/` del punto 1 (son cortos y son el razonamiento de la tarea), armar y revisar el plan, revisar el resultado del `implementer` y verificar "Terminado cuando".
+
+Los subagentes no ven esta conversación: cada pedido tiene que traer todo lo que necesitan (rutas, decisiones citadas, el plan, qué está fuera de alcance, qué devolver).
+
+**No escribas código vos.** Solo te metés si el `implementer` se queda dando vueltas:
+
+- devolvió el bloque "Si te trabás" (2 intentos fallidos con lo mismo), o
+- ya le pediste 2 correcciones por el mismo problema y sigue sin quedar bien.
+
+En ese caso, primero pensá la causa con lo que te reportó y, si hace falta, mirá vos el archivo o el error puntual. Después, o le devolvés al `implementer` una indicación concreta (qué cambiar y dónde), o hacés vos el arreglo puntual si es más corto que explicarlo. Decí en una línea al usuario que intervino el líder y por qué.
+
 ## 1. Qué leer (y nada más)
 
 Leé en este orden y no abras otros documentos:
@@ -16,13 +33,15 @@ Leé en este orden y no abras otros documentos:
 1. `docs/NEXT_ACTION.md`, completo. Define la tarea, los archivos, cuándo está terminada y qué queda fuera de alcance.
 2. `docs/DECISIONS.md`: **solo los puntos que NEXT_ACTION cita** (por ejemplo "decisión 38"). Buscalos por número; no leas el resto.
 3. `docs/PROJECT_MAP.md`: solo las secciones que necesites para ubicar los archivos de la tarea (paquetes, endpoints, tests).
-4. Los archivos de código listados en "Archivos" de NEXT_ACTION.
+4. Los archivos de código listados en "Archivos" de NEXT_ACTION: **a través de `explore`**, no los abras vos. Pedile lo que el plan necesita de cada uno.
 
 No leas `docs/CURRENT_STATE.md` ni `docs/SESSION_LOG.md`: las otras tareas no te incumben.
 
 La palabra "cerrar" en el argumento no es parte del id de la tarea: ver el paso 4 de "Terminar". Si el argumento nombra una tarea distinta de la de NEXT_ACTION, pará y preguntá cuál es la correcta antes de leer nada más.
 
 ### Buscar archivos
+
+Estas reglas valen para los pedidos que le hacés a `explore`: incluilas en el pedido.
 
 - Usá primero las rutas exactas de NEXT_ACTION y PROJECT_MAP. Base del código: `src/main/java/com/entrenamiento/app_entrenamiento/`; tests: `src/test/java/com/entrenamiento/app_entrenamiento/`.
 - Si necesitás un archivo que no está listado (por ejemplo, para ver cómo se usa una clase), buscalo con un `grep` puntual por el nombre de la clase o método. Nada de recorridos amplios del repo.
@@ -56,6 +75,14 @@ El plan (con esta revisión) es informativo: **no esperes respuesta** y seguí, 
 
 ## 3. Reglas mientras trabajás
 
+### Delegar y revisar
+
+1. Con el plan revisado, pasale al `implementer` un pedido completo: la tarea, los archivos a crear o modificar con qué cambia en cada uno, las decisiones de `DECISIONS.md` que aplican (copiadas, no solo el número), lo que está fuera de alcance y qué tests correr. Si la tarea tiene partes independientes en archivos distintos, podés pasarlas a dos `implementer` en paralelo; nunca dos sobre el mismo archivo.
+2. Cuando vuelva, **revisá la calidad vos**: mirá el `git diff` de los archivos tocados y comparalo con el plan, las decisiones citadas y el estilo del código vecino. Buscá bugs, casos borde sin cubrir, cambios fuera de alcance y tests que no prueban lo que dicen.
+3. Si algo no está bien, devolvéselo al `implementer` con qué corregir y dónde. Contá las rondas: a la segunda corrección por el mismo problema, aplicá lo de "Solo te metés" del punto 0.
+
+Las reglas de abajo valen para todos: incluilas en el pedido al `implementer` cuando apliquen.
+
 - **Solo lo que pide la tarea.** No refactorices, no renombres, no reformatees, no actualices dependencias ni agregues tests o funcionalidades que la tarea no menciona.
 - **No toques archivos fuera de la lista** de NEXT_ACTION. Si de verdad hace falta uno más, explicá por qué y pedí permiso antes de editarlo.
 - **"Fuera de alcance" es una prohibición**, no una sugerencia.
@@ -73,7 +100,7 @@ El plan (con esta revisión) es informativo: **no esperes respuesta** y seguí, 
 
 ## 4. Terminar
 
-1. Hacé la corrida completa final (ver "Tests y comprobaciones") y verificá cada punto de "Terminado cuando" de NEXT_ACTION.
+1. Pedile al `implementer` la corrida completa final (ver "Tests y comprobaciones"), con el resumen como respuesta. Vos verificá cada punto de "Terminado cuando" de NEXT_ACTION contra el diff y ese resumen.
 2. Reportá de forma breve:
    - qué cambiaste (archivos);
    - el resultado de los tests (cuántos, en verde o no);
