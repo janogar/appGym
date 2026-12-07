@@ -2,25 +2,30 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T137 — Pestaña "RM" del entrenador
+## Siguiente tarea: T138 — Cierre del paso 17 (RM con gráfico)
 
-Tercera tarea del paso 17 (RM con gráfico, T135–T138). T136 dejó el gráfico en `/rm` (`GraficoRM.tsx`, cargado con `lazy` dentro de `RM.tsx`) el 2026-12-06.
+Cuarta y última tarea del paso 17 (T135–T138). T137 dejó el 2026-12-07 la pestaña "RM" del entrenador en `/jugadores/:id/rm` (`RMDeJugador` en `JugadorEntrenador.tsx`, con `ListaRM` de `RM.tsx` en solo lectura) y el link de "RM nuevos" de `/hoy` apuntando ahí.
 
-- **Qué hacer:** pestaña "RM" en `/jugadores/:id` (`/jugadores/:id/rm`, junto a Plan y Progreso) con la misma lista de RM por ejercicio y el gráfico con su rango (`?rango=`), en solo lectura: sin "Cargar RM", "Editar" ni "Borrar". El link de "RM nuevos" del panel `/hoy` lleva ahí. Reutilizar `GraficoRM` y lo que haga falta de `RM.tsx`.
-- **Archivos:** `web/src/paginas/JugadorEntrenador.tsx`, `web/src/rutas.tsx` (ruta nueva), `web/src/paginas/PanelEntrenador.tsx` (link), `web/src/paginas/RM.tsx` si hay que compartir la lista, y los tests `web/src/paginas/JugadorEntrenador.test.tsx` y `web/src/paginas/PanelEntrenador.test.tsx`.
-- **Decisión nueva:** ninguna en esta tarea; aplica la 157, acordada (entra a `DECISIONS.md` en T138).
-- **Terminado cuando:** tests de Vitest en `JugadorEntrenador.test.tsx` (pestaña visible, lista y gráfico en lectura, sin botones de edición) y `PanelEntrenador.test.tsx` (el link de "RM nuevos" lleva a `/jugadores/:id/rm`); `./mvnw clean verify` en verde.
-- **Fuera de alcance:** cambios en la API, el peso máximo de los resultados en el gráfico, cambios en `formatoRM.ts` salvo que hagan falta, el cierre del paso (T138).
-- **Siguiente:** T138 (cierre del paso 17: decisión 157 a `DECISIONS.md`, merge a `main` con permiso, deploy y prueba a mano en el celular); después los pasos 18 y 19 (`CURRENT_STATE.md`, con las preguntas 5–13 por acordar con `/acordar`) y al final T107.
+- **Qué hacer:** pasar la decisión 157 a `DECISIONS.md` (como punto siguiente al final, con lo acordado abajo); merge de `desarrollo` a `main` **con permiso del usuario** (decisión 42); deploy; prueba a mano en el celular, como jugador (`/rm`: abrir un ejercicio con varios RM en fechas distintas, ver el gráfico arriba del historial, cambiar el rango y que quede en `?rango=`, un ejercicio con un solo RM) y como entrenador (pestaña "RM" de `/jugadores/:id` en lectura, sin "Cargar RM", "Editar" ni "Borrar", y el link de "RM nuevos" de `/hoy`).
+- **Archivos:** `docs/DECISIONS.md`; ningún cambio de código salvo que la prueba a mano encuentre un problema.
+- **Decisión nueva:** la 157 entra a `DECISIONS.md` en esta tarea (texto en "Decisiones propuestas" de `docs/CURRENT_STATE.md`, pasos 17 a 19, con lo acordado abajo).
+- **Terminado cuando:** decisión 157 en `DECISIONS.md`; `main` desplegado con el paso 17 y probado a mano en el celular (jugador y entrenador).
+- **Fuera de alcance:** el peso máximo de los resultados en el gráfico, cambios en la API, los pasos 18 y 19.
+- **Siguiente:** los pasos 18 y 19 (`CURRENT_STATE.md`, con las preguntas 5–13 por acordar con `/acordar`) y al final T107.
 
 ### Acordado con el usuario (2026-12-05, con /acordar)
 
-- **Decisión asociada:** 157 (texto en "Decisiones propuestas" de `docs/CURRENT_STATE.md`, pasos 17 a 19).
-- **Respuestas del usuario:** (1) el gráfico va dentro de cada fila, arriba del historial; (2) rango "3 meses / 1 año / Todo", por defecto "1 año", en `?rango=`; (3) el entrenador lo ve en una pestaña nueva "RM" de `/jugadores/:id` (Plan, Progreso, RM), en solo lectura; el link de "RM nuevos" del panel `/hoy` lleva ahí; (4) solo el RM, sin el peso máximo de los resultados.
+- **Decisión asociada:** 157 (texto en "Decisiones propuestas" de `docs/CURRENT_STATE.md`, pasos 17 a 19). Entra a `DECISIONS.md` al cerrar el paso (T138), con lo acordado acá.
+- **Respuestas del usuario a las preguntas 1–4:**
+  1. **Dónde va el gráfico:** dentro de cada fila de `/rm`: al abrir el ejercicio se ve el gráfico arriba de su historial.
+  2. **Rango:** el jugador lo elige ("3 meses / 1 año / Todo"); por defecto, "1 año". Se recuerda en `?rango=`.
+  3. **Entrenador:** pestaña nueva "RM" en `/jugadores/:id` (Plan, Progreso, RM), en solo lectura; el link de "RM nuevos" del panel `/hoy` lleva ahí.
+  4. **Peso máximo de resultados en el gráfico:** no, por ahora; el gráfico muestra solo el RM.
 - **Sin cambios en la API:** el gráfico sale de `GET /api/jugadores/{id}/rm` tal como está.
-- **T137:** `/jugadores/:id/rm` en `JugadorEntrenador.tsx`: la misma lista con el gráfico, sin "Cargar RM", "Editar" ni "Borrar". El link de "RM nuevos" de `/hoy` lleva ahí. Terminado cuando: tests de Vitest en `JugadorEntrenador.test.tsx` y `PanelEntrenador.test.tsx`.
 
 ## Verificación pendiente
+
+- **Pestaña "RM" del entrenador (T137).** No se vio a mano: la pestaña en `/jugadores/:id/rm` (lista, gráfico y rango en lectura, sin botones de edición) y el link de "RM nuevos" de `/hoy`; queda para la prueba de T138.
 
 - **Paso 14 en producción y celular real (T119–T123).** Probado a mano en entorno local descartable (`localhost:5173`, escritorio y vista móvil); falta verificar sobre `main` desplegado en `https://erreme.tail7a67d4.ts.net` y en el celular real (asignar plantilla con bloques, minutos `5m` / `1m30s` en editor/plan/resultado/PDF, `Bloque X3` en "Importar escritura" con error y `"¿Cómo se escribe?"`, y `"N vueltas"` en `RecuadroBloque`).
 

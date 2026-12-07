@@ -1,7 +1,7 @@
 import { MantineProvider } from '@mantine/core'
 import { Notifications } from '@mantine/notifications'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter } from 'react-router'
@@ -40,6 +40,8 @@ function renderizar(ruta: string) {
 // La página baja en su propio chunk (decisión 119), con recharts: se carga antes de los tests para
 // que el primero no pase su espera bajando el módulo.
 beforeAll(() => import('./JugadorEntrenador'))
+// El gráfico de RM también baja en su propio chunk (decisión 119).
+beforeAll(() => import('./GraficoRM'))
 
 beforeEach(() => {
   // El lun 30/11 al mediodía de Buenos Aires, sin tocar los timers (MSW y Testing Library los usan).
@@ -858,5 +860,79 @@ describe('plan de un jugador para el entrenador', () => {
     expect(within(circuito).getByText('Burpees')).toBeInTheDocument()
     expect(within(circuito).queryByRole('timer')).not.toBeInTheDocument()
     expect(within(circuito).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  const RMS_DE_ANA = [
+    {
+      ejercicioId: 4,
+      ejercicioNombre: 'Hip thrust',
+      vigente: { id: 41, peso: 100, fecha: '2026-11-12' },
+      historial: [
+        { id: 41, peso: 100, fecha: '2026-11-12' },
+        { id: 40, peso: 92.5, fecha: '2026-10-01' },
+      ],
+    },
+    {
+      ejercicioId: 1,
+      ejercicioNombre: 'Sentadilla',
+      vigente: { id: 11, peso: 110, fecha: '2026-11-20' },
+      historial: [{ id: 11, peso: 110, fecha: '2026-11-20' }],
+    },
+  ]
+
+  function rmsDeAna(respuesta: object[] = RMS_DE_ANA) {
+    return http.get('/api/jugadores/10/rm', () => HttpResponse.json(respuesta))
+  }
+
+  it('la pestaña RM lleva a los RM del jugador, conservando el plan elegido', async () => {
+    const { handlers } = conAna()
+    servidor.use(...handlers, rmsDeAna())
+    const router = renderizar('/jugadores/10/plan?plan=4')
+
+    await userEvent.click(await screen.findByRole('tab', { name: 'RM' }))
+
+    expect(await screen.findByRole('button', { name: /^Hip thrust/ })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/jugadores/10/rm')
+    expect(router.state.location.search).toBe('?plan=4')
+    expect(screen.getByRole('tab', { name: 'RM' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('en RM muestra la lista y el gráfico en lectura, sin botones de edición', async () => {
+    const { handlers } = conAna()
+    servidor.use(...handlers, rmsDeAna())
+    renderizar('/jugadores/10/rm')
+
+    await userEvent.click(await screen.findByRole('button', { name: /^Hip thrust/ }))
+
+    expect(await screen.findByRole('img', { name: 'Evolución del RM de Hip thrust' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: '1 año' })).toBeChecked()
+    const lista = await screen.findByRole('list', { name: 'Historial de Hip thrust' })
+    const primero = within(lista).getAllByRole('listitem')[0]
+    expect(primero).toHaveTextContent('100 kg · 12/11/2026')
+    expect(within(primero).getByText('Vigente')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cargar RM' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Borrar' })).not.toBeInTheDocument()
+  })
+
+  it('el rango del gráfico se cambia y queda en ?rango=', async () => {
+    const { handlers } = conAna()
+    servidor.use(...handlers, rmsDeAna())
+    const router = renderizar('/jugadores/10/rm')
+
+    await userEvent.click(await screen.findByRole('button', { name: /^Hip thrust/ }))
+    await userEvent.click(await screen.findByRole('radio', { name: 'Todo' }))
+
+    await waitFor(() => expect(router.state.location.search).toContain('rango=todo'))
+    expect(screen.getByRole('radio', { name: 'Todo' })).toBeChecked()
+  })
+
+  it('sin RM muestra el mensaje sin botón para cargar', async () => {
+    const { handlers } = conAna()
+    servidor.use(...handlers, rmsDeAna([]))
+    renderizar('/jugadores/10/rm')
+
+    expect(await screen.findByText('Todavía no cargó ningún RM')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cargar RM' })).not.toBeInTheDocument()
   })
 })

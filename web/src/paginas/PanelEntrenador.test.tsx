@@ -158,7 +158,7 @@ describe('panel del entrenador', () => {
     const rms = screen.getByRole('list', { name: 'RM nuevos esta semana' })
     expect(within(rms).getByText('Sentadilla')).toBeInTheDocument()
     expect(within(rms).getByText('120,5 kg')).toBeInTheDocument()
-    expect(within(rms).getByRole('link', { name: 'Ana Pérez' })).toHaveAttribute('href', '/jugadores/10/progreso')
+    expect(within(rms).getByRole('link', { name: 'Ana Pérez' })).toHaveAttribute('href', '/jugadores/10/rm')
 
     const jugadores = screen.getByRole('list', { name: 'Jugadores' })
     const ana = within(jugadores).getByRole('listitem', { name: 'Ana Pérez' })

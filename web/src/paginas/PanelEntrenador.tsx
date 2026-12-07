@@ -294,7 +294,7 @@ export function PanelEntrenador() {
                 <Card key={rm.id} withBorder padding="sm" role="listitem">
                   <Group justify="space-between" wrap="wrap" gap="xs">
                     <Group gap="xs" wrap="wrap">
-                      <Anchor component={Link} to={`/jugadores/${jugadorId}/progreso`} fw={600}>
+                      <Anchor component={Link} to={`/jugadores/${jugadorId}/rm`} fw={600}>
                         {jugadorNombre}
                       </Anchor>
                       <Text size="sm">{rm.ejercicioNombre}</Text>

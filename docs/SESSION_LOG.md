@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-07 — T137: pestaña "RM" del entrenador
+
+- **Objetivo:** que el entrenador vea los RM del jugador con el gráfico en una pestaña "RM" de `/jugadores/:id`, en solo lectura (decisión 157), y que el link de "RM nuevos" de `/hoy` lleve ahí.
+- **Resultado:** `ListaRM` extraída en `RM.tsx` (consulta, filas, gráfico lazy, `?rango=` e historial; los botones de edición solo con `edicion`), `RMDeJugador` y la pestaña "RM" en `JugadorEntrenador.tsx`, ruta `/jugadores/:id/rm` y link de `PanelEntrenador.tsx`. 4 tests nuevos en `JugadorEntrenador.test.tsx` y 1 ajustado en `PanelEntrenador.test.tsx`. Commit `feat: pestaña RM del entrenador (T137)`.
+- **Verificaciones:** `./mvnw clean verify` en verde: 927 del backend y 507 de Vitest (32 archivos); la primera corrida falló por Docker Desktop cerrado. No probado a mano.
+- **Pendientes:** ninguno.
+
 ## 2026-12-06 — T136: gráfico de RM en `/rm`
 
 - **Objetivo:** el gráfico escalonado del RM con selector de rango dentro de cada fila de `/rm` (decisión 157).

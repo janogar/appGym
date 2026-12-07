@@ -10,8 +10,9 @@ import { ModalFuncionesJugador } from './ModalFuncionesJugador'
 import { SeccionPesoCorporal } from './PesoCorporal'
 import { VistaPlan } from './Plan'
 import { ConPlanElegido, type PlanDeLaLista, SeccionesDeProgreso } from './Progreso'
+import { ListaRM } from './RM'
 
-type Vista = 'plan' | 'progreso'
+type Vista = 'plan' | 'progreso' | 'rm'
 
 function mensajeDeError(e: Error): string {
   return e instanceof ErrorApi ? e.detalle : 'Ocurrió un error inesperado.'
@@ -30,7 +31,7 @@ function useJugadorDeLaRuta() {
   return { jugadorId, elegido, elegirPlan }
 }
 
-/** El nombre del jugador, "Desactivado" si lo está (decisión 14) y las pestañas Plan y Progreso. */
+/** El nombre del jugador, "Desactivado" si lo está (decisión 14) y las pestañas Plan, Progreso y RM. */
 function Encabezado({ jugadorId, vista, elegido }: { jugadorId: number; vista: Vista; elegido: string | null }) {
   const navigate = useNavigate()
   const [editandoFunciones, setEditandoFunciones] = useState(false)
@@ -81,6 +82,7 @@ function Encabezado({ jugadorId, vista, elegido }: { jugadorId: number; vista: V
         <Tabs.List>
           <Tabs.Tab value="plan">Plan</Tabs.Tab>
           <Tabs.Tab value="progreso">Progreso</Tabs.Tab>
+          <Tabs.Tab value="rm">RM</Tabs.Tab>
         </Tabs.List>
       </Tabs>
       <ModalFuncionesJugador
@@ -183,6 +185,17 @@ export function ProgresoDeJugador() {
         )}
       </ConPlanElegido>
       <SeccionPesoCorporal jugadorId={jugadorId} editable={false} />
+    </Stack>
+  )
+}
+
+/** Los RM de un jugador para su entrenador, en /jugadores/:id/rm, en lectura (decisión 157). */
+export function RMDeJugador() {
+  const { jugadorId, elegido } = useJugadorDeLaRuta()
+  return (
+    <Stack>
+      <Encabezado jugadorId={jugadorId} vista="rm" elegido={elegido} />
+      <ListaRM jugadorId={jugadorId} textoVacio="Todavía no cargó ningún RM" />
     </Stack>
   )
 }
