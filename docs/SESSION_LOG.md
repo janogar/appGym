@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-07 — T142: cierre del paso 18 (en curso)
+
+- **Objetivo:** cerrar el paso 18: decisión 158 a `DECISIONS.md`, merge, deploy con V35 y prueba en el celular.
+- **Resultado:** decisión 158 al final de `DECISIONS.md`, con lo implementado en T139–T141 (borrar y comentar fuera del plan, "Mis videos" según `funciones.clips` o algún clip, filtro en `?ejercicioId=`, aviso a 7 días o menos). `desarrollo` y `main` en `bf71b5e` (fast-forward, push del usuario con su aprobación; el push desde Claude Code lo rechazaron los permisos de la app). El deploy quedó en curso al cerrar.
+- **Verificaciones:** `./mvnw clean verify`: 938 del backend y 520 de Vitest (33 archivos) en verde. No se vio el final del deploy ni V35 en el servidor; la prueba en el celular no se hizo.
+- **Pendientes:** confirmar el deploy de `bf71b5e` con V35 y hacer la prueba en el celular (siguen en T142).
+
 ## 2026-12-07 — T141: web de "Mis videos" y pestaña "Videos" del entrenador
 
 - **Objetivo:** tercera tarea del paso 18 (decisión 158): ver los clips del jugador en un solo lugar, en la web del jugador y del entrenador.
