@@ -33,6 +33,7 @@ import com.entrenamiento.app_entrenamiento.model.Rol;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
 import com.entrenamiento.app_entrenamiento.repository.ComentarioDiaRepository;
 import com.entrenamiento.app_entrenamiento.repository.EstadoDiaRepository;
+import com.entrenamiento.app_entrenamiento.repository.SensacionDiaRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
 import com.entrenamiento.app_entrenamiento.repository.ResultadoCircuitoRepository;
@@ -92,7 +93,7 @@ class MovimientoDiaServiceTest {
     void preparar() {
         service = new MovimientoDiaService(
                 new PlanAsignadoService(planes, registrosRM, resultados, mock(ResultadoCircuitoRepository.class),
-                        mock(ComentarioDiaRepository.class), mock(EstadoDiaRepository.class), acceso, RELOJ),
+                        mock(ComentarioDiaRepository.class), mock(EstadoDiaRepository.class), mock(SensacionDiaRepository.class), acceso, RELOJ),
                 acceso, resultados, RELOJ);
         plan = plan(PLAN_ID, JUGADOR_ID, true, 0);
         PlanAsignado inactivo = plan(PLAN_INACTIVO_ID, JUGADOR_ID, false, 100);

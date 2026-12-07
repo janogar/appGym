@@ -34,10 +34,13 @@ import com.entrenamiento.app_entrenamiento.model.PlanAsignadoEjercicio;
 import com.entrenamiento.app_entrenamiento.model.RegistroRM;
 import com.entrenamiento.app_entrenamiento.model.ResultadoCircuito;
 import com.entrenamiento.app_entrenamiento.model.Rol;
+import com.entrenamiento.app_entrenamiento.model.SensacionDia;
 import com.entrenamiento.app_entrenamiento.model.TipoCarga;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
+import com.entrenamiento.app_entrenamiento.model.ZonaDolor;
 import com.entrenamiento.app_entrenamiento.repository.ComentarioDiaRepository;
 import com.entrenamiento.app_entrenamiento.repository.EstadoDiaRepository;
+import com.entrenamiento.app_entrenamiento.repository.SensacionDiaRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
 import com.entrenamiento.app_entrenamiento.repository.ResultadoCircuitoRepository;
@@ -78,6 +81,9 @@ class PlanAsignadoServiceTest {
     private EstadoDiaRepository estados;
 
     @Mock
+    private SensacionDiaRepository sensaciones;
+
+    @Mock
     private AccesoJugadorService acceso;
 
     private PlanAsignadoService service;
@@ -92,7 +98,7 @@ class PlanAsignadoServiceTest {
     @BeforeEach
     void preparar() {
         service = new PlanAsignadoService(
-                planes, registrosRM, resultados, resultadosCircuito, comentarios, estados, acceso, RELOJ);
+                planes, registrosRM, resultados, resultadosCircuito, comentarios, estados, sensaciones, acceso, RELOJ);
         sentadilla = new Ejercicio(10, "Sentadilla", "P");
         plan = plan(PLAN_ID, JUGADOR_ID, true, "2026-12-01T10:00:00Z");
         inactivo = plan(PLAN_INACTIVO_ID, JUGADOR_ID, false, "2026-11-01T10:00:00Z");
@@ -204,6 +210,32 @@ class PlanAsignadoServiceTest {
         assertThat(respuesta.semanas().get(1).dias().get(0).estado()).isNull();
     }
 
+    // T149: cada día lleva su sensación; uno sin sensación, null.
+    @Test
+    void cadaDiaLlevaSuSensacion() {
+        ReflectionTestUtils.setField(plan.getSemanas().get(0).getDias().get(0), "id", 801);
+        ReflectionTestUtils.setField(plan.getSemanas().get(1).getDias().get(0), "id", 802);
+        SensacionDia sensacion = new SensacionDia(
+                plan.getSemanas().get(0).getDias().get(0), 4, 8, 3, List.of(ZonaDolor.RODILLA, ZonaDolor.CODO),
+                Instant.parse("2026-12-08T12:00:00Z"));
+        ReflectionTestUtils.setField(sensacion, "id", 66);
+        sensacion.editar(5, 9, 2, List.of(ZonaDolor.HOMBRO), Instant.parse("2026-12-08T13:00:00Z"));
+        when(sensaciones.findByPlanId(PLAN_ID)).thenReturn(List.of(sensacion));
+
+        PlanAsignadoResponse respuesta = service.activo(jugador, JUGADOR_ID);
+
+        PlanAsignadoResponse.SensacionDia leida = respuesta.semanas().get(0).dias().get(0).sensacion();
+        assertThat(leida.id()).isEqualTo(66);
+        assertThat(leida.cansancio()).isEqualTo(5);
+        assertThat(leida.esfuerzo()).isEqualTo(9);
+        assertThat(leida.dolor()).isEqualTo(2);
+        assertThat(leida.zonas()).containsExactly(ZonaDolor.HOMBRO);
+        assertThat(leida.creadoEn()).isEqualTo(Instant.parse("2026-12-08T12:00:00Z"));
+        assertThat(leida.editadoEn()).isEqualTo(Instant.parse("2026-12-08T13:00:00Z"));
+        assertThat(leida.leidoEn()).isNull();
+        assertThat(respuesta.semanas().get(1).dias().get(0).sensacion()).isNull();
+    }
+
     // T129: el primer ejercicio del circuito lleva su resultadoCircuito.
     @Test
     void cadaCircuitoLlevaSuResultado() {
@@ -233,7 +265,7 @@ class PlanAsignadoServiceTest {
     void hoySaleDelRelojConfigurado() {
         Clock tarde = Clock.fixed(Instant.parse("2026-12-09T02:30:00Z"), ZONA);
         service = new PlanAsignadoService(
-                planes, registrosRM, resultados, resultadosCircuito, comentarios, estados, acceso, tarde);
+                planes, registrosRM, resultados, resultadosCircuito, comentarios, estados, sensaciones, acceso, tarde);
 
         PlanAsignadoResponse respuesta = service.activo(jugador, JUGADOR_ID);
 

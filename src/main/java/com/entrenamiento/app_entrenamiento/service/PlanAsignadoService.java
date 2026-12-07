@@ -12,6 +12,7 @@ import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoResponse;
 import com.entrenamiento.app_entrenamiento.model.PlanAsignado;
 import com.entrenamiento.app_entrenamiento.repository.ComentarioDiaRepository;
 import com.entrenamiento.app_entrenamiento.repository.EstadoDiaRepository;
+import com.entrenamiento.app_entrenamiento.repository.SensacionDiaRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
 import com.entrenamiento.app_entrenamiento.repository.ResultadoCircuitoRepository;
@@ -35,6 +36,7 @@ public class PlanAsignadoService {
     private final ResultadoCircuitoRepository resultadosCircuito;
     private final ComentarioDiaRepository comentarios;
     private final EstadoDiaRepository estados;
+    private final SensacionDiaRepository sensaciones;
     private final AccesoJugadorService acceso;
     private final Clock clock;
 
@@ -45,6 +47,7 @@ public class PlanAsignadoService {
             ResultadoCircuitoRepository resultadosCircuito,
             ComentarioDiaRepository comentarios,
             EstadoDiaRepository estados,
+            SensacionDiaRepository sensaciones,
             AccesoJugadorService acceso,
             Clock clock) {
 
@@ -54,6 +57,7 @@ public class PlanAsignadoService {
         this.resultadosCircuito = resultadosCircuito;
         this.comentarios = comentarios;
         this.estados = estados;
+        this.sensaciones = sensaciones;
         this.acceso = acceso;
         this.clock = clock;
     }
@@ -84,7 +88,7 @@ public class PlanAsignadoService {
     }
 
     // También lo usan EdicionPlanAsignadoService, MovimientoDiaService,
-    // ResultadoPlanService, ComentarioDiaService y EstadoDiaService.
+    // ResultadoPlanService, ComentarioDiaService, EstadoDiaService y SensacionDiaService.
     PlanAsignado delJugador(int jugadorId, int planId) {
         return planes.findById(planId)
                 .filter(plan -> plan.getJugador().getId() == jugadorId)
@@ -99,6 +103,7 @@ public class PlanAsignadoService {
                 resultadosCircuito.findByPlanId(plan.getId()),
                 comentarios.findByPlanId(plan.getId()),
                 estados.findByPlanId(plan.getId()),
+                sensaciones.findByPlanId(plan.getId()),
                 LocalDate.now(clock));
     }
 }

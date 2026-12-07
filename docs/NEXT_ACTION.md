@@ -2,30 +2,27 @@
 
 La próxima sesión empieza acá.
 
-## Siguiente tarea: T149 — sensación al terminar el día: API
+## Siguiente tarea: T150 — tarjeta "¿Cómo terminaste?" en la web
 
-Primera tarea del paso 20 (T149–T152, decisión 160). El jugador carga cómo terminó el día (cansancio, esfuerzo, dolor y zonas) y el entrenador lo lee con el plan. Esta tarea hace solo el backend, con el molde de "¿Cómo llegás hoy?" (`EstadoDia`, decisión 128, V27).
+Segunda tarea del paso 20 (T149–T152, decisión 160). T149 dejó la API: `POST`/`PUT`/`DELETE /api/jugadores/{jugadorId}/planes/{planId}/dias/{diaId}/sensacion` (cuerpo `{cansancio, esfuerzo, dolor, zonas?}`, zonas `CUELLO`…`OTRA`) y `PlanAsignadoResponse.Dia.sensacion` (null si no hay), con sus tipos en `web/src/api/esquema.ts` (`SensacionDiaRequest`, `SensacionDiaResponse`, `PlanAsignadoResponseSensacionDia`). Esta tarea hace solo la web, con el molde de `EstadoDia.tsx`.
 
-- **Qué hacer:** V38 (`sensacion_dia` y `sensacion_dia_zona`), entidad `SensacionDia` y enum `ZonaDolor`, repositorio, DTOs, `SensacionDiaService` (con `Clock`, como `EstadoDiaService`) y `SensacionDiaController` (`POST`/`PUT`/`DELETE …/dias/{diaId}/sensacion`); `PlanAsignadoResponse.Dia.sensacion` cargada en `PlanAsignadoService` y armada en `PlanAsignadoMapper`; OpenAPI y `npm run tipos`. Ver lo acordado abajo.
-- **Archivos:** `src/main/resources/db/migration/V38__sensacion_dia.sql`; en `src/main/java/com/entrenamiento/app_entrenamiento/`: `model/SensacionDia.java`, `model/ZonaDolor.java`, `repository/SensacionDiaRepository.java`, `dto/SensacionDiaRequest.java`, `dto/SensacionDiaResponse.java`, `service/SensacionDiaService.java`, `controller/SensacionDiaController.java`, `dto/PlanAsignadoResponse.java`, `service/PlanAsignadoService.java`, `service/mapper/PlanAsignadoMapper.java`; tests nuevos junto a los de `EstadoDia`; `web/src/api/esquema.ts`.
-- **Terminado cuando:** `./mvnw clean test` en verde con los tests del acuerdo; `OpenApiTest` con 3 operaciones más; commit `feat: sensación al terminar el día en la API (T149)`.
-- **Fuera de alcance:** la tarjeta en la web (T150), "Dolor alto", "Leído" y el aviso `DOLOR_ALTO` (T151, acordadas en `ACUERDOS.md`); el gráfico en el progreso.
+- **Qué hacer:** `SensacionDia.tsx` y su lugar en `/plan` (abajo de los ejercicios del día) y en lectura en `/jugadores/:id/plan`; salto desde "Día terminado". Ver lo acordado abajo.
+- **Archivos:** en `web/src/`: componente nuevo `SensacionDia.tsx` junto a `EstadoDia.tsx`, `Plan.tsx` (o donde se arma la tarjeta de "¿Cómo llegás hoy?"), la vista del plan del entrenador que muestra "Cómo llegó", y sus tests (`SensacionDia.test.tsx`, `Plan.test.tsx` y el de la vista del entrenador).
+- **Terminado cuando:** lo de "Terminado cuando" del acuerdo; commit `feat: tarjeta "¿Cómo terminaste?" en la web (T150)`.
+- **Fuera de alcance:** el backend (hecho en T149); "Dolor alto", "Leído" y el aviso `DOLOR_ALTO` (T151, en `ACUERDOS.md`); el gráfico en el progreso; regenerar `esquema.ts` entero (ver "Sin paso asignado" en `CURRENT_STATE.md`).
 
 ## Acordado con el usuario (2026-12-07, con /acordar)
 
-Preguntas 14–17 y 20 del paso 20, con lo recomendado:
+T149 (la API) ya está hecha.
 
-- **Qué se pregunta (14):** cansancio de 1 a 5, esfuerzo de la sesión de 1 a 10 y dolor de 1 a 5 con zonas.
-- **Zonas (15):** lista fija para tocar: cuello, hombro, codo, muñeca, espalda alta, espalda baja, cadera, rodilla, tobillo, otra (enum `ZonaDolor` en Java).
-- **Cómo se guardan las zonas:** tabla `sensacion_dia_zona` (`sensacion_id`, `zona`, con `CHECK` sobre la lista y `ON DELETE CASCADE`), no `text[]`: el proyecto no usa columnas de lista y así se pueden contar después.
-- **Función (16):** `usa_rpe`, la misma de "¿Cómo llegás hoy?".
-- **Nota propia (17):** no; el texto sigue yendo al comentario del día.
-- **Gráfico en el progreso (20):** no en este paso; los datos quedan guardados.
-- **Migración V38:** `sensacion_dia` (`dia_id` FK a `plan_asignado_dia` con `ON DELETE CASCADE` y `UNIQUE`; `cansancio`, `esfuerzo` y `dolor` con su `CHECK`; `creado_en`, `editado_en`, `leido_en`) y `sensacion_dia_zona`. `leido_en` nace acá y se usa en T151.
-- **Rutas y reglas** (molde de `EstadoDiaService`, con `Clock`): `POST`/`PUT`/`DELETE /api/jugadores/{jugadorId}/planes/{planId}/dias/{diaId}/sensacion`, solo el propio jugador (403). Alta solo en días de hoy o pasados (día futuro 400); edición y borrado sin plazo. Zonas con dolor 1: 400. Ya existe: 409 (también si salta el `UNIQUE`). Plan inactivo, jugador desactivado o `usa_rpe` apagada: 409. Día o sensación inexistente: 404.
-- **Lectura:** `PlanAsignadoResponse.Dia.sensacion` (null si no hay), con las zonas; la leen el jugador, su entrenador y el ADMIN, y se conserva con la función apagada.
-- **Borrado:** en cascada con el día y con la cuenta (84). Al mover un día, la sensación va con él (mismo `dia_id`).
-- **Terminado cuando:** `./mvnw clean test` en verde con tests de migración (`UNIQUE`, rangos, cascada, zonas), unitarios del service (alta, edición, borrado, día futuro 400, zonas con dolor 1 400, duplicado 409, función apagada 409, plan inactivo 409, 403, 404), de API (los tres verbos; lectura con el plan del jugador, su entrenador y el ADMIN) y del mapper; `OpenApiTest` con 3 operaciones más; `esquema.ts` regenerado con `npm run tipos`.
+- **Dónde:** `SensacionDia.tsx` (molde de `EstadoDia.tsx`), abajo de todos los ejercicios del día en `/plan`.
+- **Cuándo (18):** siempre en días de hoy o pasados, nunca en días futuros; destacada (borde de color y "¡Día completo! ¿Cómo terminaste?") cuando el día está completo (`estadoDia` de `Plan.tsx`) o tiene `terminadoEn`.
+- **Con "Día terminado":** al tocarlo, la página baja hasta la tarjeta y la deja abierta para cargar.
+- **Carga:** botones de 1 a 5 para cansancio y dolor, y de 1 a 10 para esfuerzo; zonas como chips solo con dolor > 1 (si vuelve a 1, se limpian); "Guardar", después "Cambiar" y "Borrar" con confirmación; link "Escribirle al entrenador" al comentario del día.
+- **Función apagada:** sin datos no aparece; con datos previos, solo lectura (como `EstadoDia`).
+- **Entrenador:** "Cómo terminó" en lectura en `/jugadores/:id/plan`, con las zonas en texto ("Dolor 4 · rodilla, tobillo") y "editado el d/m".
+- **Terminado cuando:** Vitest de `SensacionDia.test.tsx` y `Plan.test.tsx` (carga, edición, borrado, zonas ocultas con dolor 1, destacada con el día completo o terminado, salto desde "Día terminado", función apagada con datos previos, vista del entrenador) y `./mvnw verify` en verde.
+- Sin decisión nueva: entra en la 160 (texto abajo).
 
 ### Decisión nueva (entra a `DECISIONS.md` al cerrar el paso, en T152)
 

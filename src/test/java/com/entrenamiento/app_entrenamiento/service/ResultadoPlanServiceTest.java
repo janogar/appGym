@@ -46,6 +46,7 @@ import com.entrenamiento.app_entrenamiento.model.TipoEventoAuditoria;
 import com.entrenamiento.app_entrenamiento.model.Usuario;
 import com.entrenamiento.app_entrenamiento.repository.ComentarioDiaRepository;
 import com.entrenamiento.app_entrenamiento.repository.EstadoDiaRepository;
+import com.entrenamiento.app_entrenamiento.repository.SensacionDiaRepository;
 import com.entrenamiento.app_entrenamiento.repository.PlanAsignadoRepository;
 import com.entrenamiento.app_entrenamiento.repository.RegistroRMRepository;
 import com.entrenamiento.app_entrenamiento.repository.ResultadoCircuitoRepository;
@@ -111,7 +112,7 @@ class ResultadoPlanServiceTest {
     void preparar() {
         service = new ResultadoPlanService(
                 new PlanAsignadoService(planes, registrosRM, resultados, mock(ResultadoCircuitoRepository.class),
-                        mock(ComentarioDiaRepository.class), mock(EstadoDiaRepository.class), acceso, RELOJ),
+                        mock(ComentarioDiaRepository.class), mock(EstadoDiaRepository.class), mock(SensacionDiaRepository.class), acceso, RELOJ),
                 acceso, resultados, registrosRM, auditoria, avisos, RELOJ);
         sentadilla = new Ejercicio(10, "Sentadilla", "P");
         plan = plan(PLAN_ID, JUGADOR_ID, true, 0);

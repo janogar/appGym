@@ -108,7 +108,7 @@ class OpenApiTest extends ApiTest {
             }
         }
 
-        assertThat(operaciones).isEqualTo(147);
+        assertThat(operaciones).isEqualTo(150);
     }
 
     // Endpoints y schemas del panel del entrenador (T83, decisión 125).
@@ -154,6 +154,20 @@ class OpenApiTest extends ApiTest {
                 .andExpect(jsonPath("$.components.schemas.ResultadoPlanRequest.properties.rpe").exists())
                 .andExpect(jsonPath("$.components.schemas.ResultadoPlanResponse.properties.rpe").exists())
                 .andExpect(jsonPath("$.components.schemas.PlanAsignadoResponseResultado.properties.rpe").exists());
+    }
+
+    // Endpoints y schemas de la sensación al terminar el día (T149, decisión 160).
+    @Test
+    void sensacionDiaEstaEnElEsquema() throws Exception {
+        String rutaSensacion = "/api/jugadores/{jugadorId}/planes/{planId}/dias/{diaId}/sensacion";
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.paths['" + rutaSensacion + "'].post").exists())
+                .andExpect(jsonPath("$.paths['" + rutaSensacion + "'].put").exists())
+                .andExpect(jsonPath("$.paths['" + rutaSensacion + "'].delete").exists())
+                .andExpect(jsonPath("$.components.schemas.SensacionDiaRequest").exists())
+                .andExpect(jsonPath("$.components.schemas.SensacionDiaResponse").exists())
+                .andExpect(jsonPath("$.components.schemas.PlanAsignadoResponseSensacionDia").exists())
+                .andExpect(jsonPath("$.components.schemas.PlanAsignadoResponseDia.properties.sensacion").exists());
     }
 
     // Videos del catálogo en YouTube (T87, decisión 129).

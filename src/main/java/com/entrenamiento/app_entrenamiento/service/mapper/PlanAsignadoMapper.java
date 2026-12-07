@@ -14,6 +14,7 @@ import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoResponse;
 import com.entrenamiento.app_entrenamiento.dto.PlanAsignadoResumenResponse;
 import com.entrenamiento.app_entrenamiento.dto.ResultadoCircuitoResponse;
 import com.entrenamiento.app_entrenamiento.dto.ResultadoPlanResponse;
+import com.entrenamiento.app_entrenamiento.dto.SensacionDiaResponse;
 import com.entrenamiento.app_entrenamiento.model.ComentarioDia;
 import com.entrenamiento.app_entrenamiento.model.Ejercicio;
 import com.entrenamiento.app_entrenamiento.model.EstadoDia;
@@ -25,6 +26,7 @@ import com.entrenamiento.app_entrenamiento.model.PlanAsignadoSerie;
 import com.entrenamiento.app_entrenamiento.model.RegistroRM;
 import com.entrenamiento.app_entrenamiento.model.ResultadoCircuito;
 import com.entrenamiento.app_entrenamiento.model.ResultadoSeriePlan;
+import com.entrenamiento.app_entrenamiento.model.SensacionDia;
 import com.entrenamiento.app_entrenamiento.model.TipoCarga;
 import com.entrenamiento.app_entrenamiento.util.CalculadoraEntrenamiento;
 
@@ -63,7 +65,7 @@ public final class PlanAsignadoMapper {
     // Plan completo con los kilos de cada serie y su resultado. registros son
     // los RM del jugador; resultados, los de las series del plan (T30);
     // resultadosCircuito, los de los circuitos del plan (T129); comentarios,
-    // los de sus días (T32); estados, los de sus días (T86); hoy sale del
+    // los de sus días (T32); estados, los de sus días (T86); sensaciones, las de sus días (T149); hoy sale del
     // Clock de app.zona-horaria.
     public static PlanAsignadoResponse aResponse(
             PlanAsignado plan,
@@ -72,6 +74,7 @@ public final class PlanAsignadoMapper {
             List<ResultadoCircuito> resultadosCircuito,
             List<ComentarioDia> comentarios,
             List<EstadoDia> estados,
+            List<SensacionDia> sensaciones,
             LocalDate hoy) {
 
         Map<Integer, List<RegistroRM>> rmPorEjercicio = new HashMap<>();
@@ -95,6 +98,10 @@ public final class PlanAsignadoMapper {
         for (EstadoDia estado : estados) {
             estadoPorDia.put(estado.getDia().getId(), estado);
         }
+        Map<Integer, SensacionDia> sensacionPorDia = new HashMap<>();
+        for (SensacionDia sensacion : sensaciones) {
+            sensacionPorDia.put(sensacion.getDia().getId(), sensacion);
+        }
         return new PlanAsignadoResponse(
                 plan.getId(),
                 plan.getJugador().getId(),
@@ -106,7 +113,7 @@ public final class PlanAsignadoMapper {
                 plan.getSemanas().stream()
                         .map(semana -> semana(
                                 semana, rmPorEjercicio, resultadoPorSerie, resultadoPorCircuito,
-                                comentarioPorDia, estadoPorDia, hoy))
+                                comentarioPorDia, estadoPorDia, sensacionPorDia, hoy))
                         .toList());
     }
 
@@ -162,6 +169,20 @@ public final class PlanAsignadoMapper {
                 estado.getEditadoEn());
     }
 
+    // Sensación al terminar un día (T149).
+    public static SensacionDiaResponse aSensacion(SensacionDia sensacion) {
+        return new SensacionDiaResponse(
+                sensacion.getId(),
+                sensacion.getDia().getId(),
+                sensacion.getCansancio(),
+                sensacion.getEsfuerzo(),
+                sensacion.getDolor(),
+                sensacion.getZonas(),
+                sensacion.getCreadoEn(),
+                sensacion.getEditadoEn(),
+                sensacion.getLeidoEn());
+    }
+
     // RM según la fecha del día (decisión 29): un día pasado usa el RM vigente
     // en su fecha; uno de hoy o futuro, el RM actual. null si no hay. Todavía
     // no hay resultados sobre el plan (T30): todos los días cuentan como sin
@@ -200,6 +221,7 @@ public final class PlanAsignadoMapper {
             Map<Integer, ResultadoCircuito> resultadoPorCircuito,
             Map<Integer, ComentarioDia> comentarioPorDia,
             Map<Integer, EstadoDia> estadoPorDia,
+            Map<Integer, SensacionDia> sensacionPorDia,
             LocalDate hoy) {
 
         return new PlanAsignadoResponse.Semana(
@@ -213,6 +235,7 @@ public final class PlanAsignadoMapper {
                                 resultadoPorCircuito,
                                 comentarioPorDia.get(dia.getId()),
                                 estadoPorDia.get(dia.getId()),
+                                sensacionPorDia.get(dia.getId()),
                                 hoy))
                         .toList());
     }
@@ -224,6 +247,7 @@ public final class PlanAsignadoMapper {
             Map<Integer, ResultadoCircuito> resultadoPorCircuito,
             ComentarioDia comentario,
             EstadoDia estado,
+            SensacionDia sensacion,
             LocalDate hoy) {
 
         List<PlanAsignadoResponse.Ejercicio> ejercicios = new ArrayList<>(dia.getEjercicios().size());
@@ -261,7 +285,18 @@ public final class PlanAsignadoMapper {
                                 estado.getFatiga(),
                                 estado.getDolor(),
                                 estado.getCreadoEn(),
-                                estado.getEditadoEn()));
+                                estado.getEditadoEn()),
+                sensacion == null
+                        ? null
+                        : new PlanAsignadoResponse.SensacionDia(
+                                sensacion.getId(),
+                                sensacion.getCansancio(),
+                                sensacion.getEsfuerzo(),
+                                sensacion.getDolor(),
+                                sensacion.getZonas(),
+                                sensacion.getCreadoEn(),
+                                sensacion.getEditadoEn(),
+                                sensacion.getLeidoEn()));
     }
 
     private static PlanAsignadoResponse.Ejercicio ejercicio(

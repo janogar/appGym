@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import com.entrenamiento.app_entrenamiento.model.TipoCarga;
+import com.entrenamiento.app_entrenamiento.model.ZonaDolor;
 
 // Plan asignado completo. plantillaId es la plantilla de origen (null si se
 // borró). Cada día lleva fechaOriginal y fechaActual (decisión 23). En cada
@@ -22,7 +23,8 @@ import com.entrenamiento.app_entrenamiento.model.TipoCarga;
 // true en el primer ejercicio de un circuito (decisión 153), con vueltas
 // (null si son libres) y su resultadoCircuito (null si no está registrado,
 // decisión 154). terminadoEn es cuándo el jugador tocó "Día terminado"
-// (decisión 159), null si no.
+// (decisión 159), null si no. Cada día lleva también su sensación al terminar
+// (T149, decisión 160), null si no la tiene.
 public record PlanAsignadoResponse(
         int id,
         int jugadorId,
@@ -46,13 +48,25 @@ public record PlanAsignadoResponse(
             Instant terminadoEn,
             List<Ejercicio> ejercicios,
             Comentario comentario,
-            EstadoDia estado) {
+            EstadoDia estado,
+            SensacionDia sensacion) {
     }
 
     public record Comentario(int id, String texto, Instant creadoEn, Instant editadoEn) {
     }
 
     public record EstadoDia(int id, int sueno, int fatiga, int dolor, Instant creadoEn, Instant editadoEn) {
+    }
+
+    public record SensacionDia(
+            int id,
+            int cansancio,
+            int esfuerzo,
+            int dolor,
+            List<ZonaDolor> zonas,
+            Instant creadoEn,
+            Instant editadoEn,
+            Instant leidoEn) {
     }
 
     public record Ejercicio(

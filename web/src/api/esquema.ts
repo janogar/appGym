@@ -104,6 +104,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jugadores/{jugadorId}/planes/{planId}/dias/{diaId}/sensacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Editar cómo terminó el jugador un día del plan
+         * @description Reemplaza cansancio, esfuerzo, dolor y zonas y guarda la fecha de edición (editadoEn).
+         */
+        put: operations["editar_6"];
+        /**
+         * Registrar cómo terminó el jugador un día del plan
+         * @description Solo en un día de hoy o pasado (según su fechaActual) y con la función rpe activa; una sensación por día.
+         */
+        post: operations["crear_4"];
+        /** Borrar cómo terminó el jugador un día del plan */
+        delete: operations["borrar_7"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jugadores/{jugadorId}/planes/{planId}/dias/{diaId}/estado": {
         parameters: {
             query?: never;
@@ -2666,6 +2691,7 @@ export interface components {
             ejercicios?: components["schemas"]["PlanAsignadoResponseEjercicio"][];
             comentario?: components["schemas"]["PlanAsignadoResponseComentario"];
             estado?: components["schemas"]["PlanAsignadoResponseEstadoDia"];
+            sensacion?: components["schemas"]["PlanAsignadoResponseSensacionDia"];
         };
         PlanAsignadoResponseEjercicio: {
             /** Format: int32 */
@@ -2737,6 +2763,23 @@ export interface components {
             /** Format: int32 */
             numero?: number;
             dias?: components["schemas"]["PlanAsignadoResponseDia"][];
+        };
+        PlanAsignadoResponseSensacionDia: {
+            /** Format: int32 */
+            id?: number;
+            /** Format: int32 */
+            cansancio?: number;
+            /** Format: int32 */
+            esfuerzo?: number;
+            /** Format: int32 */
+            dolor?: number;
+            zonas?: ("CUELLO" | "HOMBRO" | "CODO" | "MUNECA" | "ESPALDA_ALTA" | "ESPALDA_BAJA" | "CADERA" | "RODILLA" | "TOBILLO" | "OTRA")[];
+            /** Format: date-time */
+            creadoEn?: string;
+            /** Format: date-time */
+            editadoEn?: string;
+            /** Format: date-time */
+            leidoEn?: string;
         };
         PlanAsignadoResponseSerie: {
             /** Format: int32 */
@@ -2823,6 +2866,34 @@ export interface components {
             /** Format: int32 */
             rpe?: number;
             rmActualizado?: boolean;
+        };
+        SensacionDiaRequest: {
+            /** Format: int32 */
+            cansancio: number;
+            /** Format: int32 */
+            esfuerzo: number;
+            /** Format: int32 */
+            dolor: number;
+            zonas?: ("CUELLO" | "HOMBRO" | "CODO" | "MUNECA" | "ESPALDA_ALTA" | "ESPALDA_BAJA" | "CADERA" | "RODILLA" | "TOBILLO" | "OTRA")[];
+        };
+        SensacionDiaResponse: {
+            /** Format: int32 */
+            id?: number;
+            /** Format: int32 */
+            diaId?: number;
+            /** Format: int32 */
+            cansancio?: number;
+            /** Format: int32 */
+            esfuerzo?: number;
+            /** Format: int32 */
+            dolor?: number;
+            zonas?: ("CUELLO" | "HOMBRO" | "CODO" | "MUNECA" | "ESPALDA_ALTA" | "ESPALDA_BAJA" | "CADERA" | "RODILLA" | "TOBILLO" | "OTRA")[];
+            /** Format: date-time */
+            creadoEn?: string;
+            /** Format: date-time */
+            editadoEn?: string;
+            /** Format: date-time */
+            leidoEn?: string;
         };
         EstadoDiaRequest: {
             /** Format: int32 */
@@ -4184,6 +4255,210 @@ export interface operations {
                 };
             };
             /** @description Jugador, plan o día inexistente, o día de otro plan, o el día no tiene estado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El plan no está activo, el jugador está desactivado o la función de RPE está apagada */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    editar_6: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jugadorId: number;
+                planId: number;
+                diaId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SensacionDiaRequest"];
+            };
+        };
+        responses: {
+            /** @description La sensación editada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SensacionDiaResponse"];
+                };
+            };
+            /** @description Cansancio, esfuerzo o dolor faltantes o fuera de rango (esfuerzo de 1 a 10, los otros de 1 a 5), una zona desconocida o zonas con dolor 1 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El usuario no es el propio jugador (su entrenador, el ADMIN u otro jugador) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Jugador, plan o día inexistente, o día de otro plan, o el día no tiene sensación */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El plan no está activo, el jugador está desactivado o la función de RPE está apagada */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    crear_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jugadorId: number;
+                planId: number;
+                diaId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SensacionDiaRequest"];
+            };
+        };
+        responses: {
+            /** @description La sensación creada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SensacionDiaResponse"];
+                };
+            };
+            /** @description Cansancio, esfuerzo o dolor faltantes o fuera de rango (esfuerzo de 1 a 10, los otros de 1 a 5), una zona desconocida o zonas con dolor 1, o un día futuro */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El usuario no es el propio jugador (su entrenador, el ADMIN u otro jugador) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Jugador, plan o día inexistente, o día de otro plan */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El día ya tiene una sensación, el plan no está activo, el jugador está desactivado o la función de RPE está apagada */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    borrar_7: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jugadorId: number;
+                planId: number;
+                diaId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sensación borrada */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sin credenciales o credenciales incorrectas */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description El usuario no es el propio jugador (su entrenador, el ADMIN u otro jugador) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Jugador, plan o día inexistente, o día de otro plan, o el día no tiene sensación */
             404: {
                 headers: {
                     [name: string]: unknown;

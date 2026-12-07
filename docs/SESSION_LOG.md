@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-07 — T149: API de la sensación al terminar el día
+
+- **Objetivo:** hacer el backend de la sensación al terminar el día (primera tarea del paso 20, decisión 160).
+- **Resultado:** V38 (`sensacion_dia` y `sensacion_dia_zona`), `SensacionDia` y `ZonaDolor`, repositorio, DTOs, `SensacionDiaService` y `SensacionDiaController` (`POST`/`PUT`/`DELETE …/dias/{diaId}/sensacion`) y `Dia.sensacion` en el plan; `OpenApiTest` en 150 operaciones. `npm run tipos` en local no reproduce el `esquema.ts` commiteado y rompe la web, así que, con el usuario, se le sumó solo lo de sensación tomado de una regeneración. Commit `feat: sensación al terminar el día en la API (T149)`. `NEXT_ACTION.md` pasa a T150 con su acuerdo (sacado de `ACUERDOS.md`).
+- **Verificaciones:** `./mvnw clean verify` en verde: 1057 tests del backend y 555 de Vitest.
+- **Pendientes:** a "Sin paso asignado": `npm run tipos` que no reproduce el esquema, el constructor posicional de `PlanAsignadoService` en 8 tests, el comentario de la clase `PlanAsignadoService` y un fallo suelto de `rutas.test.tsx`.
+
 ## 2026-12-07 — Cierre de T148 y paso 19; acuerdos de T149–T151
 
 - **Objetivo:** planificar la próxima tarea y adelantar los acuerdos del paso 20.
