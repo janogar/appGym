@@ -6,6 +6,7 @@ import { Outlet, useNavigate } from 'react-router'
 import { cliente, renovar } from '../api/cliente'
 import { alTerminarSesion, borrarToken, guardarToken, obtenerToken } from '../api/sesion'
 import { ContextoSesion, type EstadoSesion, type Sesion } from './contexto'
+import { suscripcionActual } from './push'
 import { leerToken } from './token'
 
 /** El estado que corresponde al token en memoria. */
@@ -67,10 +68,21 @@ export function ProveedorSesion() {
   }, [])
 
   const salir = useCallback(async () => {
+    // La suscripción push de este celular se da de baja con el logout (decisión 159).
+    const suscripcion = await suscripcionActual()
     try {
-      await cliente.POST('/api/auth/logout')
+      if (suscripcion) {
+        await cliente.POST('/api/auth/logout', { body: { endpointPush: suscripcion.endpoint } })
+      } else {
+        await cliente.POST('/api/auth/logout')
+      }
     } catch {
       // Si el logout falla, la web sale igual.
+    }
+    try {
+      await suscripcion?.unsubscribe()
+    } catch {
+      // Tampoco impide salir.
     }
     borrarToken()
     queryClient.clear()

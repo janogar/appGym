@@ -16,10 +16,12 @@ import { RouterProvider } from 'react-router/dom'
 import { crearQueryClient } from './api/consultas'
 import { recargarAnteChunkViejo } from './recargaDeChunk'
 import { rutas } from './rutas'
+import { registrarServiceWorker } from './sesion/push'
 import { tema } from './tema'
 
 const router = createBrowserRouter(rutas)
 recargarAnteChunkViejo(router)
+registrarServiceWorker()
 const queryClient = crearQueryClient()
 
 createRoot(document.getElementById('root')!).render(

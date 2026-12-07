@@ -37,6 +37,15 @@ export const rutas: RouteObject[] = [
                 lazy: () => import('./paginas/SinPermiso').then((m) => ({ Component: m.SinPermiso })),
               },
               {
+                element: <RequiereSesion roles={['JUGADOR', 'ENTRENADOR']} />,
+                children: [
+                  {
+                    path: '/avisos',
+                    lazy: () => import('./paginas/Avisos').then((m) => ({ Component: m.Avisos })),
+                  },
+                ],
+              },
+              {
                 element: <RequiereSesion roles={['JUGADOR']} />,
                 children: [
                   {

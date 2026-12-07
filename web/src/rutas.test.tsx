@@ -331,6 +331,37 @@ describe('logout', () => {
     expect(logouts).toBe(1)
   })
 
+  it('el logout manda el endpoint push de este celular y da de baja la suscripción', async () => {
+    const suscripcion = { endpoint: 'https://push.ejemplo/abc', unsubscribe: vi.fn(async () => true) }
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        getRegistration: async () => ({ pushManager: { getSubscription: async () => suscripcion } }),
+      },
+    })
+    let cuerpo: unknown = null
+    servidor.use(
+      refreshCon(TOKEN_ADMIN),
+      usuariosDelAdmin,
+      http.post('/api/auth/logout', async ({ request }) => {
+        cuerpo = await request.json()
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    try {
+      renderizar('/')
+      await screen.findByRole('heading', { name: 'Usuarios' })
+
+      await userEvent.click(screen.getByRole('button', { name: 'Salir' }))
+
+      expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument()
+      expect(cuerpo).toEqual({ endpointPush: 'https://push.ejemplo/abc' })
+      expect(suscripcion.unsubscribe).toHaveBeenCalledTimes(1)
+    } finally {
+      Reflect.deleteProperty(navigator, 'serviceWorker')
+    }
+  })
+
   // T108: "Salir" no deja la página abierta para el que entra después.
   const logoutOk = http.post('/api/auth/logout', () => new HttpResponse(null, { status: 204 }))
   const MENSAJE_SIN_PLAN =
@@ -3710,6 +3741,7 @@ describe('inicio del entrenador', () => {
       ['Invitaciones', '/codigos'],
       ['Plantillas', '/plantillas'],
       ['Ejercicios', '/ejercicios'],
+      ['Avisos', '/avisos'],
       ['Cambiar contraseña', '/cambiar-password'],
     ])
     expect(screen.queryByRole('link', { name: 'Inicio' })).not.toBeInTheDocument()

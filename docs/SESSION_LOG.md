@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-07 — T145: página "Avisos" y `sw.js`
+
+- **Objetivo:** tercera tarea del paso 19 (decisión 159 acordada): service worker para recibir y abrir los avisos, página "Avisos" de los dos roles y logout que da de baja el celular.
+- **Resultado:** `web/public/sw.js` (sin `fetch` ni caché) y su registro en `main.tsx`; `web/src/sesion/push.ts`; página `/avisos` (JUGADOR y ENTRENADOR) con "Activar avisos en este celular" y sus estados, "Mandar aviso de prueba", interruptores por tipo y lista con "Ver" y "Leído"; entrada "Avisos" en el menú; logout con `{endpointPush}` y baja de la suscripción del navegador. Acordado para T146: `terminadoEn` en la lectura del plan.
+- **Verificaciones:** `./mvnw clean verify`: 1027 del backend y 546 de Vitest (35 archivos) en verde; `Avisos.test.tsx` (18) y `sw.test.ts` (5) con `Notification`, `serviceWorker` y `PushManager` simulados. No se probó a mano en un navegador ni en el celular.
+- **Pendientes:** prueba a mano de los avisos en la web (en "Verificación pendiente"); errores de ESLint en `Plan.tsx` y mapeo de avisos duplicado entre `sw.js` y `push.ts`, en "Sin paso asignado".
+
 ## 2026-12-07 — T144: envío push
 
 - **Objetivo:** segunda tarea del paso 19 (decisión 159 acordada): mandar los avisos al celular con Web Push, suscripciones y preferencias por tipo.
