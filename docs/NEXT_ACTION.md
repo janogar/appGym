@@ -17,6 +17,7 @@ Cuarta y última tarea del paso 20 (T149–T152, decisión 160). T149 dejó la A
 
 ## Verificación pendiente
 
+- **Peso propuesto en el cajón del resultado (2026-12-08, decisión 162).** Probado solo con tests. En el celular: cargar en una serie un peso distinto del planificado y abrir la siguiente con la misma carga (tiene que proponer ese peso) y una con carga distinta (tiene que proponer lo planificado).
 - **PDF del día con los colores de la app (2026-12-08, decisión 161).** Se generó y se miró un PDF de ejemplo claro y otro oscuro con la función, fuera de la app. No se vio a mano: tocar "Descargar PDF" en `/plan` y en `/jugadores/:id/plan` con la app en claro y en oscuro (también en el celular), que el archivo baje y se abra bien, y un día largo que pase de página.
 
 - **"Dolor alto" y aviso `DOLOR_ALTO` (T151).** No se vio a mano: chip y sección "Dolor alto" en `/hoy` ("Mar 8/12 · dolor 4 · rodilla", link al día y "Leído"), que reaparezca al editar el dolor de menos de 4 a 4 o más y salga al bajarlo, el sexto interruptor "Dolor alto" en "Avisos" y el push al celular (texto "… terminó con dolor 4 (rodilla)", tocarlo abre el día). Se prueba en el celular en esta tarea.

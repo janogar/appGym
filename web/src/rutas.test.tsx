@@ -2355,6 +2355,42 @@ describe('plan del jugador', () => {
       await waitFor(() => expect(cuerpos).toEqual([{ serieId: '1131', peso: 60, repeticiones: 9 }]))
     })
 
+    it('el alta propone el peso cargado en la serie anterior mientras la carga planificada no cambie', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      const { handler } = postContado()
+      const resultado = { id: 9, fecha: '2026-11-30', registradoEn: '2026-11-30T14:00:00Z', peso: 65, repeticiones: 5 }
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        planCon((ejercicios) => {
+          ejercicios[3].series = [
+            { id: 1131, orden: 1, tipoCarga: 'KILOS_FIJOS', repeticiones: 5, kilos: 60, hecha: true, resultado },
+            { id: 1132, orden: 2, tipoCarga: 'KILOS_FIJOS', repeticiones: 5, kilos: 60, hecha: false, resultado: null },
+            { id: 1133, orden: 3, tipoCarga: 'KILOS_FIJOS', repeticiones: 5, kilos: 60, hecha: false, resultado: null },
+            { id: 1134, orden: 4, tipoCarga: 'KILOS_FIJOS', repeticiones: 3, kilos: 70, hecha: false, resultado: null },
+          ]
+        }),
+        handler,
+      )
+      renderizar('/plan?dia=11')
+      await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+      await abrirEjercicio('Peso muerto')
+
+      // La serie 2 y la 3 (la 2 sin cargar) proponen los 65 kg de la 1, no los 60 planificados.
+      for (const numero of [2, 3]) {
+        await userEvent.click(screen.getByRole('button', { name: `Serie ${numero} de Peso muerto` }))
+        const cajon = await screen.findByRole('dialog', { name: `Peso muerto · Serie ${numero}` })
+        expect(within(cajon).getByText(/Planificado:/)).toHaveTextContent('60 kg')
+        expect(within(cajon).getByRole('textbox', { name: /Peso/ })).toHaveValue('65')
+        await userEvent.keyboard('{Escape}')
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      }
+
+      // La 4 sube la carga planificada: vale lo planificado.
+      await userEvent.click(screen.getByRole('button', { name: 'Serie 4 de Peso muerto' }))
+      const cajon = await screen.findByRole('dialog', { name: 'Peso muerto · Serie 4' })
+      expect(within(cajon).getByRole('textbox', { name: /Peso/ })).toHaveValue('70')
+    })
+
     // Decisión 156: las series al máximo se marcan con 0 reps y la carga planificada; solo se
     // saltean las en % sin RM.
     it('"Ejercicio hecho" y "Bloque terminado" marcan las series al máximo con 0 reps y saltean las en % sin RM', async () => {

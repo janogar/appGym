@@ -42,6 +42,11 @@ export interface SerieElegida {
   esFuturo: boolean
   /** Dentro de los 7 días desde la carga (decisión 32); la API sigue siendo la que decide. */
   editable: boolean
+  /**
+   * El peso cargado en la serie anterior con la misma carga planificada, o null: el alta
+   * lo propone en lugar de lo planificado, porque el jugador suele mantener el peso.
+   */
+  pesoAnterior?: number | null
 }
 
 interface Campos {
@@ -68,8 +73,8 @@ function ayudaMinutos(texto: string): string | undefined {
   return segundos >= 60 ? formatoTiempo(segundos) : undefined
 }
 
-/** Lo planificado (alta) o lo que ya cargó (edición). */
-function camposIniciales(serie: Serie, resultado: Resultado | undefined): Campos {
+/** Lo planificado (alta, con el peso de la serie anterior si lo hay) o lo que ya cargó (edición). */
+function camposIniciales(serie: Serie, resultado: Resultado | undefined, pesoAnterior: number | null): Campos {
   if (resultado !== undefined) {
     return {
       peso: conComa(resultado.peso),
@@ -81,7 +86,7 @@ function camposIniciales(serie: Serie, resultado: Resultado | undefined): Campos
     }
   }
   return {
-    peso: serie.tipoCarga === 'SIN_CARGA' ? '0' : conComa(serie.kilos),
+    peso: serie.tipoCarga === 'SIN_CARGA' ? '0' : conComa(pesoAnterior ?? serie.kilos),
     repeticiones: porTiempo(serie) ? '' : String(serie.repeticiones ?? ''),
     repeticionesParte2: String(serie.repeticionesParte2 ?? ''),
     segundos: porTiempo(serie) ? String(serie.segundos) : '',
@@ -141,6 +146,7 @@ function cuerpo(campos: Campos, serie: Serie, usaRpe: boolean): ResultadoRequest
 function Formulario({
   serie,
   resultado,
+  pesoAnterior = null,
   usaRpe,
   enviando,
   alEnviar,
@@ -148,12 +154,13 @@ function Formulario({
 }: {
   serie: Serie
   resultado: Resultado | undefined
+  pesoAnterior?: number | null
   usaRpe: boolean
   enviando: boolean
   alEnviar: (cuerpo: ResultadoRequest) => void
   alCancelar?: () => void
 }) {
-  const [campos, setCampos] = useState(() => camposIniciales(serie, resultado))
+  const [campos, setCampos] = useState(() => camposIniciales(serie, resultado, pesoAnterior))
   const [errores, setErrores] = useState<Errores>({})
   // "Más datos" arranca abierto si ya tiene alguno cargado.
   const [masDatos, setMasDatos] = useState(
@@ -312,6 +319,7 @@ function Contenido({
         <Formulario
           serie={serie}
           resultado={undefined}
+          pesoAnterior={elegida.pesoAnterior ?? null}
           usaRpe={usaRpe}
           enviando={guardar.isPending}
           alEnviar={guardar.mutate}

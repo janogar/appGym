@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-08 — Peso propuesto en el cajón del resultado
+
+- **Objetivo:** que, al cargar un peso en una serie, la siguiente proponga ese peso en lugar del planificado (pedido del usuario, fuera de la hoja de ruta).
+- **Resultado:** `pesoDeLaSerieAnterior` en `Plan.tsx` busca la serie anterior más cercana del mismo ejercicio con resultado, mientras la carga planificada (tipo, kilos y %) no cambie, y `ResultadoSerie.tsx` lo usa en el alta (`SerieElegida.pesoAnterior`). "Hecho", "Ejercicio hecho" y "Bloque terminado" siguen mandando lo planificado (el usuario lo prefirió así). Decisión 162, que amplía la 97. Commit `feat: el cajón propone el peso de la serie anterior (decisión 162)`.
+- **Verificaciones:** `./mvnw clean verify` en verde: 1070 tests del backend y 577 de Vitest (test nuevo en `rutas.test.tsx`). El lint sigue con los 3 errores que ya tenía (`Plan.tsx` del cronómetro y `SensacionDia.tsx`).
+- **Pendientes:** probarlo en el celular (en "Verificación pendiente").
+
 ## 2026-12-08 — PDF del día con los colores de la app
 
 - **Objetivo:** que el PDF del día ("Descargar PDF") se vea mejor y con los colores de la app (pedido del usuario, fuera de la hoja de ruta).

@@ -185,6 +185,29 @@ function Carga({ serie, ejercicio }: { serie: Serie; ejercicio: Ejercicio }) {
 }
 
 /** "1 rep", "5 + 3 reps · 88 kg (80 %)", "30 s" o "máx. reps · 88 kg (80 %)". */
+/** Misma carga planificada: mismo tipo, mismos kilos y mismo %. */
+function mismaCarga(a: Serie, b: Serie): boolean {
+  return a.tipoCarga === b.tipoCarga && a.kilos === b.kilos && a.porcentaje === b.porcentaje
+}
+
+/**
+ * El peso que cargó en la serie anterior más cercana con resultado, mientras la carga
+ * planificada no cambie: si el plan sube o baja la carga, vale lo planificado.
+ */
+function pesoDeLaSerieAnterior(series: Serie[], serie: Serie): number | null {
+  const indice = series.findIndex((otra) => otra.id === serie.id)
+  for (let i = indice - 1; i >= 0; i--) {
+    const anterior = series[i]
+    if (!mismaCarga(anterior, serie)) {
+      return null
+    }
+    if (anterior.resultado?.peso != null) {
+      return anterior.resultado.peso
+    }
+  }
+  return null
+}
+
 function Planificado({ serie, ejercicio }: { serie: Serie; ejercicio: Ejercicio }) {
   const conCarga = serie.tipoCarga !== 'SIN_CARGA' && (serie.kilos != null || serie.porcentaje != null)
   return (
@@ -1816,6 +1839,7 @@ export function VistaPlan({
           hecho: serieDelCajon.resultado ? hecho(serieDelCajon.resultado) : null,
           esFuturo: (diaVisible.fechaActual ?? '') > hoy,
           editable: serieDelCajon.resultado ? sePuedeEditar(serieDelCajon.resultado, hoy) : true,
+          pesoAnterior: pesoDeLaSerieAnterior(ejercicioDelCajon.series ?? [], serieDelCajon),
         }
 
   const original = diaVisible?.fechaOriginal
