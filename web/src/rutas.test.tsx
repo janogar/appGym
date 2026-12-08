@@ -2391,6 +2391,29 @@ describe('plan del jugador', () => {
       expect(within(cajon).getByRole('textbox', { name: /Peso/ })).toHaveValue('70')
     })
 
+    it('sin carga, el alta propone el peso cargado en la serie anterior', async () => {
+      ahora('2026-11-30T15:00:00Z')
+      const { handler } = postContado()
+      const resultado = { id: 9, fecha: '2026-11-30', registradoEn: '2026-11-30T14:00:00Z', peso: 10, repeticiones: 12 }
+      servidor.use(
+        refreshCon(TOKEN_JUGADOR),
+        planCon((ejercicios) => {
+          ejercicios[3].series = [
+            { id: 1131, orden: 1, tipoCarga: 'SIN_CARGA', repeticiones: 12, hecha: true, resultado },
+            { id: 1132, orden: 2, tipoCarga: 'SIN_CARGA', repeticiones: 12, hecha: false, resultado: null },
+          ]
+        }),
+        handler,
+      )
+      renderizar('/plan?dia=11')
+      await screen.findByRole('heading', { name: 'lun 30/11 · Piernas' })
+      await abrirEjercicio('Peso muerto')
+
+      await userEvent.click(screen.getByRole('button', { name: 'Serie 2 de Peso muerto' }))
+      const cajon = await screen.findByRole('dialog', { name: 'Peso muerto · Serie 2' })
+      expect(within(cajon).getByRole('textbox', { name: /Peso/ })).toHaveValue('10')
+    })
+
     // Decisión 156: las series al máximo se marcan con 0 reps y la carga planificada; solo se
     // saltean las en % sin RM.
     it('"Ejercicio hecho" y "Bloque terminado" marcan las series al máximo con 0 reps y saltean las en % sin RM', async () => {

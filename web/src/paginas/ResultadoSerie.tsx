@@ -86,7 +86,7 @@ function camposIniciales(serie: Serie, resultado: Resultado | undefined, pesoAnt
     }
   }
   return {
-    peso: serie.tipoCarga === 'SIN_CARGA' ? '0' : conComa(pesoAnterior ?? serie.kilos),
+    peso: pesoAnterior != null ? conComa(pesoAnterior) : serie.tipoCarga === 'SIN_CARGA' ? '0' : conComa(serie.kilos),
     repeticiones: porTiempo(serie) ? '' : String(serie.repeticiones ?? ''),
     repeticionesParte2: String(serie.repeticionesParte2 ?? ''),
     segundos: porTiempo(serie) ? String(serie.segundos) : '',
