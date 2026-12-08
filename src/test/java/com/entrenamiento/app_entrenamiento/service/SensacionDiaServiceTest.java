@@ -150,7 +150,7 @@ class SensacionDiaServiceTest {
 
     private SensacionDia guardado(int diaId) {
         SensacionDia sensacion = new SensacionDia(
-                diaDelPlan(diaId), 4, 8, 3, List.of(ZonaDolor.CODO), Instant.parse("2026-11-20T12:00:00Z"));
+                diaDelPlan(diaId), 4, 4, 3, List.of(ZonaDolor.CODO), Instant.parse("2026-11-20T12:00:00Z"));
         ReflectionTestUtils.setField(sensacion, "id", 900);
         when(sensaciones.findByDiaId(diaId)).thenReturn(Optional.of(sensacion));
         return sensacion;
@@ -163,7 +163,7 @@ class SensacionDiaServiceTest {
     @Test
     void elJugadorRegistraUnDiaDeHoyConZonasOrdenadasYSinRepetir() {
         SensacionDiaResponse respuesta = service.crear(jugador, JUGADOR_ID, PLAN_ID, DIA_HOY,
-                new SensacionDiaRequest(4, 8, 3,
+                new SensacionDiaRequest(4, 4, 3,
                         List.of(ZonaDolor.RODILLA, ZonaDolor.CUELLO, ZonaDolor.RODILLA)));
 
         verify(acceso).verificarEscrituraPropia(jugador, JUGADOR_ID);
@@ -171,12 +171,12 @@ class SensacionDiaServiceTest {
         verify(sensaciones).saveAndFlush(captor.capture());
         assertThat(captor.getValue().getDia().getId()).isEqualTo(DIA_HOY);
         assertThat(captor.getValue().getCansancio()).isEqualTo(4);
-        assertThat(captor.getValue().getEsfuerzo()).isEqualTo(8);
+        assertThat(captor.getValue().getEsfuerzo()).isEqualTo(4);
         assertThat(captor.getValue().getDolor()).isEqualTo(3);
         assertThat(captor.getValue().getZonas()).containsExactly(ZonaDolor.CUELLO, ZonaDolor.RODILLA);
         assertThat(respuesta.diaId()).isEqualTo(DIA_HOY);
         assertThat(respuesta.cansancio()).isEqualTo(4);
-        assertThat(respuesta.esfuerzo()).isEqualTo(8);
+        assertThat(respuesta.esfuerzo()).isEqualTo(4);
         assertThat(respuesta.dolor()).isEqualTo(3);
         assertThat(respuesta.zonas()).containsExactly(ZonaDolor.CUELLO, ZonaDolor.RODILLA);
         assertThat(respuesta.creadoEn()).isEqualTo(RELOJ.instant());
@@ -201,7 +201,7 @@ class SensacionDiaServiceTest {
         SensacionDia sensacion = guardado(DIA_PASADO);
         sensacion.marcarLeido(Instant.parse("2026-11-21T12:00:00Z"));
 
-        service.editar(jugador, JUGADOR_ID, PLAN_ID, DIA_PASADO, pedido(4, 8, 4));
+        service.editar(jugador, JUGADOR_ID, PLAN_ID, DIA_PASADO, pedido(4, 4, 4));
 
         verify(avisos).dolorAlto(sensacion);
         assertThat(sensacion.getLeidoEn()).isNull();
@@ -210,13 +210,13 @@ class SensacionDiaServiceTest {
     @Test
     void laEdicionQueNoSubeDeMenosDeCuatroACuatroOMasNoAvisaNiQuitaElLeido() {
         SensacionDia sensacion = guardado(DIA_PASADO);
-        service.editar(jugador, JUGADOR_ID, PLAN_ID, DIA_PASADO, pedido(4, 8, 5));
+        service.editar(jugador, JUGADOR_ID, PLAN_ID, DIA_PASADO, pedido(4, 4, 5));
         verify(avisos).dolorAlto(sensacion);
         Instant leido = Instant.parse("2026-11-21T12:00:00Z");
         sensacion.marcarLeido(leido);
 
-        service.editar(jugador, JUGADOR_ID, PLAN_ID, DIA_PASADO, pedido(4, 8, 4));
-        service.editar(jugador, JUGADOR_ID, PLAN_ID, DIA_PASADO, pedido(4, 8, 2));
+        service.editar(jugador, JUGADOR_ID, PLAN_ID, DIA_PASADO, pedido(4, 4, 4));
+        service.editar(jugador, JUGADOR_ID, PLAN_ID, DIA_PASADO, pedido(4, 4, 2));
 
         verify(avisos).dolorAlto(sensacion);
         assertThat(sensacion.getLeidoEn()).isEqualTo(leido);
@@ -231,7 +231,7 @@ class SensacionDiaServiceTest {
 
     @Test
     void zonasConDolorUnoDan400EnAltaYEdicionSinCambiar() {
-        SensacionDiaRequest conZonas = new SensacionDiaRequest(4, 8, 1, List.of(ZonaDolor.CODO));
+        SensacionDiaRequest conZonas = new SensacionDiaRequest(4, 4, 1, List.of(ZonaDolor.CODO));
         assertThatThrownBy(() -> service.crear(jugador, JUGADOR_ID, PLAN_ID, DIA_HOY, conZonas))
                 .isInstanceOf(DatosInvalidosException.class);
         verify(sensaciones, never()).saveAndFlush(any());
@@ -279,11 +279,11 @@ class SensacionDiaServiceTest {
         SensacionDia sensacion = guardado(DIA_PASADO);
 
         SensacionDiaResponse editado = service.editar(jugador, JUGADOR_ID, PLAN_ID, DIA_PASADO,
-                new SensacionDiaRequest(5, 9, 2, List.of(ZonaDolor.HOMBRO, ZonaDolor.CADERA)));
+                new SensacionDiaRequest(5, 5, 2, List.of(ZonaDolor.HOMBRO, ZonaDolor.CADERA)));
 
         assertThat(editado.id()).isEqualTo(900);
         assertThat(editado.cansancio()).isEqualTo(5);
-        assertThat(editado.esfuerzo()).isEqualTo(9);
+        assertThat(editado.esfuerzo()).isEqualTo(5);
         assertThat(editado.dolor()).isEqualTo(2);
         assertThat(editado.zonas()).containsExactly(ZonaDolor.HOMBRO, ZonaDolor.CADERA);
         assertThat(editado.creadoEn()).isEqualTo(Instant.parse("2026-11-20T12:00:00Z"));

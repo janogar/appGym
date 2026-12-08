@@ -35,8 +35,8 @@ public class SensacionDiaController {
     private static final String PROHIBIDO = "El usuario no es el propio jugador (su entrenador, el ADMIN u otro "
             + "jugador)";
     private static final String NO_ENCONTRADO = "Jugador, plan o día inexistente, o día de otro plan";
-    private static final String INVALIDO = "Cansancio, esfuerzo o dolor faltantes o fuera de rango (esfuerzo de 1 a 10, "
-            + "los otros de 1 a 5), una zona desconocida o zonas con dolor 1";
+    private static final String INVALIDO = "Cansancio, esfuerzo o dolor faltantes o fuera de rango "
+            + "(todos de 1 a 5), una zona desconocida o zonas con dolor 1";
     private static final String INACTIVO_O_APAGADO = "El plan no está activo, el jugador está desactivado o la "
             + "función de RPE está apagada";
 

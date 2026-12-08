@@ -559,7 +559,7 @@ describe('plan de un jugador para el entrenador', () => {
               sensacion: {
                 id: 4,
                 cansancio: 3,
-                esfuerzo: 7,
+                esfuerzo: 4,
                 dolor: 4,
                 zonas: ['RODILLA', 'TOBILLO'],
                 creadoEn: '2026-11-30T12:00:00Z',
@@ -581,7 +581,7 @@ describe('plan de un jugador para el entrenador', () => {
     renderizar('/jugadores/10/plan?dia=501')
 
     const seccion = await screen.findByRole('region', { name: 'Cómo terminó' })
-    expect(within(seccion).getByText('Cansancio 3/5 · Esfuerzo 7/10 · Dolor 4/5 · rodilla, tobillo')).toBeInTheDocument()
+    expect(within(seccion).getByText('Cansancio 3/5 · Esfuerzo 4/5 · Dolor 4/5 · rodilla, tobillo')).toBeInTheDocument()
     expect(within(seccion).getByText('Editado el 30/11')).toBeInTheDocument()
     expect(within(seccion).queryByRole('button')).not.toBeInTheDocument()
 

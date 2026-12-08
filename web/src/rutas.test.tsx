@@ -2862,14 +2862,14 @@ describe('plan del jugador', () => {
 
       const tarjeta = await screen.findByRole('region', { name: '¿Cómo terminaste?' })
       await userEvent.click(within(within(tarjeta).getByRole('group', { name: 'Cansancio' })).getByRole('button', { name: '2' }))
-      await userEvent.click(within(within(tarjeta).getByRole('group', { name: 'Esfuerzo' })).getByRole('button', { name: '8' }))
+      await userEvent.click(within(within(tarjeta).getByRole('group', { name: 'Esfuerzo' })).getByRole('button', { name: '4' }))
       await userEvent.click(within(within(tarjeta).getByRole('group', { name: 'Dolor' })).getByRole('button', { name: '1' }))
       await userEvent.click(within(tarjeta).getByRole('button', { name: 'Guardar' }))
 
       await waitFor(() => expect(pedidos).toHaveLength(1))
       expect(pedidos[0]).toEqual({
         ruta: '/api/jugadores/7/planes/1/dias/11/sensacion',
-        cuerpo: { cansancio: 2, esfuerzo: 8, dolor: 1, zonas: [] },
+        cuerpo: { cansancio: 2, esfuerzo: 4, dolor: 1, zonas: [] },
       })
     })
   })

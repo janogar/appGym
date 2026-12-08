@@ -216,10 +216,10 @@ class PlanAsignadoServiceTest {
         ReflectionTestUtils.setField(plan.getSemanas().get(0).getDias().get(0), "id", 801);
         ReflectionTestUtils.setField(plan.getSemanas().get(1).getDias().get(0), "id", 802);
         SensacionDia sensacion = new SensacionDia(
-                plan.getSemanas().get(0).getDias().get(0), 4, 8, 3, List.of(ZonaDolor.RODILLA, ZonaDolor.CODO),
+                plan.getSemanas().get(0).getDias().get(0), 4, 4, 3, List.of(ZonaDolor.RODILLA, ZonaDolor.CODO),
                 Instant.parse("2026-12-08T12:00:00Z"));
         ReflectionTestUtils.setField(sensacion, "id", 66);
-        sensacion.editar(5, 9, 2, List.of(ZonaDolor.HOMBRO), Instant.parse("2026-12-08T13:00:00Z"));
+        sensacion.editar(5, 5, 2, List.of(ZonaDolor.HOMBRO), Instant.parse("2026-12-08T13:00:00Z"));
         when(sensaciones.findByPlanId(PLAN_ID)).thenReturn(List.of(sensacion));
 
         PlanAsignadoResponse respuesta = service.activo(jugador, JUGADOR_ID);
@@ -227,7 +227,7 @@ class PlanAsignadoServiceTest {
         PlanAsignadoResponse.SensacionDia leida = respuesta.semanas().get(0).dias().get(0).sensacion();
         assertThat(leida.id()).isEqualTo(66);
         assertThat(leida.cansancio()).isEqualTo(5);
-        assertThat(leida.esfuerzo()).isEqualTo(9);
+        assertThat(leida.esfuerzo()).isEqualTo(5);
         assertThat(leida.dolor()).isEqualTo(2);
         assertThat(leida.zonas()).containsExactly(ZonaDolor.HOMBRO);
         assertThat(leida.creadoEn()).isEqualTo(Instant.parse("2026-12-08T12:00:00Z"));

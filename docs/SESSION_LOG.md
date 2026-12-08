@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-08 — Esfuerzo de la sesión de 1 a 5
+
+- **Objetivo:** que el esfuerzo (RPE de la sesión) de "¿Cómo terminaste?" vaya de 1 a 5 y no de 1 a 10 (pedido del usuario).
+- **Resultado:** V40 cambia el `CHECK` de `sensacion_dia.esfuerzo` y convierte lo cargado (la mitad redondeada hacia arriba); `SensacionDiaRequest` con `@Max(5)`, texto del 400 y `esquema.ts`; en `SensacionDia.tsx`, 5 botones, "1 muy fácil · 5 máximo" y "Esfuerzo N/5". El RPE por serie sigue de 1 a 10. Decisión 163, que cambia la 160. Merge de `desarrollo` a `main` y push con permiso del usuario.
+- **Verificaciones:** `./mvnw clean verify` en verde: 1071 tests del backend (test nuevo de V40) y Vitest.
+- **Pendientes:** ver el deploy en verde con V38, V39 y V40 en el servidor y probarlo en el celular (en `NEXT_ACTION.md`).
+
 ## 2026-12-08 — Peso propuesto en el cajón del resultado
 
 - **Objetivo:** que, al cargar un peso en una serie, la siguiente proponga ese peso en lugar del planificado (pedido del usuario, fuera de la hoja de ruta).

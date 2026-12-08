@@ -14,7 +14,7 @@ const RUTA = '/api/jugadores/7/planes/1/dias/11/sensacion'
 const SENSACION = {
   id: 4,
   cansancio: 3,
-  esfuerzo: 7,
+  esfuerzo: 4,
   dolor: 4,
   zonas: ['RODILLA', 'TOBILLO'] as ('RODILLA' | 'TOBILLO')[],
   creadoEn: '2026-11-30T15:00:00Z',
@@ -69,14 +69,14 @@ describe('SensacionDia', () => {
     renderizar()
 
     await elegir('Cansancio', '3')
-    await elegir('Esfuerzo', '10')
+    await elegir('Esfuerzo', '5')
     await elegir('Dolor', '4')
     await userEvent.click(within(within(tarjeta()).getByRole('group', { name: 'Zonas' })).getByLabelText('Tobillo'))
     await userEvent.click(within(within(tarjeta()).getByRole('group', { name: 'Zonas' })).getByLabelText('Rodilla'))
     await userEvent.click(within(tarjeta()).getByRole('button', { name: 'Guardar' }))
 
     await waitFor(() => expect(cuerpos).toHaveLength(1))
-    expect(cuerpos[0]).toEqual({ cansancio: 3, esfuerzo: 10, dolor: 4, zonas: ['RODILLA', 'TOBILLO'] })
+    expect(cuerpos[0]).toEqual({ cansancio: 3, esfuerzo: 5, dolor: 4, zonas: ['RODILLA', 'TOBILLO'] })
   })
 
   it('valida que estén los tres valores', async () => {
@@ -121,18 +121,18 @@ describe('SensacionDia', () => {
     )
     renderizar({ sensacion: SENSACION, editadoEl: '30/11' })
 
-    expect(within(tarjeta()).getByText('Cansancio 3/5 · Esfuerzo 7/10 · Dolor 4/5 · rodilla, tobillo')).toBeInTheDocument()
+    expect(within(tarjeta()).getByText('Cansancio 3/5 · Esfuerzo 4/5 · Dolor 4/5 · rodilla, tobillo')).toBeInTheDocument()
     expect(within(tarjeta()).getByText('Editado el 30/11')).toBeInTheDocument()
     await userEvent.click(within(tarjeta()).getByRole('button', { name: 'Cambiar' }))
-    expect(within(within(tarjeta()).getByRole('group', { name: 'Esfuerzo' })).getByRole('button', { name: '7' })).toHaveAttribute(
+    expect(within(within(tarjeta()).getByRole('group', { name: 'Esfuerzo' })).getByRole('button', { name: '4' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
-    await elegir('Esfuerzo', '9')
+    await elegir('Esfuerzo', '5')
     await userEvent.click(within(tarjeta()).getByRole('button', { name: 'Guardar cambios' }))
 
     await waitFor(() => expect(cuerpos).toHaveLength(1))
-    expect(cuerpos[0]).toEqual({ cansancio: 3, esfuerzo: 9, dolor: 4, zonas: ['RODILLA', 'TOBILLO'] })
+    expect(cuerpos[0]).toEqual({ cansancio: 3, esfuerzo: 5, dolor: 4, zonas: ['RODILLA', 'TOBILLO'] })
   })
 
   it('borra con confirmación', async () => {
@@ -178,7 +178,7 @@ describe('SensacionDia', () => {
     renderizar({ usaRpe: false, sensacion: SENSACION })
 
     expect(within(tarjeta()).getByText('Función desactivada · solo lectura')).toBeInTheDocument()
-    expect(within(tarjeta()).getByText('Cansancio 3/5 · Esfuerzo 7/10 · Dolor 4/5 · rodilla, tobillo')).toBeInTheDocument()
+    expect(within(tarjeta()).getByText('Cansancio 3/5 · Esfuerzo 4/5 · Dolor 4/5 · rodilla, tobillo')).toBeInTheDocument()
     expect(within(tarjeta()).queryByRole('button', { name: 'Cambiar' })).not.toBeInTheDocument()
     expect(within(tarjeta()).queryByRole('button', { name: 'Borrar' })).not.toBeInTheDocument()
     expect(within(tarjeta()).queryByRole('button', { name: 'Escribirle al entrenador' })).not.toBeInTheDocument()
@@ -188,7 +188,7 @@ describe('SensacionDia', () => {
     renderizar({ soloLectura: true, sensacion: SENSACION, editadoEl: '30/11' })
 
     const seccion = tarjeta('Cómo terminó')
-    expect(within(seccion).getByText('Cansancio 3/5 · Esfuerzo 7/10 · Dolor 4/5 · rodilla, tobillo')).toBeInTheDocument()
+    expect(within(seccion).getByText('Cansancio 3/5 · Esfuerzo 4/5 · Dolor 4/5 · rodilla, tobillo')).toBeInTheDocument()
     expect(within(seccion).getByText('Editado el 30/11')).toBeInTheDocument()
     expect(within(seccion).queryByRole('button')).not.toBeInTheDocument()
   })

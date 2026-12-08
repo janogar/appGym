@@ -156,11 +156,11 @@ class SensacionDiaControllerTest extends ApiTest {
     @Test
     void elJugadorCargaUnDiaDeHoyYLoLeenSuEntrenadorYElAdmin() throws Exception {
         como(jugador, conCuerpo(post(ruta(diaDeHoy)),
-                conZonas(4, 8, 3, "[\"RODILLA\", \"CUELLO\", \"RODILLA\"]")))
+                conZonas(4, 4, 3, "[\"RODILLA\", \"CUELLO\", \"RODILLA\"]")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.diaId").value(diaDeHoy))
                 .andExpect(jsonPath("$.cansancio").value(4))
-                .andExpect(jsonPath("$.esfuerzo").value(8))
+                .andExpect(jsonPath("$.esfuerzo").value(4))
                 .andExpect(jsonPath("$.dolor").value(3))
                 .andExpect(jsonPath("$.zonas[0]").value("CUELLO"))
                 .andExpect(jsonPath("$.zonas[1]").value("RODILLA"))
@@ -171,7 +171,7 @@ class SensacionDiaControllerTest extends ApiTest {
 
         SensacionDia guardado = desdeLaBase(diaDeHoy);
         assertThat(guardado.getCansancio()).isEqualTo(4);
-        assertThat(guardado.getEsfuerzo()).isEqualTo(8);
+        assertThat(guardado.getEsfuerzo()).isEqualTo(4);
         assertThat(guardado.getDolor()).isEqualTo(3);
         assertThat(guardado.getZonas()).extracting(Enum::name).containsExactly("CUELLO", "RODILLA");
         for (Usuario lector : List.of(jugador, entrenador, admin)) {
@@ -179,7 +179,7 @@ class SensacionDiaControllerTest extends ApiTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.semanas[1].dias[0].sensacion.id").value(guardado.getId()))
                     .andExpect(jsonPath("$.semanas[1].dias[0].sensacion.cansancio").value(4))
-                    .andExpect(jsonPath("$.semanas[1].dias[0].sensacion.esfuerzo").value(8))
+                    .andExpect(jsonPath("$.semanas[1].dias[0].sensacion.esfuerzo").value(4))
                     .andExpect(jsonPath("$.semanas[1].dias[0].sensacion.dolor").value(3))
                     .andExpect(jsonPath("$.semanas[1].dias[0].sensacion.zonas[0]").value("CUELLO"))
                     .andExpect(jsonPath("$.semanas[1].dias[0].sensacion.zonas[1]").value("RODILLA"))
@@ -207,7 +207,7 @@ class SensacionDiaControllerTest extends ApiTest {
                 cuerpo(0, 2, 1),
                 cuerpo(6, 2, 1),
                 cuerpo(4, 0, 1),
-                cuerpo(4, 11, 1),
+                cuerpo(4, 6, 1),
                 cuerpo(4, 2, 0),
                 cuerpo(4, 2, 6),
                 conZonas(4, 2, 3, "[\"ALIEN\"]"),
@@ -235,15 +235,15 @@ class SensacionDiaControllerTest extends ApiTest {
 
     @Test
     void elJugadorEditaReemplazaLasZonasQuedaLaFechaDeEdicionYLoBorra() throws Exception {
-        como(jugador, conCuerpo(post(ruta(diaPasado)), conZonas(3, 6, 2, "[\"CODO\"]")))
+        como(jugador, conCuerpo(post(ruta(diaPasado)), conZonas(3, 3, 2, "[\"CODO\"]")))
                 .andExpect(status().isCreated());
         SensacionDia creado = desdeLaBase(diaPasado);
 
-        como(jugador, conCuerpo(put(ruta(diaPasado)), conZonas(5, 9, 4, "[\"TOBILLO\", \"HOMBRO\"]")))
+        como(jugador, conCuerpo(put(ruta(diaPasado)), conZonas(5, 5, 4, "[\"TOBILLO\", \"HOMBRO\"]")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(creado.getId()))
                 .andExpect(jsonPath("$.cansancio").value(5))
-                .andExpect(jsonPath("$.esfuerzo").value(9))
+                .andExpect(jsonPath("$.esfuerzo").value(5))
                 .andExpect(jsonPath("$.dolor").value(4))
                 .andExpect(jsonPath("$.zonas[0]").value("HOMBRO"))
                 .andExpect(jsonPath("$.zonas[1]").value("TOBILLO"))
@@ -274,7 +274,7 @@ class SensacionDiaControllerTest extends ApiTest {
         cargar(diaPasado, 3, 3, 2).andExpect(status().isCreated());
         bajarALaBase();
 
-        como(jugador, conCuerpo(put(ruta(diaPasado)), conZonas(5, 9, 1, "[\"CODO\"]")))
+        como(jugador, conCuerpo(put(ruta(diaPasado)), conZonas(5, 5, 1, "[\"CODO\"]")))
                 .andExpect(status().isBadRequest());
 
         assertThat(desdeLaBase(diaPasado).getCansancio()).isEqualTo(3);
@@ -320,7 +320,7 @@ class SensacionDiaControllerTest extends ApiTest {
         cargar(diaPasado, 4, 2, 5).andExpect(status().isCreated());
         assertThat(dolorAltoDelPanel()).isEmpty();
 
-        como(jugador, conCuerpo(post(ruta(diaDeHoy)), conZonas(4, 8, 4, "[\"RODILLA\", \"ESPALDA_ALTA\"]")))
+        como(jugador, conCuerpo(post(ruta(diaDeHoy)), conZonas(4, 4, 4, "[\"RODILLA\", \"ESPALDA_ALTA\"]")))
                 .andExpect(status().isCreated());
         String json = como(entrenador, get("/api/entrenador/panel")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();

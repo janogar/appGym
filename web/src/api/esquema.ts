@@ -4335,7 +4335,7 @@ export interface operations {
                     "*/*": components["schemas"]["SensacionDiaResponse"];
                 };
             };
-            /** @description Cansancio, esfuerzo o dolor faltantes o fuera de rango (esfuerzo de 1 a 10, los otros de 1 a 5), una zona desconocida o zonas con dolor 1 */
+            /** @description Cansancio, esfuerzo o dolor faltantes o fuera de rango (todos de 1 a 5), una zona desconocida o zonas con dolor 1 */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4408,7 +4408,7 @@ export interface operations {
                     "*/*": components["schemas"]["SensacionDiaResponse"];
                 };
             };
-            /** @description Cansancio, esfuerzo o dolor faltantes o fuera de rango (esfuerzo de 1 a 10, los otros de 1 a 5), una zona desconocida o zonas con dolor 1, o un día futuro */
+            /** @description Cansancio, esfuerzo o dolor faltantes o fuera de rango (todos de 1 a 5), una zona desconocida o zonas con dolor 1, o un día futuro */
             400: {
                 headers: {
                     [name: string]: unknown;

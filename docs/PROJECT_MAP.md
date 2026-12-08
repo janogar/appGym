@@ -119,6 +119,7 @@ El resto del modelo objetivo de la v1 (retención y anonimización de la auditor
 | `V37` | Tablas `suscripcion_push` (`usuario_id` con `ON DELETE CASCADE`, `endpoint` único, `p256dh`, `auth`, `creado_en`) y `aviso_apagado` (PK `usuario_id`, `tipo` con `CHECK` de los 7 tipos; `ON DELETE CASCADE`) (T144, decisión 159) |
 | `V38` | Tablas `sensacion_dia` (`dia_id` FK `ON DELETE CASCADE` y `UNIQUE`, `cansancio` 1..5, `esfuerzo` 1..10, `dolor` 1..5, `creado_en`, `editado_en`, `leido_en`) y `sensacion_dia_zona` (`sensacion_id` FK `ON DELETE CASCADE`, `zona` con `CHECK` de la lista, PK de los dos) (T149, decisión 160) |
 | `V39` | Suma `DOLOR_ALTO` a los `CHECK` de `aviso.tipo` y `aviso_apagado.tipo` y al índice parcial `uq_aviso_tipo_dia` (una vez por día) (T151) |
+| `V40` | `sensacion_dia.esfuerzo` pasa a 1–5 (nuevo `CHECK`) y convierte lo cargado (decisión 163) |
 
 ## Endpoints de la API (paso 3)
 

@@ -19,7 +19,8 @@ import com.entrenamiento.app_entrenamiento.support.PostgresTestcontainersConfig;
 /**
  * V38 (T149, decisión 160): crea sensacion_dia (una por día, cansancio y dolor
  * de 1 a 5, esfuerzo de 1 a 10, cascada al borrar el día) y sensacion_dia_zona
- * (zonas de una lista fija, cascada al borrar la sensación).
+ * (zonas de una lista fija, cascada al borrar la sensación). V40 pasa el
+ * esfuerzo a 1 a 5 y convierte los valores cargados.
  */
 @SpringBootTest
 @Import(PostgresTestcontainersConfig.class)
@@ -141,5 +142,40 @@ class MigracionSensacionDiaTest {
         jdbc.update("DELETE FROM " + ESQUEMA + ".plan_asignado_dia WHERE id = ?", dia);
         assertThat(contar("sensacion_dia")).isZero();
         assertThat(contar("sensacion_dia_zona")).isZero();
+    }
+
+    @Test
+    void v40PasaElEsfuerzoDe1a5YConvierteLoCargado() {
+        borrarEsquema();
+        migrarHasta("39");
+        int entrenador = insertar("INSERT INTO %s.usuario (nombre, email, rol, activo) "
+                + "VALUES ('E', 'e@test', 'ENTRENADOR', true)");
+        int jugador = insertar("INSERT INTO %s.usuario (nombre, email, rol, activo, entrenador_id) "
+                + "VALUES ('J', 'j@test', 'JUGADOR', true, " + entrenador + ")");
+        int plan = insertar("INSERT INTO %s.plan_asignado (jugador_id, nombre, fecha_inicio, activo, asignado_en) "
+                + "VALUES (" + jugador + ", 'P', '2026-12-07', true, now())");
+        int semana = insertar("INSERT INTO %s.plan_asignado_semana (plan_id, numero) VALUES (" + plan + ", 1)");
+        int[] antes = { 1, 2, 3, 6, 7, 10 };
+        int[] despues = { 1, 1, 2, 3, 4, 5 };
+        int[] ids = new int[antes.length];
+        for (int i = 0; i < antes.length; i++) {
+            int dia = diaNuevo(semana, i + 1);
+            ids[i] = insertar("INSERT INTO %s.sensacion_dia (dia_id, cansancio, esfuerzo, dolor, creado_en) "
+                    + "VALUES (" + dia + ", 3, " + antes[i] + ", 3, now())");
+        }
+
+        migrarHasta("40");
+
+        for (int i = 0; i < ids.length; i++) {
+            assertThat(jdbc.queryForObject("SELECT esfuerzo FROM " + ESQUEMA + ".sensacion_dia WHERE id = ?",
+                    Integer.class, ids[i])).isEqualTo(despues[i]);
+        }
+        int otroDia = diaNuevo(semana, 7);
+        assertThatThrownBy(() -> jdbc.update(
+                "INSERT INTO " + ESQUEMA + ".sensacion_dia (dia_id, cansancio, esfuerzo, dolor, creado_en) "
+                        + "VALUES (?, 3, 6, 3, now())",
+                otroDia))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_sensacion_dia_esfuerzo");
     }
 }

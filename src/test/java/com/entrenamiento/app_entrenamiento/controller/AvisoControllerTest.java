@@ -219,7 +219,7 @@ class AvisoControllerTest extends ApiTest {
 
     private void cargarSensacion(String metodo, int dolor) throws Exception {
         String ruta = base() + "/dias/" + diaDeHoy + "/sensacion";
-        String cuerpo = "{\"cansancio\": 3, \"esfuerzo\": 7, \"dolor\": " + dolor + "}";
+        String cuerpo = "{\"cansancio\": 3, \"esfuerzo\": 4, \"dolor\": " + dolor + "}";
         var pedido = metodo.equals("POST") ? post(ruta) : put(ruta);
         mvc.perform(pedido.with(conCredenciales(jugador)).contentType(MediaType.APPLICATION_JSON).content(cuerpo))
                 .andExpect(status().is2xxSuccessful());

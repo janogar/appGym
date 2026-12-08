@@ -19,7 +19,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
 
 // Sensación del jugador al terminar el día del plan asignado (cansancio de 1 a
-// 5, esfuerzo de la sesión de 1 a 10, dolor de 1 a 5 y sus zonas; T149,
+// 5, esfuerzo de la sesión de 1 a 5 (V40), dolor de 1 a 5 y sus zonas; T149,
 // decisión 160). Una por día (UNIQUE de V38); si el entrenador quita el día,
 // la base la borra con él. leidoEn lo marca el entrenador (T151).
 @Entity

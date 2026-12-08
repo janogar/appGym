@@ -12,7 +12,6 @@ export type Zona = NonNullable<SensacionRequest['zonas']>[number]
 
 const ERROR_INESPERADO = 'Ocurrió un error inesperado. Probá de nuevo en un rato.'
 const ESCALA_5 = [1, 2, 3, 4, 5] as const
-const ESCALA_10 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const
 
 /** Las zonas, en el orden fijo en que se muestran y se mandan. */
 export const ZONAS: readonly { valor: Zona; etiqueta: string }[] = [
@@ -37,7 +36,7 @@ interface Pregunta {
 
 const PREGUNTAS: readonly Pregunta[] = [
   { campo: 'cansancio', etiqueta: 'Cansancio', extremos: '1 nada · 5 mucho', escala: ESCALA_5 },
-  { campo: 'esfuerzo', etiqueta: 'Esfuerzo', extremos: '1 muy fácil · 10 máximo', escala: ESCALA_10 },
+  { campo: 'esfuerzo', etiqueta: 'Esfuerzo', extremos: '1 muy fácil · 5 máximo', escala: ESCALA_5 },
   { campo: 'dolor', etiqueta: 'Dolor', extremos: '1 nada · 5 mucho', escala: ESCALA_5 },
 ]
 
@@ -162,7 +161,7 @@ function Resumen({ sensacion, editadoEl }: { sensacion: SensacionDiaPlan; editad
   return (
     <div>
       <Text size="sm">
-        Cansancio {sensacion.cansancio}/5 · Esfuerzo {sensacion.esfuerzo}/10 · Dolor {sensacion.dolor}/5
+        Cansancio {sensacion.cansancio}/5 · Esfuerzo {sensacion.esfuerzo}/5 · Dolor {sensacion.dolor}/5
         {zonas.length > 0 && ` · ${zonas.join(', ')}`}
       </Text>
       {editadoEl !== null && (
