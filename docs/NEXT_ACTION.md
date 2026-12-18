@@ -17,6 +17,7 @@ Cuarta y última tarea del paso 20 (T149–T152, decisión 160). T149 dejó la A
 
 ## Verificación pendiente
 
+- **Campana de avisos (2026-12-18, decisión 164).** Probada a mano en local sobre una base descartable (entrenador en escritorio: contador, grupos por jugador, tocar un aviso, "Ver todos", "Marcar todos leídos" y el refresco de 60 s; jugadora en vista de celular: lista plana y tocar un aviso). No se vio: la vista agrupada del entrenador en el celular real y que "Novedades" ya no esté en `/hoy` del servidor. Se prueba junto con lo de T152.
 - **Esfuerzo de 1 a 5 (2026-12-08, decisión 163).** Probado solo con tests. En el celular: "¿Cómo terminaste?" muestra 5 botones de esfuerzo ("1 muy fácil · 5 máximo") y el resumen dice "Esfuerzo N/5"; una sensación cargada antes con la escala de 10 se ve convertida (V40).
 - **Peso propuesto en el cajón del resultado (2026-12-08, decisión 162).** Probado solo con tests. En el celular: cargar en una serie un peso distinto del planificado y abrir la siguiente con la misma carga (tiene que proponer ese peso) y una con carga distinta (tiene que proponer lo planificado).
 - **PDF del día con los colores de la app (2026-12-08, decisión 161).** Se generó y se miró un PDF de ejemplo claro y otro oscuro con la función, fuera de la app. No se vio a mano: tocar "Descargar PDF" en `/plan` y en `/jugadores/:id/plan` con la app en claro y en oscuro (también en el celular), que el archivo baje y se abra bien, y un día largo que pase de página.

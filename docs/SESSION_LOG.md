@@ -2,6 +2,13 @@
 
 Una entrada breve por sesión de trabajo, escrita con `/cierre`. La más nueva va primero.
 
+## 2026-12-18 — Campana de avisos en el encabezado
+
+- **Objetivo:** reemplazar "Novedades" de `/hoy`, tosca con muchos alumnos, por un botón de avisos arriba a la derecha (pedido del usuario, fuera de la hoja de ruta; T152 sigue pendiente).
+- **Resultado:** `Campana.tsx` en el encabezado de `Marco` (entrenador y jugador): contador de sin leer, lista agrupada por jugador para el entrenador y plana para el jugador, tocar abre el caso y marca leído, "Marcar todos leídos" y "Ver todos"; refresco cada 60 s. `POST /api/yo/avisos/leidos` (204) en `AvisoController`/`AvisoService`. "Novedades" sale de `PanelEntrenador.tsx`. Decisión 164, que cambia la 159. Commit `feat: campana de avisos en el encabezado (decisión 164)`; merge de `desarrollo` a `main` y push con permiso del usuario.
+- **Verificaciones:** `./mvnw clean verify` en verde: 1073 tests del backend y 583 de Vitest (37 archivos), con `-Duser.timezone=America/Argentina/Buenos_Aires` (sin eso falla `RMControllerTest` de madrugada en CET, problema conocido). Prueba a mano en local con base descartable: entrenador en escritorio y jugadora en vista de celular, todo bien.
+- **Pendientes:** ver el deploy de este push y la campana en el celular real (en `NEXT_ACTION.md`).
+
 ## 2026-12-08 — Esfuerzo de la sesión de 1 a 5
 
 - **Objetivo:** que el esfuerzo (RPE de la sesión) de "¿Cómo terminaste?" vaya de 1 a 5 y no de 1 a 10 (pedido del usuario).

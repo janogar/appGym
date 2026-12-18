@@ -151,3 +151,24 @@ describe('cerrar sesión en Marco', () => {
     expect(salir).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('campana de avisos en Marco', () => {
+  it('aparece para ENTRENADOR y JUGADOR y no para ADMIN ni con cambio de contraseña obligatorio', () => {
+    servidor.use(http.get('/api/yo/avisos', () => HttpResponse.json([])))
+
+    const entrenador = renderMarco({ rol: 'ENTRENADOR', ruta: '/hoy' })
+    expect(screen.getByRole('button', { name: 'Avisos' })).toBeInTheDocument()
+    entrenador.unmount()
+
+    const jugador = renderMarco({ rol: 'JUGADOR', ruta: '/plan' })
+    expect(screen.getByRole('button', { name: 'Avisos' })).toBeInTheDocument()
+    jugador.unmount()
+
+    const admin = renderMarco({ rol: 'ADMIN', ruta: '/usuarios' })
+    expect(screen.queryByRole('button', { name: 'Avisos' })).not.toBeInTheDocument()
+    admin.unmount()
+
+    renderMarco({ rol: 'ENTRENADOR', debeCambiarPassword: true, ruta: '/cambiar-password' })
+    expect(screen.queryByRole('button', { name: 'Avisos' })).not.toBeInTheDocument()
+  })
+})

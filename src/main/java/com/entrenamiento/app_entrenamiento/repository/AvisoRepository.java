@@ -25,6 +25,9 @@ public interface AvisoRepository extends JpaRepository<Aviso, Integer> {
             """)
     List<Aviso> findByDestinatarioIdOrderByCreadoEnDescIdDesc(@Param("destinatarioId") int destinatarioId);
 
+    // Los que el destinatario todavía no leyó.
+    List<Aviso> findByDestinatarioIdAndLeidoEnIsNull(int destinatarioId);
+
     // ENTRENAMIENTO_EMPEZADO, DIA_TERMINADO y DOLOR_ALTO van una sola vez por día:
     // el WHERE del ON CONFLICT tiene que coincidir con el índice parcial
     // uq_aviso_tipo_dia (V39). Devuelve las filas insertadas (0 si el día ya tenía ese aviso).

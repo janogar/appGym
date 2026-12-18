@@ -356,6 +356,7 @@ class AvisoControllerTest extends ApiTest {
     void sinCredencialesDa401() throws Exception {
         mvc.perform(get("/api/yo/avisos")).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/yo/avisos/1/leido")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/yo/avisos/leidos")).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -379,5 +380,30 @@ class AvisoControllerTest extends ApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.leidoEn").value((String) JsonPath.read(primera, "$.leidoEn")));
         avisosDe(entrenador).andExpect(jsonPath("$[0].leidoEn").isNotEmpty());
+    }
+
+    @Test
+    void marcarTodosLeidosSoloMarcaLosSinLeerDelUsuarioYEsIdempotente() throws Exception {
+        registrar(serie1);
+        mvc.perform(post(base() + "/dias/" + diaDeHoy + "/comentario").with(conCredenciales(jugador))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"texto\": \"Bien\"}"))
+                .andExpect(status().isCreated());
+        String lista = avisosDe(entrenador).andReturn().getResponse().getContentAsString();
+        int yaLeido = JsonPath.read(lista, "$[1].id");
+        String leidoEn = JsonPath.read(
+                mvc.perform(post("/api/yo/avisos/" + yaLeido + "/leido").with(conCredenciales(entrenador)))
+                        .andReturn().getResponse().getContentAsString(),
+                "$.leidoEn");
+
+        mvc.perform(post("/api/yo/avisos/leidos").with(conCredenciales(entrenador)))
+                .andExpect(status().isNoContent());
+        mvc.perform(post("/api/yo/avisos/leidos").with(conCredenciales(entrenador)))
+                .andExpect(status().isNoContent());
+
+        avisosDe(entrenador)
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].leidoEn").isNotEmpty())
+                .andExpect(jsonPath("$[1].leidoEn").value(leidoEn));
+        avisosDe(jugador).andExpect(jsonPath("$[0].leidoEn").value(nullValue()));
     }
 }

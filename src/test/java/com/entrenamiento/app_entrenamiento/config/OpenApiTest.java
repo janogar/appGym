@@ -108,7 +108,7 @@ class OpenApiTest extends ApiTest {
             }
         }
 
-        assertThat(operaciones).isEqualTo(151);
+        assertThat(operaciones).isEqualTo(152);
     }
 
     // Endpoints y schemas del panel del entrenador (T83, decisión 125).

@@ -18,6 +18,7 @@ import { cliente, pedir } from '../api/cliente'
 import { IconoLuna, IconoMas, IconoSalir, IconoSol } from '../componentes/Iconos'
 import { iconoDeRuta } from '../componentes/iconoDeRuta'
 import { LogoErreme } from '../componentes/LogoErreme'
+import { Campana } from './Campana'
 import { useSesion } from './contexto'
 import { type EntradaMenu, menuDe, menuVisible, rutaActiva } from './menu'
 import type { Rol } from './token'
@@ -100,6 +101,9 @@ export function Marco() {
             </Title>
           </Group>
           <Group gap="xs" wrap="nowrap">
+            {sesion.usuario.rol !== 'ADMIN' && !sesion.usuario.debeCambiarPassword && (
+              <Campana rol={sesion.usuario.rol} />
+            )}
             <BotonTema />
             <ActionIcon
               variant="subtle"

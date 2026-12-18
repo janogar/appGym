@@ -435,4 +435,18 @@ class AvisoServiceTest {
                 .isInstanceOf(RecursoNoEncontradoException.class);
         assertThat(aviso.getLeidoEn()).isNull();
     }
+
+    @Test
+    void marcarTodosLeidosMarcaLosSinLeerDelAutenticadoConLaHoraDelReloj() {
+        Aviso uno = new Aviso(ENTRENADOR_ID, jugador, TipoAviso.RM_NUEVO, null, null, null, sentadilla,
+                AHORA.minusSeconds(60));
+        Aviso otro = new Aviso(ENTRENADOR_ID, jugador, TipoAviso.COMENTARIO, null, null, null, null,
+                AHORA.minusSeconds(30));
+        when(avisos.findByDestinatarioIdAndLeidoEnIsNull(ENTRENADOR_ID)).thenReturn(List.of(uno, otro));
+
+        service.marcarTodosLeidos(new UsuarioAutenticado(ENTRENADOR_ID, Rol.ENTRENADOR));
+
+        assertThat(uno.getLeidoEn()).isEqualTo(AHORA);
+        assertThat(otro.getLeidoEn()).isEqualTo(AHORA);
+    }
 }

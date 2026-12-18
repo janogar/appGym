@@ -1,6 +1,7 @@
 package com.entrenamiento.app_entrenamiento.service;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -144,6 +145,12 @@ public class AvisoService {
         }
         aviso.marcarLeido(clock.instant());
         return AvisoMapper.aResponse(aviso);
+    }
+
+    // Solo los del autenticado; los ya leídos conservan su fecha; idempotente.
+    public void marcarTodosLeidos(UsuarioAutenticado autenticado) {
+        Instant ahora = clock.instant();
+        avisos.findByDestinatarioIdAndLeidoEnIsNull(autenticado.id()).forEach(a -> a.marcarLeido(ahora));
     }
 
     private void paraElEntrenador(
