@@ -1,10 +1,27 @@
 # Erreme
 
-App de entrenamiento para jugadores y entrenadores.
+**Erreme** is a full-stack, mobile-first web application and Progressive Web App (PWA) built for strength coaches, athletes, and administrators to design multi-week training plans, log workouts, and analyze performance in production.
 
-API REST en Spring Boot + Java + PostgreSQL (Flyway), con autenticación por access token JWT (`Authorization: Bearer`). La web (React + Vite + TypeScript, en `web/`) está en construcción: por ahora tiene solo una página de prueba, así que la API se usa desde Swagger UI o cualquier cliente HTTP. Ver "Web".
+## Key Features
 
-Documentación del proyecto en `docs/`: `DECISIONS.md`, `PROJECT_MAP.md`, `CURRENT_STATE.md` y `NEXT_ACTION.md`.
+- **Training Templates & Fast Builder** — Multi-week plans using `% of 1RM`, fixed loads, bodyweight/timed sets, blocks, circuits, and quick text-notation import with learned coach vocabulary.
+- **Athlete Daily Workout** — Automatic load calculations from 1RM history, quick set/circuit logging, pre- and post-session wellness & pain-zone tracking, technique video clips, YouTube exercise demos, and themed PDF export.
+- **Progress & Analytics** — Weekly compliance and volume charts, 1RM evolution graphs (`3m` / `1y` / all), body weight & relative strength tracking (`× BW`), and a coach dashboard (`/hoy`) with high-pain alerts.
+- **Web Push Notifications** — Service Worker + VAPID push notifications and in-app notification bell for new 1RMs, completed sessions, uploaded clips, comments, and high-pain alerts.
+- **Security & Roles** — Multi-role RBAC (`ADMIN`, `COACH`, `ATHLETE`), invite-code onboarding, stateless JWT access tokens (`15 min`) with rotating `HttpOnly` refresh cookies (`7 days`), automatic lockout, full audit trail, and OpenAPI-typed client generation.
+
+## Tech Stack
+
+- **Backend:** Java 21, Spring Boot 4, Spring Security (OAuth2 Resource Server / Nimbus JWT + VAPID), Spring Data JPA, PostgreSQL 18, Flyway, springdoc-openapi, Maven Wrapper (`./mvnw`)
+- **Frontend (`web/`):** React 19, TypeScript 6, Vite 8, React Router 8, Mantine 9 (`@mantine/core`, `@mantine/charts`, `@mantine/notifications`), TanStack Query 5, Recharts, `openapi-fetch`, `jsPDF`
+- **Testing:** **1,656 automated tests** (1,073 backend JUnit 5 / Mockito / Testcontainers / ArchUnit + 583 Vitest / Testing Library / MSW)
+- **Deployment:** Docker / PostgreSQL 18, GitHub Actions (`deploy.yml`), HTTPS via Tailscale Funnel, automated backups
+
+Project documentation in `docs/`: `DECISIONS.md`, `PROJECT_MAP.md`, `CURRENT_STATE.md`, and `NEXT_ACTION.md`.
+
+---
+
+## Documentación técnica y operación (ES)
 
 ## Requisitos
 
@@ -237,7 +254,7 @@ Otros scripts, dentro de `web/`:
 
 ### Instalarla como app
 
-La web es una PWA sin modo offline (decisiones 86 y 113): `web/public/manifest.webmanifest` y los íconos, generados desde `web/iconos/erreme.svg`. No hay botón "Instalar" en la app; se instala desde el navegador, con la web abierta en `https://erreme.tail7a67d4.ts.net`:
+La web es una PWA instalable con service worker para avisos push (decisiones 86, 113 y 159): `web/public/manifest.webmanifest`, `web/public/sw.js` y los íconos, generados desde `web/iconos/erreme.svg`. No hay botón "Instalar" en la app; se instala desde el navegador, con la web abierta en `https://erreme.tail7a67d4.ts.net`:
 
 - **Android (Chrome):** menú ⋮ → "Instalar app" (o "Agregar a la pantalla principal").
 - **iPhone (Safari):** botón Compartir → "Agregar a inicio".
@@ -246,7 +263,7 @@ La web es una PWA sin modo offline (decisiones 86 y 113): `web/public/manifest.w
 ### Con Maven
 
 - `./mvnw test` no compila ni prueba la web.
-- `./mvnw package` corre `npm ci` y `npm run build` y copia `web/dist` a `target/classes/static`. El jar sirve la web en `/`, y recargar una ruta de la SPA (por ejemplo `/prueba`) devuelve `index.html`.
+- `./mvnw package` corre `npm ci` y `npm run build` y copia `web/dist` a `target/classes/static`. El jar sirve la web en `/`, y recargar una ruta de la SPA (por ejemplo `/plan`) devuelve `index.html`.
 - `./mvnw verify` hace lo mismo y además corre los tests de la web (`npm test`). Una tarea que toca la web pasa `./mvnw test` y también `./mvnw verify` (decisión 89).
 
 ## Despliegue
